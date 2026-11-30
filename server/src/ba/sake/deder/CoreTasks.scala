@@ -200,6 +200,63 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     category = "Configuration"
   )
 
+  // Config inputs for cached tasks below. A CachedTask's key only covers its dependencies' outputs,
+  // so every config value a cached task reads must come through a dependency like these.
+
+  // Static task deps must exist on every module, so these are defined for all modules (None if not applicable).
+  val scalaJsVersionTask = ConfigValueTask[Option[String]](
+    name = "scalaJsVersion",
+    execute = { ctx =>
+      ctx.module match {
+        case m: ScalaJsModule => Some(m.scalaJsVersion)
+        case _                => None
+      }
+    },
+    internal = true
+  )
+
+  val scalaNativeVersionTask = ConfigValueTask[Option[String]](
+    name = "scalaNativeVersion",
+    execute = { ctx =>
+      ctx.module match {
+        case m: ScalaNativeModule => Some(m.scalaNativeVersion)
+        case _                    => None
+      }
+    },
+    internal = true
+  )
+
+  private val configuredScalaSemanticdbVersionTask = ConfigValueTask[Option[String]](
+    name = "configuredScalaSemanticdbVersion",
+    execute = { ctx =>
+      ctx.module match {
+        case m: ScalaModule => Option(m.scalaSemanticdbVersion)
+        case _              => None
+      }
+    },
+    internal = true
+  )
+
+  private val testFrameworksTask = ConfigValueTask[Seq[String]](
+    name = "testFrameworks",
+    execute = { ctx =>
+      ctx.module match {
+        case m: JavaTestModule        => m.testFrameworks.asScala.toSeq
+        case m: ScalaTestModule       => m.testFrameworks.asScala.toSeq
+        case m: ScalaJsTestModule     => m.testFrameworks.asScala.toSeq
+        case m: ScalaNativeTestModule => m.testFrameworks.asScala.toSeq
+        case _                        => Seq.empty
+      }
+    },
+    supportedModuleTypes = Set(
+      ModuleType.JAVA_TEST,
+      ModuleType.SCALA_TEST,
+      ModuleType.SCALA_JS_TEST,
+      ModuleType.SCALA_NATIVE_TEST
+    ),
+    internal = true
+  )
+
   val depsTask = ConfigValueTask[Seq[String]](
     name = "deps",
     execute = { ctx =>
@@ -251,13 +308,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     )
     .dependsOn(compileOnlyDepsTask)
     .dependsOn(scalaVersionTask)
+    .dependsOn(scalaJsVersionTask)
+    .dependsOn(scalaNativeVersionTask)
     .build { ctx =>
-      val (compileOnlyDeps, scalaVersion) = ctx.depResults
-      val platformSuffix = ctx.module match {
-        case m: ScalaJsModule     => ScalaVersion.jsBinary(m.scalaJsVersion).map("sjs" + _)
-        case m: ScalaNativeModule => ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-        case _                    => None
-      }
+      val (compileOnlyDeps, scalaVersion, scalaJsVersion, scalaNativeVersion) = ctx.depResults
+      val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
       compileOnlyDeps.map(depDecl => Dependency.make(depDecl, scalaVersion, platformSuffix))
     }
 
@@ -270,15 +325,20 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     )
     .dependsOn(depsTask)
     .dependsOn(scalaVersionTask)
+    .dependsOn(scalaJsVersionTask)
+    .dependsOn(scalaNativeVersionTask)
     .build { ctx =>
-      val (deps, scalaVersion) = ctx.depResults
-      val platformSuffix = ctx.module match {
-        case m: ScalaJsModule     => ScalaVersion.jsBinary(m.scalaJsVersion).map("sjs" + _)
-        case m: ScalaNativeModule => ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-        case _                    => None
-      }
+      val (deps, scalaVersion, scalaJsVersion, scalaNativeVersion) = ctx.depResults
+      val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
       deps.map(depDecl => Dependency.make(depDecl, scalaVersion, platformSuffix))
     }
+
+  /** Artifact suffix like `sjs1` or `native0.5`, None for JVM modules. */
+  private def scalaPlatformSuffix(scalaJsVersion: Option[String], scalaNativeVersion: Option[String]): Option[String] =
+    scalaJsVersion
+      .flatMap(ScalaVersion.jsBinary)
+      .map("sjs" + _)
+      .orElse(scalaNativeVersion.flatMap(ScalaVersion.nativeBinary).map("native" + _))
 
   val allDependenciesTask = CachedTaskBuilder
     .make[Seq[deps.Dependency]](
@@ -333,6 +393,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       internal = true
     )
     .dependsOn(scalaVersionTask)
+    // Cache inputs only: the body reads scalaJsVersion/scalaNativeVersion from the same config snapshot.
+    .dependsOn(scalaJsVersionTask)
+    .dependsOn(scalaNativeVersionTask)
     .build { ctx =>
       val scalaVersion = ctx.depResults._1
       val scalaLibDeps =
@@ -541,11 +604,12 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     )
     .withDescription("semanticdb-scalac version")
     .dependsOn(scalaVersionTask)
+    .dependsOn(configuredScalaSemanticdbVersionTask)
     .build { ctx =>
-      val scalaVersion = ctx.depResults._1
+      val (scalaVersion, configuredVersion) = ctx.depResults
       ctx.module match {
-        case m: ScalaModule =>
-          Option(m.scalaSemanticdbVersion).getOrElse {
+        case _: ScalaModule =>
+          configuredVersion.getOrElse {
             scalaVersion match {
               case s"2.13.${minor}" =>
                 val minorNum = minor.toInt
@@ -627,20 +691,14 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .withDescription("Resolved Scala compiler-plugin JARs")
     .dependsOn(scalaVersionTask)
     .dependsOn(scalacPluginDepsTask)
+    .dependsOn(scalaJsVersionTask)
+    .dependsOn(scalaNativeVersionTask)
     .build { ctx =>
-      val (scalaVersion, scalacPluginDeps) = ctx.depResults
+      val (scalaVersion, scalacPluginDeps, scalaJsVersion, scalaNativeVersion) = ctx.depResults
       val scalaPlatformDeps =
-        if scalaVersion.startsWith("3.") then
-          ctx.module match {
-            case m: ScalaNativeModule => Seq(s"org.scala-native:::nscplugin:${m.scalaNativeVersion}")
-            case _                    => Seq.empty
-          }
-        else
-          ctx.module match {
-            case m: ScalaJsModule     => Seq(s"org.scala-js:::scalajs-compiler:${m.scalaJsVersion}")
-            case m: ScalaNativeModule => Seq(s"org.scala-native:::nscplugin:${m.scalaNativeVersion}")
-            case _                    => Seq.empty
-          }
+        scalaNativeVersion.map(v => s"org.scala-native:::nscplugin:$v").toSeq ++
+          // Scala 3 has the Scala.js backend built into the compiler.
+          scalaJsVersion.filterNot(_ => scalaVersion.startsWith("3.")).map(v => s"org.scala-js:::scalajs-compiler:$v")
       val allDeps = scalacPluginDeps ++ scalaPlatformDeps
       val allJars = ctx.dependencyResolver.fetchFiles(
         allDeps.map(d => Dependency.make(d, scalaVersion)),
@@ -1073,18 +1131,12 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .withDescription("Discover test classes and frameworks")
     .dependsOn(compileTask)
     .dependsOn(runClasspathTask)
+    .dependsOn(testFrameworksTask)
     .build { ctx =>
-      val (_, runClasspath) = ctx.depResults
+      val (_, runClasspath, frameworkClassNames) = ctx.depResults
       val classesDir = DederPath(DederGlobals.classesDir(ctx.module.id))
       val runtimeClasspath = (Seq(classesDir.absPath) ++ runClasspath).reverse.distinct.reverse
       ClassLoaderUtils.withTestsClassLoader(runtimeClasspath) { classLoader =>
-        val frameworkClassNames = ctx.module match {
-          case m: JavaTestModule        => m.testFrameworks.asScala.toSeq
-          case m: ScalaTestModule       => m.testFrameworks.asScala.toSeq
-          case m: ScalaJsTestModule     => m.testFrameworks.asScala.toSeq
-          case m: ScalaNativeTestModule => m.testFrameworks.asScala.toSeq
-          case _                        => Seq.empty
-        }
         val testDiscovery = DederTestDiscovery(
           classLoader = classLoader,
           testClassesDir = classesDir.absPath,
@@ -1238,6 +1290,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     javacOptionsTask,
     scalacOptionsTask,
     javaSemanticdbVersionTask,
+    scalaJsVersionTask,
+    scalaNativeVersionTask,
+    configuredScalaSemanticdbVersionTask,
+    testFrameworksTask,
     scalaSemanticdbVersionTask,
     semanticdbEnabledTask,
     javacAnnotationProcessorDepsTask,
