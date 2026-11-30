@@ -109,6 +109,24 @@ class ConfigCacheIntegrationSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("Scala Native version changes refresh dependencies and compiler plugins") {
+    withTestProject("sample-projects/scalanative") { project =>
+      def taskValue(task: String): String = os.read(project / ".deder/out/cli" / task / "metadata.json")
+      build(project, "cli", "nativeLink")
+      assert(taskValue("mandatoryDependencies").contains("nativelib::0.5.10"))
+      assert(taskValue("scalacPlugins").contains("0.5.10"))
+
+      editConfig(project, "scalaNativeVersion = \"0.5.10\"", "scalaNativeVersion = \"0.5.13\"")
+      build(project, "cli", "nativeLink")
+      assert(taskValue("mandatoryDependencies").contains("nativelib::0.5.13"), taskValue("mandatoryDependencies"))
+      assert(!taskValue("scalacPlugins").contains("0.5.10"), taskValue("scalacPlugins"))
+      assert(taskValue("scalacPlugins").contains("0.5.13"), taskValue("scalacPlugins"))
+      val binary = os.read(project / ".deder/out/cli/nativeLink/metadata.json").parseJson[TaskResult[String]].value
+      val result = os.proc(binary).call(cwd = project, stderr = os.Pipe)
+      assertEquals(result.out.text().trim, "Hello from Scala Native!")
+    }
+  }
+
   test("configuration inputs are hidden from task listings, plans and completion") {
     withTestProject("sample-projects/scalajs") { project =>
       val listed = command(project, "tasks", "-m", "frontend", "--format", "json")

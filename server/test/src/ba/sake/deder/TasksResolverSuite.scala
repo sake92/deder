@@ -114,7 +114,10 @@ class TasksResolverSuite extends munit.FunSuite {
       "fix",
       "fixCheck",
       "sourceFiles",
-      "sleep"
+      "sleep",
+      "scalaJsVersion",
+      "scalaNativeVersion",
+      "configuredScalaSemanticdbVersion"
     )
     val taskInstancesPerModule = tasksResolver.taskInstancesPerModule
     locally {
@@ -126,7 +129,7 @@ class TasksResolverSuite extends munit.FunSuite {
       val uberTestModuleTasks = taskInstancesPerModule(uberTestModule.id)
       assertEquals(
         uberTestModuleTasks.map(_.task.name).toSet,
-        baseTasks ++ Set("testClasses", "test", "testInMemory") -- publishTaskNames,
+        baseTasks ++ Set("testFrameworks", "testClasses", "test", "testInMemory") -- publishTaskNames,
         "uber-test module tasks mismatch"
       )
     }
@@ -196,7 +199,8 @@ class TasksResolverSuite extends munit.FunSuite {
       (s"${moduleId}.testInMemory", s"${moduleId}.runClasspath"),
       (s"${moduleId}.testInMemory", s"${moduleId}.testClasses"),
       (s"${moduleId}.testClasses", s"${moduleId}.compile"),
-      (s"${moduleId}.testClasses", s"${moduleId}.runClasspath")
+      (s"${moduleId}.testClasses", s"${moduleId}.runClasspath"),
+      (s"${moduleId}.testClasses", s"${moduleId}.testFrameworks")
     )
 
   // TODO too rigid, necessary??
@@ -216,6 +220,8 @@ class TasksResolverSuite extends munit.FunSuite {
       (s"${moduleId}.compileClasspath", s"${moduleId}.allDependencies"),
       (s"${moduleId}.compileOnlyDependencies", s"${moduleId}.compileOnlyDeps"),
       (s"${moduleId}.compileOnlyDependencies", s"${moduleId}.scalaVersion"),
+      (s"${moduleId}.compileOnlyDependencies", s"${moduleId}.scalaJsVersion"),
+      (s"${moduleId}.compileOnlyDependencies", s"${moduleId}.scalaNativeVersion"),
       (s"${moduleId}.compilerDeps", s"${moduleId}.scalaVersion"),
       (s"${moduleId}.compilerJars", s"${moduleId}.compilerDeps"),
       (s"${moduleId}.sourceFiles", s"${moduleId}.sources"),
@@ -239,6 +245,8 @@ class TasksResolverSuite extends munit.FunSuite {
       (s"${moduleId}.compile", s"${moduleId}.compileOrder"),
       (s"${moduleId}.dependencies", s"${moduleId}.deps"),
       (s"${moduleId}.dependencies", s"${moduleId}.scalaVersion"),
+      (s"${moduleId}.dependencies", s"${moduleId}.scalaJsVersion"),
+      (s"${moduleId}.dependencies", s"${moduleId}.scalaNativeVersion"),
       (s"${moduleId}.finalManifest", s"${moduleId}.manifest"),
       (s"${moduleId}.finalManifest", s"${moduleId}.finalMainClass"),
       (s"${moduleId}.finalManifest", s"${moduleId}.pomSettings"),
@@ -256,6 +264,8 @@ class TasksResolverSuite extends munit.FunSuite {
       (s"${moduleId}.javacAnnotationProcessors", s"${moduleId}.scalaVersion"),
       (s"${moduleId}.javacAnnotationProcessors", s"${moduleId}.javacAnnotationProcessorDeps"),
       (s"${moduleId}.mandatoryDependencies", s"${moduleId}.scalaVersion"),
+      (s"${moduleId}.mandatoryDependencies", s"${moduleId}.scalaJsVersion"),
+      (s"${moduleId}.mandatoryDependencies", s"${moduleId}.scalaNativeVersion"),
       (s"${moduleId}.moduleDepsPomSettings", s"${moduleId}.pomSettings"),
       (s"${moduleId}.publishArtifacts", s"${moduleId}.scalaVersion"),
       (s"${moduleId}.publishArtifacts", s"${moduleId}.pomSettings"),
@@ -272,8 +282,11 @@ class TasksResolverSuite extends munit.FunSuite {
       (s"${moduleId}.runClasspath", s"${moduleId}.resources"),
       (s"${moduleId}.runClasspath", s"${moduleId}.allGeneratedResources"),
       (s"${moduleId}.scalaSemanticdbVersion", s"${moduleId}.scalaVersion"),
+      (s"${moduleId}.scalaSemanticdbVersion", s"${moduleId}.configuredScalaSemanticdbVersion"),
       (s"${moduleId}.scalacPlugins", s"${moduleId}.scalaVersion"),
       (s"${moduleId}.scalacPlugins", s"${moduleId}.scalacPluginDeps"),
+      (s"${moduleId}.scalacPlugins", s"${moduleId}.scalaJsVersion"),
+      (s"${moduleId}.scalacPlugins", s"${moduleId}.scalaNativeVersion"),
       (s"${moduleId}.sourcesJar", s"${moduleId}.sources"),
       (s"${moduleId}.sourcesJar", s"${moduleId}.pomSettings"),
       (s"${moduleId}.fix", s"${moduleId}.sources"),

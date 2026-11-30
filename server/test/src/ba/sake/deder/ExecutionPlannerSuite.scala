@@ -27,7 +27,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
       assertEquals(
         stageTaskIds,
         Seq(
-          Set("common.deps", "common.scalaVersion"),
+          Set("common.deps", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
           Set("common.dependencies", "common.mandatoryDependencies"),
           Set("common.allDependencies"),
           Set("common.compileClasspath")
@@ -55,7 +55,10 @@ class ExecutionPlannerSuite extends munit.FunSuite {
             "common.sources",
             "common.javaSemanticdbVersion",
             "common.semanticdbEnabled",
-            "common.allGeneratedSources"
+            "common.allGeneratedSources",
+            "common.configuredScalaSemanticdbVersion",
+            "common.scalaJsVersion",
+            "common.scalaNativeVersion"
           ),
           Set(
             "common.mandatoryDependencies",
@@ -176,7 +179,19 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           "uber.scalaVersion",
           "uber.javaSemanticdbVersion",
           "uber.semanticdbEnabled",
-          "uber.compileOnlyDeps"
+          "uber.compileOnlyDeps",
+          "common.configuredScalaSemanticdbVersion",
+          "common.scalaJsVersion",
+          "common.scalaNativeVersion",
+          "frontend.configuredScalaSemanticdbVersion",
+          "frontend.scalaJsVersion",
+          "frontend.scalaNativeVersion",
+          "backend.configuredScalaSemanticdbVersion",
+          "backend.scalaJsVersion",
+          "backend.scalaNativeVersion",
+          "uber.configuredScalaSemanticdbVersion",
+          "uber.scalaJsVersion",
+          "uber.scalaNativeVersion"
         )
       )
     }
