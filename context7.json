@@ -12,6 +12,7 @@
     "Inspect the build with deder modules, deder tasks, and deder plan. Use --format densejson when automation needs structured output.",
     "Scope deder exec to the affected module and task with -m and -t. Pass an optional suite or suite#test selector to narrow test runs.",
     "Use --log-level warning --no-color with deder exec for routine automation. Increase verbosity to diagnose failures.",
-    "Run deder shutdown after editing .deder/server.properties so the next command starts a server with the updated settings."
+    "Run deder shutdown after editing .deder/server.properties so the next command starts a server with the updated settings.",
+    "deder.pkl env reads (read(\"env:NAME\")) are evaluated with the environment the Deder server started with. After changing such an environment variable, run deder shutdown so the next command starts a server that sees the new value; deder clean does not help."
   ]
 }
