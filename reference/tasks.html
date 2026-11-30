@@ -392,7 +392,7 @@ deder exec -t runMvnApp -m myapp fmtCheck # check formatting
      <tr>
       <td><code>version</code></td>
       <td>all</td>
-      <td>Returns the resolved module version: <code>pomSettings.version</code> if set, otherwise auto-detected from git tags (SemVer). Always runs.</td>
+      <td>Returns the resolved module version: <code>pomSettings.version</code> if set, otherwise auto-detected from git tags (SemVer); always a <code>-SNAPSHOT</code> when <code>DEDER_VERSION_SNAPSHOT=true</code> is set for the CLI command. Always runs.</td>
      </tr>
      <tr>
       <td><code>finalManifest</code></td>

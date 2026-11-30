@@ -45,8 +45,9 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
        <ul>
         <li><a href="#publish-with-git-driven-versioning">Publish with Git-driven versioning</a>
          <ul>
+          <li><a href="#the-tag-race-and-snapshot-mode">The tag race, and snapshot mode</a></li>
           <li><a href="#configure-the-shared-module-template">Configure the shared module template</a></li>
-          <li><a href="#resolve-and-pass-the-version">Resolve and pass the version</a></li>
+          <li><a href="#workflows">Workflows</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -56,83 +57,133 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <div></div>
    </div>
    <h1 id="publish-with-git-driven-versioning">Publish with Git-driven versioning<a href="#publish-with-git-driven-versioning" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
-   <p>Resolve the Git version once and pass it to every CI job that builds or publishes artifacts. This prevents a snapshot workflow from switching to a stable release version when a tag is pushed before its publish job checks out the repository.</p>
-   <p>This example publishes snapshots from <code>main</code> and releases from tags using GitHub Actions and Sonatype. It assumes your publishable modules share one version, have publishing and POM metadata configured, and use a shared module template. See the <a href="https://sake92.github.io/deder/tutorials/publishing.html">publishing tutorial</a> for the initial setup.</p>
-   <p>Use <code>-SNAPSHOT</code> versions to test changes and integrations during development, and publish stable versions when they are ready for release. This also helps avoid unnecessary stable releases: <a href="https://central.sonatype.org/publish/maven-central-publishing-limits/">Maven Central publishing limits</a> track release count, file count, and release size. Check Sonatype's current guidance and your organization's usage for the limits that apply.</p>
+   <p>When <code>pomSettings.version</code> is not set, Deder derives the version from the nearest Git tag (<code>v1.2.3</code> or <code>1.2.3</code>):</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Git state</th>
+      <th>Version</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>exactly on tag <code>v0.7.1</code>, clean working tree</td>
+      <td><code>0.7.1</code></td>
+     </tr>
+     <tr>
+      <td>commits after <code>v0.7.1</code>, or uncommitted changes</td>
+      <td><code>0.7.2-SNAPSHOT</code></td>
+     </tr>
+     <tr>
+      <td>no matching tag, or Git not available</td>
+      <td><code>0.1.0-SNAPSHOT</code></td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Check it with <code>deder exec -t version -m mylib</code>.</p>
+   <p>This example publishes snapshots from <code>main</code> and releases from tags using GitHub Actions and Sonatype. It assumes your publishable modules have publishing and POM metadata configured and use a shared module template. See the <a href="https://sake92.github.io/deder/tutorials/publishing.html">publishing tutorial</a> for the initial setup.</p>
+   <p>Use <code>-SNAPSHOT</code> versions to test changes and integrations during development, and publish stable versions when they are ready for release. This also helps avoid unnecessary stable releases: <a href="https://central.sonatype.org/publish/maven-central-publishing-limits/">Maven Central publishing limits</a> track release count, file count, and release size.</p>
+   <h2 id="the-tag-race-and-snapshot-mode">The tag race, and snapshot mode<a href="#the-tag-race-and-snapshot-mode" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>A Git-derived version depends on which tags the checkout sees. If you tag a commit while its <code>main</code> workflow is still running, a job that checks out the repository <em>after</em> the tag was pushed resolves <code>0.7.1</code> instead of <code>0.7.2-SNAPSHOT</code>, and your snapshot workflow publishes a release.</p>
+   <p>Set <code>DEDER_VERSION_SNAPSHOT=true</code> to make Git-derived versions always snapshots:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Git state</th>
+      <th>Version with <code>DEDER_VERSION_SNAPSHOT=true</code></th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>exactly on tag <code>v0.7.1</code>, clean working tree</td>
+      <td><code>0.7.2-SNAPSHOT</code></td>
+     </tr>
+     <tr>
+      <td>commits after <code>v0.7.1</code>, or uncommitted changes</td>
+      <td><code>0.7.2-SNAPSHOT</code></td>
+     </tr>
+     <tr>
+      <td>on or after pre-release tag <code>v1.0.0-RC1</code></td>
+      <td><code>1.0.0-SNAPSHOT</code></td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Set it in the workflow that publishes snapshots, and leave it unset in the workflow that publishes releases from tags. Then no tag can turn a snapshot build into a release, and you don't need to resolve the version in one job and pass it to the others.</p>
+   <p>Deder reads <code>DEDER_VERSION_SNAPSHOT</code> from the environment of each <code>deder</code> CLI command, so it takes effect without restarting the server:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t version -m mylib                              # 0.7.1 (on tag v0.7.1)
+DEDER_VERSION_SNAPSHOT=true deder exec -t version -m mylib  # 0.7.2-SNAPSHOT
+</code></pre>
+   <p>IDE (BSP) requests use the environment the server was started with.</p>
+   <p>An explicitly set <code>pomSettings.version</code> always wins; snapshot mode only changes Git-derived versions.</p>
    <h2 id="configure-the-shared-module-template">Configure the shared module template<a href="#configure-the-shared-module-template" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Set the version and repository on the template used by every publishable module. When the environment variable is absent, Deder derives the version from Git as usual.</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">publishRepo</span> = <span class="hljs-keyword">if</span> (<span class="hljs-keyword">read</span>?(<span class="hljs-string">"env:DEDER_PUBLISH_SNAPSHOT"</span>) == <span class="hljs-string">"true"</span>)
+   <p>Pick the publish repository with the same variable:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">publishRepo</span> = <span class="hljs-keyword">if</span> (<span class="hljs-keyword">read</span>?(<span class="hljs-string">"env:DEDER_VERSION_SNAPSHOT"</span>) == <span class="hljs-string">"true"</span>)
   <span class="hljs-keyword">new</span> <span class="hljs-property">SonatypeSnapshotRepo</span> { <span class="hljs-property">id</span> = <span class="hljs-string">"sonatype"</span> }
 <span class="hljs-keyword">else</span>
   <span class="hljs-keyword">new</span> <span class="hljs-property">SonatypeCentralRepo</span> { <span class="hljs-property">id</span> = <span class="hljs-string">"sonatype"</span> }
 
-<span class="hljs-comment">// Add these settings to your existing shared module template.</span>
-<span class="hljs-comment">// Keep the other required POM settings, such as groupId and artifactId.</span>
+<span class="hljs-comment">// Add this to your existing shared module template,</span>
+<span class="hljs-comment">// keep the other required POM settings, such as groupId and artifactId.</span>
+<span class="hljs-comment">// Leave pomSettings.version unset, so the version comes from Git.</span>
 <span class="hljs-property">publishTo</span> = publishRepo
-<span class="hljs-property">pomSettings</span> {
-  <span class="hljs-property">version</span> = <span class="hljs-keyword">read</span>?(<span class="hljs-string">"env:RELEASE_VERSION"</span>)
-}
 </code></pre>
-   <h2 id="resolve-and-pass-the-version">Resolve and pass the version<a href="#resolve-and-pass-the-version" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>In the first job, check out full Git history and tags, resolve the version from a publishable module, and expose it as a job output. Set the environment variables for subsequent steps, then restart Deder so its server inherits them. The publish job receives the same values before starting Deder.</p>
-   <p>Replace <code>mylib</code> with a publishable module ID and adjust the publish selector for your project. Configure the four Sonatype secrets shown below in your repository. Add your existing compile and test steps after the version step; they will use the locked version.</p>
-   <pre><code class="language-yaml hljs" data-highlighted="yes"><span class="hljs-attr">name:</span> <span class="hljs-string">Publish</span>
+   <p>Unlike the version, <code>read("env:...")</code> in <code>deder.pkl</code> is evaluated with the environment the Deder server started with (see <a href="https://sake92.github.io/deder/howtos/env-vars.html">environment variables</a>). In CI each job starts its own server, so setting the variable for the whole workflow is enough.</p>
+   <h2 id="workflows">Workflows<a href="#workflows" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Snapshots from <code>main</code>:</p>
+   <pre><code class="language-yaml hljs" data-highlighted="yes"><span class="hljs-attr">name:</span> <span class="hljs-string">CI</span>
 <span class="hljs-attr">on:</span>
   <span class="hljs-attr">push:</span>
     <span class="hljs-attr">branches:</span> [<span class="hljs-string">main</span>]
-    <span class="hljs-attr">tags:</span> [<span class="hljs-string">'*'</span>]
+  <span class="hljs-attr">pull_request:</span>
+
+<span class="hljs-attr">env:</span>
+  <span class="hljs-attr">DEDER_VERSION_SNAPSHOT:</span> <span class="hljs-literal">true</span>
 
 <span class="hljs-attr">jobs:</span>
-  <span class="hljs-attr">build:</span>
+  <span class="hljs-attr">test:</span>
     <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
-    <span class="hljs-attr">outputs:</span>
-      <span class="hljs-attr">version:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">snapshot:</span> <span class="hljs-string">$</span>
     <span class="hljs-attr">steps:</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v5</span>
         <span class="hljs-attr">with:</span>
           <span class="hljs-attr">fetch-depth:</span> <span class="hljs-number">0</span>
-      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/setup-java@v3</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/setup-java@v5</span>
         <span class="hljs-attr">with:</span>
           <span class="hljs-attr">distribution:</span> <span class="hljs-string">temurin</span>
           <span class="hljs-attr">java-version:</span> <span class="hljs-number">21</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">Homebrew/actions/setup-homebrew@main</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">brew</span> <span class="hljs-string">install</span> <span class="hljs-string">sake92/tap/deder</span>
-      <span class="hljs-bullet">-</span> <span class="hljs-attr">name:</span> <span class="hljs-string">Resolve</span> <span class="hljs-string">version</span>
-        <span class="hljs-attr">id:</span> <span class="hljs-string">version</span>
-        <span class="hljs-attr">shell:</span> <span class="hljs-string">bash</span>
-        <span class="hljs-attr">run:</span> <span class="hljs-string">|
-          set -euo pipefail
-          result=$(deder exec -t version -m mylib --format=json)
-          version=$(jq -er '
-            if (.failures | length) &gt; 0 then error("Version task failed") else . end
-            | [.results[]] | unique
-            | if length == 1 and (.[0] | type == "string") then .[0]
-              else error("Expected one version") end
-          ' &lt;&lt;&lt; "$result")
-          # Restrict this example to stable X.Y.Z tags and Deder snapshots.
-          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-SNAPSHOT)?$ ]]
-          snapshot=false
-          [[ "$version" == *-SNAPSHOT ]] &amp;&amp; snapshot=true
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            tag_version="${GITHUB_REF_NAME#v}"
-            [[ "$snapshot" == false &amp;&amp; "$version" == "$tag_version" ]]
-          fi
-          echo "version=$version" &gt;&gt; "$GITHUB_OUTPUT"
-          echo "snapshot=$snapshot" &gt;&gt; "$GITHUB_OUTPUT"
-          echo "RELEASE_VERSION=$version" &gt;&gt; "$GITHUB_ENV"
-          echo "DEDER_PUBLISH_SNAPSHOT=$snapshot" &gt;&gt; "$GITHUB_ENV"
-          deder shutdown
-</span>      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">compile</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">compile</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">test</span>
 
-  <span class="hljs-attr">publish:</span>
-    <span class="hljs-attr">needs:</span> <span class="hljs-string">build</span>
-    <span class="hljs-attr">if:</span> <span class="hljs-string">github.ref_type</span> <span class="hljs-string">==</span> <span class="hljs-string">'tag'</span> <span class="hljs-string">||</span> <span class="hljs-string">needs.build.outputs.snapshot</span> <span class="hljs-string">==</span> <span class="hljs-string">'true'</span>
+  <span class="hljs-attr">publish-snapshots:</span>
+    <span class="hljs-attr">needs:</span> <span class="hljs-string">test</span>
+    <span class="hljs-attr">if:</span> <span class="hljs-string">github.event_name</span> <span class="hljs-string">==</span> <span class="hljs-string">'push'</span> <span class="hljs-string">&amp;&amp;</span> <span class="hljs-string">github.ref</span> <span class="hljs-string">==</span> <span class="hljs-string">'refs/heads/main'</span>
     <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
     <span class="hljs-attr">env:</span>
-      <span class="hljs-attr">RELEASE_VERSION:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_PUBLISH_SNAPSHOT:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">$</span>
+    <span class="hljs-attr">steps:</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v5</span>
+        <span class="hljs-attr">with:</span>
+          <span class="hljs-attr">fetch-depth:</span> <span class="hljs-number">0</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/setup-java@v5</span>
+        <span class="hljs-attr">with:</span>
+          <span class="hljs-attr">distribution:</span> <span class="hljs-string">temurin</span>
+          <span class="hljs-attr">java-version:</span> <span class="hljs-number">21</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">Homebrew/actions/setup-homebrew@main</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">brew</span> <span class="hljs-string">install</span> <span class="hljs-string">sake92/tap/deder</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">publish</span> <span class="hljs-string">-m</span> <span class="hljs-string">mylib</span>
+</code></pre>
+   <p>Releases from tags:</p>
+   <pre><code class="language-yaml hljs" data-highlighted="yes"><span class="hljs-attr">name:</span> <span class="hljs-string">Release</span>
+<span class="hljs-attr">on:</span>
+  <span class="hljs-attr">push:</span>
+    <span class="hljs-attr">tags:</span> [<span class="hljs-string">'v*'</span>]
+
+<span class="hljs-attr">jobs:</span>
+  <span class="hljs-attr">publish:</span>
+    <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
+    <span class="hljs-attr">env:</span>
       <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">$</span>
       <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">$</span>
       <span class="hljs-attr">DEDER_SONATYPE_PGP_SECRET:</span> <span class="hljs-string">$</span>
@@ -141,16 +192,19 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v5</span>
         <span class="hljs-attr">with:</span>
           <span class="hljs-attr">fetch-depth:</span> <span class="hljs-number">0</span>
-      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/setup-java@v3</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/setup-java@v5</span>
         <span class="hljs-attr">with:</span>
           <span class="hljs-attr">distribution:</span> <span class="hljs-string">temurin</span>
           <span class="hljs-attr">java-version:</span> <span class="hljs-number">21</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">Homebrew/actions/setup-homebrew@main</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">brew</span> <span class="hljs-string">install</span> <span class="hljs-string">sake92/tap/deder</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">compile</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">test</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">publish</span> <span class="hljs-string">-m</span> <span class="hljs-string">mylib</span>
 </code></pre>
-   <p>For example, after tag <code>0.1.0</code>, a new commit on <code>main</code> resolves to <code>0.1.1-SNAPSHOT</code>. If that version is resolved before the same commit is tagged <code>0.1.1</code>, the main workflow still publishes <code>0.1.1-SNAPSHOT</code>, and the tag workflow publishes <code>0.1.1</code>. If the tag is already present at the first checkout, the main workflow resolves <code>0.1.1</code> and skips its snapshot publication; the tag workflow publishes the release. A later commit on <code>main</code> resolves to <code>0.1.2-SNAPSHOT</code>.</p>
-   <p>The lock preserves the version resolved by the first job, not the tag state at push time. A rerun can therefore resolve a different version if tags have changed. Also, separate main workflows can publish the same snapshot version out of order; add CI coordination if your project requires the snapshot to always represent the newest commit.</p>
+   <p>Replace <code>mylib</code> with a publishable module ID and adjust the publish selector for your project.</p>
+   <p>Checking out tag <code>v0.7.1</code> always resolves version <code>0.7.1</code>, as long as <code>pomSettings.version</code> is unset and <code>DEDER_VERSION_SNAPSHOT</code> is not set in the release workflow.</p>
+   <p>If you tag a commit while its <code>main</code> workflow is still running, that workflow publishes <code>0.7.1-SNAPSHOT</code> or <code>0.7.2-SNAPSHOT</code>, depending on whether its checkout saw the tag. Both are snapshots, and the tag workflow publishes <code>0.7.1</code>. Separate <code>main</code> workflows can still publish the same snapshot version out of order; add CI coordination (for example a <code>concurrency</code> group) if the snapshot must always represent the newest commit.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/dependencies.html">⬅️ Adding dependencies</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/env-vars.html">Environment variables and JVM options ➡️</a>
    </div>

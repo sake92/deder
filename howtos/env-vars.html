@@ -47,6 +47,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
          <ul>
           <li><a href="#how-to-pass-environment-variables-to-runtest">How to pass environment variables to run/test</a></li>
           <li><a href="#how-to-pass-jvm-options-to-runtest">How to pass JVM options to run/test</a></li>
+          <li><a href="#how-to-use-environment-variables-in-dederpkl">How to use environment variables in deder.pkl</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -70,6 +71,21 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-string">"-XX:+PrintCompilation"</span>
 }
 </code></pre>
+   <h2 id="how-to-use-environment-variables-in-dederpkl">How to use environment variables in deder.pkl<a href="#how-to-use-environment-variables-in-dederpkl" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>You can read environment variables in <code>deder.pkl</code> with Pkl's <code>read("env:NAME")</code>, or <code>read?("env:NAME")</code> when the variable is optional:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">pomSettings</span> {
+  <span class="hljs-property">version</span> = <span class="hljs-keyword">read</span>?(<span class="hljs-string">"env:RELEASE_VERSION"</span>)
+}
+</code></pre>
+   <p>These are evaluated by the <strong>Deder server</strong>, with the environment the server was started with. The server is long-lived and shared by all CLI clients and the IDE, so it does not pick up environment variables from later commands:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">RELEASE_VERSION=1.0.0 deder exec -t publishLocal   # starts the server, publishes 1.0.0
+RELEASE_VERSION=2.0.0 deder exec -t publishLocal   # same server, still publishes 1.0.0!
+</code></pre>
+   <p><code>deder clean</code> does not help, because the configuration itself still holds the old value. After changing an environment variable that <code>deder.pkl</code> reads, restart the server:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder shutdown
+RELEASE_VERSION=2.0.0 deder exec -t publishLocal   # new server, publishes 2.0.0
+</code></pre>
+   <p>This only applies to <code>deder.pkl</code>. Tasks that start processes, like <code>run</code> and <code>test</code>, receive the environment of the command that started them.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/publish-git-versions.html">⬅️ Publish with Git-driven versioning</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/scalafmt.html">Format Scala code with Scalafmt ➡️</a>
    </div>
