@@ -8,7 +8,8 @@ import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
 /** Loads a tool "worker" (e.g. a Scala.js or Scala Native linker bridge) together with the tool version a module needs,
-  * so new tool releases work without a new Deder release.
+  * so new tool releases work without a new Deder release. Also used to load rarely needed libraries on demand (e.g.
+  * Bouncy Castle for PGP signing) instead of shipping them in the server JAR, see `loadBaseline`.
   *
   * Worker classes ship inside the server JAR, compiled against `baselineVersion` of the tool (declared as
   * `compileOnlyDeps`). They are defined by [[IsolatedWorkerLoader.WorkerClassLoader]] on top of the resolved tool JARs,
@@ -43,8 +44,17 @@ class IsolatedWorkerLoader[W: ClassTag](
       requestedVersion: String,
       dependencyResolver: DependencyResolverApi,
       notifications: ServerNotificationsLogger
+  ): W = loadVersion(toolVersionFor(requestedVersion), dependencyResolver, notifications)
+
+  /** For tools pinned to `baselineVersion`, without a per-module version choice (e.g. Bouncy Castle for signing). */
+  def loadBaseline(dependencyResolver: DependencyResolverApi, notifications: ServerNotificationsLogger): W =
+    loadVersion(baselineVersion, dependencyResolver, notifications)
+
+  private def loadVersion(
+      toolVersion: String,
+      dependencyResolver: DependencyResolverApi,
+      notifications: ServerNotificationsLogger
   ): W = {
-    val toolVersion = toolVersionFor(requestedVersion)
     val existing = workers.get(toolVersion)
     if existing != null then existing
     else {
