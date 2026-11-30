@@ -533,7 +533,13 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         publishTo match {
           case _: SonatypeCentralRepo =>
             val scCreds = creds.asInstanceOf[SonatypeCentralCredentials]
-            stagingFiles.foreach(f => PgpSigner.signFile(f, scCreds.pgpSecret, scCreds.pgpPassphrase.toCharArray))
+            PgpSigner.signFiles(
+              stagingFiles,
+              scCreds.pgpSecret,
+              scCreds.pgpPassphrase.toCharArray,
+              ctx.dependencyResolver,
+              ctx.notifications
+            )
             val allFiles = stagingFiles.flatMap { f =>
               val signatureFile = f / os.up / s"${f.last}.asc"
               Seq(f, signatureFile) ++
