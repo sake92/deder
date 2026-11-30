@@ -171,13 +171,7 @@ class DependencyResolver(
       val resolvedDeps = fetchResult.getDependencies.asScala.toSeq
       val files = fetchResult.getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
 
-      // Build coord -> file size map for resolved deps
-      val coordToFile: Map[String, os.Path] = resolvedDeps
-        .zip(files)
-        .map { (dep, file) =>
-          s"${dep.getModule.getOrganization}:${dep.getModule.getName}:${dep.getVersion}" -> file
-        }
-        .toMap
+      val coordToFile = DependencyResolver.mainArtifactFiles(resolvedDeps, files)
 
       // For each resolved dep, compute its transitive set by fetching it individually.
       // Coursier uses its local disk cache for POM lookups, so individual fetches are fast.
@@ -301,6 +295,35 @@ class DependencyResolver(
 }
 
 object DependencyResolver {
+
+  /** Maps each resolved `org:name:version` to its main artifact file.
+    *
+    * Coursier's resolved dependencies and fetched files are not index-aligned (they come in different orders, and
+    * POM-only dependencies have no file), so files are matched by the Maven repository layout `<org path>/<name>/<version>/<name>-<version>[-classifier].<ext>`,
+    * which both the Coursier cache and `~/.m2` use. A classifier-less file wins over e.g. `-sources` or `-javadoc`.
+    * Dependencies without a matching file (e.g. POM-only ones) are left out.
+    */
+  private[deps] def mainArtifactFiles(
+      resolvedDeps: Seq[coursierapi.Dependency],
+      files: Seq[os.Path]
+  ): Map[String, os.Path] = {
+    val filesByVersionDir = files.filter(_.segmentCount >= 3).groupBy(f => (f / os.up).segments.toSeq.takeRight(2))
+    resolvedDeps.flatMap { dep =>
+      val org = dep.getModule.getOrganization
+      val name = dep.getModule.getName
+      val version = dep.getVersion
+      val orgSegments = org.split('.').toSeq
+      val candidates = filesByVersionDir
+        .getOrElse(Seq(name, version), Seq.empty)
+        .filter(f => (f / os.up / os.up / os.up).segments.toSeq.endsWith(orgSegments))
+        // `-SNAPSHOT` files can be named with a timestamp instead, e.g. `core-1.0-20260101.120000-1.jar`
+        .filter(_.last.startsWith(s"$name-${version.stripSuffix("SNAPSHOT")}"))
+      val mainArtifact = candidates
+        .find(_.last.startsWith(s"$name-$version."))
+        .orElse(candidates.find(f => !f.last.endsWith("-sources.jar") && !f.last.endsWith("-javadoc.jar")))
+      mainArtifact.map(f => s"$org:$name:$version" -> f)
+    }.toMap
+  }
 
   /** Package-visible for tests. */
   private[deder] def depsCacheKey(dependencies: Seq[CoursierDependency]): String =
