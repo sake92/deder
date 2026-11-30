@@ -73,5 +73,66 @@ class GitSemVerSuite extends munit.FunSuite {
       os.remove.all(tmpDir)
     }
   }
+
+  // --- snapshot mode (DEDER_VERSION_SNAPSHOT=true) ---
+
+  test("snapshot mode bumps patch when exactly on a clean tag") {
+    assertEquals(GitSemVer.parseDescribeOutput("v1.2.3", snapshot = true), "1.2.4-SNAPSHOT")
+  }
+
+  test("snapshot mode keeps bumped SNAPSHOT when commits ahead") {
+    assertEquals(GitSemVer.parseDescribeOutput("v1.2.3-5-gabcdef", snapshot = true), "1.2.4-SNAPSHOT")
+  }
+
+  test("snapshot mode keeps bumped SNAPSHOT when dirty") {
+    assertEquals(GitSemVer.parseDescribeOutput("v1.2.3-dirty", snapshot = true), "1.2.4-SNAPSHOT")
+  }
+
+  test("snapshot mode turns an exact pre-release tag into a SNAPSHOT of its version") {
+    assertEquals(GitSemVer.parseDescribeOutput("v1.0.0-RC1", snapshot = true), "1.0.0-SNAPSHOT")
+  }
+
+  test("snapshot mode turns commits after a pre-release tag into a SNAPSHOT of its version") {
+    assertEquals(GitSemVer.parseDescribeOutput("v1.0.0-RC1-3-gabcdef", snapshot = true), "1.0.0-SNAPSHOT")
+  }
+
+  test("snapshot mode returns default for non-semver tag") {
+    assertEquals(GitSemVer.parseDescribeOutput("some-random-tag", snapshot = true), GitSemVer.DefaultVersion)
+  }
+
+  test("snapshotRequested reads the client env when present") {
+    assert(GitSemVer.snapshotRequested(Map("DEDER_VERSION_SNAPSHOT" -> "true"), Map.empty))
+    assert(GitSemVer.snapshotRequested(Map("DEDER_VERSION_SNAPSHOT" -> " TRUE "), Map.empty))
+    assert(!GitSemVer.snapshotRequested(Map("DEDER_VERSION_SNAPSHOT" -> "false"), Map.empty))
+    assert(!GitSemVer.snapshotRequested(Map("DEDER_VERSION_SNAPSHOT" -> "1"), Map.empty))
+  }
+
+  test("snapshotRequested ignores the server env when the client env is present") {
+    // the server env is fixed at server start; a CLI request without the var must not inherit a stale value
+    assert(!GitSemVer.snapshotRequested(Map("PATH" -> "/bin"), Map("DEDER_VERSION_SNAPSHOT" -> "true")))
+  }
+
+  test("snapshotRequested falls back to the server env without a client env (BSP)") {
+    assert(GitSemVer.snapshotRequested(Map.empty, Map("DEDER_VERSION_SNAPSHOT" -> "true")))
+    assert(!GitSemVer.snapshotRequested(Map.empty, Map.empty))
+  }
+
+  test("detectVersion in a git repo tagged on HEAD: release by default, SNAPSHOT in snapshot mode") {
+    val repo = os.temp.dir()
+    try {
+      def git(args: String*): Unit =
+        os.proc("git" +: args).call(cwd = repo, stdout = os.Pipe, stderr = os.Pipe)
+      git("init", "-q")
+      git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "init")
+      git("tag", "v0.7.1")
+      assertEquals(GitSemVer.detectVersion(repo), "0.7.1")
+      assertEquals(GitSemVer.detectVersion(repo, snapshot = true), "0.7.2-SNAPSHOT")
+      git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "next")
+      assertEquals(GitSemVer.detectVersion(repo), "0.7.2-SNAPSHOT")
+      assertEquals(GitSemVer.detectVersion(repo, snapshot = true), "0.7.2-SNAPSHOT")
+    } finally {
+      os.remove.all(repo)
+    }
+  }
 }
 

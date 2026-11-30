@@ -16,6 +16,10 @@ import com.typesafe.scalalogging.StrictLogging
 
 class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
 
+  private def detectGitVersion(): String =
+    val snapshot = GitSemVer.snapshotRequested(RequestContext.current.get().envVars, sys.env)
+    GitSemVer.detectVersion(DederGlobals.projectRootDir, snapshot)
+
   val versionTask = TaskBuilder
     .make[String](name = "version", category = "Publishing")
     .withDescription("Resolve the module version from POM settings or Git tags")
@@ -24,8 +28,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         case jm: JavaModule =>
           val pom = jm.pomSettings
           if pom != null && pom.version != null then pom.version
-          else GitSemVer.detectVersion(DederGlobals.projectRootDir)
-        case _ => GitSemVer.detectVersion(DederGlobals.projectRootDir)
+          else detectGitVersion()
+        case _ => detectGitVersion()
       }
     }
 
@@ -65,7 +69,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             }
             val resolvedVersion =
               if pom.version != null then pom.version
-              else GitSemVer.detectVersion(DederGlobals.projectRootDir)
+              else detectGitVersion()
             PomSettings(
               groupId = pom.groupId,
               artifactId = finalArtifactId,
