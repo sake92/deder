@@ -35,22 +35,17 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
       val (classpath, mainClass, moduleKind, linkerConfig) = ctx.depResults
       val irContainers = classpath
       os.makeDir.all(ctx.out)
-      // TODO thread pool.. ?
-      import scala.concurrent.ExecutionContext.Implicits.global
-      val moduleInitializers = ctx.module match {
-        case _: ScalaJsTestModule =>
-          val init = org.scalajs.testing.adapter.TestAdapterInitializer
-          Seq(org.scalajs.linker.interface.ModuleInitializer.mainMethod(init.ModuleClassName, init.MainMethodName))
-        case _ =>
-          mainClass.map { mc =>
-            org.scalajs.linker.interface.ModuleInitializer.mainMethodWithArgs(mc, "main")
-          }.toSeq
-      }
-      val linker = new ScalaJsLinker(ctx.notifications, ctx.module.id)
+      val worker = ScalaJsWorkerLoader.load(
+        ctx.module.asInstanceOf[ScalaJsModule].scalaJsVersion,
+        ctx.dependencyResolver,
+        ctx.notifications
+      )
+      val linker = new ScalaJsLinker(worker, ctx.notifications, ctx.module.id)
       linker.linkFast(
         irContainers = irContainers,
         outputDir = ctx.out,
-        moduleInitializers = moduleInitializers,
+        testModule = ctx.module.isInstanceOf[ScalaJsTestModule],
+        mainClass = mainClass,
         jsModuleKind = ScalaJsModuleKind.valueOf(moduleKind),
         linkerConfig = linkerConfig
       )
@@ -71,21 +66,17 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
     .build { ctx =>
       val (classpath, mainClass, moduleKind, linkerConfig) = ctx.depResults
       os.makeDir.all(ctx.out)
-      import scala.concurrent.ExecutionContext.Implicits.global
-      val moduleInitializers = ctx.module match {
-        case _: ScalaJsTestModule =>
-          val init = org.scalajs.testing.adapter.TestAdapterInitializer
-          Seq(org.scalajs.linker.interface.ModuleInitializer.mainMethod(init.ModuleClassName, init.MainMethodName))
-        case _ =>
-          mainClass.map { mc =>
-            org.scalajs.linker.interface.ModuleInitializer.mainMethodWithArgs(mc, "main")
-          }.toSeq
-      }
-      val linker = new ScalaJsLinker(ctx.notifications, ctx.module.id)
+      val worker = ScalaJsWorkerLoader.load(
+        ctx.module.asInstanceOf[ScalaJsModule].scalaJsVersion,
+        ctx.dependencyResolver,
+        ctx.notifications
+      )
+      val linker = new ScalaJsLinker(worker, ctx.notifications, ctx.module.id)
       linker.linkFull(
         irContainers = classpath,
         outputDir = ctx.out,
-        moduleInitializers = moduleInitializers,
+        testModule = ctx.module.isInstanceOf[ScalaJsTestModule],
+        mainClass = mainClass,
         jsModuleKind = ScalaJsModuleKind.valueOf(moduleKind),
         linkerConfig = linkerConfig
       )
@@ -107,21 +98,17 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
       val (classpath, mainClass, moduleKind, linkerConfig) = ctx.depResults
       val irContainers = classpath
       os.makeDir.all(ctx.out)
-      import scala.concurrent.ExecutionContext.Implicits.global
-      val moduleInitializers = ctx.module match {
-        case _: ScalaJsTestModule =>
-          val init = org.scalajs.testing.adapter.TestAdapterInitializer
-          Seq(org.scalajs.linker.interface.ModuleInitializer.mainMethod(init.ModuleClassName, init.MainMethodName))
-        case _ =>
-          mainClass.map { mc =>
-            org.scalajs.linker.interface.ModuleInitializer.mainMethodWithArgs(mc, "main")
-          }.toSeq
-      }
-      val linker = new ScalaJsLinker(ctx.notifications, ctx.module.id)
+      val worker = ScalaJsWorkerLoader.load(
+        ctx.module.asInstanceOf[ScalaJsModule].scalaJsVersion,
+        ctx.dependencyResolver,
+        ctx.notifications
+      )
+      val linker = new ScalaJsLinker(worker, ctx.notifications, ctx.module.id)
       linker.link(
         irContainers = irContainers,
         outputDir = ctx.out,
-        moduleInitializers = moduleInitializers,
+        testModule = ctx.module.isInstanceOf[ScalaJsTestModule],
+        mainClass = mainClass,
         jsModuleKind = ScalaJsModuleKind.valueOf(moduleKind),
         linkerConfig = linkerConfig
       )
@@ -167,7 +154,8 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
         OutputCaptureContext.withCapture(ctx.notifications, ctx.module.id) {
           val jsModule = ctx.module.asInstanceOf[ScalaJsTestModule]
           val testOptions = DederTestOptions.fromArgs(ctx.args)
-          val runner = new ScalaJsTestRunner(ctx.notifications, ctx.module.id)
+          val worker = ScalaJsWorkerLoader.load(jsModule.scalaJsVersion, ctx.dependencyResolver, ctx.notifications)
+          val runner = new ScalaJsTestRunner(worker, ctx.notifications, ctx.module.id)
           val results = runner.run(
             discoveredTests = discoveredTests,
             linkedJsDir = os.Path(linkedJsDir),

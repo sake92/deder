@@ -168,19 +168,20 @@ local const serverModules =
         "ch.epfl.scala:bsp4j:\(versions.bsp4j)"
         "com.github.blemale::scaffeine:\(versions.scaffeine)"
         "com.eed3si9n.jarjarabrams::jarjar-abrams-core:\(versions.jarjarAbrams)"
-        // Keep the linker on Scala 2.13: the Scala 3 artifacts pull their own
-        // Scala 3 standard library onto Deder's compiler classpath.
-        "org.scala-js:scalajs-linker_2.13:\(versions.scalaJs)"
-        "org.scala-js:scalajs-sbt-test-adapter_2.13:\(versions.scalaJs)"
-        "org.scala-js:scalajs-env-nodejs_2.13:\(versions.scalaJsNodejs)"
         "org.apache.maven:maven-model:\(versions.maven)"
         "org.bouncycastle:bcpg-jdk18on:\(versions.bouncyCastle)"
         "org.bouncycastle:bcpkix-jdk18on:\(versions.bouncyCastle)"
         "com.github.mizosoft.methanol:methanol:\(versions.methanol)"
       }
-      // Scala Native tools are loaded at runtime in an isolated classloader, at the version each module needs
-      // (see ScalaNativeWorkerLoader). Keep versions.scalaNative in sync with its BaselineToolsVersion.
+      // Scala.js and Scala Native tools are loaded at runtime in an isolated classloader, at the version each
+      // module needs (see ScalaJsWorkerLoader/ScalaNativeWorkerLoader). Keep versions.scalaJs, versions.scalaJsNodejs
+      // and versions.scalaNative in sync with the versions in those loaders.
       compileOnlyDeps {
+        // Keep the linker on Scala 2.13: the Scala 3 artifacts pull their own
+        // Scala 3 standard library onto Deder's compiler classpath.
+        "org.scala-js:scalajs-linker_2.13:\(versions.scalaJs)"
+        "org.scala-js:scalajs-sbt-test-adapter_2.13:\(versions.scalaJs)"
+        "org.scala-js:scalajs-env-nodejs_2.13:\(versions.scalaJsNodejs)"
         "org.scala-native::tools:\(versions.scalaNative)"
         "org.scala-native::test-runner:\(versions.scalaNative)"
       }
