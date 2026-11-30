@@ -12,10 +12,18 @@ import com.typesafe.scalalogging.StrictLogging
   *   2. If exactly on a tag `vX.Y.Z` with clean working tree, return `X.Y.Z`
   *   3. If dirty or commits ahead, return `X.Y.(Z+1)-SNAPSHOT`
   *   4. If no matching tag or git not available, return `0.1.0-SNAPSHOT`
+  *
+  * Snapshot mode (`DEDER_VERSION_SNAPSHOT=true`) never resolves a release version, so a CI workflow can't publish a
+  * release just because a tag was pushed while it was running:
+  *   - exactly on a clean tag `vX.Y.Z` returns `X.Y.(Z+1)-SNAPSHOT`
+  *   - on (or after) a pre-release tag `vX.Y.Z-RC1` returns `X.Y.Z-SNAPSHOT`
   */
 object GitSemVer extends StrictLogging {
 
   val DefaultVersion = "0.1.0-SNAPSHOT"
+
+  /** Env var that forces snapshot versions. Read from the CLI client's env, see [[snapshotRequested]]. */
+  val SnapshotEnvVar = "DEDER_VERSION_SNAPSHOT"
 
   // git describe output when commits ahead: v1.2.3-5-gabcdef or v1.2.3-5-gabcdef-dirty
   private val DescribeAheadRegex = """^v?(\d+)\.(\d+)\.(\d+)-(\d+)-g[0-9a-f]+(-dirty)?$""".r
@@ -33,11 +41,20 @@ object GitSemVer extends StrictLogging {
     * @return
     *   the resolved semver version string
     */
-  def detectVersion(cwd: os.Path): String =
+  def detectVersion(cwd: os.Path, snapshot: Boolean = false): String =
     gitDescribe(cwd) match {
-      case Some(described) => parseDescribeOutput(described)
+      case Some(described) => parseDescribeOutput(described, snapshot)
       case None            => DefaultVersion
     }
+
+  /** Whether snapshot mode is requested via [[SnapshotEnvVar]].
+    *
+    * CLI requests carry the client's env, so it is read per request and does not need a server restart. Requests
+    * without a client env (e.g. BSP) fall back to the server's own env.
+    */
+  def snapshotRequested(clientEnv: Map[String, String], serverEnv: Map[String, String]): Boolean =
+    val env = if clientEnv.nonEmpty then clientEnv else serverEnv
+    env.get(SnapshotEnvVar).exists(_.trim.equalsIgnoreCase("true"))
 
   private[publish] def gitDescribe(cwd: os.Path): Option[String] =
     Try {
@@ -49,7 +66,7 @@ object GitSemVer extends StrictLogging {
       None
     }.getOrElse(None)
 
-  private[publish] def parseDescribeOutput(described: String): String =
+  private[publish] def parseDescribeOutput(described: String, snapshot: Boolean = false): String =
     described match {
       case DescribeAheadRegex(major, minor, patch, _, _) =>
         // N commits ahead of tag (clean or dirty) => bump patch, SNAPSHOT
@@ -59,7 +76,11 @@ object GitSemVer extends StrictLogging {
         s"$major.$minor.${patch.toInt + 1}-SNAPSHOT"
       case SemverTagRegex(major, minor, patch, suffix) if suffix.isEmpty =>
         // exactly on a semver tag, clean working tree
-        s"$major.$minor.$patch"
+        if snapshot then s"$major.$minor.${patch.toInt + 1}-SNAPSHOT"
+        else s"$major.$minor.$patch"
+      case SemverTagRegex(major, minor, patch, _) if snapshot =>
+        // on or after a pre-release tag like v1.2.3-RC1 => still heading towards 1.2.3
+        s"$major.$minor.$patch-SNAPSHOT"
       case SemverTagRegex(major, minor, patch, suffix) =>
         // tag with pre-release suffix like v1.2.3-RC1
         s"$major.$minor.$patch$suffix"

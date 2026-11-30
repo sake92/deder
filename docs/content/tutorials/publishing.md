@@ -65,7 +65,8 @@ Deder will automatically set the version based on the latest semver-based git ta
 - `1.0.0` with uncommitted changes -> `1.0.1-SNAPSHOT`
 - `1.0.0` with a few committed changes -> `1.0.1-SNAPSHOT`
 
-To keep this version consistent across CI jobs, see [Publish with Git-driven versioning](/howtos/publish-git-versions.html).
+Set `DEDER_VERSION_SNAPSHOT=true` to always get a `-SNAPSHOT` version, even on a tagged commit (`1.0.0` -> `1.0.1-SNAPSHOT`).
+Use it in CI workflows that publish snapshots, see [Publish with Git-driven versioning](/howtos/publish-git-versions.html).
 
 ## Publish to Local Maven Repository
 
