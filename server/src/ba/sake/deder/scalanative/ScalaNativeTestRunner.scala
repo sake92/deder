@@ -2,11 +2,12 @@ package ba.sake.deder.scalanative
 
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
-import scala.scalanative.testinterface.adapter.TestAdapter
+import ba.sake.deder.scalanative.workerapi.ScalaNativeWorker
 import ba.sake.deder.{DederGlobals, RequestContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.testing.*
 
 class ScalaNativeTestRunner(
+    worker: ScalaNativeWorker,
     notifications: ServerNotificationsLogger,
     moduleId: String
 ) extends StrictLogging {
@@ -17,16 +18,12 @@ class ScalaNativeTestRunner(
       testOptions: DederTestOptions,
       testParallelism: Int
   ): DederTestResults = {
-    val config = TestAdapter.Config()
-      .withBinaryFile(nativeBinaryPath.toIO)
-      .withLogger(new DederScalaNativeLogger(notifications, moduleId))
-
-    val adapter = new TestAdapter(config)
+    val adapter = worker.testAdapter(nativeBinaryPath.toNIO, new DederScalaNativeLogger(notifications, moduleId))
     try {
       val nativeFwNames = discoveredTests.map(_.frameworkClassName).distinct
       val loadedFrameworks = nativeFwNames
-        .zip(adapter.loadFrameworks(nativeFwNames.map(n => List(n)).toList))
-        .collect { case (name, Some(f)) => name -> f }
+        .zip(adapter.loadFrameworks(nativeFwNames.map(n => java.util.List.of(n)).asJava).asScala)
+        .collect { case (name, f) if f != null => name -> f }
         .toMap
       
       if loadedFrameworks.isEmpty then

@@ -4,10 +4,10 @@ import java.nio.file.Files
 import scala.util.Properties
 import scala.jdk.CollectionConverters.*
 import ba.sake.tupson.JsonRW
-import scala.concurrent.ExecutionContext.Implicits.global
 import ba.sake.deder.config.DederProject.{DederModule, ModuleType, ScalaNativeModule, ScalaNativeTestModule}
 import ba.sake.deder.testing.{DederTestOptions, DederTestResults, JUnitXmlReportWriter, TestResultsSummary}
 import ba.sake.deder.*
+import ba.sake.deder.deps.DependencyResolverApi
 
 class ScalaNativeTasks(coreTasks: CoreTasks) {
 
@@ -105,7 +105,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
     .build { ctx =>
       val (classpath, mainClass, linkerConfig) = ctx.depResults
       os.makeDir.all(ctx.out)
-      buildNativeLink(ctx.module, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
+      buildNativeLink(ctx.module, ctx.dependencyResolver, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
         linker.linkFast(nirPaths = classpath, outputDir = ctx.out, mainClass = mc, settings = settings)
       }.toString
     }
@@ -122,7 +122,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
     .build { ctx =>
       val (classpath, mainClass, linkerConfig) = ctx.depResults
       os.makeDir.all(ctx.out)
-      buildNativeLink(ctx.module, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
+      buildNativeLink(ctx.module, ctx.dependencyResolver, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
         linker.linkFull(nirPaths = classpath, outputDir = ctx.out, mainClass = mc, settings = settings)
       }.toString
     }
@@ -140,7 +140,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
     .build { ctx =>
       val (classpath, mainClass, linkerConfig) = ctx.depResults
       os.makeDir.all(ctx.out)
-      buildNativeLink(ctx.module, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
+      buildNativeLink(ctx.module, ctx.dependencyResolver, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
         linker.link(nirPaths = classpath, outputDir = ctx.out, mainClass = mc, settings = settings)
       }.toString
     }
@@ -175,7 +175,9 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
         OutputCaptureContext.withCapture(ctx.notifications, ctx.module.id) {
           val testOptions = DederTestOptions.fromArgs(ctx.args)
           val nativeModule = ctx.module.asInstanceOf[ScalaNativeTestModule]
-          val runner = new ScalaNativeTestRunner(ctx.notifications, ctx.module.id)
+          val worker =
+            ScalaNativeWorkerLoader.load(nativeModule.scalaNativeVersion, ctx.dependencyResolver, ctx.notifications)
+          val runner = new ScalaNativeTestRunner(worker, ctx.notifications, ctx.module.id)
           val results = runner.run(
             discoveredTests = discoveredTests,
             nativeBinaryPath = os.Path(linkedBinaryPath),
@@ -224,6 +226,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
 
   private def buildNativeLink(
       module: DederModule,
+      dependencyResolver: DependencyResolverApi,
       notifications: ServerNotificationsLogger,
       classpath: Seq[os.Path],
       mainClass: Option[String],
@@ -234,7 +237,9 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
       case _: ScalaNativeTestModule => Some("scala.scalanative.testinterface.TestMain")
       case _                        => mainClass
     }
-    val linker = new ScalaNativeLinker(notifications, module.id)
+    val scalaNativeVersion = module.asInstanceOf[ScalaNativeModule].scalaNativeVersion
+    val worker = ScalaNativeWorkerLoader.load(scalaNativeVersion, dependencyResolver, notifications)
+    val linker = new ScalaNativeLinker(worker, notifications, module.id)
     linkFn(linker, settings, effectiveMainClass)
   }
 }

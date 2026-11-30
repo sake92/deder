@@ -51,7 +51,8 @@ object ClassLoaderUtils {
     new URLClassLoader(urls, createBridgeClassLoader(TestClassLoaderSharedPrefixes))
   }
 
-  private def createBridgeClassLoader(sharedPrefixes: Seq[String]): ClassLoader = {
+  /** Delegates only the given package prefixes to Deder's classloader, everything else to the platform classloader. */
+  def createBridgeClassLoader(sharedPrefixes: Seq[String]): ClassLoader = {
     val appClassLoader = getClass.getClassLoader
     new ClassLoader(ClassLoader.getPlatformClassLoader) {
       override def loadClass(name: String, resolve: Boolean): Class[?] = {

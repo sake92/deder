@@ -1,12 +1,12 @@
 package ba.sake.deder.scalanative
 
 import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
-import scala.scalanative.build.Logger
+import ba.sake.deder.scalanative.workerapi.NativeLogger
 
 class DederScalaNativeLogger(
     notifications: ServerNotificationsLogger,
     moduleId: String
-) extends Logger {
+) extends NativeLogger {
   def trace(t: Throwable): Unit =
     notifications.add(ServerNotification.logTrace(t.getMessage, Some(moduleId), source = Some("scalanative")))
 

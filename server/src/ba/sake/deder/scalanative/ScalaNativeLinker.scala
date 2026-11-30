@@ -2,12 +2,14 @@ package ba.sake.deder.scalanative
 
 import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
 
-import scala.concurrent.ExecutionContext
-import scala.scalanative.build.*
-import scala.scalanative.util.Scope
+import java.util.Optional
+import scala.jdk.CollectionConverters.*
+import ba.sake.deder.scalanative.workerapi.{NativeLinkRequest, ScalaNativeWorker}
 
-private[scalanative] class ScalaNativeLinker(notifications: ServerNotificationsLogger, moduleId: String)(using
-    ExecutionContext
+private[scalanative] class ScalaNativeLinker(
+    worker: ScalaNativeWorker,
+    notifications: ServerNotificationsLogger,
+    moduleId: String
 ) {
 
   /** Config-driven link: applies all user settings verbatim, no overrides. */
@@ -118,46 +120,32 @@ private[scalanative] class ScalaNativeLinker(notifications: ServerNotificationsL
       resourceIncludePatterns: Seq[String],
       resourceExcludePatterns: Seq[String],
       label: String
-  ): os.Path = Scope { implicit scope =>
+  ): os.Path = {
     notifications.add(ServerNotification.logInfo(s"$label scala-native binary...", Some(moduleId), source = Some("scalanative")))
 
-    val clang = Discover.clang()
-    val clangpp = Discover.clangpp()
-    val linkopts = Discover.linkingOptions()
-    val compopts = Discover.compileOptions()
-
-    val nativeConfig = NativeConfig.empty
-      .withGC(GC(gc))
-      .withMode(Mode(mode))
-      .withMultithreading(enabled = multithreading)
-      .withLTO(LTO(lto))
-      .withEmbedResources(embedResources)
-      .withLinkStubs(linkStubs)
-      .withCheck(check)
-      .withCheckFatalWarnings(checkFatalWarnings)
-      .withOptimize(optimize)
-      .withClang(clang)
-      .withClangPP(clangpp)
-      .withLinkingOptions(linkopts ++ extraLinkingOptions)
-      .withCompileOptions(compopts ++ extraCompileOptions)
-      .withCOptions(extraCOptions)
-      .withCppOptions(extraCppOptions)
-      .withResourceIncludePatterns(resourceIncludePatterns)
-      .withResourceExcludePatterns(resourceExcludePatterns)
-
-    val nativeConfigWithTriple = targetTriple match {
-      case Some(triple) => nativeConfig.withTargetTriple(triple)
-      case None         => nativeConfig
-    }
-
-    val config = Config.empty
-      .withCompilerConfig(nativeConfigWithTriple)
-      .withClassPath(nirPaths.map(_.toNIO))
-      .withModuleName(moduleId)
-      .withMainClass(mainClass)
-      .withBaseDir(outputDir.toNIO)
-
-    val binaryPath = Build.buildCachedAwait(config)
+    val request = NativeLinkRequest(
+      nirPaths.map(_.toNIO).asJava,
+      outputDir.toNIO,
+      moduleId,
+      Optional.ofNullable(mainClass.orNull),
+      gc,
+      mode,
+      multithreading,
+      lto,
+      embedResources,
+      linkStubs,
+      check,
+      checkFatalWarnings,
+      optimize,
+      Optional.ofNullable(targetTriple.orNull),
+      extraLinkingOptions.asJava,
+      extraCompileOptions.asJava,
+      extraCOptions.asJava,
+      extraCppOptions.asJava,
+      resourceIncludePatterns.asJava,
+      resourceExcludePatterns.asJava
+    )
+    val binaryPath = worker.link(request)
     notifications.add(
       ServerNotification.logInfo(s"$label succeeded: " + binaryPath, Some(moduleId), source = Some("scalanative"))
     )

@@ -173,12 +173,16 @@ local const serverModules =
         "org.scala-js:scalajs-linker_2.13:\(versions.scalaJs)"
         "org.scala-js:scalajs-sbt-test-adapter_2.13:\(versions.scalaJs)"
         "org.scala-js:scalajs-env-nodejs_2.13:\(versions.scalaJsNodejs)"
-        "org.scala-native::tools:\(versions.scalaNative)"
-        "org.scala-native::test-runner:\(versions.scalaNative)"
         "org.apache.maven:maven-model:\(versions.maven)"
         "org.bouncycastle:bcpg-jdk18on:\(versions.bouncyCastle)"
         "org.bouncycastle:bcpkix-jdk18on:\(versions.bouncyCastle)"
         "com.github.mizosoft.methanol:methanol:\(versions.methanol)"
+      }
+      // Scala Native tools are loaded at runtime in an isolated classloader, at the version each module needs
+      // (see ScalaNativeWorkerLoader). Keep versions.scalaNative in sync with its BaselineToolsVersion.
+      compileOnlyDeps {
+        "org.scala-native::tools:\(versions.scalaNative)"
+        "org.scala-native::test-runner:\(versions.scalaNative)"
       }
     }
     testTemplate = (template.asTest()) {
