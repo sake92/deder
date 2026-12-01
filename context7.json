@@ -9,6 +9,7 @@
   "rules": [
     "Define the build in deder.pkl and use the DederProject.pkl schema selected by its amends URL. The client selects the matching server version from that URL.",
     "Use CreateScalaModules, CreateJavaModules, or CreateCrossModules to define modules. Match the project's source layout with the layout setting.",
+    "Do not add ~/.m2/repository to repositories in deder.pkl. Deder already resolves from Maven Central, the local Maven repository (~/.m2/repository) and the local Ivy2 cache by default, so artifacts from publishLocal are found without extra configuration. Only declare it explicitly when includeDefaultRepos = false.",
     "Inspect the build with deder modules, deder tasks, and deder plan. Use --format densejson when automation needs structured output.",
     "Scope deder exec to the affected module and task with -m and -t. Pass an optional suite or suite#test selector to narrow test runs.",
     "Use --log-level warning --no-color with deder exec for routine automation. Increase verbosity to diagnose failures.",
