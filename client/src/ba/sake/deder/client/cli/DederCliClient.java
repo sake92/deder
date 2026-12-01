@@ -26,14 +26,20 @@ public class DederCliClient implements DederClient {
     private final AtomicBoolean running = new AtomicBoolean(true);
     private BlockingQueue<ClientMessage> clientMessages;
     private String requestId;
+    private final boolean doctorClientChecksFailed;
 
     public DederCliClient(Consumer<String> logger, String[] args) {
-        this.logger = logger;
-        this.args = args;
+        this(logger, args, false);
     }
 
-    private String clientVersion() {
-        try (var stream = getClass().getResourceAsStream("/ba/sake/deder/client/version.properties")) {
+    public DederCliClient(Consumer<String> logger, String[] args, boolean doctorClientChecksFailed) {
+        this.logger = logger;
+        this.args = args;
+        this.doctorClientChecksFailed = doctorClientChecksFailed;
+    }
+
+    public static String clientVersion() {
+        try (var stream = DederCliClient.class.getResourceAsStream("/ba/sake/deder/client/version.properties")) {
             if (stream != null) {
                 var props = new java.util.Properties();
                 props.load(stream);
@@ -82,6 +88,7 @@ public class DederCliClient implements DederClient {
                     case "exec" -> new ClientMessage.Exec(requestId, leftoverArgs, System.getenv());
                     case "shutdown" -> new ClientMessage.Shutdown();
                     case "tool" -> new ClientMessage.Tool(leftoverArgs);
+                    case "doctor" -> new ClientMessage.Doctor(leftoverArgs, clientVersion(), doctorClientChecksFailed);
                     case "import" -> new ClientMessage.Import(leftoverArgs);
                     case "complete" -> new ClientMessage.Complete(leftoverArgs);
                     case "help", "--help", "-h" -> new ClientMessage.Help(leftoverArgs);

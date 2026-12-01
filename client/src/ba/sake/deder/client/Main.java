@@ -26,6 +26,16 @@ public class Main {
 
     private static Path logFile;
 
+    private static final String DOCTOR_HELP = """
+            Diagnose common problems with the Deder setup of this project.
+
+            Client checks (no server needed): java on PATH, deder.pkl, .deder/server.properties,
+            server process/socket state, .bsp/ config.
+            Server checks (starts the server if needed): server JVM, client/server versions,
+            deder.pkl evaluation, plugin loading, BSP setup.
+
+            Exits with 1 if any check fails.""";
+
     DederClient client;
 
     public static void main(String[] args) throws Exception {
@@ -74,7 +84,28 @@ public class Main {
             pp.info().commandLine().ifPresent(cmd -> log("Parent Command: " + cmd));
         }, () -> log("No parent process"));
 
-        client = isBspClient ? new DederBspProxyClient(logFile) : new DederCliClient(this::log, args);
+        var doctorClientChecksFailed = false;
+        if (args.length > 0 && args[0].equals("doctor")) {
+            if (args.length > 1 && (args[1].equals("--help") || args[1].equals("-h"))) {
+                System.out.println(DOCTOR_HELP);
+                return;
+            }
+            var doctor = new Doctor(this::log, serverProps);
+            var checks = doctor.runChecks(DederCliClient.clientVersion());
+            System.out.println("Client checks:");
+            System.out.print(Doctor.render(checks));
+            doctorClientChecksFailed = doctor.hasFailures();
+            // starting a server would fail (or hang until maxConnectSeconds) with these problems
+            if (doctorClientChecksFailed && doctor.serverState() != Doctor.ServerState.RUNNING) {
+                System.out.println();
+                System.out.println("Skipping server checks, fix the problems above first.");
+                System.exit(1);
+            }
+            System.out.println();
+        }
+
+        client = isBspClient ? new DederBspProxyClient(logFile)
+                : new DederCliClient(this::log, args, doctorClientChecksFailed);
         var maxConnectDuration = java.time.Duration.ofSeconds(
                 Integer.parseInt(serverProps.getProperty("maxConnectSeconds", "30")));
 

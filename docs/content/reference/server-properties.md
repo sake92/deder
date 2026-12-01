@@ -24,6 +24,8 @@ deder shutdown
 deder version
 ```
 
+Run `deder doctor` to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.
+
 Available properties:
 - `logLevel` - log level used for server log at `.deder/logs/server.log`, one of `ERROR`, `WARNING`, `INFO`, `DEBUG`, `TRACE`
 - `maxInactiveSeconds` - max number of seconds server is inactive before it shuts down automatically

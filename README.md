@@ -90,6 +90,7 @@ deder exec -t assembly -m app       # build an uber JAR
 deder exec -t run -m app --watch    # run with file-watching
 deder import                        # import project from sbt
 deder bsp install                   # write BSP config for IDE import
+deder doctor                        # diagnose setup problems
 deder shutdown                      # stop the background server
 ```
 

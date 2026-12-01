@@ -18,6 +18,7 @@ enum CliClientMessage derives JsonRW {
   case Plugins(args: Seq[String])
   case Shutdown()
   case Tool(args: Seq[String])
+  case Doctor(args: Seq[String], clientVersion: String = "unknown", clientChecksFailed: Boolean = false)
 
   def getRequestId: String = this match {
     case CliClientMessage.Exec(requestId, _, _) => requestId

@@ -10,6 +10,9 @@ title: Cheatsheet
 ```shell
 deder version
 
+# diagnose setup problems: java, server.properties, stuck server, deder.pkl, plugins, BSP
+deder doctor
+
 # shutdown server
 deder shutdown
 

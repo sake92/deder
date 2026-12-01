@@ -246,7 +246,7 @@ public class ArtifactManager {
      * Parses version from deder.pkl
      * Finds the last non-commented "amends" line
      */
-    private Optional<String> parseDederPklVersion() {
+    Optional<String> parseDederPklVersion() {
         var pklFile = Path.of("deder.pkl");
         if (!Files.exists(pklFile) || !Files.isRegularFile(pklFile)) {
             return Optional.empty();

@@ -18,7 +18,8 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
     "bsp",
     "complete",
     "help",
-    "tool"
+    "tool",
+    "doctor"
   )
 
   enum ValueType:

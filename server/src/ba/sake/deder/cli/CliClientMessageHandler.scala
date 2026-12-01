@@ -47,6 +47,7 @@ class CliClientMessageHandler(
       case m: CliClientMessage.Plugins => handlePlugins(m)
       case m: CliClientMessage.Shutdown => handleShutdown(m)
       case m: CliClientMessage.Tool     => handleTool(m)
+      case m: CliClientMessage.Doctor   => handleDoctor(m)
     }
   }
 
@@ -68,6 +69,7 @@ class CliClientMessageHandler(
           |  import [options]        Import from other build tool
           |  complete [options]      Generate shell completion script
           |  tool [options]          Launch a server-level tool
+          |  doctor                  Diagnose common setup problems
           |  shutdown                Shutdown the server
           |
           |Use help -c <command> for more details about each command.
@@ -115,6 +117,10 @@ class CliClientMessageHandler(
               )
             case "shutdown" =>
               serverMessages.put(CliServerMessage.Output("Shuts down the Deder server."))
+            case "doctor" =>
+              serverMessages.put(
+                CliServerMessage.Output("Diagnoses common setup problems. Exits with 1 if any check fails.")
+              )
             case "tool" =>
               serverMessages.put(
                 CliServerMessage.Output(mainargs.Parser[DederCliToolOptions].helpText())
@@ -617,6 +623,18 @@ class CliClientMessageHandler(
                 }
             }
         }
+    }
+
+  private def handleDoctor(m: CliClientMessage.Doctor): Unit =
+    withCliSpan("doctor") { span =>
+      val checks = DoctorChecks.run(projectState, m.clientVersion)
+      val serverFailed = checks.exists(_.status == DoctorChecks.Status.FAIL)
+      if serverFailed then span.setStatus(StatusCode.ERROR)
+      serverMessages.put(CliServerMessage.Output("Server checks:\n" + DoctorChecks.render(checks)))
+      val failed = serverFailed || m.clientChecksFailed
+      val summary = if failed then "\nSome checks failed, see above." else "\nNo problems found."
+      serverMessages.put(CliServerMessage.Output(summary))
+      serverMessages.put(CliServerMessage.Exit(if failed then 1 else 0))
     }
 
   // --- OTEL span helpers ---
