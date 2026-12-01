@@ -211,6 +211,7 @@ class DederBspServer(
     traced("onBuildInitialized") {
       logger.debug(s"onBuildInitialized")
       ensureRunning()
+      showPluginWarnings(projectState.pluginLoadWarnings)
       // Trigger silent background compilation so compile errors appear as diagnostics
       // in the IDE without showing compile progress in the Metals status bar.
       CompletableFuture.runAsync(ProjectContext.runnable { compileAllModulesOnInit() })
@@ -999,6 +1000,13 @@ class DederBspServer(
   }
 
   /** Called by projectState when CLI shutdown is requested — gracefully ends the BSP session */
+  /** Show plugin load failures in the IDE (they'd otherwise only be visible in `deder plugins` / CLI output). */
+  def showPluginWarnings(warnings: Seq[String]): Unit =
+    warnings.foreach { warning =>
+      try client.onBuildShowMessage(new ShowMessageParams(MessageType.WARNING, warning))
+      catch { case NonFatal(e) => logger.warn(s"Failed to send plugin warning to BSP client: ${e.getMessage}") }
+    }
+
   /** Tell the client which build targets a `deder.pkl` reload created, deleted or changed. */
   def notifyBuildTargetsChanged(oldModules: Seq[DederModule], newModules: Seq[DederModule]): Unit = {
     val rootUri = DederGlobals.projectRootDir.toURI.toString

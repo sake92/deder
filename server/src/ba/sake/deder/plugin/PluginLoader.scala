@@ -45,14 +45,17 @@ class PluginLoader(
       dederProject: DederProject
   ): PluginsLoadResult = {
     val errors = scala.collection.mutable.ArrayBuffer.empty[PluginError]
+    // Error messages describe only the cause: `deder plugins` and the exec warning already show the plugin id.
+    def rejectPlugin(pluginId: String, error: String): Unit = {
+      logger.warn(s"Plugin '$pluginId' not loaded: $error")
+      errors += PluginError(pluginId, error)
+    }
 
     // Step 1: Serialize all plugin configs (keep config order, so task-name conflicts resolve deterministically)
     val serialized: Seq[(String, (String, Seq[String]))] = pluginConfigs.flatMap { cfg =>
       serializePluginConfig(pklFile, cfg.id) match {
         case Left(err) =>
-          val errMsg = s"Failed to serialize plugin config for '${cfg.id}': $err"
-          logger.warn(s"$errMsg. Skipping plugin.")
-          errors += PluginError(cfg.id, errMsg)
+          rejectPlugin(cfg.id, s"invalid plugin config: $err")
           None
         case Right(configText) =>
           val rawDeps = cfg.deps.asScala.toSeq
@@ -72,19 +75,19 @@ class PluginLoader(
     val acceptedTasks = scala.collection.mutable.ArrayBuffer.empty[(String, Set[ModuleType], String)]
     acceptedTasks ++= tasksRegistryApi.allTasks.map(t => (t.name, t.supportedModuleTypes.toSet, "a built-in task"))
     val toLoad = serialized.flatMap { case (pluginId, (configText, rawDeps)) =>
-      val pluginDeps = rawDeps.map(depStr => Dependency.make(depStr, scalaVer))
-      val pluginJarPaths = dependencyResolver.fetchFiles(pluginDeps, None)
-      loadPluginFromPaths(
-        pluginId = pluginId,
-        configText = configText,
-        deps = rawDeps,
-        pluginJarPaths = pluginJarPaths,
-        dederProject = dederProject
-      ) match {
+      val loaded = for {
+        pluginJarPaths <- resolvePluginJars(pluginId, rawDeps)
+        plugin <- loadPluginFromPaths(
+          pluginId = pluginId,
+          configText = configText,
+          deps = rawDeps,
+          pluginJarPaths = pluginJarPaths,
+          dederProject = dederProject
+        )
+      } yield plugin
+      loaded match {
         case Left(err) =>
-          val errMsg = s"Failed to load plugin '$pluginId': $err"
-          logger.warn(s"$errMsg. Skipping plugin.")
-          errors += PluginError(pluginId, errMsg)
+          rejectPlugin(pluginId, err)
           None
         case Right(loadedPlugin) =>
           taskNameConflicts(loadedPlugin.tasks, acceptedTasks.toSeq) match {
@@ -94,9 +97,7 @@ class PluginLoader(
               )
               Some(loadedPlugin)
             case conflicts =>
-              val errMsg = s"conflicting task names: ${conflicts.mkString("; ")}"
-              logger.warn(s"Plugin '$pluginId' $errMsg. Skipping plugin.")
-              errors += PluginError(pluginId, errMsg)
+              rejectPlugin(pluginId, s"conflicting task names: ${conflicts.mkString("; ")}")
               Try(loadedPlugin.plugin.close())
               loadedPlugin.closeClassLoader()
               None
@@ -151,9 +152,8 @@ class PluginLoader(
     Right(res)
   } catch {
     case e: Exception =>
-      val msg = s"Failed to serialize plugin config for id='$pluginId': ${e.getMessage}"
-      logger.warn(msg, e)
-      Left(msg)
+      logger.warn(s"Failed to serialize config of plugin '$pluginId'", e)
+      Left(firstLine(e))
   }
 
   private def loadPluginFromPaths(
@@ -177,40 +177,37 @@ class PluginLoader(
           val params = PluginInitParams(configText, coreTasksApi, scalaJsTasksApi, scalaNativeTasksApi, internals, internals.asInstanceOf[TaskInvokerApi], tasksRegistryApi, dederProject)
           plugin.init(params) match {
             case Left(err) =>
-              logger.warn(s"Failed to init plugin '$pluginId': $err")
               Try(plugin.close())
               closeClassLoaderQuietly(pluginClassLoader)
-              Left(s"Failed to init plugin '$pluginId': $err")
+              Left(s"init failed: $err")
             case Right(tasks) =>
               logger.debug(s"Plugin '$pluginId' contributed ${tasks.size} tasks: ${tasks.map(_.name).mkString(", ")}")
               Right(LoadedPlugin(plugin, configText, deps, tasks, pluginClassLoader))
           }
         case None =>
           closeClassLoaderQuietly(pluginClassLoader)
-          Left(
-            s"No DederPluginApi implementation found for id='$pluginId'. " +
-              s"Available: ${impls.map(_.id).mkString(", ")}"
-          )
+          val available = if impls.isEmpty then "none" else impls.map(_.id).mkString(", ")
+          Left(s"no DederPluginApi implementation with this id in the plugin deps (available: $available)")
       }
     } catch {
-      case NonFatal(e) =>
-        closeClassLoaderQuietly(pluginClassLoader)
-        val msg = s"Failed to load plugin '$pluginId'"
-        logger.error(msg, e)
-        Left(msg)
       // NonFatal(_) doesnt cover these class loading errors:
-      case e: java.util.ServiceConfigurationError =>
+      case e @ (NonFatal(_) | _: java.util.ServiceConfigurationError | _: LinkageError) =>
         closeClassLoaderQuietly(pluginClassLoader)
-        val msg = s"Failed to load plugin '$pluginId'"
-        logger.error(msg, e)
-        Left(msg)
-      case e: LinkageError =>
-        closeClassLoaderQuietly(pluginClassLoader)
-        val msg = s"Failed to load plugin '$pluginId'"
-        logger.error(msg, e)
-        Left(msg)
+        logger.error(s"Failed to load plugin '$pluginId'", e)
+        Left(s"failed to load plugin classes: ${firstLine(e)}")
     }
   }
+
+  private def resolvePluginJars(pluginId: String, rawDeps: Seq[String]): Either[String, Seq[os.Path]] =
+    try Right(dependencyResolver.fetchFiles(rawDeps.map(depStr => Dependency.make(depStr, scalaVer)), None))
+    catch {
+      case NonFatal(e) =>
+        logger.warn(s"Failed to resolve deps of plugin '$pluginId'", e)
+        Left(s"failed to resolve plugin deps: ${firstLine(e)}")
+    }
+
+  private def firstLine(e: Throwable): String =
+    Option(e.getMessage).flatMap(_.linesIterator.nextOption()).getOrElse(e.getClass.getSimpleName)
 
 }
 

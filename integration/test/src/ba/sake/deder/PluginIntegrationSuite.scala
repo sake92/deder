@@ -114,6 +114,39 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("plugin with unresolvable deps is rejected, project still loads") {
+    val tempParent = os.pwd / "tmp" / s"hello-plugin-bad-deps-${System.currentTimeMillis()}"
+    val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
+    val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
+    val pluginModule = pluginPath / "resources/HelloPluginModule.pkl"
+    val original = os.read(pluginModule)
+    assert(original.contains("deder-hello-plugin:it-test-version"), original)
+    os.write.over(
+      pluginModule,
+      original.replace("deder-hello-plugin:it-test-version", "deder-hello-plugin-nonexistent:9.9.9")
+    )
+
+    try {
+      val depsError =
+        "failed to resolve plugin deps: Error downloading ba.sake:deder-hello-plugin-nonexistent_3:9.9.9"
+      val pluginsRes = executeDederCommand(consumerPath, "plugins")
+      assert(
+        pluginsRes.out.text().contains(s"hello (error: $depsError)"),
+        s"stdout=${pluginsRes.out.text()}\nstderr=${pluginsRes.err.text()}"
+      )
+
+      val compileRes = executeDederCommand(consumerPath, "exec", "-m", "app", "-t", "compile")
+      val compileOut = compileRes.out.text() + compileRes.err.text()
+      assertEquals(compileRes.exitCode, 0, compileOut)
+      assert(
+        compileOut.contains(s"Plugin 'hello' not loaded: $depsError (see 'deder plugins')"),
+        s"Expected plugin warning on exec, got: $compileOut"
+      )
+    } finally {
+      executeDederCommand(consumerPath, "shutdown")
+    }
+  }
+
   test("plugins are reloaded on every deder.pkl change") {
     val tempParent = os.pwd / "tmp" / s"full-reload-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")

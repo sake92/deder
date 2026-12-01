@@ -62,6 +62,9 @@ class DederProjectState(
   private var loadedPlugins = Seq.empty[LoadedPlugin]
   // shared across reloads, so in-flight requests and requests on the reloaded state use the same task locks
   private val taskLocks = TaskLockRegistry()
+  // last plugin warnings sent to BSP clients; only changes are re-sent, so saving deder.pkl doesn't re-popup.
+  // Must be declared before the `reloadProject()` call below (constructor initialization order).
+  private var lastBspPluginWarnings = Seq.empty[String]
 
   // Track active BSP servers for graceful teardown on CLI shutdown
   private val bspServers = new java.util.concurrent.ConcurrentLinkedQueue[ba.sake.deder.bsp.DederBspServer]()
@@ -182,6 +185,7 @@ class DederProjectState(
             DederGlobals.setTestForkSemaphore(concurrentForks)
             triggerConfigWatchedTasks()
             notifyBspClientsOfConfigChange()
+            notifyBspClientsOfPluginErrors()
         }
       } catch {
         case NonFatal(e) =>
@@ -207,13 +211,8 @@ class DederProjectState(
       case Right(s)  => s
 
     // surface plugin load failures here, otherwise they're only visible in the log and `deder plugins`
-    for plugin <- internals.loadedPlugins; error <- plugin.error do
-      serverNotificationsLogger.add(
-        ServerNotification.logWarning(
-          s"Plugin '${plugin.id}' not loaded: ${error} (see 'deder plugins')",
-          source = Some("server-cli")
-        )
-      )
+    for warning <- pluginLoadWarnings do
+      serverNotificationsLogger.add(ServerNotification.logWarning(warning, source = Some("server-cli")))
 
     val allModuleIds = state.tasksResolver.allModules.map(_.id)
     val selectedModuleIds =
@@ -976,6 +975,19 @@ class DederProjectState(
   }
 
   /** Notify connected BSP clients that `deder.pkl` was reloaded; each server diffs old vs new modules. */
+  /** One warning per configured plugin that failed to load, e.g. for the CLI exec output and BSP clients. */
+  def pluginLoadWarnings: Seq[String] =
+    for plugin <- internals.loadedPlugins; error <- plugin.error.toSeq
+    yield s"Plugin '${plugin.id}' not loaded: ${error} (see 'deder plugins')"
+
+  private def notifyBspClientsOfPluginErrors(): Unit = {
+    val warnings = pluginLoadWarnings
+    if warnings != lastBspPluginWarnings then {
+      lastBspPluginWarnings = warnings
+      bspServers.iterator().asScala.foreach(_.showPluginWarnings(warnings))
+    }
+  }
+
   private def notifyBspClientsOfConfigChange(): Unit = {
     val newModules = readState(useLastGood = true).map(_.projectConfig.modules.asScala.toSeq).getOrElse(Seq.empty)
     bspServers.iterator().asScala.foreach(_.notifyBuildTargetsChanged(prevConfigModules, newModules))
