@@ -735,26 +735,14 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaVersionTask)
     .build { ctx =>
       val scalaVersion = ctx.depResults._1
-      // TODO scalajs compiler on scala2?
-      val compilerDeps =
-        if scalaVersion.startsWith("3.") then
-          ctx.module match {
-            case m: ScalaJsModule =>
-              Seq(
-                Dependency.make(s"org.scala-lang::scala3-compiler:${scalaVersion}", scalaVersion)
-              )
-            case _ =>
-              Seq(Dependency.make(s"org.scala-lang::scala3-compiler:${scalaVersion}", scalaVersion))
-          }
-        else
-          ctx.module match {
-            case _ =>
-              Seq(
-                Dependency.make(s"org.scala-lang:scala-compiler:${scalaVersion}", scalaVersion),
-                Dependency.make(s"org.scala-lang:scala-reflect:${scalaVersion}", scalaVersion)
-              )
-          }
-      compilerDeps
+      // Scala.js on Scala 2 gets its compiler plugin via scalacPluginDeps (scalajs-compiler)
+      if scalaVersion.startsWith("3.") then
+        Seq(Dependency.make(s"org.scala-lang::scala3-compiler:${scalaVersion}", scalaVersion))
+      else
+        Seq(
+          Dependency.make(s"org.scala-lang:scala-compiler:${scalaVersion}", scalaVersion),
+          Dependency.make(s"org.scala-lang:scala-reflect:${scalaVersion}", scalaVersion)
+        )
     }
 
   val compilerJarsTask = CachedTaskBuilder
