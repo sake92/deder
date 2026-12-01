@@ -20,10 +20,6 @@
 - harden the abstraction
 - polish the docs
 
-## BSP
-- java main classes cant be run..??
-
-
 ## Packaging, publishing
 - test if user/pass works for other rpos: nexus etc
 - publish for github packages etc
