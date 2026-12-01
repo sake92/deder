@@ -172,7 +172,6 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
       cacheVersion = cacheVersion
     )
 
-  // TODO can we do this in build function?
   /** Like [[build]], but attaches a custom summary type `S2` instead of the default `MultiModuleResults[T]`. Requires
     * nonempty dependencies (caching needs inputs to hash).
     */
