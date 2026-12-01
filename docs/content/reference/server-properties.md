@@ -27,7 +27,7 @@ deder version
 Run `deder doctor` to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.
 
 Available properties:
-- `logLevel` - log level used for server log at `.deder/logs/server.log`, one of `ERROR`, `WARNING`, `INFO`, `DEBUG`, `TRACE`
+- `logLevel` - log level used for server log at `.deder/logs/server.log`, one of `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`. Defaults to `INFO`
 - `maxInactiveSeconds` - max number of seconds server is inactive before it shuts down automatically
 - `JAVA_OPTS` - java options passed to server java process
 - `maxConnectSeconds` - max number of seconds the client waits for the server to start before giving up. Defaults to `30`. Increase this on slow machines or CI environments.
@@ -35,7 +35,7 @@ Available properties:
 - `testRunnerLocalPath` - fixed local path to test-runner JAR, useful for developing Deder and debugging. **Note:** When using testRunnerLocalPath, the global cache is bypassed - the artifact is copied directly without caching.
 - `forkTestFlushIntervalMs` - interval in milliseconds for flushing partial test output from forked test JVMs. Setting to `0` disables periodic flushing (output only appears when each test suite completes). Defaults to `1000` (1 second).
 - `compileProgressIntervalMs` - minimum interval in milliseconds between compile-progress lines shown by CLI clients. The limit is global across concurrent compilations. Setting to `0` disables dedicated compile progress output. Defaults to `500`.
-- `taskLockTimeoutSeconds` - maximum number of seconds to wait when acquiring a task lock before giving up. If another request is holding the lock (e.g., a long-running compilation), the waiting request will fail with a timeout error instead of blocking indefinitely. Set to `0` to disable (unlimited wait). Defaults to `600` (10 minutes).
+- `taskLockTimeoutSeconds` - maximum number of seconds to wait when acquiring a task lock before giving up. If another request is holding the lock (e.g., a long-running compilation), the waiting request will fail with a timeout error instead of blocking indefinitely. Must be greater than `0`. Defaults to `600` (10 minutes).
 - `cancelGracePeriodMs` - milliseconds to wait after setting the cancellation token before forcefully interrupting task threads. Cooperative tasks (like Zinc compilation) have this window to stop themselves cleanly. Set to `0` to disable forceful interruption (cooperative cancellation only). Defaults to `1500` (1.5 seconds).
 - `logRolloverPattern` - Logback date pattern for rolled log file naming (see [Logback docs](https://logback.qos.ch/manual/appenders.html#TimeBasedRollingPolicy)). Controls rollover frequency: `%d{yyyy-MM-dd-HH}` = hourly (default), `%d{yyyy-MM-dd}` = daily, `%d{yyyy-MM-dd_HH-mm}` = per-minute, etc. Defaults to `%d{yyyy-MM-dd-HH}`. The pattern is always placed under `.deder/logs/`.
 - `logMaxHistory` - maximum number of days to retain rolled log files. Defaults to `7`.
