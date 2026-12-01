@@ -65,6 +65,8 @@ class DederProjectState(
   // last plugin warnings sent to BSP clients; only changes are re-sent, so saving deder.pkl doesn't re-popup.
   // Must be declared before the `reloadProject()` call below (constructor initialization order).
   private var lastBspPluginWarnings = Seq.empty[String]
+  // deder.pkl plus local .pkl files it amends/imports (transitively); a change to any of them reloads the project
+  @volatile private var _configFiles: Set[os.Path] = Set(configFile)
 
   // Track active BSP servers for graceful teardown on CLI shutdown
   private val bspServers = new java.util.concurrent.ConcurrentLinkedQueue[ba.sake.deder.bsp.DederBspServer]()
@@ -101,6 +103,8 @@ class DederProjectState(
       case Left(_) => Seq.empty
     }
 
+  def configFiles: Set[os.Path] = _configFiles
+
   def reloadProject(): Unit = stateLock.synchronized {
     if !os.exists(configFile) || !os.isFile(configFile) then {
       val errorMessage =
@@ -109,7 +113,9 @@ class DederProjectState(
       current = Left(errorMessage)
     } else
       try {
-        val newProjectConfig = configParser.parse(configFile)
+        val (newProjectConfig, loadedConfigFiles) = configParser.parseTrackingFiles(configFile)
+        // on failure keep the old files too: the broken import may not have been reached this time
+        _configFiles = if newProjectConfig.isRight then loadedConfigFiles else _configFiles ++ loadedConfigFiles
         newProjectConfig match {
           case Left(errorMessage) =>
             logger.warn(s"Failed to load project config: $errorMessage")

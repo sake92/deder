@@ -246,7 +246,7 @@ object ServerMain extends StrictLogging {
                   logger.debug(
                     s"Server configuration file changed: ${paths}, you need to shutdown the server with 'deder shutdown' and start it again!"
                   )
-                else if paths.exists(isProjectConfigFile) then
+                else if paths.exists(isProjectConfigFile(_, projectState)) then
                   logger.debug(s"Configuration file changed: ${paths}, reloading project...")
                   projectState.reloadProject() // notification moved inside reloadProject()
                 else if paths.exists(p => p == projectRoot / ".gitignore") then
@@ -321,12 +321,13 @@ object ServerMain extends StrictLogging {
   private def isServerConfigFile(p: os.Path): Boolean =
     p == DederGlobals.projectRootDir / ".deder/server.properties"
 
-  private def isProjectConfigFile(p: os.Path): Boolean =
-    p == DederGlobals.projectRootDir / "deder.pkl"
+  // deder.pkl and the local .pkl files it imports
+  private def isProjectConfigFile(p: os.Path, projectState: DederProjectState): Boolean =
+    projectState.configFiles.contains(p)
 
   private def isTaskTriggerCandidate(p: os.Path, projectState: DederProjectState): Boolean =
     !isServerConfigFile(p) && (
-      isProjectConfigFile(p) ||
+      isProjectConfigFile(p, projectState) ||
         !(isDederArtifact(p) || isDevArtifact(p) || isIgnoredByGitignore(p, projectState))
     )
 
