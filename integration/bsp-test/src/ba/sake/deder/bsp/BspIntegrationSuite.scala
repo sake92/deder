@@ -171,6 +171,26 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
     assertEquals(item.getClasses.asScala.toSet, Set("uber.MyTest"))
   }
 
+  test("buildTargetJvmRunEnvironment and buildTargetJvmTestEnvironment return forkEnv") {
+    val targets = List(targetId("uber"), targetId("uber-test"), targetId("common")).asJava
+    val runItems = buildServer
+      .buildTargetJvmRunEnvironment(new JvmRunEnvironmentParams(targets))
+      .get(2, TimeUnit.MINUTES)
+      .getItems
+      .asScala
+    val testItems = buildServer
+      .buildTargetJvmTestEnvironment(new JvmTestEnvironmentParams(targets))
+      .get(2, TimeUnit.MINUTES)
+      .getItems
+      .asScala
+    for items <- Seq(runItems, testItems) do {
+      val envByModule = items.map(i => i.getTarget.getUri.split("#").last -> i.getEnvironmentVariables.asScala.toMap).toMap
+      assertEquals(envByModule("uber"), Map("MY_VAR" -> "true"))
+      assertEquals(envByModule("uber-test"), Map("MY_VAR" -> "true"))
+      assertEquals(envByModule("common"), Map.empty[String, String])
+    }
+  }
+
   test("buildTargetCompile emits task progress notifications") {
     val params = new CompileParams(List(targetId("common")).asJava)
     params.setOriginId("test-compile-progress")

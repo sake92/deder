@@ -790,7 +790,7 @@ class DederBspServer(
               .toList
           val jvmOptions = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.jvmOptionsTask)(Seq.empty)
           val workingDirectory = DederGlobals.projectRootDir.toNIO.toUri.toString
-          val environmentVariables = Map.empty[String, String] // TODO: Get environment variables
+          val environmentVariables = moduleForkEnv(module)
           val item = JvmEnvironmentItem(
             targetId,
             classpath.asJava,
@@ -830,7 +830,7 @@ class DederBspServer(
               .toList
           val jvmOptions = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.jvmOptionsTask)(Seq.empty)
           val workingDirectory = DederGlobals.projectRootDir.toNIO.toUri.toString
-          val environmentVariables = Map.empty[String, String] // TODO: Get environment variables
+          val environmentVariables = moduleForkEnv(module)
           val item = JvmEnvironmentItem(
             targetId,
             classpath.asJava,
@@ -965,6 +965,11 @@ class DederBspServer(
       logger.debug(s"buildTargetTest for params ${params} return: ${result}")
       result
     }
+
+  private def moduleForkEnv(module: DederModule): Map[String, String] = module match {
+    case m: DederProject.JavaModule => m.forkEnv.asScala.toMap
+    case _                          => Map.empty
+  }
 
   override def debugSessionStart(params: DebugSessionParams): CompletableFuture[DebugSessionAddress] =
     javaFuture("debugSessionStart") {

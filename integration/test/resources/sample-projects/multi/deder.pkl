@@ -33,6 +33,9 @@ local const uberModules = new CreateScalaModules {
       //"com.lihaoyi::pprint:0.9.5"
     }
     mainClass = "uber.Main"
+    forkEnv {
+      ["MY_VAR"] = "true"
+    }
   }
   testTemplate = (template.asTest()) {
     deps {
