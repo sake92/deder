@@ -16,8 +16,6 @@ import ba.sake.deder.client.DederClient;
 import io.avaje.jsonb.Jsonb;
 import io.avaje.jsonb.JsonType;
 
-// TODO handle no_color stuff https://clig.dev/#output
-
 public class DederCliClient implements DederClient {
 
     private final Consumer<String> logger;
