@@ -10,6 +10,7 @@
 - sbt-updates for deps
 - report core/build issues to metals: e.g. when dep doesnt exist
 - run pkldoc on each tag, and publish to ghpages https://pkl-lang.org/main/current/pkl-doc/index.html
+- `deder doctor` command: check JDK version, server.properties, stale sockets/lockfiles, config errors, plugin load errors, BSP setup
 
 
 

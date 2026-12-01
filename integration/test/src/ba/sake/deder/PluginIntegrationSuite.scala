@@ -90,11 +90,10 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
         s"publishLocal failed: exit=${publishRes.exitCode}\nstderr=${publishRes.err.text()}\nstdout=${publishRes.out.text()}"
       )
 
+      val clashError = "conflicting task names: task 'compile' clashes with a built-in task"
       val pluginsRes = executeDederCommand(consumerPath, "plugins")
       assert(
-        pluginsRes.out
-          .text()
-          .contains("Plugin 'hello' has conflicting task names: task 'compile' clashes with a built-in task"),
+        pluginsRes.out.text().contains(s"hello (error: $clashError)"),
         s"stdout=${pluginsRes.out.text()}\nstderr=${pluginsRes.err.text()}"
       )
 
@@ -103,6 +102,11 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
         compileRes.exitCode,
         0,
         s"compile failed: stderr=${compileRes.err.text()}\nstdout=${compileRes.out.text()}"
+      )
+      val compileOut = compileRes.out.text() + compileRes.err.text()
+      assert(
+        compileOut.contains(s"Plugin 'hello' not loaded: $clashError (see 'deder plugins')"),
+        s"Expected plugin warning on exec, got: $compileOut"
       )
     } finally {
       executeDederCommand(pluginPath, "shutdown")

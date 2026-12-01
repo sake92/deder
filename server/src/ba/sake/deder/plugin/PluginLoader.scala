@@ -94,8 +94,8 @@ class PluginLoader(
               )
               Some(loadedPlugin)
             case conflicts =>
-              val errMsg = s"Plugin '$pluginId' has conflicting task names: ${conflicts.mkString("; ")}"
-              logger.warn(s"$errMsg. Skipping plugin.")
+              val errMsg = s"conflicting task names: ${conflicts.mkString("; ")}"
+              logger.warn(s"Plugin '$pluginId' $errMsg. Skipping plugin.")
               errors += PluginError(pluginId, errMsg)
               Try(loadedPlugin.plugin.close())
               loadedPlugin.closeClassLoader()

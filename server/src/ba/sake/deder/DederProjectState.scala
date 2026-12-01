@@ -212,6 +212,15 @@ class DederProjectState(
       case Left(err) => throw TaskEvaluationException(s"Project state is not available: ${err}")
       case Right(s)  => s
 
+    // surface plugin load failures here, otherwise they're only visible in the log and `deder plugins`
+    for plugin <- internals.loadedPlugins; error <- plugin.error do
+      serverNotificationsLogger.add(
+        ServerNotification.logWarning(
+          s"Plugin '${plugin.id}' not loaded: ${error} (see 'deder plugins')",
+          source = Some("server-cli")
+        )
+      )
+
     val allModuleIds = state.tasksResolver.allModules.map(_.id)
     val selectedModuleIds =
       if moduleSelectors.isEmpty then Right(allModuleIds)
