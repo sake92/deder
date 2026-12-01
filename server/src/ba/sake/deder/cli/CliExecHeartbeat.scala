@@ -13,6 +13,7 @@ final class CliExecHeartbeat(
     startTime: Instant = Instant.now(),
     emit: CliServerMessage => Unit,
     now: () => Instant = () => Instant.now(),
+    ctx: RequestContext = RequestContext.current.get(),
     sleep: Duration => Unit = duration => Thread.sleep(duration.toMillis)
 ) extends AutoCloseable {
 
@@ -25,7 +26,7 @@ final class CliExecHeartbeat(
     .start(() => runLoop())
 
   def recordServerNotification(notification: ServerNotification): Unit =
-    if CliServerMessage.fromServerNotification(notification).nonEmpty then
+    if CliServerMessage.fromServerNotification(notification, ctx).nonEmpty then
       recordActivity()
 
   def recordActivity(): Unit =
@@ -48,7 +49,7 @@ final class CliExecHeartbeat(
             RequestContext.current.supervisedWhere(requestContext) {
               val ts = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault()).format(heartbeatAt)
               val elapsed = formatDuration(Duration.between(startTime, heartbeatAt))
-              emit(CliServerMessage.info(s"[$ts] Still working... ($elapsed)"))
+              emit(CliServerMessage.info(s"[$ts] Still working... ($elapsed)", ctx))
             }
         else
           sleep(remaining)

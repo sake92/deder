@@ -129,4 +129,17 @@ class CliServerMessageSuite extends munit.FunSuite {
       assertContains(errMsg.text, fansi.Color.Red("build failed").toString())
     }
   }
+
+  test("fromServerNotification honors noColor from an explicit ctx on a plain (non-Ox) thread") {
+    // e.g. forked-test output readers: RequestContext.current there is the default (colors on)
+    val ctx = RequestContext(noColor = true)
+    val notification =
+      ba.sake.deder.ServerNotification.logError(fansi.Color.Red("boom").toString(), moduleId = Some("app-test"))
+    var text = ""
+    val thread = Thread.ofVirtual().start { () =>
+      text = CliServerMessage.fromServerNotification(notification, ctx).collect { case l: Log => l.text }.get
+    }
+    thread.join()
+    assertEquals(text, "[app-test] boom")
+  }
 }

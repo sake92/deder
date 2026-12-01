@@ -15,11 +15,17 @@ enum CliServerMessage derives JsonRW {
 }
 
 object CliServerMessage {
-  def info(text: String): CliServerMessage.Log =
-    log(text, LogLevel.INFO)
+  // `ctx` is a parameter because these are often called from plain (non-Ox) threads, e.g. forked-test output readers,
+  // where `RequestContext.current` is the default context (colors on, INFO). Callers should pass the request's context.
+  def info(text: String, ctx: RequestContext = RequestContext.current.get()): CliServerMessage.Log =
+    log(text, LogLevel.INFO, ctx = ctx)
 
-  def log(text: String, msgLevel: LogLevel, moduleId: Option[String] = None): CliServerMessage.Log = {
-    val ctx = RequestContext.current.get()
+  def log(
+      text: String,
+      msgLevel: LogLevel,
+      moduleId: Option[String] = None,
+      ctx: RequestContext = RequestContext.current.get()
+  ): CliServerMessage.Log = {
     if (ctx.noColor) {
       val strippedText = fansi.Str(text).plainText
       val showLevel = ctx.logLevel.ordinal >= LogLevel.DEBUG.ordinal
@@ -91,7 +97,10 @@ object CliServerMessage {
     (((r1 + m) * 255).toInt, ((g1 + m) * 255).toInt, ((b1 + m) * 255).toInt)
   }
 
-  def fromServerNotification(sn: ServerNotification): Option[CliServerMessage] = sn match {
+  def fromServerNotification(
+      sn: ServerNotification,
+      ctx: RequestContext = RequestContext.current.get()
+  ): Option[CliServerMessage] = sn match {
     case m: ServerNotification.Output =>
       Some(CliServerMessage.Output(m.text))
     case m: ServerNotification.Log =>
@@ -102,7 +111,7 @@ object CliServerMessage {
         case ServerNotification.LogLevel.DEBUG   => LogLevel.DEBUG
         case ServerNotification.LogLevel.TRACE   => LogLevel.TRACE
       }
-      Some(log(m.message, level, m.moduleId))
+      Some(log(m.message, level, m.moduleId, ctx))
     case tp: ServerNotification.TaskProgress =>
       None
     case cs: ServerNotification.CompileStarted =>
@@ -116,7 +125,7 @@ object CliServerMessage {
       val text = location match
         case Some(loc) => s"$loc: ${cd.problem.message()}"
         case None      => cd.problem.message()
-      Some(log(text, level, Some(cd.moduleId)))
+      Some(log(text, level, Some(cd.moduleId), ctx))
     case cs: ServerNotification.CompileFinished =>
       None
     case cf: ServerNotification.CompileFailed =>

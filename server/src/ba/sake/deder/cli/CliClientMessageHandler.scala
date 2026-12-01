@@ -401,7 +401,7 @@ class CliClientMessageHandler(
               .setAttribute("cli.moduleIds", cliOptions.modules.mkString(","))
               .setAttribute("cli.watch", cliOptions.watch.value)
               .setAttribute("cli.format", ctx.outputFormat.toString)) { _ =>
-            val heartbeat = new CliExecHeartbeat(emit = serverMessages.put)
+            val heartbeat = new CliExecHeartbeat(emit = serverMessages.put, ctx = ctx)
             val compileProgressEnabled =
               DederGlobals.compileProgressIntervalMs > 0L &&
                 cliOptions.logLevel.ordinal >= LogLevel.INFO.ordinal
@@ -412,7 +412,8 @@ class CliClientMessageHandler(
               emit = message => {
                 heartbeat.recordActivity()
                 serverMessages.put(message)
-              }
+              },
+              ctx = ctx
             )
             try
               val notificationCallback: ServerNotification => Unit = {
@@ -422,7 +423,8 @@ class CliClientMessageHandler(
                   val handledByCompileProgress = compileProgress.handle(sn)
                   if !handledByCompileProgress then {
                     heartbeat.recordServerNotification(sn)
-                    CliServerMessage.fromServerNotification(sn).foreach(serverMessages.put)
+                    // pass ctx explicitly: notifications may come from non-Ox threads (e.g. forked test output)
+                    CliServerMessage.fromServerNotification(sn, ctx).foreach(serverMessages.put)
                   }
               }
               val serverNotificationsLogger = ServerNotificationsLogger(notificationCallback)

@@ -27,8 +27,6 @@ class DederTestRunner(
   /** Per-test-class timing aggregated across all frameworks. Populated during [[run]]. */
   def perClassStats: Map[String, TestClassStats] = _perClassStats.toMap
 
-  // TODO run in another thread+outputdir, so we can run tests from multiple terminals/BSP
-  // TODO print how to re-run just those
   def run(options: DederTestOptions): DederTestResults = {
     val startedAt = System.currentTimeMillis()
     val res = if (discoveredTests.isEmpty) {

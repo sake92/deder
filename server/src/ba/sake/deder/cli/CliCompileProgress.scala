@@ -2,12 +2,13 @@ package ba.sake.deder.cli
 
 import java.time.Duration
 
-import ba.sake.deder.{ServerNotification, toPrettyString}
+import ba.sake.deder.{RequestContext, ServerNotification, toPrettyString}
 
 final class CliCompileProgress(
     intervalMs: Long,
     emit: CliServerMessage => Unit,
-    nowNanos: () => Long = System.nanoTime
+    nowNanos: () => Long = System.nanoTime,
+    ctx: RequestContext = RequestContext.current.get()
 ) {
 
   private case class CompileState(
@@ -56,7 +57,7 @@ final class CliCompileProgress(
         if enabled then {
           states.remove(moduleId)
           val summary = failureSummary(errors, warnings)
-          emit(CliServerMessage.log(summary, LogLevel.ERROR, Some(moduleId)))
+          emit(CliServerMessage.log(summary, LogLevel.ERROR, Some(moduleId), ctx))
         }
         true
 
@@ -87,5 +88,5 @@ final class CliCompileProgress(
   }
 
   private def emitInfo(moduleId: String, message: String): Unit =
-    emit(CliServerMessage.log(message, LogLevel.INFO, Some(moduleId)))
+    emit(CliServerMessage.log(message, LogLevel.INFO, Some(moduleId), ctx))
 }
