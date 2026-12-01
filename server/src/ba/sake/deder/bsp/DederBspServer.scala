@@ -981,7 +981,6 @@ class DederBspServer(
   override def onRunReadStdin(params: ReadParams): Unit = {
     logger.debug(s"onRunReadStdin for params ${params}")
     ensureRunning()
-    // TODO
     throw new NotImplementedError("onRunReadStdin is not supported in Deder BSP server")
   }
 
