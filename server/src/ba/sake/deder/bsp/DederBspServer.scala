@@ -1000,6 +1000,15 @@ class DederBspServer(
   }
 
   /** Called by projectState when CLI shutdown is requested — gracefully ends the BSP session */
+  /** Tell the client which build targets a `deder.pkl` reload created, deleted or changed. */
+  def notifyBuildTargetsChanged(oldModules: Seq[DederModule], newModules: Seq[DederModule]): Unit = {
+    val rootUri = DederGlobals.projectRootDir.toURI.toString
+    val events = BspTargetChanges.events(oldModules, newModules, rootUri)
+    if events.nonEmpty then
+      try client.onBuildTargetDidChange(new DidChangeBuildTarget(events.asJava))
+      catch { case NonFatal(e) => logger.warn(s"Failed to notify BSP client about config change: ${e.getMessage}") }
+  }
+
   def initiateShutdown(): Unit = {
     logger.info("Initiating BSP server shutdown (CLI shutdown requested)...")
     running.set(false)

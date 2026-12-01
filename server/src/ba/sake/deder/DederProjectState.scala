@@ -18,7 +18,6 @@ import ba.sake.deder.deps.{DependencyResolver, DependencyResolverApi}
 import ba.sake.deder.plugin.{LoadedPlugin, PluginLoader, PluginLoaderApi}
 import ba.sake.deder.toPrettyString
 import ba.sake.tupson.JsonRW
-import ch.epfl.scala.bsp4j.{BuildTargetEvent, BuildTargetEventKind, BuildTargetIdentifier, DidChangeBuildTarget}
 import ba.sake.deder.scalajs.ScalaJsTasks
 import ba.sake.deder.scalanative.ScalaNativeTasks
 import ba.sake.deder.graalvm.GraalVmNativeImageTasks
@@ -167,13 +166,8 @@ class DederProjectState(
               ExecutionPlanner(tasksResolver.taskInstancesGraph, tasksResolver.taskInstancesPerModule)
 
             // Capture old modules BEFORE overwriting state (for config-change diff)
-            prevConfigModules = readState(useLastGood = true) match {
-              case Right(state) =>
-                val modules = state.projectConfig.modules.asScala.toSeq
-                val visibleIds = bsp.BspVisibleTargets.visibleModuleIds(modules)
-                modules.filter(m => visibleIds.contains(m.id))
-              case Left(_) => Seq.empty
-            }
+            prevConfigModules =
+              readState(useLastGood = true).map(_.projectConfig.modules.asScala.toSeq).getOrElse(Seq.empty)
 
             val goodProjectStateData =
               DederProjectStateData(newConfig, effectiveRegistry, tasksResolver, executionPlanner, dependencyResolver)
@@ -981,79 +975,10 @@ class DederProjectState(
     }
   }
 
-  /** Notify all connected BSP clients that the project config (`deder.pkl`) has changed. Diffs previous vs. current
-    * BSP-visible modules and sends targeted CREATED/CHANGED/DELETED events. Falls back to broadcasting CHANGED for all
-    * modules when no previous config is available.
-    */
-  def notifyBspClientsOfConfigChange(): Unit = {
-    val serversSnapshot = bspServers.iterator().asScala.toSeq
-    if serversSnapshot.isEmpty then return
-
-    val newModules: Seq[DederProject.DederModule] =
-      readState(useLastGood = true) match {
-        case Right(state) =>
-          val modules = state.projectConfig.modules.asScala.toSeq
-          val visibleIds = bsp.BspVisibleTargets.visibleModuleIds(modules)
-          modules.filter(m => visibleIds.contains(m.id))
-        case Left(_) => Seq.empty
-      }
-
-    val oldModules = prevConfigModules
-
-    // If no prior config, fall back to all-CHANGED
-    // TODO move to BspServer
-    if oldModules.isEmpty then {
-      val rootUri = DederGlobals.projectRootDir.toURI.toString
-      val events = newModules.map { m =>
-        val event = new BuildTargetEvent(new BuildTargetIdentifier(rootUri + "#" + m.id))
-        event.setKind(BuildTargetEventKind.CHANGED)
-        event
-      }
-      if events.nonEmpty then {
-        val params = new DidChangeBuildTarget(events.asJava)
-        serversSnapshot.foreach { server =>
-          try server.client.onBuildTargetDidChange(params)
-          catch { case NonFatal(e) => logger.warn(s"Failed to notify BSP client: ${e.getMessage}") }
-        }
-      }
-      return
-    }
-
-    // Diff old vs new by module id
-    val oldById: Map[String, DederProject.DederModule] = oldModules.map(m => m.id -> m).toMap
-    val newById: Map[String, DederProject.DederModule] = newModules.map(m => m.id -> m).toMap
-
-    val oldIds = oldById.keySet
-    val newIds = newById.keySet
-
-    val addedIds = newIds -- oldIds
-    val removedIds = oldIds -- newIds
-    val commonIds = oldIds.intersect(newIds)
-
-    val changedIds = commonIds.filter { id =>
-      !oldById(id).equals(newById(id))
-    }
-
-    if addedIds.isEmpty && removedIds.isEmpty && changedIds.isEmpty then return
-
-    val rootUri = DederGlobals.projectRootDir.toURI.toString
-    val events = scala.collection.mutable.ArrayBuffer.empty[BuildTargetEvent]
-
-    def makeEvent(id: String, kind: BuildTargetEventKind): BuildTargetEvent = {
-      val event = new BuildTargetEvent(new BuildTargetIdentifier(rootUri + "#" + id))
-      event.setKind(kind)
-      event
-    }
-
-    addedIds.foreach(id => events += makeEvent(id, BuildTargetEventKind.CREATED))
-    removedIds.foreach(id => events += makeEvent(id, BuildTargetEventKind.DELETED))
-    changedIds.foreach(id => events += makeEvent(id, BuildTargetEventKind.CHANGED))
-
-    val params = new DidChangeBuildTarget(events.asJava)
-    serversSnapshot.foreach { server =>
-      try server.client.onBuildTargetDidChange(params)
-      catch { case NonFatal(e) => logger.warn(s"Failed to notify BSP client about config change: ${e.getMessage}") }
-    }
+  /** Notify connected BSP clients that `deder.pkl` was reloaded; each server diffs old vs new modules. */
+  private def notifyBspClientsOfConfigChange(): Unit = {
+    val newModules = readState(useLastGood = true).map(_.projectConfig.modules.asScala.toSeq).getOrElse(Seq.empty)
+    bspServers.iterator().asScala.foreach(_.notifyBuildTargetsChanged(prevConfigModules, newModules))
   }
 
 }
