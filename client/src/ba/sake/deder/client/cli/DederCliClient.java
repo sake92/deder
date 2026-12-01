@@ -69,7 +69,7 @@ public class DederCliClient implements DederClient {
                 System.arraycopy(args, 1, leftoverArgs, 0, args.length - 1);
                 message = switch (args[0]) {
                     case "version" -> {
-                        // TODO send it to server? for formatting or whatevs/consistency
+                        // printed locally, so it shows even when the server fails to start
                         var version = clientVersion();
                         System.out.println("Client version: " + version);
                         yield new ClientMessage.Version();
