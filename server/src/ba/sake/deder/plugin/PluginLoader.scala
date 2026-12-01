@@ -7,6 +7,7 @@ import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.*
 import ba.sake.deder.config.DederProject
+import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.config.DederPlugins.DederPlugin
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
@@ -45,8 +46,8 @@ class PluginLoader(
   ): PluginsLoadResult = {
     val errors = scala.collection.mutable.ArrayBuffer.empty[PluginError]
 
-    // Step 1: Serialize all plugin configs
-    val serializedMap: Map[String, (String, Seq[String])] = pluginConfigs.flatMap { cfg =>
+    // Step 1: Serialize all plugin configs (keep config order, so task-name conflicts resolve deterministically)
+    val serialized: Seq[(String, (String, Seq[String]))] = pluginConfigs.flatMap { cfg =>
       serializePluginConfig(pklFile, cfg.id) match {
         case Left(err) =>
           val errMsg = s"Failed to serialize plugin config for '${cfg.id}': $err"
@@ -57,7 +58,7 @@ class PluginLoader(
           val rawDeps = cfg.deps.asScala.toSeq
           Some(cfg.id -> (configText, rawDeps))
       }
-    }.toMap
+    }
 
     // Step 2: Close all existing plugins — reload everything so plugins see fresh DederProject
     loadedPlugins.foreach { loadedPlugin =>
@@ -65,8 +66,12 @@ class PluginLoader(
       closeClassLoaderQuietly(loadedPlugin.classLoader)
     }
 
-    // Step 3: Load all configured plugins
-    val toLoad = serializedMap.flatMap { case (pluginId, (configText, rawDeps)) =>
+    // Step 3: Load all configured plugins.
+    // Task names must be unique per module type: a plugin whose task clashes with a built-in task
+    // or with a task of an earlier plugin is rejected (instead of failing the whole project load).
+    val acceptedTasks = scala.collection.mutable.ArrayBuffer.empty[(String, Set[ModuleType], String)]
+    acceptedTasks ++= tasksRegistryApi.allTasks.map(t => (t.name, t.supportedModuleTypes.toSet, "a built-in task"))
+    val toLoad = serialized.flatMap { case (pluginId, (configText, rawDeps)) =>
       val pluginDeps = rawDeps.map(depStr => Dependency.make(depStr, scalaVer))
       val pluginJarPaths = dependencyResolver.fetchFiles(pluginDeps, None)
       loadPluginFromPaths(
@@ -82,11 +87,43 @@ class PluginLoader(
           errors += PluginError(pluginId, errMsg)
           None
         case Right(loadedPlugin) =>
-          Some(loadedPlugin)
+          taskNameConflicts(loadedPlugin.tasks, acceptedTasks.toSeq) match {
+            case Seq() =>
+              acceptedTasks ++= loadedPlugin.tasks.map(t =>
+                (t.name, t.supportedModuleTypes, s"a task from plugin '$pluginId'")
+              )
+              Some(loadedPlugin)
+            case conflicts =>
+              val errMsg = s"Plugin '$pluginId' has conflicting task names: ${conflicts.mkString("; ")}"
+              logger.warn(s"$errMsg. Skipping plugin.")
+              errors += PluginError(pluginId, errMsg)
+              Try(loadedPlugin.plugin.close())
+              loadedPlugin.closeClassLoader()
+              None
+          }
       }
-    }.toSeq
+    }
 
     PluginsLoadResult(toLoad, errors.toSeq)
+  }
+
+  /** Two tasks clash when they have the same name and their module types overlap (empty = all types). */
+  private def taskNameConflicts(
+      pluginTasks: Seq[AbstractTask[?]],
+      existing: Seq[(String, Set[ModuleType], String)]
+  ): Seq[String] = {
+    def overlaps(a: Set[ModuleType], b: Set[ModuleType]) = a.isEmpty || b.isEmpty || a.exists(b.contains)
+    val blank = pluginTasks.filter(_.name.isBlank).map(_ => "task name must not be blank")
+    val withinPlugin = pluginTasks.combinations(2).collect {
+      case Seq(a, b) if a.name == b.name && overlaps(a.supportedModuleTypes, b.supportedModuleTypes) =>
+        s"task '${a.name}' is defined more than once"
+    }
+    val withExisting = for {
+      t <- pluginTasks
+      (name, types, owner) <- existing
+      if t.name == name && overlaps(t.supportedModuleTypes, types)
+    } yield s"task '${t.name}' clashes with $owner"
+    (blank ++ withinPlugin ++ withExisting).distinct
   }
 
   /** Serialize a single plugin config as JSON via Pkl's evaluator with OutputFormat.JSON. The plugin can re-evaluate
@@ -145,7 +182,6 @@ class PluginLoader(
               closeClassLoaderQuietly(pluginClassLoader)
               Left(s"Failed to init plugin '$pluginId': $err")
             case Right(tasks) =>
-              // TODO validate task names, check for duplicates across plugins, etc
               logger.debug(s"Plugin '$pluginId' contributed ${tasks.size} tasks: ${tasks.map(_.name).mkString(", ")}")
               Right(LoadedPlugin(plugin, configText, deps, tasks, pluginClassLoader))
           }

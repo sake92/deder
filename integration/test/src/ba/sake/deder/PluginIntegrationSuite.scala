@@ -65,6 +65,51 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("plugin with a task name clashing with a built-in task is rejected, project still loads") {
+    val tempParent = os.pwd / "tmp" / s"hello-plugin-clash-${System.currentTimeMillis()}"
+    val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
+    val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
+    // Separate artifactId so this broken plugin never overwrites the shared deder-hello-plugin artifact.
+    def rewrite(file: os.Path, from: String, to: String): Unit = {
+      val text = os.read(file)
+      assert(text.contains(from), s"'$from' not found in $file")
+      os.write.over(file, text.replace(from, to))
+    }
+    rewrite(pluginPath / "deder.pkl", "\"deder-hello-plugin\"", "\"deder-hello-plugin-clash\"")
+    rewrite(pluginPath / "resources/HelloPluginModule.pkl", "deder-hello-plugin:", "deder-hello-plugin-clash:")
+    rewrite(
+      pluginPath / "src/ba/sake/deder/hello/HelloPluginImpl.scala",
+      "make[String](name = \"hello\")",
+      "make[String](name = \"compile\")"
+    )
+
+    try {
+      val publishRes = executeDederCommand(pluginPath, "exec", "-m", "hello-plugin", "-t", "publishLocal")
+      assert(
+        publishRes.exitCode == 0,
+        s"publishLocal failed: exit=${publishRes.exitCode}\nstderr=${publishRes.err.text()}\nstdout=${publishRes.out.text()}"
+      )
+
+      val pluginsRes = executeDederCommand(consumerPath, "plugins")
+      assert(
+        pluginsRes.out
+          .text()
+          .contains("Plugin 'hello' has conflicting task names: task 'compile' clashes with a built-in task"),
+        s"stdout=${pluginsRes.out.text()}\nstderr=${pluginsRes.err.text()}"
+      )
+
+      val compileRes = executeDederCommand(consumerPath, "exec", "-m", "app", "-t", "compile")
+      assertEquals(
+        compileRes.exitCode,
+        0,
+        s"compile failed: stderr=${compileRes.err.text()}\nstdout=${compileRes.out.text()}"
+      )
+    } finally {
+      executeDederCommand(pluginPath, "shutdown")
+      executeDederCommand(consumerPath, "shutdown")
+    }
+  }
+
   test("plugins are reloaded on every deder.pkl change") {
     val tempParent = os.pwd / "tmp" / s"full-reload-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
