@@ -7,7 +7,8 @@ import ba.sake.deder.config.DederProject.DederModule
 
 class TasksResolver(
     projectConfig: DederProject,
-    tasksRegistry: TasksRegistry
+    tasksRegistry: TasksRegistry,
+    taskLocks: TaskLockRegistry = TaskLockRegistry()
 ) {
 
   val allModules: Seq[DederModule] = projectConfig.modules.asScala.sortBy(_.id).toSeq
@@ -32,7 +33,7 @@ class TasksResolver(
     allModules.map { module =>
       val taskInstances = tasksRegistry.resolve(module.`type`)
         .filter(t => t.enabled.isDefinedAt(module) && t.enabled(module))
-        .map(t => TaskInstance(module, t))
+        .map(t => new TaskInstance(module, t, taskLocks.forId(s"${module.id}.${t.name}")))
       module.id -> taskInstances
     }.toMap
   }

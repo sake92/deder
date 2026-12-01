@@ -9,6 +9,21 @@ class TasksResolverSuite extends munit.FunSuite {
 
   private val testProjectsDir = os.pwd / "server/test/resources/sample-projects"
 
+  test("TasksResolvers sharing a TaskLockRegistry reuse the same lock per task instance (survives project reload)") {
+    val projectConfig = ConfigParser(writeJson = false).parse(testProjectsDir / "multi" / "deder.pkl").toOption.get
+    val tasksRegistry = TasksRegistry(CoreTasks().all)
+    def compileLock(resolver: TasksResolver) =
+      resolver.taskInstancesPerModule("common").find(_.task.name == "compile").get.lock
+
+    val taskLocks = TaskLockRegistry()
+    val before = TasksResolver(projectConfig, tasksRegistry, taskLocks)
+    val afterReload = TasksResolver(projectConfig, tasksRegistry, taskLocks)
+    assert(compileLock(before) eq compileLock(afterReload))
+
+    val unrelated = TasksResolver(projectConfig, tasksRegistry, TaskLockRegistry())
+    assert(compileLock(before) ne compileLock(unrelated))
+  }
+
   test("TasksResolver builds correct modules and tasks graph") {
     val configParser = ConfigParser(writeJson = false)
     val parsedConfig = configParser.parse(testProjectsDir / "multi" / "deder.pkl")

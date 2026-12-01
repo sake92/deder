@@ -61,6 +61,8 @@ class DederProjectState(
   private val watchedTasksLock = new AnyRef
   private var watchedTasks = Seq.empty[WatchedTaskData]
   private var loadedPlugins = Seq.empty[LoadedPlugin]
+  // shared across reloads, so in-flight requests and requests on the reloaded state use the same task locks
+  private val taskLocks = TaskLockRegistry()
 
   // Track active BSP servers for graceful teardown on CLI shutdown
   private val bspServers = new java.util.concurrent.ConcurrentLinkedQueue[ba.sake.deder.bsp.DederBspServer]()
@@ -98,8 +100,6 @@ class DederProjectState(
     }
 
   def reloadProject(): Unit = stateLock.synchronized {
-    // TODO make sure no requests are running
-    // because we need to make sure locks are not held while we refresh the state (new locks are instantiated)
     if !os.exists(configFile) || !os.isFile(configFile) then {
       val errorMessage =
         s"No deder.pkl found at '${configFile}'. Create a deder.pkl configuration file in your project root to get started."
@@ -162,7 +162,7 @@ class DederProjectState(
             // Add plugin tasks to the same registry the adapter points to
             for task <- loadedPlugins.flatMap(_.tasks) do effectiveRegistry.add(task.asInstanceOf[Task[?, ?, ?]])
 
-            val tasksResolver = TasksResolver(newConfig, effectiveRegistry)
+            val tasksResolver = TasksResolver(newConfig, effectiveRegistry, taskLocks)
             val executionPlanner =
               ExecutionPlanner(tasksResolver.taskInstancesGraph, tasksResolver.taskInstancesPerModule)
 
