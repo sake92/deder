@@ -42,7 +42,14 @@ public class DederBspProxyClient implements DederClient {
                     log("Error occurred while writing to server: " + e.getMessage());
                     throw new UncheckedIOException(e);
                 }
-                log("Client input stream ended, closing server write stream.");
+                // The IDE closed our stdin (it went away, possibly without build/shutdown): nobody will read
+                // the server's responses anymore, so close the connection; this also ends the read thread.
+                log("Client input stream ended, closing connection to server.");
+                try {
+                    channel.close();
+                } catch (IOException e) {
+                    log("Error while closing connection to server: " + e.getMessage());
+                }
             });
             serverReadThread = Thread.ofVirtual().name("DederBspServerReadThread").start(() -> {
                 try {
@@ -60,8 +67,9 @@ public class DederBspProxyClient implements DederClient {
             });
 			serverReadThread.join();
 			log("Server disconnected"); // channel.read == -1
-			serverWriteThread.interrupt(); // cancel the write thread
-			serverWriteThread.join();
+			// Don't join the write thread: it is usually blocked reading System.in (the IDE keeps it open),
+			// which interrupt() can't unblock. It's a virtual (daemon) thread, so it won't keep the JVM alive.
+			serverWriteThread.interrupt();
 		} catch (InterruptedException e) {
 			throw new RuntimeException(e);
 		}
