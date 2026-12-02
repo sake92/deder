@@ -9,6 +9,7 @@ import java.time.Duration
 import scala.jdk.CollectionConverters.*
 import io.opentelemetry.api.metrics.{LongCounter, LongHistogram, Meter}
 import io.opentelemetry.api.common.{Attributes, AttributeKey}
+import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.JsonRW
 
@@ -187,9 +188,10 @@ class DederProjectInternalsImpl private (
             Option.when(s.because.taskInstance.moduleId != s.taskInstance.moduleId)(s.because.taskInstance.moduleId))
         case c: TaskExecResult.Cancelled => ModuleFailure(c.taskInstance.moduleId, c.message, None)
       }
-      if successes.nonEmpty then {
-        val task = successes.head.taskInstance.task
-        val moduleResults = successes.sortBy(_.taskInstance.moduleId).map(r => r.taskInstance.moduleId -> r.value)
+      // also when every module failed
+      val task = results.head.taskInstance.task
+      val moduleResults = successes.sortBy(_.taskInstance.moduleId).map(r => r.taskInstance.moduleId -> r.value)
+      try {
         val summary = task.summarizeValueUnsafe(moduleResults, failures, totalDuration)
         given PlainTextWritable[Any] = task.summarizable.plainTextW.asInstanceOf[PlainTextWritable[Any]]
         Some(OutputFormat.render[Any](summary, OutputFormat.PlainText)(
@@ -198,7 +200,11 @@ class DederProjectInternalsImpl private (
           task.summarizable.dotW.asInstanceOf[DotWritable[Any]],
           task.summarizable.mermaidW.asInstanceOf[MermaidWritable[Any]]
         ))
-      } else None
+      } catch {
+        case NonFatal(e) => // e.g. a plugin's summarizer that doesn't expect zero successful results
+          this.logger.warn(s"Failed to summarize results of task '${task.name}'", e)
+          None
+      }
     } else None
 
     TaskInvokeResult(outcomes, renderedSummary, error = None)

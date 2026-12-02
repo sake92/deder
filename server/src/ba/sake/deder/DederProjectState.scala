@@ -315,12 +315,18 @@ class DederProjectState(
               )
               ModuleFailure(c.taskInstance.moduleId, c.message, None)
           }
-          // generate cross-module summary from successful results
-          if successes.nonEmpty then {
-            val task = successes.head.taskInstance.task
-            val moduleResults = successes.sortBy(_.taskInstance.moduleId).map(r => r.taskInstance.moduleId -> r.value)
-            // Render cross-module summary in the chosen output format
-            val summary = task.summarizeValueUnsafe(moduleResults, failures, totalDuration)
+          // generate cross-module summary, also when every module failed (tools parsing e.g. JSON output need one)
+          val task = results.head.taskInstance.task
+          val moduleResults = successes.sortBy(_.taskInstance.moduleId).map(r => r.taskInstance.moduleId -> r.value)
+          // Render cross-module summary in the chosen output format
+          val summaryOpt =
+            try Some(task.summarizeValueUnsafe(moduleResults, failures, totalDuration))
+            catch {
+              case NonFatal(e) => // e.g. a plugin's summarizer that doesn't expect zero successful results
+                logger.warn(s"Failed to summarize results of task '${task.name}'", e)
+                None
+            }
+          summaryOpt.foreach { summary =>
             summary match {
               case s: TestResultsSummary => summarySuccessful = s.success // e.g. test selectors matched nothing
               case _                     => ()

@@ -300,6 +300,9 @@ class TasksExecutor(
 }
 
 enum TaskExecResult:
+  /** The target task instance this result is for (every case has one). */
+  def taskInstance: TaskInstance
+
   case Success(taskInstance: TaskInstance, value: Any, changed: Boolean, fromCache: Boolean)
   case Failure(taskInstance: TaskInstance, error: String)
   case Skipped(taskInstance: TaskInstance, because: Failure)

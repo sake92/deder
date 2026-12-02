@@ -17,7 +17,9 @@ case class CompileModuleInfo(
     errors: Int,
     warnings: Int,
     sourceCount: Int,
-    failureReason: Option[String] = None
+    failureReason: Option[String] = None,
+    /** Module whose failure caused this one to be skipped (None when this module failed itself). */
+    skippedBecauseOf: Option[String] = None
 ) derives JsonRW {
   def success: Boolean = errors == 0 && failureReason.isEmpty
 }
@@ -35,8 +37,8 @@ object CompilationSummary {
 
       val sortedModules = summary.modules.toSeq.sortBy(_._1)
       val successfulModules = sortedModules.filter(_._2.success)
-      val failedModules = sortedModules.filter(m => !m._2.success && m._2.failureReason.isEmpty)
-      val skippedModules = sortedModules.filter(_._2.failureReason.isDefined)
+      val failedModules = sortedModules.filter(m => !m._2.success && m._2.skippedBecauseOf.isEmpty)
+      val skippedModules = sortedModules.filter(_._2.skippedBecauseOf.isDefined)
 
       val successfulSection = successfulModules.map { case (moduleId, info) =>
         val warningsStr = if info.warnings > 0 then s" (${info.warnings} warnings)" else ""
@@ -44,7 +46,8 @@ object CompilationSummary {
       }.mkString("\n")
 
       val failedSection = failedModules.map { case (moduleId, info) =>
-        s"  🔴 FAILED $moduleId (${info.errors} errors, ${info.warnings} warnings)"
+        val reason = info.failureReason.getOrElse(s"${info.errors} errors, ${info.warnings} warnings")
+        s"  🔴 FAILED $moduleId ($reason)"
       }.mkString("\n")
 
       val skippedSection = skippedModules.map { case (moduleId, info) =>
@@ -71,7 +74,8 @@ object CompilationSummary {
       val failureModules = failures.map { f =>
         f.moduleId -> CompileModuleInfo(
           errors = 0, warnings = 0, sourceCount = 0,
-          failureReason = Some(f.causedBy.map(m => s"$m failed").getOrElse(f.error.linesIterator.nextOption().getOrElse(f.error)))
+          failureReason = Some(f.causedBy.map(m => s"$m failed").getOrElse(f.error.linesIterator.nextOption().getOrElse(f.error))),
+          skippedBecauseOf = f.causedBy
         )
       }.toMap
       val allModules = successModules ++ failureModules
