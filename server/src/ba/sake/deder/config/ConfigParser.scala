@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.util.Using
 import scala.jdk.CollectionConverters.*
 import org.pkl.config.java.ConfigEvaluator
+import org.pkl.config.java.mapper.ConversionException
 import org.pkl.core.{EvaluatorBuilder, ModuleSource, OutputFormat, PklException}
 import org.pkl.core.module.{ModuleKey, ModuleKeyFactory}
 import ba.sake.deder.config.DederProject
@@ -76,6 +77,14 @@ class ConfigParser(writeJson: Boolean) {
         case None        => "infinite recursion while evaluating the config (StackOverflowError)"
       }
       Left(s"Failed to parse config file: $reason")
+    case e: ConversionException =>
+      // the Pkl evaluated fine, but doesn't fit the server's config classes
+      val serverVersion = Option(DederGlobals.version).filter(_.nonEmpty).getOrElse("unknown")
+      Left(
+        s"""Failed to parse config file: it does not match the config schema of this Deder server (version $serverVersion).
+           |Check that deder.pkl amends the DederProject.pkl of the same Deder version as the server.
+           |${e.getMessage}""".stripMargin
+      )
   }
 
   private def causedByStackOverflow(e: Throwable): Boolean =

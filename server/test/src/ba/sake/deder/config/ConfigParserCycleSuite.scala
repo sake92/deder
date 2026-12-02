@@ -72,4 +72,16 @@ class ConfigParserCycleSuite extends munit.FunSuite {
       assert(err.toLowerCase.contains("stack overflow"), err)
     }
   }
+
+  test("config that doesn't match the server's schema is a config error, not a crash") {
+    // valid Pkl, but not a DederProject (e.g. deder.pkl amends another DederProject.pkl version than the server's)
+    val dir = os.temp.dir()
+    os.write(dir / "deder.pkl", "foo = 1\n")
+    val parser = ConfigParser(writeJson = false)
+    Seq(parser.parse(dir / "deder.pkl"), parser.parseTrackingFiles(dir / "deder.pkl")._1).foreach { result =>
+      val err = result.left.getOrElse(fail(s"expected an error, got $result"))
+      assert(err.contains("Failed to parse config file"), err)
+      assert(err.contains("does not match"), err)
+    }
+  }
 }
