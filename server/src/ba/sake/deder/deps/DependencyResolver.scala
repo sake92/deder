@@ -357,19 +357,37 @@ object DependencyResolver {
   }
 }
 
-class DederCoursierLogger(notifications: ServerNotificationsLogger) extends coursierapi.SimpleLogger {
+class DederCoursierLogger(
+    notifications: ServerNotificationsLogger,
+    progressIntervalNanos: Long = 1_000_000_000L,
+    nowNanos: () => Long = System.nanoTime
+) extends coursierapi.SimpleLogger {
   private val downloadLengthMap = ConcurrentHashMap[String, Long]()
-  override def starting(url: String): Unit =
+  // Coursier reports progress for every chunk; show at most one line per URL per interval
+  private val lastProgressNanos = ConcurrentHashMap[String, java.lang.Long]()
+  override def starting(url: String): Unit = {
+    // counts as the last progress line, so short downloads only show started/completed
+    lastProgressNanos.put(url, nowNanos())
     notifications.add(ServerNotification.logInfo(s"Download started: $url", source = Some("coursier")))
+  }
   override def length(url: String, total: Long, alreadyDownloaded: Long, watching: Boolean): Unit = {
     downloadLengthMap.putIfAbsent(url, total)
   }
   override def progress(url: String, downloaded: Long): Unit = {
-    val length = downloadLengthMap.getOrDefault(url, 0L)
-    val percentage = if length > 0 then (downloaded * 100 / length) else 0
-    notifications.add(ServerNotification.logInfo(s"Downloading $url ... (${percentage}%)", source = Some("coursier")))
+    val now = nowNanos()
+    val shouldLog = lastProgressNanos.compute(
+      url,
+      (_, last) => if last == null || now - last >= progressIntervalNanos then now else last
+    ) == now
+    if shouldLog then {
+      val length = downloadLengthMap.getOrDefault(url, 0L)
+      val percentage = if length > 0 then (downloaded * 100 / length) else 0
+      notifications.add(ServerNotification.logInfo(s"Downloading $url ... (${percentage}%)", source = Some("coursier")))
+    }
   }
   override def done(url: String, success: Boolean): Unit = {
+    lastProgressNanos.remove(url)
+    downloadLengthMap.remove(url)
     val status = if success then "completed" else "failed"
     notifications.add(ServerNotification.logInfo(s"Download $status: $url", source = Some("coursier")))
   }

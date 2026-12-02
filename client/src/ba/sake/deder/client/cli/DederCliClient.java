@@ -70,6 +70,32 @@ public class DederCliClient implements DederClient {
         return prev[b.length()];
     }
 
+    /** Disables colors when stdout isn't a terminal (redirected to a file/pipe), unless FORCE_COLOR is set.
+     * Passed as a leading option, so it is never taken as a task argument. */
+    private static String[] execArgs(String[] args) {
+        var envForcesColor = System.getenv("FORCE_COLOR") != null;
+        if (envForcesColor || isTerminal() || java.util.Arrays.asList(args).contains("--no-color")) {
+            return args;
+        }
+        var result = new String[args.length + 1];
+        result[0] = "--no-color";
+        System.arraycopy(args, 0, result, 1, args.length);
+        return result;
+    }
+
+    private static boolean isTerminal() {
+        var console = System.console();
+        if (console == null) {
+            return false; // JDK < 22: no console when stdin/stdout are redirected
+        }
+        try {
+            // JDK 22+ returns a Console also when redirected, Console.isTerminal() tells the difference
+            return (boolean) java.io.Console.class.getMethod("isTerminal").invoke(console);
+        } catch (ReflectiveOperationException e) {
+            return true;
+        }
+    }
+
     public static String clientVersion() {
         try (var stream = DederCliClient.class.getResourceAsStream("/ba/sake/deder/client/version.properties")) {
             if (stream != null) {
@@ -117,7 +143,7 @@ public class DederCliClient implements DederClient {
                     case "tasks" -> new ClientMessage.Tasks(leftoverArgs);
                     case "plugins" -> new ClientMessage.Plugins(leftoverArgs);
                     case "plan" -> new ClientMessage.Plan(leftoverArgs);
-                    case "exec" -> new ClientMessage.Exec(requestId, leftoverArgs, System.getenv());
+                    case "exec" -> new ClientMessage.Exec(requestId, execArgs(leftoverArgs), System.getenv());
                     case "shutdown" -> new ClientMessage.Shutdown();
                     case "tool" -> new ClientMessage.Tool(leftoverArgs);
                     case "doctor" -> new ClientMessage.Doctor(leftoverArgs, clientVersion(), doctorClientChecksFailed);
