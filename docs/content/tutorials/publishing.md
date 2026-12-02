@@ -17,6 +17,8 @@ local const mylibrary = new ScalaModule {
   deps {
     "ba.sake::sharaf-undertow:0.13.0"
   }
+  // enables the `publish` and `publishLocal` tasks
+  publish = true
   pomSettings {
     groupId = "com.example"
     artifactId = "deder-example-library"
@@ -76,6 +78,7 @@ deder exec -t publishLocal
 ```
 
 > For `publishLocal` purposes, only `groupId`, `artifactId`, `version`, `name` are needed.
+> Like `publish`, the `publishLocal` task exists only on modules with `publish = true`.
 
 After running this command, you can find the published artifact in your local `.m2` repository, located at `~/.m2/repository/com/example/deder-example-library_3/0.0.1-SNAPSHOT/`.
 Then you can use it in other projects by adding the dependency:

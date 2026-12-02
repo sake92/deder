@@ -96,6 +96,7 @@ deps {
 ## Using dependencies from `publishLocal`
 
 `deder exec -t publishLocal` publishes to `~/.m2/repository` by default (or to `publishLocalTo` if configured).
+It is available only on modules with `publish = true`.
 Deder checks the local Maven repo by default, so you can depend on the published artifact immediately.
 
 - See [Publishing Tutorial](/tutorials/publishing.html#publish-to-local-maven-repository)

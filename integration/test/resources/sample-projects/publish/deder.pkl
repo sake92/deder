@@ -48,6 +48,7 @@ local const lib5 = new ScalaModule {
   id = "lib5"
   root = "lib5"
   pomSettings = makePomSettings("lib5")
+  publish = true
   publishLocalTo = "out/local-repo"
 }
 

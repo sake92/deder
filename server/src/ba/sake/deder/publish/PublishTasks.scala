@@ -428,6 +428,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
   val publishLocalTask = TaskBuilder
     .make[Option[os.Path]](
       name = "publishLocal",
+      enabled = { case jm: JavaModule => jm.publish },
       category = "Publishing",
       transitive = true
     )

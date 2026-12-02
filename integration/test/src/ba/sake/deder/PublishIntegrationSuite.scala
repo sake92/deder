@@ -19,7 +19,7 @@ class PublishIntegrationSuite extends BaseIntegrationSuite {
     executeDederCommand(projectPath, "shutdown")
   }
 
-  // --- shared-server tests (6 tests, no mutations to the fixture) ---
+  // --- shared-server tests (7 tests, no mutations to the fixture) ---
 
   test("deder should make publishArtifacts") {
     executeDederCommand(projectPath, "exec", "-m", "lib1", "-t", "publishArtifacts").out.text()
@@ -84,6 +84,14 @@ class PublishIntegrationSuite extends BaseIntegrationSuite {
     val files = os.list(customRepoPath).map(_.last).sorted
     assertEquals(files, expectedPublishLocalFiles("lib5_3-0.0.1-SNAPSHOT").sorted,
       s"publishLocal should produce exactly 12 files (4 artifacts × 3 checksums), got: $files")
+  }
+
+  test("publishLocal should not be available on modules with publish = false") {
+    val res = executeDederCommand(projectPath, "exec", "-m", "lib1", "-t", "publishLocal")
+    assert(res.exitCode != 0, s"Expected non-zero exit code, got ${res.exitCode}")
+    val output = res.out.text() + res.err.text()
+    assert(output.contains("No 'publishLocal' tasks found"), s"Expected missing-task error, got: $output")
+    assert(!os.exists(projectPath / "out/local-repo/com/example/lib1_3"), "lib1 must not be published")
   }
 
   test("deder jar should contain custom manifest entries") {
