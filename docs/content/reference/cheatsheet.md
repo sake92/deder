@@ -65,6 +65,10 @@ deder exec -t compile -m uber% -m ~uber-test
 
 # run the "uber" module
 deder exec -t run -m uber
+# pass arguments to the app; deder options go before them, `--` separates (optional unless args look like options)
+deder exec -t run -m uber -- --port 8080
+# run a specific main class
+deder exec -t runMain -m uber uber.Main -- --port 8080
 
 # execute "run" in watch mode
 deder exec -t run -m frontend --watch

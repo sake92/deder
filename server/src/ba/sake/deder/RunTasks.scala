@@ -39,7 +39,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       finalMainClass match {
         case Some(mc) =>
           val argfile = Argfile.write(ctx.out, "run", jvmOptions, Classpath(runClasspath), mainClass = mc)
-          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ ctx.args
+          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ RunTasks.appArgs(ctx.args)
           logger.debug(s"Client should run command: ${cmd}")
           val forkEnv = ctx.module match {
             case m: JavaModule => m.forkEnv.asScala.to(Map)
@@ -80,7 +80,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       finalMainClass match {
         case Some(mc) =>
           val argfile = Argfile.write(ctx.out, "run", jvmOptions, Classpath(runClasspath), mainClass = mc)
-          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ ctx.args.tail
+          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ RunTasks.appArgs(ctx.args.tail)
           logger.debug(s"Client should run command: ${cmd}")
           val forkEnv = ctx.module match {
             case m: JavaModule => m.forkEnv.asScala.to(Map)
@@ -142,7 +142,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
           val jars = ctx.dependencyResolver.fetchFiles(dependencies, Some(ctx.notifications))
           logger.info(s"Resolved jars for maven app '${mvnAppName}': ${jars.map(_.toString).mkString(", ")}")
           val argfile = Argfile.write(ctx.out, mvnAppName, jvmOptions, Classpath(jars), mainClass = mainClass, args = args)
-          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ ctx.args.tail
+          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ RunTasks.appArgs(ctx.args.tail)
           logger.info(s"Running maven app '${mvnAppName}': ${cmd}")
           val forkEnv = ctx.module match {
             case m: JavaModule => m.forkEnv.asScala.to(Map)
@@ -248,4 +248,15 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
     replJarsTask,
     replTask
   )
+}
+
+object RunTasks {
+
+  /** Arguments for the app: the first `--` is a separator and dropped (`Main -- --port 8080` gives `--port 8080`),
+    * like for test tasks. A further `--` is passed to the app as is.
+    */
+  def appArgs(args: Seq[String]): Seq[String] = {
+    val (before, after) = args.span(_ != "--")
+    before ++ after.drop(1)
+  }
 }
