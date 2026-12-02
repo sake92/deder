@@ -164,7 +164,7 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
             testParallelism = { val n = jsModule.testParallelism.toInt; if n == 0 then Runtime.getRuntime.availableProcessors() else n }
           )
           JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
-          results
+          results.withUnmatchedSelectors(testOptions.testSelectors)
         }
       },
       isResultSuccessful = _.success

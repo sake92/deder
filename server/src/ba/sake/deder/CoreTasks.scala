@@ -1181,7 +1181,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           JUnitXmlReportWriter
             .outputDir(ctx.module, forkedRun.runDir)
             .foreach(JUnitXmlReportWriter.writeReports(forkedRun.results, _))
-          forkedRun.results
+          forkedRun.results.withUnmatchedSelectors(testOptions.testSelectors)
         }
       },
       isResultSuccessful = _.success
@@ -1217,7 +1217,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             testParallelism = testParallelism
           )
           JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
-          results
+          results.withUnmatchedSelectors(testOptions.testSelectors)
         }
       },
       isResultSuccessful = _.success

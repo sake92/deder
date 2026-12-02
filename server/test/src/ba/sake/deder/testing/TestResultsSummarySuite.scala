@@ -123,4 +123,43 @@ class TestResultsSummarySuite extends munit.FunSuite {
     assertEquals(passingSummary.rerunPlans, Seq.empty)
     assert(!summon[PlainTextWritable[TestResultsSummary]].write(passingSummary).contains("Re-run:"))
   }
+
+  test("withUnmatchedSelectors marks results only when selectors were given and no test ran") {
+    val nothingRan = DederTestResults(total = 1, passed = 0, failed = 0, errors = 0, skipped = 1, duration = 0)
+    assertEquals(nothingRan.withUnmatchedSelectors(Seq("Foo#nope")).unmatchedSelectors, Seq("Foo#nope"))
+    assertEquals(nothingRan.withUnmatchedSelectors(Seq.empty).unmatchedSelectors, Seq.empty)
+    val oneRan = DederTestResults(total = 1, passed = 1, failed = 0, errors = 0, skipped = 0, duration = 0)
+    assertEquals(oneRan.withUnmatchedSelectors(Seq("Foo")).unmatchedSelectors, Seq.empty)
+  }
+
+  test("fails when selectors matched no test in any module") {
+    val summary = summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(
+      resultsMap = Seq(
+        "a-test" -> DederTestResults.empty.withUnmatchedSelectors(Seq("nope.Suite")),
+        "b-test" -> DederTestResults.empty.withUnmatchedSelectors(Seq("nope.Suite"))
+      ),
+      failures = Seq.empty,
+      totalDuration = Duration.ofSeconds(1)
+    )
+    assert(!summary.success)
+    assertEquals(summary.unmatchedSelectors, Seq("nope.Suite"))
+    val output = summon[PlainTextWritable[TestResultsSummary]].write(summary)
+    assert(output.contains("🔴 FAILED"), output)
+    assert(output.contains("No tests matched selector(s): nope.Suite"), output)
+    assert(!output.contains("✅ PASSED a-test"), output)
+  }
+
+  test("passes when selectors matched tests in at least one module") {
+    val ran = DederTestResults(total = 1, passed = 1, failed = 0, errors = 0, skipped = 0, duration = 5)
+    val summary = summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(
+      resultsMap = Seq(
+        "a-test" -> DederTestResults.empty.withUnmatchedSelectors(Seq("b.MySuite")),
+        "b-test" -> ran.withUnmatchedSelectors(Seq("b.MySuite"))
+      ),
+      failures = Seq.empty,
+      totalDuration = Duration.ofSeconds(1)
+    )
+    assert(summary.success)
+    assertEquals(summary.unmatchedSelectors, Seq.empty)
+  }
 }

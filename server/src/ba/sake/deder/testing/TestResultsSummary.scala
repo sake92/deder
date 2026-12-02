@@ -19,7 +19,9 @@ case class TestResultsSummary(
     totalDurationMillis: Long,
     modules: Map[String, DederTestResults],
     rerunPlans: Seq[TestRerunPlan] = Seq.empty,
-    failures: Seq[ModuleFailure] = Seq.empty
+    failures: Seq[ModuleFailure] = Seq.empty,
+    /** Explicitly given selectors that matched no test in any module (makes the run fail). */
+    unmatchedSelectors: Seq[String] = Seq.empty
 ) derives JsonRW
 
 case class TestRerunPlan(
@@ -46,9 +48,9 @@ object TestResultsSummary {
       // render successful modules first, then failed
       val successfulModules =
         summary.modules.filter { case (_, res) => res.success }.toSeq.sortBy(_._1)
-      val successfulModulesSummary = successfulModules
-        .map { case (moduleId, res) => s"  ✅ PASSED $moduleId" }
-        .mkString("\n")
+      val successfulModulesSummary =
+        if summary.unmatchedSelectors.nonEmpty then s"  🔴 No tests matched selector(s): ${summary.unmatchedSelectors.mkString(", ")}"
+        else successfulModules.map { case (moduleId, _) => s"  ✅ PASSED $moduleId" }.mkString("\n")
       val failedModules = summary.modules.filter { case (_, res) => !res.success }.toSeq.sortBy(_._1)
       val failedModulesSummary = failedModules
         .map { case (moduleId, res) =>
@@ -168,9 +170,14 @@ object TestResultsSummary {
   given Summarizable[DederTestResults, TestResultsSummary] with
     def summarize(resultsMap: Seq[(String, DederTestResults)], failures: Seq[ModuleFailure], totalDuration: java.time.Duration): TestResultsSummary = {
       val allResults = resultsMap.map(_._2)
+      // a selector usually matches in only some modules, so fail only when nothing ran in any module
+      val unmatchedSelectors =
+        if allResults.nonEmpty && allResults.forall(_.unmatchedSelectors.nonEmpty) then
+          allResults.flatMap(_.unmatchedSelectors).distinct
+        else Seq.empty
       val rerunPlans = resultsMap.flatMap((moduleId, results) => rerunPlan(moduleId, results)).sortBy(_.moduleId)
       TestResultsSummary(
-        success = allResults.forall(_.success) && failures.isEmpty,
+        success = allResults.forall(_.success) && failures.isEmpty && unmatchedSelectors.isEmpty,
         suitesTotal = allResults.map(_.suitesTotal).sum,
         suitesFailed = allResults.map(_.suitesFailed).sum,
         suitesPassed = allResults.map(_.suitesPassed).sum,
@@ -183,7 +190,8 @@ object TestResultsSummary {
         totalDurationMillis = totalDuration.toMillis(),
         modules = resultsMap.toMap,
         rerunPlans = rerunPlans,
-        failures = failures
+        failures = failures,
+        unmatchedSelectors = unmatchedSelectors
       )
     }
 

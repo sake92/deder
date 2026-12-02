@@ -22,6 +22,7 @@ import ba.sake.deder.scalajs.ScalaJsTasks
 import ba.sake.deder.scalanative.ScalaNativeTasks
 import ba.sake.deder.graalvm.GraalVmNativeImageTasks
 import ba.sake.deder.publish.PublishTasks
+import ba.sake.deder.testing.TestResultsSummary
 import ox.*
 
 class DederProjectState(
@@ -269,6 +270,7 @@ class DederProjectState(
           useLastGood = useLastGood
         )
         val totalDuration = Duration.ofNanos(System.nanoTime() - execStartNanos)
+        var summarySuccessful = true
         // summarize across modules
         if results.nonEmpty then {
           val successes = results.collect { case s: TaskExecResult.Success => s }
@@ -298,6 +300,10 @@ class DederProjectState(
             val moduleResults = successes.sortBy(_.taskInstance.moduleId).map(r => r.taskInstance.moduleId -> r.value)
             // Render cross-module summary in the chosen output format
             val summary = task.summarizeValueUnsafe(moduleResults, failures, totalDuration)
+            summary match {
+              case s: TestResultsSummary => summarySuccessful = s.success // e.g. test selectors matched nothing
+              case _                     => ()
+            }
             given JsonRW[Any] = task.summarizable.jsonRW.asInstanceOf[JsonRW[Any]]
             given PlainTextWritable[Any] = task.summarizable.plainTextW.asInstanceOf[PlainTextWritable[Any]]
             given MermaidWritable[Any] = task.summarizable.mermaidW.asInstanceOf[MermaidWritable[Any]]
@@ -332,7 +338,7 @@ class DederProjectState(
           val allSuccessful = results.forall {
             case TaskExecResult.Success(ti, value, _, _) => ti.task.isResultSuccessfulUnsafe(value)
             case _                                       => false // Failure and Skipped are always unsuccessful
-          }
+          } && summarySuccessful
           val ts = DateTimeFormatter
             .ofLocalizedDateTime(FormatStyle.SHORT)
             .withZone(ZoneId.systemDefault())

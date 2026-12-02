@@ -82,7 +82,15 @@ object ForkedTestOrchestrator extends StrictLogging {
     val history = TestHistory.load(outDir)
     val buckets = TestDistribution.distribute(testsToRun, history, maxTestForks)
     if buckets.isEmpty then {
-      notifications.add(ServerNotification.logWarning("No tests found on the classpath.", Some(moduleId)))
+      if testOptions.testSelectors.isEmpty then
+        notifications.add(ServerNotification.logWarning("No tests found on the classpath.", Some(moduleId)))
+      else // normal when selecting tests across modules, the cross-module summary reports if nothing matched at all
+        notifications.add(
+          ServerNotification.logDebug(
+            s"No test classes match selectors: ${testOptions.testSelectors.mkString(", ")}",
+            Some(moduleId)
+          )
+        )
       return ForkedTestRun(DederTestResults.empty, outDir)
     }
 
