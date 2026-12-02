@@ -38,6 +38,38 @@ public class DederCliClient implements DederClient {
         this.doctorClientChecksFailed = doctorClientChecksFailed;
     }
 
+    // keep in sync with the switch in start()
+    private static final java.util.List<String> COMMANDS = java.util.List.of(
+            "version", "clean", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "tool", "doctor",
+            "import", "complete", "help", "bsp");
+
+    /** Error message for an unknown command (with a suggestion when one is close), or null if the command is known. */
+    public static String unknownCommandError(String command) {
+        if (COMMANDS.contains(command) || command.equals("--help") || command.equals("-h")) {
+            return null;
+        }
+        var closest = COMMANDS.stream()
+                .min(java.util.Comparator.comparingInt(c -> editDistance(c, command)))
+                .filter(c -> editDistance(c, command) <= 2);
+        var suggestion = closest.map(c -> " Did you mean '" + c + "'?").orElse("");
+        return "Unknown command '" + command + "'." + suggestion + " Run 'deder help' to see available commands.";
+    }
+
+    private static int editDistance(String a, String b) {
+        var prev = new int[b.length() + 1];
+        for (int j = 0; j <= b.length(); j++) prev[j] = j;
+        for (int i = 1; i <= a.length(); i++) {
+            var curr = new int[b.length() + 1];
+            curr[0] = i;
+            for (int j = 1; j <= b.length(); j++) {
+                var cost = a.charAt(i - 1) == b.charAt(j - 1) ? 0 : 1;
+                curr[j] = Math.min(Math.min(curr[j - 1] + 1, prev[j] + 1), prev[j - 1] + cost);
+            }
+            prev = curr;
+        }
+        return prev[b.length()];
+    }
+
     public static String clientVersion() {
         try (var stream = DederCliClient.class.getResourceAsStream("/ba/sake/deder/client/version.properties")) {
             if (stream != null) {

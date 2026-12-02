@@ -434,6 +434,15 @@ class CliClientMessageHandler(
                   }
               }
               val serverNotificationsLogger = ServerNotificationsLogger(notificationCallback)
+              CliClientMessageHandler.misplacedExecOptions(cliOptions.args.value).foreach { opt =>
+                serverMessages.put(
+                  CliServerMessage.Log(
+                    s"Warning: '$opt' comes after task arguments, so it is passed to the task, not to deder. " +
+                      "Put deder options before task arguments.",
+                    LogLevel.WARNING
+                  )
+                )
+              }
               val argss =
                 if cliOptions.args.value.headOption == Some("--") then cliOptions.args.value.tail
                 else cliOptions.args.value
@@ -657,6 +666,19 @@ class CliClientMessageHandler(
 }
 
 object CliClientMessageHandler {
+
+  // keep in sync with DederCliExecOptions
+  private val execOptions =
+    Set("-t", "--task", "-m", "--modules", "-l", "--log-level", "-f", "--format", "-w", "--watch", "--no-color")
+
+  /** Deder exec options that ended up among the task args (mainargs passes everything after the first task arg to
+    * the task). Args after an explicit `--` are meant for the task and not checked.
+    */
+  private[cli] def misplacedExecOptions(taskArgs: Seq[String]): Seq[String] =
+    taskArgs
+      .takeWhile(_ != "--")
+      .filter(arg => execOptions.contains(arg.takeWhile(_ != '=')))
+      .distinct
   val planMermaidStagePalette: Seq[String] = Seq(
     "fill:#e8f0fe,stroke:#1a73e8,color:#0b1f44",
     "fill:#e6f4ea,stroke:#137333,color:#0d2e1a",

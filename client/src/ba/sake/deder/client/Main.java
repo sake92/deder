@@ -85,6 +85,16 @@ public class Main {
             pp.info().command().ifPresent(cmd -> log("Parent Command: " + cmd));
         }, () -> log("No parent process"));
 
+        // fail fast on typos, without starting/connecting to the server
+        if (!isBspClient && args.length > 0) {
+            var unknownCommandError = DederCliClient.unknownCommandError(args[0]);
+            if (unknownCommandError != null) {
+                log(unknownCommandError);
+                System.err.println(unknownCommandError);
+                System.exit(1);
+            }
+        }
+
         var doctorClientChecksFailed = false;
         if (args.length > 0 && args[0].equals("doctor")) {
             if (args.length > 1 && (args[1].equals("--help") || args[1].equals("-h"))) {
