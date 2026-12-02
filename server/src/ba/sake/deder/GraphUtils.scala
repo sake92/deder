@@ -6,6 +6,7 @@ import scala.jdk.FunctionConverters.*
 import scala.jdk.CollectionConverters.*
 import org.jgrapht.Graph
 import org.jgrapht.alg.cycle.CycleDetector
+import org.jgrapht.alg.shortestpath.BFSShortestPath
 import org.jgrapht.graph.AsSubgraph
 import org.jgrapht.graph.DefaultEdge
 import org.jgrapht.graph.EdgeReversedGraph
@@ -15,10 +16,31 @@ import org.jgrapht.nio.dot.DOTExporter
 
 object GraphUtils {
 
-  def checkNoCycles[V, E](g: Graph[V, E], getName: V => String): Unit = {
-    val cycleDetector = new CycleDetector[V, E](g)
-    val cycles = cycleDetector.findCycles().asScala
-    if cycles.nonEmpty then throw DederException(s"Cycle detected: ${cycles.map(getName).mkString("->")}")
+  def checkNoCycles[V, E](g: Graph[V, E], getName: V => String): Unit =
+    findCycle(g).foreach { cycle =>
+      throw DederException(s"Cycle detected: ${cycle.map(getName).mkString(" -> ")}")
+    }
+
+  /** Returns one cycle as an ordered path that starts and ends with the same vertex, e.g. Seq(a, b, c, a).
+    * Starts from the first vertex (in vertex-set order) that lies on a cycle and takes the shortest way back to it.
+    */
+  def findCycle[V, E](g: Graph[V, E]): Option[Seq[V]] = {
+    val detector = new CycleDetector[V, E](g)
+    g.vertexSet().asScala.find(detector.detectCyclesContainingVertex).map { start =>
+      if g.containsEdge(start, start) then Seq(start, start)
+      else {
+        // vertices sharing a cycle with `start`; any successor among them leads back to `start`
+        val onCycle = new AsSubgraph(g, detector.findCyclesContainingVertex(start))
+        val backToStart = onCycle
+          .outgoingEdgesOf(start)
+          .asScala
+          .iterator
+          .map(e => BFSShortestPath.findPathBetween(onCycle, onCycle.getEdgeTarget(e), start))
+          .find(_ != null)
+          .get
+        start +: backToStart.getVertexList.asScala.toSeq
+      }
+    }
   }
 
   /** Projects a graph to only the vertices satisfying `isPublic`, bridging edges

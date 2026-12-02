@@ -8,10 +8,13 @@ import org.pkl.config.java.ConfigEvaluator
 import org.pkl.core.{EvaluatorBuilder, ModuleSource, OutputFormat, PklException}
 import org.pkl.core.module.{ModuleKey, ModuleKeyFactory}
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.DederGlobals
+import ba.sake.deder.{DederGlobals, GraphUtils}
+import org.jgrapht.graph.{DefaultDirectedGraph, DefaultEdge}
 import org.pkl.config.java.ConfigEvaluatorBuilder
 
 class ConfigParser(writeJson: Boolean) {
+  ConfigParser.preloadPklClasses
+
 
   def parse(configFile: os.Path): Either[String, DederProject] =
     parse(ModuleSource.file(configFile.toIO))
@@ -66,5 +69,50 @@ class ConfigParser(writeJson: Boolean) {
   } catch {
     case pklException: PklException =>
       Left(s"Failed to parse config file: ${pklException.getMessage}")
+    case e: Throwable if causedByStackOverflow(e) =>
+      // e.g. a moduleDeps cycle makes the config an infinite object graph, converting it to Java never ends
+      val reason = findModuleDepsCycle(moduleSource) match {
+        case Some(cycle) => s"Cyclic moduleDeps: ${cycle.mkString(" -> ")}"
+        case None        => "infinite recursion while evaluating the config (StackOverflowError)"
+      }
+      Left(s"Failed to parse config file: $reason")
   }
+
+  private def causedByStackOverflow(e: Throwable): Boolean =
+    Iterator.iterate(e)(_.getCause).takeWhile(_ != null).take(20).exists(_.isInstanceOf[StackOverflowError])
+
+  /** Evaluates only module ids and their moduleDeps ids (finite even when modules form a cycle) and returns the first
+    * cycle found, e.g. Seq("a", "b", "a").
+    */
+  private[config] def findModuleDepsCycle(moduleSource: ModuleSource): Option[Seq[String]] = try {
+    val expr =
+      """modules.toList().map((m) -> m.id + "=" + m.moduleDeps.toList().map((d) -> d.id).join(",")).join("\n")"""
+    val text = Using.resource(EvaluatorBuilder.preconfigured().build())(_.evaluateExpressionString(moduleSource, expr))
+    val deps: Seq[(String, Seq[String])] = text.linesIterator.filter(_.nonEmpty).toSeq.map { line =>
+      val (id, rest) = line.splitAt(line.lastIndexOf('='))
+      id -> rest.drop(1).split(',').toSeq.filter(_.nonEmpty)
+    }
+    val graph = new DefaultDirectedGraph[String, DefaultEdge](classOf[DefaultEdge]) // allows self-loops (a -> a)
+    deps.foreach((id, _) => graph.addVertex(id))
+    deps.foreach { (id, depIds) =>
+      depIds.foreach { depId =>
+        graph.addVertex(depId)
+        graph.addEdge(id, depId)
+      }
+    }
+    GraphUtils.findCycle(graph)
+  } catch {
+    case _: Exception | _: StackOverflowError => None
+  }
+}
+
+object ConfigParser {
+
+  /** Pkl reports deep recursion in config code by creating a VmStackOverflowException, but that class is loaded lazily,
+    * i.e. while the stack is already exhausted. Its initialization then fails and the JVM marks it unusable forever,
+    * so Pkl throws NoClassDefFoundError instead of a proper error. Initialize it upfront, with plenty of stack.
+    */
+  private lazy val preloadPklClasses: Unit =
+    try Class.forName("org.pkl.core.runtime.VmStackOverflowException", true, getClass.getClassLoader)
+    catch { case _: ClassNotFoundException => () }
 }

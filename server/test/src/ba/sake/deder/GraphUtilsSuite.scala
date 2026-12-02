@@ -142,4 +142,32 @@ class GraphUtilsSuite extends munit.FunSuite {
     assertEquals(projected.vertexSet().asScala.toSet, Set("a"))
     assertEquals(projected.edgeSet().asScala.toSet, Set.empty)
   }
+
+  private def directed(edges: (String, String)*): org.jgrapht.graph.DefaultDirectedGraph[String, DefaultEdge] = {
+    val g = new org.jgrapht.graph.DefaultDirectedGraph[String, DefaultEdge](classOf[DefaultEdge])
+    edges.foreach { (a, b) => g.addVertex(a); g.addVertex(b); g.addEdge(a, b) }
+    g
+  }
+
+  test("findCycle: none in a DAG") {
+    assertEquals(GraphUtils.findCycle(directed("a" -> "b", "b" -> "c", "a" -> "c")), None)
+  }
+
+  test("findCycle: returns an ordered path back to the start") {
+    assertEquals(GraphUtils.findCycle(directed("a" -> "b", "b" -> "c", "c" -> "a")), Some(Seq("a", "b", "c", "a")))
+  }
+
+  test("findCycle: starts from the first vertex on a cycle, ignores acyclic parts") {
+    val g = directed("x" -> "y", "y" -> "p", "p" -> "q", "q" -> "p")
+    assertEquals(GraphUtils.findCycle(g), Some(Seq("p", "q", "p")))
+  }
+
+  test("findCycle: self-loop") {
+    assertEquals(GraphUtils.findCycle(directed("a" -> "a")), Some(Seq("a", "a")))
+  }
+
+  test("checkNoCycles reports the cycle as an ordered path") {
+    val err = intercept[DederException](GraphUtils.checkNoCycles(directed("a" -> "b", "b" -> "a"), identity))
+    assertEquals(err.getMessage, "Cycle detected: a -> b -> a")
+  }
 }
