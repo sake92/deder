@@ -13,22 +13,19 @@ class CliCompileProgressSuite extends munit.FunSuite {
       assert(progress.handle(ServerNotification.CompileStarted("common", Seq.fill(4)(os.temp()))))
       clock.advanceMillis(100L)
       progress.handle(ServerNotification.TaskProgress("common", "compile", progress = 1L, total = 4L))
-      assertEquals(progressTexts(emitted), Seq("[common] Compiling 4 sources..."))
+      assertEquals(progressTexts(emitted), Seq.empty)
 
       clock.advanceMillis(500L)
       progress.handle(ServerNotification.TaskProgress("common", "compile", progress = 2L, total = 4L))
-      assertEquals(
-        progressTexts(emitted),
-        Seq("[common] Compiling 4 sources...", "[common] Compile progress: 50%")
-      )
+      assertEquals(progressTexts(emitted), Seq("[common] Compile progress: 50%"))
 
       clock.advanceMillis(100L)
       progress.handle(ServerNotification.TaskProgress("common", "compile", progress = 3L, total = 4L))
-      assertEquals(progressTexts(emitted).size, 2)
+      assertEquals(progressTexts(emitted).size, 1)
 
       clock.advanceMillis(500L)
       progress.handle(ServerNotification.TaskProgress("common", "compile", progress = 3L, total = 4L))
-      assertEquals(progressTexts(emitted).size, 2)
+      assertEquals(progressTexts(emitted).size, 1)
 
       progress.handle(ServerNotification.TaskProgress("common", "compile", progress = 4L, total = 4L))
       assertEquals(progressTexts(emitted).last, "[common] Compile progress: 100%")
@@ -76,6 +73,35 @@ class CliCompileProgressSuite extends munit.FunSuite {
       val logs = emitted.iterator().asScala.collect { case log: CliServerMessage.Log => log }.toSeq
       assertEquals(logs.last.level, LogLevel.ERROR)
       assert(logs.last.text.contains("[common] Compilation failed: 1 error, 2 warnings"))
+    }
+  }
+
+  test("no 'Compiled in' when Zinc found nothing to recompile") {
+    withProgress(intervalMs = 500L) { (clock, emitted, progress) =>
+      progress.handle(ServerNotification.CompileStarted("frontend", Seq.fill(3)(os.temp())))
+      clock.advanceMillis(10L)
+      progress.handle(ServerNotification.CompileFinished("frontend", errors = 0, warnings = 0))
+      assertEquals(progressTexts(emitted), Seq.empty)
+    }
+  }
+
+  test("'Compiled in' after Zinc logged that it is compiling (Java modules report no progress)") {
+    withProgress(intervalMs = 500L) { (clock, emitted, progress) =>
+      progress.handle(ServerNotification.CompileStarted("java-app", Seq.fill(3)(os.temp())))
+      val zincLine = ServerNotification.logInfo("Compiling 1 Java source to /out ...", Some("java-app"), source = Some("zinc"))
+      assert(!progress.handle(zincLine), "Zinc's line must still be printed as a normal log")
+      clock.advanceMillis(1500L)
+      progress.handle(ServerNotification.CompileFinished("java-app", errors = 0, warnings = 0))
+      assertEquals(progressTexts(emitted), Seq("[java-app] Compiled in 1.50s"))
+    }
+  }
+
+  test("'Compiled in' for the module whose compile ended, not for another one") {
+    withProgress(intervalMs = 500L) { (_, emitted, progress) =>
+      progress.handle(ServerNotification.CompileStarted("a", Seq.fill(1)(os.temp())))
+      progress.handle(ServerNotification.logInfo("Compiling 1 Scala source to /a", Some("b"), source = Some("zinc")))
+      progress.handle(ServerNotification.CompileFinished("a", errors = 0, warnings = 0))
+      assertEquals(progressTexts(emitted), Seq.empty)
     }
   }
 

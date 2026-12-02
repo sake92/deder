@@ -13,9 +13,10 @@ final class CliCompileProgress(
 
   private case class CompileState(
       startedAtNanos: Long,
-      sourceCount: Int,
       lastCurrent: Long,
-      lastTotal: Long
+      lastTotal: Long,
+      // Zinc actually compiles something (it often finds nothing to recompile, e.g. when only a dependency changed)
+      zincCompiling: Boolean = false
   )
 
   private val intervalNanos = math.max(0L, intervalMs) * 1_000_000L
@@ -26,17 +27,18 @@ final class CliCompileProgress(
   def handle(notification: ServerNotification): Boolean = synchronized {
     notification match {
       case ServerNotification.CompileStarted(moduleId, files) =>
+        // No own "Compiling N sources..." line: `files` are all module sources, Zinc logs what it really compiles.
         if enabled then {
           val startedAt = nowNanos()
-          states.update(
-            moduleId,
-            CompileState(startedAt, files.size, lastCurrent = 0L, lastTotal = files.size.toLong)
-          )
+          states.update(moduleId, CompileState(startedAt, lastCurrent = 0L, lastTotal = files.size.toLong))
           lastProgressAtNanos = Some(startedAt)
-          val sourceWord = if files.size == 1 then "source" else "sources"
-          emitInfo(moduleId, s"Compiling ${files.size} $sourceWord...")
         }
         true
+
+      case ServerNotification.Log(_, _, message, Some(moduleId), Some("zinc")) if message.startsWith("Compiling ") =>
+        // Zinc's "Compiling 1 Scala source to ..." line: it really started compiling. Still printed as a normal log.
+        markZincCompiling(moduleId)
+        false
 
       case ServerNotification.TaskProgress(moduleId, "compile", current, total) =>
         if enabled then handleProgress(moduleId, current, total)
@@ -44,12 +46,11 @@ final class CliCompileProgress(
 
       case ServerNotification.CompileFinished(moduleId, _, _) =>
         if enabled then {
-          val elapsedNanos = states.remove(moduleId) match {
-            case Some(state) => nowNanos() - state.startedAtNanos
-            case None        => 0L
+          // only when Zinc compiled something and we saw it start, otherwise the duration is meaningless
+          states.remove(moduleId).filter(_.zincCompiling).foreach { state =>
+            val elapsed = Duration.ofNanos(math.max(0L, nowNanos() - state.startedAtNanos)).toPrettyString
+            emitInfo(moduleId, s"Compiled in $elapsed")
           }
-          val elapsed = Duration.ofNanos(math.max(0L, elapsedNanos)).toPrettyString
-          emitInfo(moduleId, s"Compiled in $elapsed")
         }
         true
 
@@ -67,7 +68,11 @@ final class CliCompileProgress(
 
   private def enabled: Boolean = intervalNanos > 0
 
+  private def markZincCompiling(moduleId: String): Unit =
+    states.get(moduleId).foreach(state => states.update(moduleId, state.copy(zincCompiling = true)))
+
   private def handleProgress(moduleId: String, current: Long, total: Long): Unit = {
+    markZincCompiling(moduleId)
     val progressChanged = states.get(moduleId).forall(state => state.lastCurrent != current || state.lastTotal != total)
     states.get(moduleId).foreach { state =>
       states.update(moduleId, state.copy(lastCurrent = current, lastTotal = total))
