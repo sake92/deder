@@ -66,8 +66,14 @@ object LoggingUtils extends StrictLogging {
     }
   }
 
-  private def patternWithLogDir(pattern: String): String = {
-    if pattern.startsWith(".deder/logs/") then pattern
-    else s".deder/logs/$pattern"
+  private[deder] def patternWithLogDir(pattern: String): String = {
+    // a plain date pattern like "%d{yyyy-MM-dd-HH}" becomes "server.2026-12-01-16.log",
+    // a pattern that already names a file (e.g. "server-%d{yyyy-MM-dd}.log.gz") is kept as is
+    val relPattern = pattern.stripPrefix(".deder/logs/")
+    val lastSlash = relPattern.lastIndexOf('/')
+    val (dir, fileName) = relPattern.splitAt(lastSlash + 1)
+    val namesFile = Seq(".log", ".gz", ".zip").exists(fileName.endsWith)
+    val finalFileName = if namesFile then fileName else s"server.$fileName.log"
+    s".deder/logs/$dir$finalFileName"
   }
 }
