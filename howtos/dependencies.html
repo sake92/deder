@@ -114,7 +114,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 }
 </code></pre>
    <h2 id="using-dependencies-from-publishlocal">Using dependencies from <code>publishLocal</code><a href="#using-dependencies-from-publishlocal" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p><code>deder exec -t publishLocal</code> publishes to <code>~/.m2/repository</code> by default (or to <code>publishLocalTo</code> if configured). Deder checks the local Maven repo by default, so you can depend on the published artifact immediately.</p>
+   <p><code>deder exec -t publishLocal</code> publishes to <code>~/.m2/repository</code> by default (or to <code>publishLocalTo</code> if configured). It is available only on modules with <code>publish = true</code>. Deder checks the local Maven repo by default, so you can depend on the published artifact immediately.</p>
    <ul>
     <li>See <a href="https://sake92.github.io/deder/tutorials/publishing.html#publish-to-local-maven-repository">Publishing Tutorial</a></li>
     <li>See <a href="https://sake92.github.io/deder/reference/repositories.html#resolution-order">Custom Repositories</a></li>

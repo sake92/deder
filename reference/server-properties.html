@@ -65,9 +65,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder shutdown
 deder version
 </code></pre>
+   <p>Run <code>deder doctor</code> to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.</p>
    <p>Available properties:</p>
    <ul>
-    <li><code>logLevel</code> - log level used for server log at <code>.deder/logs/server.log</code>, one of <code>ERROR</code>, <code>WARNING</code>, <code>INFO</code>, <code>DEBUG</code>, <code>TRACE</code></li>
+    <li><code>logLevel</code> - log level used for server log at <code>.deder/logs/server.log</code>, one of <code>ERROR</code>, <code>WARN</code>, <code>INFO</code>, <code>DEBUG</code>, <code>TRACE</code>. Defaults to <code>INFO</code></li>
     <li><code>maxInactiveSeconds</code> - max number of seconds server is inactive before it shuts down automatically</li>
     <li><code>JAVA_OPTS</code> - java options passed to server java process</li>
     <li><code>maxConnectSeconds</code> - max number of seconds the client waits for the server to start before giving up. Defaults to <code>30</code>. Increase this on slow machines or CI environments.</li>
@@ -75,7 +76,7 @@ deder version
     <li><code>testRunnerLocalPath</code> - fixed local path to test-runner JAR, useful for developing Deder and debugging. <strong>Note:</strong> When using testRunnerLocalPath, the global cache is bypassed - the artifact is copied directly without caching.</li>
     <li><code>forkTestFlushIntervalMs</code> - interval in milliseconds for flushing partial test output from forked test JVMs. Setting to <code>0</code> disables periodic flushing (output only appears when each test suite completes). Defaults to <code>1000</code> (1 second).</li>
     <li><code>compileProgressIntervalMs</code> - minimum interval in milliseconds between compile-progress lines shown by CLI clients. The limit is global across concurrent compilations. Setting to <code>0</code> disables dedicated compile progress output. Defaults to <code>500</code>.</li>
-    <li><code>taskLockTimeoutSeconds</code> - maximum number of seconds to wait when acquiring a task lock before giving up. If another request is holding the lock (e.g., a long-running compilation), the waiting request will fail with a timeout error instead of blocking indefinitely. Set to <code>0</code> to disable (unlimited wait). Defaults to <code>600</code> (10 minutes).</li>
+    <li><code>taskLockTimeoutSeconds</code> - maximum number of seconds to wait when acquiring a task lock before giving up. If another request is holding the lock (e.g., a long-running compilation), the waiting request will fail with a timeout error instead of blocking indefinitely. Must be greater than <code>0</code>. Defaults to <code>600</code> (10 minutes).</li>
     <li><code>cancelGracePeriodMs</code> - milliseconds to wait after setting the cancellation token before forcefully interrupting task threads. Cooperative tasks (like Zinc compilation) have this window to stop themselves cleanly. Set to <code>0</code> to disable forceful interruption (cooperative cancellation only). Defaults to <code>1500</code> (1.5 seconds).</li>
     <li><code>logRolloverPattern</code> - Logback date pattern for rolled log file naming (see <a href="https://logback.qos.ch/manual/appenders.html#TimeBasedRollingPolicy">Logback docs</a>). Controls rollover frequency: <code>%d{yyyy-MM-dd-HH}</code> = hourly (default), <code>%d{yyyy-MM-dd}</code> = daily, <code>%d{yyyy-MM-dd_HH-mm}</code> = per-minute, etc. Defaults to <code>%d{yyyy-MM-dd-HH}</code>. The pattern is always placed under <code>.deder/logs/</code>.</li>
     <li><code>logMaxHistory</code> - maximum number of days to retain rolled log files. Defaults to <code>7</code>.</li>
