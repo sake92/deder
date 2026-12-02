@@ -6,6 +6,8 @@ import java.nio.file.*;
 import java.util.concurrent.TimeUnit;
 import java.util.Arrays;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
 import java.util.Properties;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -13,6 +15,7 @@ import java.time.temporal.ChronoUnit;
 
 import sun.misc.Signal;
 import ba.sake.deder.client.cli.DederCliClient;
+import ba.sake.deder.client.bsp.BspConfig;
 import ba.sake.deder.client.bsp.DederBspProxyClient;
 
 /*
@@ -271,8 +274,9 @@ public class Main {
 
     private void writeBspInstallScript(ProcessHandle processHandle, Properties serverProps) throws IOException {
         System.err.println("Installing BSP config...");
-        var clientPath = resolveClientPath(processHandle);
-        var commandLineArgsJson = "\"" + clientPath + "\", \"bsp\"";
+        var clientCommand = resolveClientCommand(processHandle);
+        var argv = new ArrayList<>(clientCommand);
+        argv.add("bsp");
         Files.createDirectories(Path.of(".bsp"));
 
         var artifactManager = new ArtifactManager(this::log);
@@ -281,36 +285,65 @@ public class Main {
         if (serverLocalPath != null && !serverLocalPath.isBlank()) {
             serverVersion = "local";
         }
-        var bspConfig = """
-                {
-                	"name": "deder-bsp",
-                	"argv": [ %s ],
-                	"version": "%s",
-                	"bspVersion": "2.2.0-M2",
-                	"languages": [ "java", "scala" ]
-                }
-                """.formatted(commandLineArgsJson, serverVersion);
+        var bspConfig = new BspConfig("deder-bsp", argv, serverVersion, "2.2.0-M2", List.of("java", "scala"));
+        var bspConfigJson = io.avaje.jsonb.Jsonb.builder().build().type(BspConfig.class).toJsonPretty(bspConfig);
         var bspConfigPath = Path.of(".bsp/deder-bsp.json");
-        Files.writeString(bspConfigPath, bspConfig, StandardOpenOption.CREATE,
+        Files.writeString(bspConfigPath, bspConfigJson + System.lineSeparator(), StandardOpenOption.CREATE,
                 StandardOpenOption.TRUNCATE_EXISTING);
-        System.err.println("BSP config installed at " + bspConfigPath);
+        System.err.println("BSP config installed at " + bspConfigPath + " (client: " + String.join(" ", clientCommand) + ")");
     }
 
-    private String resolveClientPath(ProcessHandle processHandle) {
-        // resolve "deder" via PATH (stable across brew/package-manager upgrades)
+    /** Command that starts this client: `deder` from PATH (stable across brew/package-manager upgrades) if present,
+     * otherwise this executable, or `java -jar <this jar>` when running from a JAR. */
+    private List<String> resolveClientCommand(ProcessHandle processHandle) {
+        var runningJar = runningJarPath();
+        var onPath = lookupDederOnPath();
+        if (onPath.isPresent()) {
+            runningJar.filter(jar -> !isSameFile(jar, Path.of(onPath.get()))).ifPresent(jar -> System.err.println(
+                    "Note: using 'deder' from PATH (" + onPath.get() + "), not the client JAR you ran (" + jar + ")."));
+            return List.of(onPath.get());
+        }
+        var executable = processHandle.info().command().orElseThrow(
+                () -> new IllegalStateException("Cannot determine client executable path"));
+        if (runningJar.isPresent()) {
+            // `executable` is the java binary here
+            return List.of(executable, "-jar", runningJar.get().toString());
+        }
+        return List.of(executable);
+    }
+
+    private Optional<String> lookupDederOnPath() {
         try {
             var osname = System.getProperty("os.name").toLowerCase();
             var lookupCmd = osname.contains("win") ? "where" : "which";
             var proc = new ProcessBuilder(lookupCmd, "deder").start();
-            var result = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+            var result = new String(proc.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
             proc.waitFor();
-            if (!result.isBlank()) {
-                return result;
-            }
+            // `where` lists all matches, one per line
+            return result.lines().map(String::strip).filter(l -> !l.isEmpty()).findFirst();
         } catch (Exception ignored) {
+            return Optional.empty();
         }
-        return processHandle.info().command().orElseThrow(
-                () -> new IllegalStateException("Cannot determine client executable path"));
+    }
+
+    /** Path of the JAR this client runs from, empty for a native executable. */
+    private static Optional<Path> runningJarPath() {
+        try {
+            var codeSource = Main.class.getProtectionDomain().getCodeSource();
+            if (codeSource == null || codeSource.getLocation() == null) return Optional.empty();
+            var path = Path.of(codeSource.getLocation().toURI()).toAbsolutePath();
+            return Files.isRegularFile(path) ? Optional.of(path) : Optional.empty();
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    private static boolean isSameFile(Path a, Path b) {
+        try {
+            return Files.isSameFile(a, b);
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private void log(String message) {
