@@ -29,8 +29,10 @@ class DederZincReporter(
   override def printSummary(): Unit = synchronized {
     val errorsCount = _problems.count(_.severity == Severity.Error)
     val warningsCount = _problems.count(_.severity == Severity.Warn)
+    // Zinc calls printSummary also when compilation fails
     notifications.add(
-      ServerNotification.CompileFinished(moduleId, errorsCount, warningsCount)
+      if errorsCount > 0 then ServerNotification.CompileFailed(moduleId, errorsCount, warningsCount)
+      else ServerNotification.CompileFinished(moduleId, errorsCount, warningsCount)
     )
     printSummaryCalled = true
   }
