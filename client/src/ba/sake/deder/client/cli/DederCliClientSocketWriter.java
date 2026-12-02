@@ -52,9 +52,19 @@ public class DederCliClientSocketWriter implements Runnable {
             }
             // newline delimited JSON messages
             var messageJson = messageType.toJson(message);
-            logger.accept("Sending message to server: " + messageJson);
+            logger.accept("Sending message to server: " + messageForLog(message, messageJson));
             os.write((messageJson + '\n').getBytes(StandardCharsets.UTF_8));
             logger.accept("Sent message to server");
         }
+    }
+
+    // Env vars often contain secrets (tokens, keys..), never write them to the log file.
+    private String messageForLog(ClientMessage message, String messageJson) {
+        if (message instanceof ClientMessage.Exec exec) {
+            var envCount = exec.envVars() == null ? 0 : exec.envVars().size();
+            var redacted = new ClientMessage.Exec(exec.requestId(), exec.args(), java.util.Map.of());
+            return messageType.toJson(redacted) + " (" + envCount + " env vars omitted)";
+        }
+        return messageJson;
     }
 }

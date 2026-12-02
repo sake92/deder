@@ -81,7 +81,8 @@ public class Main {
         log("PID: " + thisProcess.pid());
         parentProcess.ifPresentOrElse(pp -> {
             log("Parent PID: " + pp.pid());
-            pp.info().commandLine().ifPresent(cmd -> log("Parent Command: " + cmd));
+            // only the executable, the full command line can contain secrets (e.g. `TOKEN=.. deder ..` in a script)
+            pp.info().command().ifPresent(cmd -> log("Parent Command: " + cmd));
         }, () -> log("No parent process"));
 
         var doctorClientChecksFailed = false;
