@@ -23,7 +23,10 @@ class TasksExecutorSuite extends munit.FunSuite {
   private def inProjectContext[T](body: => T): T =
     ProjectContext.run(ProjectContext(projectRoot))(body)
 
-  private def newExecutor(extraTasks: Seq[Task[?, ?, ?]] = Seq.empty): TasksExecutor = {
+  private def newExecutor(
+      extraTasks: Seq[Task[?, ?, ?]] = Seq.empty,
+      projectConfig: ba.sake.deder.config.DederProject = projectConfig
+  ): TasksExecutor = {
     val tasksResolver = TasksResolver(projectConfig, TasksRegistry(coreTasks.all ++ extraTasks))
     val sdk = OpenTelemetrySdk
       .builder()
@@ -44,7 +47,8 @@ class TasksExecutorSuite extends munit.FunSuite {
   private def taskInstance(
       taskName: String,
       extraTasks: Seq[Task[?, ?, ?]],
-      moduleId: String = "core"
+      moduleId: String = "core",
+      projectConfig: ba.sake.deder.config.DederProject = projectConfig
   ): TaskInstance = {
     val tasksResolver = TasksResolver(projectConfig, TasksRegistry(coreTasks.all ++ extraTasks))
     tasksResolver
@@ -193,5 +197,48 @@ class TasksExecutorSuite extends munit.FunSuite {
     } finally {
       DederGlobals.cancellationTokens.remove(requestId)
     }
+  }
+
+  test("dependent modules are skipped with the root failure's task and error") {
+    val configPath = (os.pwd / "config/DederProject.pkl").toNIO.toUri.toString
+    val dependentConfig = ConfigParser(writeJson = false)
+      .parse(
+        org.pkl.core.ModuleSource.text(
+          s"""amends "$configPath"
+             |local const core: ScalaModule = new { id = "core"; scalaVersion = "3.0.0" }
+             |modules {
+             |  core
+             |  new ScalaModule { id = "app"; scalaVersion = "3.0.0"; moduleDeps { core } }
+             |}
+             |""".stripMargin
+        )
+      )
+      .fold(err => fail(err), identity)
+    val rootFail = TaskBuilder
+      .make[String]("rootFail", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ => throw RuntimeException("boom details") }
+    val target = TaskBuilder
+      .make[String]("target", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ => "never" }
+    val extraTasks = Seq(rootFail, target)
+    val coreRoot = taskInstance(rootFail.name, extraTasks, moduleId = "core", projectConfig = dependentConfig)
+    val appTarget = taskInstance(target.name, extraTasks, moduleId = "app", projectConfig = dependentConfig)
+
+    val results = inProjectContext {
+      newExecutor(extraTasks, dependentConfig).execute(
+        requestId = "dependent-skip",
+        stages = Seq(Seq(coreRoot), Seq(appTarget)),
+        moduleIds = Seq("app"),
+        taskName = target.name,
+        args = Seq.empty,
+        watch = false,
+        serverNotificationsLogger = ServerNotificationsLogger(_ => ())
+      )
+    }
+
+    val skipped = results.collect { case s: TaskExecResult.Skipped => s }
+    assertEquals(skipped.map(_.taskInstance.id), Seq("app.target"))
+    assertEquals(skipped.head.because.taskInstance.id, "core.rootFail")
+    assertEquals(skipped.head.because.error, "boom details")
   }
 }

@@ -274,6 +274,24 @@ class DederProjectState(
         // summarize across modules
         if results.nonEmpty then {
           val successes = results.collect { case s: TaskExecResult.Success => s }
+          // Root causes of skipped tasks are often not targets themselves (e.g. app.compilerJars when running compile),
+          // so their errors would otherwise never be shown. Report each distinct error once.
+          val reportedTaskIds = results.collect { case f: TaskExecResult.Failure => f.taskInstance.id }.toSet
+          results
+            .collect { case s: TaskExecResult.Skipped => s.because }
+            .distinctBy(_.taskInstance.id)
+            .filterNot(root =>
+              reportedTaskIds.contains(root.taskInstance.id) || root.error == TaskExecResult.UnsuccessfulResultError
+            )
+            .groupBy(_.error)
+            .toSeq
+            .sortBy(_._2.head.taskInstance.id)
+            .foreach { (error, roots) =>
+              val taskIds = roots.map(_.taskInstance.id).sorted.mkString(", ")
+              serverNotificationsLogger.add(
+                ServerNotification.logError(s"$taskIds failed: $error", source = Some("server-cli"))
+              )
+            }
           val failures = results.collect {
             case f: TaskExecResult.Failure =>
               serverNotificationsLogger.add(
@@ -283,11 +301,14 @@ class DederProjectState(
             case s: TaskExecResult.Skipped =>
               serverNotificationsLogger.add(
                 ServerNotification.logError(
-                  s"${s.taskInstance.moduleId} skipped — ${s.because.taskInstance.moduleId} failed",
+                  s"${s.taskInstance.moduleId} skipped — ${s.because.taskInstance.id} failed",
                   source = Some("server-cli")
                 )
               )
-              ModuleFailure(s.taskInstance.moduleId, s.because.error, Some(s.because.taskInstance.moduleId))
+              val rootModuleId = s.because.taskInstance.moduleId
+              // an upstream task of the same module failed: the module itself failed, it wasn't skipped because of another
+              val causedBy = Option.when(rootModuleId != s.taskInstance.moduleId)(rootModuleId)
+              ModuleFailure(s.taskInstance.moduleId, s.because.error, causedBy)
             case c: TaskExecResult.Cancelled =>
               serverNotificationsLogger.add(
                 ServerNotification.logError(s"${c.taskInstance.moduleId}: ${c.message}", source = Some("server-cli"))
@@ -399,7 +420,7 @@ class DederProjectState(
           case TaskExecResult.Failure(ti, error) =>
             throw TaskEvaluationException(s"${ti.id}: $error")
           case TaskExecResult.Skipped(ti, because) =>
-            throw TaskEvaluationException(s"${ti.id} skipped — ${because.taskInstance.id} failed")
+            throw TaskEvaluationException(s"${ti.id} skipped — ${because.taskInstance.id} failed: ${because.error}")
           case TaskExecResult.Cancelled(ti, message) =>
             throw TaskEvaluationException(s"${ti.id}: $message")
       }

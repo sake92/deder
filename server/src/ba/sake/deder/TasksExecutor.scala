@@ -47,15 +47,14 @@ class TasksExecutor(
 
     def propagateModuleFailure(failedModuleId: String, cause: TaskExecResult.Failure): Unit = {
       val visited = scala.collection.mutable.Set.empty[String]
-      val depMsg = cause.taskInstance.moduleId
       def dfs(moduleId: String): Unit = {
         if visited.contains(moduleId) then return
         visited += moduleId
         modulesGraph.vertexSet().asScala.find(_.id == moduleId).foreach { mod =>
           modulesGraph.incomingEdgesOf(mod).asScala.foreach { edge =>
             val dependent = modulesGraph.getEdgeSource(edge)
-            moduleFailures.getOrElseUpdate(dependent.id,
-              TaskExecResult.Failure(cause.taskInstance, depMsg))
+            // keep the root failure (task + error) so dependents can report what actually went wrong
+            moduleFailures.getOrElseUpdate(dependent.id, cause)
             dfs(dependent.id)
           }
         }
@@ -102,7 +101,7 @@ class TasksExecutor(
                   // Task produced an unsuccessful result (e.g. compile with errors).
                   // Mark module as failed so downstream tasks get skipped, but keep
                   // the Success in targetResults so the task's own summary still works.
-                  val f: TaskExecResult.Failure = TaskExecResult.Failure(s.taskInstance, "result was unsuccessful")
+                  val f: TaskExecResult.Failure = TaskExecResult.Failure(s.taskInstance, TaskExecResult.UnsuccessfulResultError)
                   moduleFailures.getOrElseUpdate(s.taskInstance.moduleId, f)
                   propagateModuleFailure(s.taskInstance.moduleId, f)
                 if isTargetTask(s.taskInstance, taskName, moduleIds) then targetResults += s
@@ -192,7 +191,7 @@ class TasksExecutor(
         }
         val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
         val isUnsuccessful = !ti.task.isResultSuccessfulUnsafe(taskRes.value)
-        val errMsg = if isUnsuccessful then Some("result was unsuccessful") else None
+        val errMsg = if isUnsuccessful then Some(TaskExecResult.UnsuccessfulResultError) else None
         internals.recordTaskExecution(ti.task.name, taskDuration, fromCache, errorMessage = errMsg)
         ExecutionOutcome(TaskExecResult.Success(ti, taskRes.value, changed, fromCache), Some(taskRes))
       }
@@ -305,3 +304,9 @@ enum TaskExecResult:
   case Failure(taskInstance: TaskInstance, error: String)
   case Skipped(taskInstance: TaskInstance, because: Failure)
   case Cancelled(taskInstance: TaskInstance, message: String)
+
+object TaskExecResult:
+  /** Error of a Failure synthesized for a task that ran but returned an unsuccessful result (e.g. compile errors).
+    * Its details were already reported by the task itself (e.g. diagnostics).
+    */
+  val UnsuccessfulResultError = "result was unsuccessful"

@@ -71,7 +71,7 @@ object CompilationSummary {
       val failureModules = failures.map { f =>
         f.moduleId -> CompileModuleInfo(
           errors = 0, warnings = 0, sourceCount = 0,
-          failureReason = Some(f.error)
+          failureReason = Some(f.causedBy.map(m => s"$m failed").getOrElse(f.error.linesIterator.nextOption().getOrElse(f.error)))
         )
       }.toMap
       val allModules = successModules ++ failureModules

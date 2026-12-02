@@ -170,7 +170,7 @@ class DederProjectInternalsImpl private (
         TaskInvokeOutcome(ti.moduleId, success = false, Some(error), fromCache = false)
       case TaskExecResult.Skipped(ti, because) =>
         TaskInvokeOutcome(ti.moduleId, success = false,
-          Some(s"skipped — ${because.taskInstance.moduleId} failed"), fromCache = false)
+          Some(s"skipped — ${because.taskInstance.id} failed: ${because.error}"), fromCache = false)
       case TaskExecResult.Cancelled(ti, message) =>
         TaskInvokeOutcome(ti.moduleId, success = false, Some(message), fromCache = false)
     }
@@ -183,8 +183,8 @@ class DederProjectInternalsImpl private (
         case f: TaskExecResult.Failure => ModuleFailure(f.taskInstance.moduleId, f.error, None)
         case s: TaskExecResult.Skipped =>
           ModuleFailure(s.taskInstance.moduleId,
-            s"skipped — ${s.because.taskInstance.moduleId} failed",
-            Some(s.because.taskInstance.moduleId))
+            s"skipped — ${s.because.taskInstance.id} failed: ${s.because.error}",
+            Option.when(s.because.taskInstance.moduleId != s.taskInstance.moduleId)(s.because.taskInstance.moduleId))
         case c: TaskExecResult.Cancelled => ModuleFailure(c.taskInstance.moduleId, c.message, None)
       }
       if successes.nonEmpty then {
