@@ -8,7 +8,7 @@ object ScalaNativeWorkerLoader
     extends IsolatedWorkerLoader[ScalaNativeWorker](
       toolName = "Scala Native",
       // Must match `versions.scalaNative` in Deder's own `deder.pkl` (the version the worker is compiled against).
-      baselineVersion = "0.5.12",
+      baselineVersion = "0.5.13",
       compatibleSegments = 2,
       implClassName = "ba.sake.deder.scalanative.worker.ScalaNativeWorkerImpl",
       sharedPrefixes = Seq("ba.sake.deder.scalanative.workerapi.", "sbt.testing."),

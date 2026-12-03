@@ -11,7 +11,7 @@ object PgpSignerWorkerLoader
     extends IsolatedWorkerLoader[PgpSignerWorker](
       toolName = "Bouncy Castle",
       // Must match `versions.bouncyCastle` in Deder's own `deder.pkl` (the version the worker is compiled against).
-      baselineVersion = "1.86",
+      baselineVersion = "1.87",
       compatibleSegments = 2,
       implClassName = "ba.sake.deder.publish.pgpworker.PgpSignerWorkerImpl",
       sharedPrefixes = Seq("ba.sake.deder.publish.pgpworkerapi."),

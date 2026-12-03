@@ -4,7 +4,7 @@ import java.io.File
 
 object ScalafixUtils {
 
-  val ScalafixVersion = "0.14.6"
+  val ScalafixVersion = "0.14.10"
 
   private val ScalaVersionRegex = """(\d+)\.(\d+)\.(\d+).*""".r
 
