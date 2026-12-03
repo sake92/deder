@@ -16,5 +16,8 @@ object ScalaNativeWorkerLoader
         Seq(
           s"org.scala-native:tools_3:$version",
           s"org.scala-native:test-runner_3:$version"
-        )
+        ),
+      // the linker must match the module's nativelib: e.g. the 0.5.13 linker references runtime symbols
+      // (Thread$.scalanative_externalThread_adopt) that 0.5.10's nativelib lacks ("Unreachable symbols found")
+      exactVersion = true
     )

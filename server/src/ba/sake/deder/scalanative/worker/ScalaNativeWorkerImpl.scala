@@ -4,7 +4,8 @@ import java.nio.file.Path
 import java.util as ju
 import scala.jdk.CollectionConverters.*
 import scala.jdk.OptionConverters.*
-import scala.concurrent.ExecutionContext
+import scala.concurrent.{Await, ExecutionContext}
+import scala.concurrent.duration.Duration
 import scala.scalanative.build.*
 import scala.scalanative.testinterface.adapter.TestAdapter
 import scala.scalanative.util.Scope
@@ -34,10 +35,14 @@ final class ScalaNativeWorkerImpl extends ScalaNativeWorker {
       .withClangPP(Discover.clangpp())
       .withLinkingOptions(Discover.linkingOptions() ++ req.extraLinkingOptions.asScala)
       .withCompileOptions(Discover.compileOptions() ++ req.extraCompileOptions.asScala)
-      .withCOptions(req.cOptions.asScala.toSeq)
-      .withCppOptions(req.cppOptions.asScala.toSeq)
       .withResourceIncludePatterns(req.resourceIncludePatterns.asScala.toSeq)
       .withResourceExcludePatterns(req.resourceExcludePatterns.asScala.toSeq)
+      // Settings newer than the oldest supported Scala Native are applied only when set:
+      // the module's (possibly older) tools may lack them, see `ScalaNativeWorkerLoader`.
+      .pipeIf(!req.cOptions.isEmpty)(c => newerSetting("nativeCOptions", "0.5.9")(c.withCOptions(req.cOptions.asScala.toSeq)))
+      .pipeIf(!req.cppOptions.isEmpty)(c =>
+        newerSetting("nativeCppOptions", "0.5.9")(c.withCppOptions(req.cppOptions.asScala.toSeq))
+      )
     val nativeConfigWithTriple = req.targetTriple.toScala.fold(nativeConfig)(nativeConfig.withTargetTriple)
 
     val config = Config.empty
@@ -47,7 +52,19 @@ final class ScalaNativeWorkerImpl extends ScalaNativeWorker {
       .withMainClass(req.mainClass.toScala)
       .withBaseDir(req.outputDir)
 
-    Build.buildCachedAwait(config)
+    // buildCached (not buildCachedAwait, added in 0.5.8) works with every 0.5.x tools version
+    Await.result(Build.buildCached(config), Duration.Inf)
+  }
+
+  private def newerSetting[T](name: String, sinceVersion: String)(apply: => T): T =
+    try apply
+    catch {
+      case _: NoSuchMethodError =>
+        throw IllegalArgumentException(s"The '$name' setting requires Scala Native $sinceVersion or newer")
+    }
+
+  extension [T](value: T) {
+    private def pipeIf(cond: Boolean)(f: T => T): T = if cond then f(value) else value
   }
 
   override def testAdapter(binaryFile: Path, logger: NativeLogger): NativeTestAdapter = {

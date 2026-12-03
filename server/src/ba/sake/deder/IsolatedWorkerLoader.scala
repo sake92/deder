@@ -19,14 +19,19 @@ import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
   * @param toolName
   *   human readable tool name, for error messages
   * @param baselineVersion
-  *   tool version the worker is compiled against. Older compatible versions use it too: newer linkers read older IR,
-  *   and older tools may lack APIs the worker calls.
+  *   tool version the worker is compiled against. Unless `exactVersion`, older compatible versions use it too: newer
+  *   linkers read older IR, and older tools may lack APIs the worker calls.
   * @param compatibleSegments
   *   how many leading version segments must match the baseline, e.g. 2 for `0.5.x`, 1 for `1.x`
   * @param implClassName
   *   worker implementation class. All classes in its package are defined from the server JAR.
   * @param toolDependencies
   *   tool version => Coursier dependency strings, with explicit Scala suffixes
+  * @param exactVersion
+  *   always use the requested tool version, also when it is older than `baselineVersion`. Needed when a newer tool
+  *   does not work with an older runtime library, e.g. the Scala Native linker references runtime symbols that only
+  *   the same version's `nativelib` has. The worker must then call APIs missing in older tools only when needed
+  *   (the JVM resolves a method on its first call).
   */
 class IsolatedWorkerLoader[W: ClassTag](
     toolName: String,
@@ -34,7 +39,8 @@ class IsolatedWorkerLoader[W: ClassTag](
     compatibleSegments: Int,
     implClassName: String,
     sharedPrefixes: Seq[String],
-    toolDependencies: String => Seq[String]
+    toolDependencies: String => Seq[String],
+    exactVersion: Boolean = false
 ) extends StrictLogging {
 
   private val implPackage = implClassName.substring(0, implClassName.lastIndexOf('.') + 1)
@@ -74,7 +80,7 @@ class IsolatedWorkerLoader[W: ClassTag](
         s"$toolName $requestedVersion is not supported by this Deder version, " +
           s"only ${baseline.take(compatibleSegments).mkString(".")}.x versions are supported."
       )
-    if Ordering.Implicits.seqOrdering[Seq, Int].lt(requested, baseline) then baselineVersion
+    if !exactVersion && Ordering.Implicits.seqOrdering[Seq, Int].lt(requested, baseline) then baselineVersion
     else requestedVersion
   }
 

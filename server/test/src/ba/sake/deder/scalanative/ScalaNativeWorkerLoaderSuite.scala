@@ -5,9 +5,9 @@ import ScalaNativeWorkerLoader.{baselineVersion, toolVersionFor}
 
 class ScalaNativeWorkerLoaderSuite extends munit.FunSuite {
 
-  test("older 0.5.x versions are linked with the baseline tools") {
-    assertEquals(toolVersionFor("0.5.0"), baselineVersion)
-    assertEquals(toolVersionFor("0.5.10"), baselineVersion)
+  test("older 0.5.x versions are linked with their own tools (linker must match nativelib)") {
+    assertEquals(toolVersionFor("0.5.0"), "0.5.0")
+    assertEquals(toolVersionFor("0.5.10"), "0.5.10")
   }
 
   test("baseline and newer 0.5.x versions use their own tools") {
