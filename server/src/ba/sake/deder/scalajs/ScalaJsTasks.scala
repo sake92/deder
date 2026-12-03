@@ -21,12 +21,14 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
   )
 
   val fastLinkJsTask = CachedTaskBuilder
-    .make[String](
+    .make[DederPath](
       name = "fastLinkJs",
       supportedModuleTypes = Set(ModuleType.SCALA_JS, ModuleType.SCALA_JS_TEST),
       category = "Scala.js"
     )
     .withDescription("Link Scala.js output with fast-development settings")
+    // v1: result is a project-relative DederPath (was an absolute path String)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(moduleKindTask)
@@ -49,16 +51,18 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
         jsModuleKind = ScalaJsModuleKind.valueOf(moduleKind),
         linkerConfig = linkerConfig
       )
-      ctx.out.toString
+      DederPath(ctx.out)
     }
 
   val fullLinkJsTask = CachedTaskBuilder
-    .make[String](
+    .make[DederPath](
       name = "fullLinkJs",
       supportedModuleTypes = Set(ModuleType.SCALA_JS, ModuleType.SCALA_JS_TEST),
       category = "Scala.js"
     )
     .withDescription("Link a fully optimized Scala.js bundle")
+    // v1: result is a project-relative DederPath (was an absolute path String)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(moduleKindTask)
@@ -80,16 +84,18 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
         jsModuleKind = ScalaJsModuleKind.valueOf(moduleKind),
         linkerConfig = linkerConfig
       )
-      ctx.out.toString
+      DederPath(ctx.out)
     }
 
   val linkJsTask = CachedTaskBuilder
-    .make[String](
+    .make[DederPath](
       name = "linkJs",
       supportedModuleTypes = Set(ModuleType.SCALA_JS, ModuleType.SCALA_JS_TEST),
       category = "Scala.js"
     )
     .withDescription("Link Scala.js output using configured linker settings")
+    // v1: result is a project-relative DederPath (was an absolute path String)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(moduleKindTask)
@@ -112,7 +118,7 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
         jsModuleKind = ScalaJsModuleKind.valueOf(moduleKind),
         linkerConfig = linkerConfig
       )
-      ctx.out.toString
+      DederPath(ctx.out)
     }
 
   val runJsTask = TaskBuilder
@@ -129,7 +135,7 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
       val (linkedJsDir, finalMainClass) = ctx.depResults
       finalMainClass match {
         case Some(mc) =>
-          val linkedJsPath = os.Path(linkedJsDir) / "main.js"
+          val linkedJsPath = linkedJsDir.absPath / "main.js"
           val cmd = Seq("node", "--enable-source-maps", linkedJsPath.toString) ++ ctx.args
           ctx.notifications.add(ServerNotification.RunSubprocess(cmd, Map.empty, ctx.watch))
           cmd
@@ -158,7 +164,7 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
           val runner = new ScalaJsTestRunner(worker, ctx.notifications, ctx.module.id)
           val results = runner.run(
             discoveredTests = discoveredTests,
-            linkedJsDir = os.Path(linkedJsDir),
+            linkedJsDir = linkedJsDir.absPath,
             moduleKind = jsModule.moduleKind,
             testOptions = testOptions,
             testParallelism = { val n = jsModule.testParallelism.toInt; if n == 0 then Runtime.getRuntime.availableProcessors() else n }

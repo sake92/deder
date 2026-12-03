@@ -187,12 +187,14 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
   }
 
   val graalvmNativeImageTask = CachedTaskBuilder
-    .make[os.Path](
+    .make[DederPath](
       name = "graalvmNativeImage",
       supportedModuleTypes = Set(ModuleType.JAVA, ModuleType.SCALA),
       category = "GraalVM"
     )
     .withDescription("Build a GraalVM native executable")
+    // v1: result is a project-relative DederPath (was an absolute os.Path)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(graalvmHomeTask)
@@ -260,7 +262,7 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       val ext = if Properties.isWin then ".exe" else ""
       val executable = ctx.out / s"${executableName}${ext}"
       if !os.exists(executable) then throw DederException(s"native-image produced no executable at: $executable")
-      executable
+      DederPath(executable)
     }
 
   val all: Seq[Task[?, ?, ?]] = Seq(

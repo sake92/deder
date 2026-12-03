@@ -84,7 +84,7 @@ class CoreTasksApiAdapter(
   def nativeImageOptionsTask: AbstractTask[Seq[String]] = graalvmTasks.nativeImageOptionsTask
   def nativeIncludedResourcesOptionsTask: AbstractTask[Seq[String]] = graalvmTasks.nativeIncludedResourcesOptionsTask
   def graalvmReachabilityMetadataOptionsTask: AbstractTask[Seq[String]] = graalvmTasks.graalvmReachabilityMetadataOptionsTask
-  def graalvmNativeImageTask: AbstractTask[os.Path] = graalvmTasks.graalvmNativeImageTask
+  def graalvmNativeImageTask: AbstractTask[DederPath] = graalvmTasks.graalvmNativeImageTask
 
   // Internal tasks
   def allGeneratedSourcesTask: AbstractTask[Seq[DederPath]] = coreTasks.allGeneratedSourcesTask
@@ -99,9 +99,9 @@ class CoreTasksApiAdapter(
 
 /** Adapts the internal [[ScalaJsTasks]] to the public [[ScalaJsTasksApi]] interface without widening the task vals. */
 class ScalaJsTasksApiAdapter(scalaJsTasks: ScalaJsTasks) extends ScalaJsTasksApi {
-  def fastLinkJsTask: AbstractTask[String] = scalaJsTasks.fastLinkJsTask
-  def fullLinkJsTask: AbstractTask[String] = scalaJsTasks.fullLinkJsTask
-  def linkJsTask: AbstractTask[String] = scalaJsTasks.linkJsTask
+  def fastLinkJsTask: AbstractTask[DederPath] = scalaJsTasks.fastLinkJsTask
+  def fullLinkJsTask: AbstractTask[DederPath] = scalaJsTasks.fullLinkJsTask
+  def linkJsTask: AbstractTask[DederPath] = scalaJsTasks.linkJsTask
   def runJsTask: AbstractTask[Seq[String]] = scalaJsTasks.runJsTask
   def testTask: AbstractTask[DederTestResults] = scalaJsTasks.testJsTask
 }
@@ -110,9 +110,9 @@ class ScalaJsTasksApiAdapter(scalaJsTasks: ScalaJsTasks) extends ScalaJsTasksApi
   * vals.
   */
 class ScalaNativeTasksApiAdapter(scalaNativeTasks: ScalaNativeTasks) extends ScalaNativeTasksApi {
-  def fastNativeLinkTask: AbstractTask[String] = scalaNativeTasks.fastNativeLinkTask
-  def fullNativeLinkTask: AbstractTask[String] = scalaNativeTasks.fullNativeLinkTask
-  def nativeLinkTask: AbstractTask[String] = scalaNativeTasks.nativeLinkTask
+  def fastNativeLinkTask: AbstractTask[DederPath] = scalaNativeTasks.fastNativeLinkTask
+  def fullNativeLinkTask: AbstractTask[DederPath] = scalaNativeTasks.fullNativeLinkTask
+  def nativeLinkTask: AbstractTask[DederPath] = scalaNativeTasks.nativeLinkTask
   def runNativeTask: AbstractTask[Seq[String]] = scalaNativeTasks.runNativeTask
   def testTask: AbstractTask[DederTestResults] = scalaNativeTasks.testNativeTask
 }

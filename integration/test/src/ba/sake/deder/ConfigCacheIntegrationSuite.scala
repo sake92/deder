@@ -103,7 +103,7 @@ class ConfigCacheIntegrationSuite extends BaseIntegrationSuite {
       build(project, "cli", "nativeLink")
       assertNotEquals(metadata(project, "cli", "nativeLink").inputsHash, original.inputsHash)
       assertEquals(metadata(project, "cli", "compile"), compileBefore)
-      val binary = os.read(project / ".deder/out/cli/nativeLink/metadata.json").parseJson[TaskResult[String]].value
+      val binary = project / os.SubPath(os.read(project / ".deder/out/cli/nativeLink/metadata.json").parseJson[TaskResult[String]].value)
       val result = os.proc(binary).call(cwd = project, stderr = os.Pipe)
       assertEquals(result.out.text().trim, "Hello from Scala Native!")
     }
@@ -121,7 +121,7 @@ class ConfigCacheIntegrationSuite extends BaseIntegrationSuite {
       assert(taskValue("mandatoryDependencies").contains("nativelib::0.5.13"), taskValue("mandatoryDependencies"))
       assert(!taskValue("scalacPlugins").contains("0.5.10"), taskValue("scalacPlugins"))
       assert(taskValue("scalacPlugins").contains("0.5.13"), taskValue("scalacPlugins"))
-      val binary = os.read(project / ".deder/out/cli/nativeLink/metadata.json").parseJson[TaskResult[String]].value
+      val binary = project / os.SubPath(os.read(project / ".deder/out/cli/nativeLink/metadata.json").parseJson[TaskResult[String]].value)
       val result = os.proc(binary).call(cwd = project, stderr = os.Pipe)
       assertEquals(result.out.text().trim, "Hello from Scala Native!")
     }

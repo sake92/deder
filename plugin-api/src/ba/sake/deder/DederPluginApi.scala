@@ -137,7 +137,7 @@ trait CoreTasksApi {
   def nativeImageOptionsTask: AbstractTask[Seq[String]]
   def nativeIncludedResourcesOptionsTask: AbstractTask[Seq[String]]
   def graalvmReachabilityMetadataOptionsTask: AbstractTask[Seq[String]]
-  def graalvmNativeImageTask: AbstractTask[os.Path]
+  def graalvmNativeImageTask: AbstractTask[DederPath]
 
   // Internal tasks (implementation details, useful for advanced plugins)
   def allGeneratedSourcesTask: AbstractTask[Seq[DederPath]]
@@ -152,18 +152,18 @@ trait CoreTasksApi {
 
 /** Typed access to the curated, stable Scala.js task surface that plugins may depend on. */
 trait ScalaJsTasksApi {
-  def fastLinkJsTask: AbstractTask[String]
-  def fullLinkJsTask: AbstractTask[String]
-  def linkJsTask: AbstractTask[String]
+  def fastLinkJsTask: AbstractTask[DederPath]
+  def fullLinkJsTask: AbstractTask[DederPath]
+  def linkJsTask: AbstractTask[DederPath]
   def runJsTask: AbstractTask[Seq[String]]
   def testTask: AbstractTask[DederTestResults]
 }
 
 /** Typed access to the curated, stable Scala Native task surface that plugins may depend on. */
 trait ScalaNativeTasksApi {
-  def fastNativeLinkTask: AbstractTask[String]
-  def fullNativeLinkTask: AbstractTask[String]
-  def nativeLinkTask: AbstractTask[String]
+  def fastNativeLinkTask: AbstractTask[DederPath]
+  def fullNativeLinkTask: AbstractTask[DederPath]
+  def nativeLinkTask: AbstractTask[DederPath]
   def runNativeTask: AbstractTask[Seq[String]]
   def testTask: AbstractTask[DederTestResults]
 }

@@ -1,5 +1,6 @@
 package ba.sake.deder.scalanative
 
+import scala.util.chaining.*
 import java.nio.file.Files
 import scala.util.Properties
 import scala.jdk.CollectionConverters.*
@@ -94,11 +95,13 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
     }
 
   val fastNativeLinkTask = CachedTaskBuilder
-    .make[String](
+    .make[DederPath](
       name = "fastNativeLink",
       supportedModuleTypes = Set(ModuleType.SCALA_NATIVE, ModuleType.SCALA_NATIVE_TEST)
     )
     .withDescription("Link a Scala Native binary with fast-development settings")
+    // v1: result is a project-relative DederPath (was an absolute path String)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(linkerConfigTask)
@@ -107,15 +110,17 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
       os.makeDir.all(ctx.out)
       buildNativeLink(ctx.module, ctx.dependencyResolver, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
         linker.linkFast(nirPaths = classpath, outputDir = ctx.out, mainClass = mc, settings = settings)
-      }.toString
+      }.pipe(DederPath(_))
     }
 
   val fullNativeLinkTask = CachedTaskBuilder
-    .make[String](
+    .make[DederPath](
       name = "fullNativeLink",
       supportedModuleTypes = Set(ModuleType.SCALA_NATIVE, ModuleType.SCALA_NATIVE_TEST)
     )
     .withDescription("Link a fully optimized Scala Native binary")
+    // v1: result is a project-relative DederPath (was an absolute path String)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(linkerConfigTask)
@@ -124,16 +129,18 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
       os.makeDir.all(ctx.out)
       buildNativeLink(ctx.module, ctx.dependencyResolver, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
         linker.linkFull(nirPaths = classpath, outputDir = ctx.out, mainClass = mc, settings = settings)
-      }.toString
+      }.pipe(DederPath(_))
     }
 
   val nativeLinkTask = CachedTaskBuilder
-    .make[String](
+    .make[DederPath](
       name = "nativeLink",
       supportedModuleTypes = Set(ModuleType.SCALA_NATIVE, ModuleType.SCALA_NATIVE_TEST),
       category = "Scala Native"
     )
     .withDescription("Link Scala Native output using configured linker settings")
+    // v1: result is a project-relative DederPath (was an absolute path String)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(linkerConfigTask)
@@ -142,7 +149,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
       os.makeDir.all(ctx.out)
       buildNativeLink(ctx.module, ctx.dependencyResolver, ctx.notifications, classpath, mainClass, linkerConfig, ctx.out) { (linker, settings, mc) =>
         linker.link(nirPaths = classpath, outputDir = ctx.out, mainClass = mc, settings = settings)
-      }.toString
+      }.pipe(DederPath(_))
     }
 
   val runNativeTask = TaskBuilder
@@ -155,7 +162,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
     .dependsOn(fastNativeLinkTask)
     .build { ctx =>
       val linkedBinaryPath = ctx.depResults._1
-      val cmd = Seq(linkedBinaryPath) ++ ctx.args
+      val cmd = Seq(linkedBinaryPath.absPath.toString) ++ ctx.args
       ctx.notifications.add(ServerNotification.RunSubprocess(cmd, Map.empty, ctx.watch))
       cmd
     }
@@ -180,7 +187,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
           val runner = new ScalaNativeTestRunner(worker, ctx.notifications, ctx.module.id)
           val results = runner.run(
             discoveredTests = discoveredTests,
-            nativeBinaryPath = os.Path(linkedBinaryPath),
+            nativeBinaryPath = linkedBinaryPath.absPath,
             testOptions = testOptions,
             testParallelism = { val n = nativeModule.testParallelism.toInt; if n == 0 then Runtime.getRuntime.availableProcessors() else n }
           )
