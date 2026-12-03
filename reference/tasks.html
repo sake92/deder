@@ -552,14 +552,19 @@ deder exec -t test -m mynativemodule-test
       <td>Scans the module's resource directories and returns the <code>-H:IncludeResources=…</code> option for <code>native-image</code>. Cached.</td>
      </tr>
      <tr>
+      <td><code>graalvmReachabilityMetadataVersion</code></td>
+      <td><code>JAVA</code>, <code>SCALA</code></td>
+      <td>Returns the reachability metadata version to use (<code>graalvm.reachabilityMetadataVersion</code>), or nothing when <code>graalvm.reachabilityMetadata = false</code>.</td>
+     </tr>
+     <tr>
       <td><code>graalvmReachabilityMetadataOptions</code></td>
       <td><code>JAVA</code>, <code>SCALA</code></td>
-      <td>Downloads the GraalVM reachability-metadata archive and returns the <code>-H:ConfigurationFileDirectories=…</code> flags for matching dependencies. Cached.</td>
+      <td>Fetches the GraalVM reachability-metadata repository snapshot (<code>org.graalvm.buildtools:graalvm-reachability-metadata</code>, via Coursier) and returns the <code>-H:ConfigurationFileDirectories=…</code> flags for matching dependencies. Cached.</td>
      </tr>
      <tr>
       <td><code>graalvmNativeImage</code></td>
       <td><code>JAVA</code>, <code>SCALA</code></td>
-      <td>Compiles the module to a native executable using <code>native-image</code>. Downloads and applies GraalVM reachability metadata automatically. Cached.</td>
+      <td>Compiles the module to a native executable using <code>native-image</code>. Applies GraalVM reachability metadata automatically (unless disabled). Cached.</td>
      </tr>
     </tbody>
    </table>
@@ -569,6 +574,16 @@ deder exec -t test -m mynativemodule-test
    <blockquote>
     <p>Add a <code>graalvm { }</code> block to the module in <code>deder.pkl</code> with at minimum <code>graalvmHome</code> (or set the <code>$GRAALVM_HOME</code> environment variable) to enable these tasks.</p>
    </blockquote>
+   <p>Reachability metadata from the <a href="https://github.com/oracle/graalvm-reachability-metadata">GraalVM Reachability Metadata Repository</a> is applied for matching dependencies by default. To pin or update the snapshot, or to turn it off:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">graalvm</span> {
+  <span class="hljs-comment">// version of org.graalvm.buildtools:graalvm-reachability-metadata, 1.1.0 or newer</span>
+  <span class="hljs-comment">// (defaults to the version bundled with your Deder release)</span>
+  <span class="hljs-property">reachabilityMetadataVersion</span> = <span class="hljs-string">"1.1.20"</span>
+  <span class="hljs-comment">// or disable it entirely</span>
+  <span class="hljs-comment">// reachabilityMetadata = false</span>
+}
+</code></pre>
+   <p>The metadata uses the <code>reachability-metadata.json</code> format, which requires GraalVM for JDK 23 or newer.</p>
    <hr>
    <h2 id="other">Other<a href="#other" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>These tasks have no category assigned in source and therefore appear under <strong>Other</strong> in <code>deder tasks</code> output.</p>

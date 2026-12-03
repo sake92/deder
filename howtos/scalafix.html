@@ -68,7 +68,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>To check for rewrites without changing files, for example in CI, run:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t fixCheck -m mymodule
 </code></pre>
-   <p>The check fails if rewrites are needed. Both tasks compile the module before running Scalafix. See the <a href="https://scalacenter.github.io/scalafix/docs/rules/overview.html">Scalafix rules</a> for other available rules and their requirements.</p>
+   <p>The check fails if rewrites are needed. Both tasks compile the module before running Scalafix.</p>
+   <p>Deder uses Scalafix 0.14.10 by default. To use another version, for example to match the version your rule dependencies are built for, set it on the module:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">scalafixVersion</span> = <span class="hljs-string">"0.14.10"</span>
+</code></pre>
+   <p>Deder picks the <code>scalafix-cli</code> build matching your Scala version from the Scala versions that Scalafix release is published for. See the <a href="https://scalacenter.github.io/scalafix/docs/rules/overview.html">Scalafix rules</a> for other available rules and their requirements.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/scalafmt.html">⬅️ Format Scala code with Scalafmt</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/mvn-apps.html">Run applications from Maven repositories ➡️</a>
    </div>

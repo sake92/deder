@@ -53,11 +53,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </div>
    <h1 id="format-scala-code-with-scalafmt">Format Scala code with Scalafmt<a href="#format-scala-code-with-scalafmt" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
    <p>Create <code>.scalafmt.conf</code> in the project root. For example, for Scala 3:</p>
-   <pre><code class="language-hocon">version = "3.10.7"
+   <pre><code class="language-hocon">version = "3.11.5"
 runner.dialect = scala3
 maxColumn = 120
 </code></pre>
-   <p>Use the appropriate <a href="https://scalameta.org/scalafmt/docs/configuration.html#scala-dialects">dialect</a> for your Scala version. Deder provides the <code>fmt</code> and <code>fmtCheck</code> Maven applications for Scala modules; you do not need to declare them in <code>mvnApps</code>.</p>
+   <p>Use the appropriate <a href="https://scalameta.org/scalafmt/docs/configuration.html#scala-dialects">dialect</a> for your Scala version. Deder provides the <code>fmt</code> and <code>fmtCheck</code> Maven applications for Scala modules; you do not need to declare them in <code>mvnApps</code>. To customize them (e.g. a different Scalafmt CLI or extra arguments), declare an <code>mvnApps</code> entry with the same name; your definition takes precedence.</p>
    <p>Format a module's configured source directories:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t runMvnApp -m mymodule fmt
 </code></pre>
