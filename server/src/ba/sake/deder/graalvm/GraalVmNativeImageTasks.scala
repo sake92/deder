@@ -1,8 +1,6 @@
 package ba.sake.deder.graalvm
 
 import java.io.File
-import java.net.URI
-import java.net.http.{HttpClient, HttpRequest, HttpResponse}
 import java.util.zip.ZipFile
 import scala.util.{Properties, Using}
 import scala.jdk.CollectionConverters.*
@@ -10,10 +8,15 @@ import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
 import ba.sake.deder.config.DederProject.{JavaModule, ModuleType}
 import ba.sake.deder.{*, given}
+import ba.sake.deder.deps.Dependency
 
 class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
 
-  private val REACHABILITY_METADATA_VERSION = "0.3.32"
+  // Snapshot of https://github.com/oracle/graalvm-reachability-metadata published to Maven Central by
+  // GraalVM Native Build Tools. Fetched through Coursier so configured repositories/mirrors/proxies apply.
+  // The version comes from `graalvm.reachabilityMetadataVersion` (default set in DederProject.pkl).
+  private def reachabilityMetadataDependency(version: String): String =
+    s"org.graalvm.buildtools:graalvm-reachability-metadata:$version,classifier=repository,type=zip,ext=zip,intransitive"
 
   val graalvmHomeTask = ConfigValueTask[Option[os.Path]](
     name = "graalvmHome",
@@ -67,16 +70,29 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       else Seq(s"-H:IncludeResources=${resourceFiles.mkString("|")}")
     }
 
-  private case class ReachabilityMetadataIndexEntry(
-      module: String,
-      directory: Option[String] = None,
-      requires: Seq[String] = Nil
-  ) derives JsonRW
+  // Effective reachability metadata version, or None when disabled (or no `graalvm` section).
+  val graalvmReachabilityMetadataVersionTask = ConfigValueTask[Option[String]](
+    name = "graalvmReachabilityMetadataVersion",
+    supportedModuleTypes = Set(ModuleType.JAVA, ModuleType.SCALA),
+    description = "GraalVM reachability metadata version (None when disabled)",
+    category = "GraalVM",
+    execute = { ctx =>
+      ctx.module match {
+        case m: JavaModule if m.graalvm != null && m.graalvm.reachabilityMetadata =>
+          Some(m.graalvm.reachabilityMetadataVersion)
+        case _ => None
+      }
+    }
+  )
 
+  // One entry of <groupId>/<artifactId>/index.json (metadata repository 1.x layout).
+  // An artifact marked `not-for-native-image` has a single entry without `metadata-version`.
   private case class ReachabilityMetadataVersionEntry(
-      `metadata-version`: String,
+      `metadata-version`: Option[String] = None,
       `tested-versions`: Seq[String] = Nil,
-      latest: Boolean = false
+      `default-for`: Option[String] = None,
+      latest: Boolean = false,
+      requires: Seq[String] = Nil
   ) derives JsonRW
 
   val graalvmReachabilityMetadataOptionsTask = CachedTaskBuilder
@@ -86,69 +102,89 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       category = "GraalVM"
     )
     .withDescription("Reachability metadata options for dependencies")
+    // v1: reachability metadata repository 1.x layout (no root index, reachability-metadata.json files)
+    .withCacheVersion(1)
     .dependsOn(coreTasks.allDependenciesTask)
+    .dependsOn(graalvmReachabilityMetadataVersionTask)
     .build { ctx =>
-      val allDeps = ctx.depResults._1
+      val (allDeps, metadataVersionOpt) = ctx.depResults
+      metadataVersionOpt match
+        case None                  => Seq.empty
+        case Some(metadataVersion) => reachabilityMetadataOptions(ctx, allDeps, metadataVersion)
+    }
 
-      // Download ZIP from GitHub releases (cached inside ctx.out by CachedTask)
-      val metadataZip = ctx.out / "graalvm-reachability-metadata.zip"
-      if !os.exists(metadataZip) then
-        val url =
-          s"https://github.com/oracle/graalvm-reachability-metadata/releases/download/$REACHABILITY_METADATA_VERSION/graalvm-reachability-metadata-$REACHABILITY_METADATA_VERSION.zip"
-        logger.info(s"Downloading GraalVM reachability metadata from $url")
-        os.makeDir.all(ctx.out)
-        val httpClient = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL).build()
-        val request = HttpRequest.newBuilder().uri(URI.create(url)).GET().build()
-        val response = httpClient.send(request, HttpResponse.BodyHandlers.ofFile(metadataZip.toNIO))
-        if response.statusCode() != 200 then
-          os.remove(metadataZip)
-          throw DederException(s"Failed to download GraalVM reachability metadata: HTTP ${response.statusCode()}")
+  private def reachabilityMetadataOptions(
+      ctx: TaskExecContext[?, ?],
+      allDeps: Seq[Dependency],
+      metadataVersion: String
+  ): Seq[String] = {
+    val metadataZip = ctx.dependencyResolver.fetchFile(
+      Dependency.make(reachabilityMetadataDependency(metadataVersion), Properties.versionNumberString)
+    )
 
-      // Root index: array of { "module": "g:a", "directory": "g/a", "requires": [...] }
-      val rootEntries = readStringFromZip(metadataZip, "index.json")
-        .parseJson[Seq[ReachabilityMetadataIndexEntry]]
-      val coordToDirectory: Map[String, String] = rootEntries.flatMap { entry =>
-        entry.directory.map(dir => entry.module -> dir)
-      }.toMap
-      val coordToRequires: Map[String, Seq[String]] =
-        rootEntries.map(e => e.module -> e.requires).toMap
+    // Resolve all deps with Coursier to capture transitive coordinates too
+    val resolvedCoords: Seq[(String, String, String)] =
+      ctx.dependencyResolver.resolveTransitiveCoordinates(allDeps, Some(ctx.notifications))
 
-      // Resolve all deps with Coursier to capture transitive coordinates too
-      val resolvedCoords: Seq[(String, String, String)] =
-        ctx.dependencyResolver.resolveTransitiveCoordinates(allDeps, Some(ctx.notifications))
+    // Extracted dirs are keyed by snapshot version: the same library metadata-version can differ between
+    // snapshots, and extraction skips existing dirs. Drop dirs of other snapshots so they don't pile up.
+    val metadataRoot = ctx.out / "metadata"
+    val snapshotDir = metadataRoot / os.SubPath(metadataVersion)
+    if os.exists(metadataRoot) then os.list(metadataRoot).filter(_ != snapshotDir).foreach(os.remove.all(_))
 
-      // Finds the config dir for a module+version: tries exact version match, falls back to latest.
-      // Required modules (from `requires`) don't have a version, so pass "" to always fall back to latest.
-      def configDirFor(moduleCoord: String, version: String): Option[os.Path] =
-        coordToDirectory.get(moduleCoord).flatMap { directory =>
-          val versionEntries = readStringFromZip(metadataZip, s"$directory/index.json")
-            .parseJson[Seq[ReachabilityMetadataVersionEntry]]
-          val matchingEntry = versionEntries
-            .find(_.`tested-versions`.contains(version))
-            .orElse(versionEntries.find(_.latest))
-          matchingEntry.map { entry =>
-            val metadataVer = entry.`metadata-version`
-            val prefix  = s"$directory/$metadataVer/"
-            val destDir = ctx.out / os.RelPath(directory) / os.RelPath(metadataVer)
-            extractDirFromZip(metadataZip, prefix, destDir)
-            destDir
+    Using.resource(new ZipFile(metadataZip.toIO)) { zf =>
+      // Pre-1.x snapshots have a root index.json and a different per-artifact layout.
+      if zf.getEntry("index.json") != null then
+        throw DederException(
+          s"GraalVM reachability metadata $metadataVersion uses an unsupported (pre-1.x) layout. " +
+            "Set graalvm.reachabilityMetadataVersion to 1.1.0 or newer, or remove it to use the default."
+        )
+      // Metadata for "group:artifact" lives in "group/artifact/"; there is no root index.
+      val indexCache = scala.collection.mutable.Map.empty[String, Seq[ReachabilityMetadataVersionEntry]]
+      def versionEntries(moduleCoord: String): Seq[ReachabilityMetadataVersionEntry] =
+        indexCache.getOrElseUpdate(
+          moduleCoord, {
+            val directory = moduleCoord.replace(':', '/')
+            Option(zf.getEntry(s"$directory/index.json")) match
+              case Some(entry) =>
+                new String(zf.getInputStream(entry).readAllBytes(), "UTF-8")
+                  .parseJson[Seq[ReachabilityMetadataVersionEntry]]
+              case None => Seq.empty
           }
-        }
+        )
 
-      val directDirs = resolvedCoords.flatMap { (org, name, version) =>
-        configDirFor(s"$org:$name", version)
+      // Same selection order as GraalVM Native Build Tools:
+      // exact tested version, then `default-for` version regex, then the `latest` entry.
+      // Required modules (from `requires`) have no version, so pass "" to fall back to latest.
+      def selectEntry(moduleCoord: String, version: String): Option[ReachabilityMetadataVersionEntry] =
+        val entries = versionEntries(moduleCoord).filter(_.`metadata-version`.isDefined)
+        entries
+          .find(_.`tested-versions`.contains(version))
+          .orElse(entries.find(_.`default-for`.exists(pattern => version.matches(pattern))))
+          .orElse(entries.find(_.latest))
+
+      // Some entries ship no files (e.g. `override` entries that only disable Native Image's built-in metadata).
+      def configDirFor(moduleCoord: String, entry: ReachabilityMetadataVersionEntry): Option[os.Path] =
+        val directory = moduleCoord.replace(':', '/')
+        val metadataVer = entry.`metadata-version`.get
+        val prefix = s"$directory/$metadataVer/"
+        val destDir = snapshotDir / os.SubPath(directory) / os.SubPath(metadataVer)
+        Option.when(extractDirFromZip(zf, prefix, destDir))(destDir)
+
+      val selected = resolvedCoords.flatMap { (org, name, version) =>
+        val coord = s"$org:$name"
+        selectEntry(coord, version).map(coord -> _)
       }
-
+      val directDirs = selected.flatMap(configDirFor)
       // For each matched module, also include metadata for its `requires` (version-less, use latest)
-      val requiredDirs = resolvedCoords.flatMap { (org, name, _) =>
-        coordToRequires.getOrElse(s"$org:$name", Nil).flatMap { reqCoord =>
-          configDirFor(reqCoord, "")
-        }
+      val requiredDirs = selected.flatMap { (_, entry) =>
+        entry.requires.flatMap(reqCoord => selectEntry(reqCoord, "").flatMap(configDirFor(reqCoord, _)))
       }
 
       (directDirs ++ requiredDirs).distinct
         .map(dir => s"-H:ConfigurationFileDirectories=$dir")
     }
+  }
 
   val graalvmNativeImageTask = CachedTaskBuilder
     .make[os.Path](
@@ -231,32 +267,27 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
     graalvmHomeTask,
     nativeImageOptionsTask,
     nativeIncludedResourcesOptionsTask,
+    graalvmReachabilityMetadataVersionTask,
     graalvmReachabilityMetadataOptionsTask,
     graalvmNativeImageTask
   )
 
-  // Reads a single ZIP/JAR entry as a UTF-8 string.
-  private def readStringFromZip(zipPath: os.Path, entryPath: String): String =
-    Using.resource(new ZipFile(zipPath.toIO)) { zf =>
-      val entry = zf.getEntry(entryPath)
-      if entry == null then throw DederException(s"Entry '$entryPath' not found in $zipPath")
-      new String(zf.getInputStream(entry).readAllBytes(), "UTF-8")
+  // Extracts all files under `prefix` inside the ZIP to `dest`; returns false if there are none.
+  // No-op if `dest` already exists.
+  // Extracts into a temp sibling first so an interrupted run never leaves a half-filled `dest`.
+  // os.SubPath rejects absolute and ".." entry names, so entries cannot escape `dest`.
+  private def extractDirFromZip(zf: ZipFile, prefix: String, dest: os.Path): Boolean =
+    if os.exists(dest) then return true
+    val entries = zf.entries().asScala.filter(e => !e.isDirectory && e.getName.startsWith(prefix)).toSeq
+    if entries.isEmpty then return false
+    val tmp = dest / os.up / s"${dest.last}.tmp"
+    os.remove.all(tmp)
+    os.makeDir.all(tmp)
+    entries.foreach { entry =>
+      val target = tmp / os.SubPath(entry.getName.stripPrefix(prefix))
+      os.makeDir.all(target / os.up)
+      Using.resource(zf.getInputStream(entry))(in => os.write(target, in))
     }
-
-  // Extracts all files under `prefix` inside the ZIP to `dest`. No-op if `dest` already exists.
-  private def extractDirFromZip(zipPath: os.Path, prefix: String, dest: os.Path): Unit =
-    if os.exists(dest) then return
-    os.makeDir.all(dest)
-    Using.resource(new ZipFile(zipPath.toIO)) { zf =>
-      zf.entries()
-        .asScala
-        .filter(e => !e.isDirectory && e.getName.startsWith(prefix))
-        .foreach { entry =>
-          val relName = entry.getName.stripPrefix(prefix)
-          if relName.nonEmpty then
-            val target = dest / os.SubPath(relName)
-            os.makeDir.all(target / os.up)
-            os.write(target, zf.getInputStream(entry).readAllBytes())
-        }
-    }
+    os.move(tmp, dest)
+    true
 }

@@ -49,6 +49,13 @@ class DependencyResolver(
       .withCache(cache)
       .withDependencies(coursierDependencies*)
     if repositories.nonEmpty then fetch.withRepositories(repositories*)
+    // Coursier only fetches jar-like artifact types by default; explicitly declared ones like `type=zip`
+    // (e.g. `...,classifier=repository,type=zip,ext=zip`) would otherwise resolve to no files.
+    val explicitTypes = coursierDependencies
+      .flatMap(d => Option(d.getPublication).map(_.getType))
+      .filter(t => t.nonEmpty && !DependencyResolver.DefaultArtifactTypes.contains(t))
+    if explicitTypes.nonEmpty then
+      fetch.withArtifactTypes((DependencyResolver.DefaultArtifactTypes ++ explicitTypes).asJava)
     fetch.fetchResult()
   }
 
@@ -295,6 +302,10 @@ class DependencyResolver(
 }
 
 object DependencyResolver {
+
+  /** Coursier's default artifact types (`coursier.core.Resolution.defaultTypes`), kept when adding explicit ones. */
+  private[deps] val DefaultArtifactTypes: Set[String] =
+    Set("jar", "test-jar", "bundle", "maven-plugin", "eclipse-plugin", "hk2-jar", "orbit", "scala-jar", "klib")
 
   /** Maps each resolved `org:name:version` to its main artifact file.
     *

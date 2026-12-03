@@ -205,8 +205,9 @@ GraalVM tasks apply to `JAVA` and `SCALA` modules that have a `graalvm { }` bloc
 | `graalvmHome` | `JAVA`, `SCALA` | Returns the GraalVM installation path (`graalvm.graalvmHome` in config, or `$GRAALVM_HOME` env var). |
 | `nativeImageOptions` | `JAVA`, `SCALA` | Returns the extra `native-image` CLI flags from `graalvm.nativeImageOptions` in `deder.pkl`. |
 | `nativeIncludedResourcesOptions` | `JAVA`, `SCALA` | Scans the module's resource directories and returns the `-H:IncludeResources=…` option for `native-image`. Cached. |
-| `graalvmReachabilityMetadataOptions` | `JAVA`, `SCALA` | Downloads the GraalVM reachability-metadata archive and returns the `-H:ConfigurationFileDirectories=…` flags for matching dependencies. Cached. |
-| `graalvmNativeImage` | `JAVA`, `SCALA` | Compiles the module to a native executable using `native-image`. Downloads and applies GraalVM reachability metadata automatically. Cached. |
+| `graalvmReachabilityMetadataVersion` | `JAVA`, `SCALA` | Returns the reachability metadata version to use (`graalvm.reachabilityMetadataVersion`), or nothing when `graalvm.reachabilityMetadata = false`. |
+| `graalvmReachabilityMetadataOptions` | `JAVA`, `SCALA` | Fetches the GraalVM reachability-metadata repository snapshot (`org.graalvm.buildtools:graalvm-reachability-metadata`, via Coursier) and returns the `-H:ConfigurationFileDirectories=…` flags for matching dependencies. Cached. |
+| `graalvmNativeImage` | `JAVA`, `SCALA` | Compiles the module to a native executable using `native-image`. Applies GraalVM reachability metadata automatically (unless disabled). Cached. |
 
 ```shell
 deder exec -t graalvmNativeImage -m myapp
@@ -214,6 +215,21 @@ deder exec -t graalvmNativeImage -m myapp
 ```
 
 > Add a `graalvm { }` block to the module in `deder.pkl` with at minimum `graalvmHome` (or set the `$GRAALVM_HOME` environment variable) to enable these tasks.
+
+Reachability metadata from the [GraalVM Reachability Metadata Repository](https://github.com/oracle/graalvm-reachability-metadata)
+is applied for matching dependencies by default. To pin or update the snapshot, or to turn it off:
+
+```pkl
+graalvm {
+  // version of org.graalvm.buildtools:graalvm-reachability-metadata, 1.1.0 or newer
+  // (defaults to the version bundled with your Deder release)
+  reachabilityMetadataVersion = "1.1.20"
+  // or disable it entirely
+  // reachabilityMetadata = false
+}
+```
+
+The metadata uses the `reachability-metadata.json` format, which requires GraalVM for JDK 23 or newer.
 
 ---
 
