@@ -421,10 +421,11 @@ class ZincCompiler(
     val cache: GlobalsCache = CompilerCache.getDefault
     // Scala 3 reads APIs from .tasty files, so deleting only .class products can leave
     // downstream compilation succeeding against a source that no longer exists.
-    val incOptions: IncOptions =
-      if scalaVersion.startsWith("3.") then
-        IncOptions.of().withAuxiliaryClassFiles(Array(xsbti.compile.TastyFiles.instance()))
-      else IncOptions.of()
+    // Scala Native's .nir files (incl. per-lambda ones) must be deleted too, see [[NirFiles]].
+    val auxiliaryClassFiles: Array[xsbti.compile.AuxiliaryClassFiles] =
+      if scalaVersion.startsWith("3.") then Array(xsbti.compile.TastyFiles.instance(), NirFiles)
+      else Array(NirFiles)
+    val incOptions: IncOptions = IncOptions.of().withAuxiliaryClassFiles(auxiliaryClassFiles)
 
     val compileProgress = new CompileProgress {
       override def advance(current: Int, total: Int, prevPhase: String, nextPhase: String): Boolean = {
