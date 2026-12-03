@@ -169,7 +169,7 @@ class DederProjectInternalsImplSuite extends munit.FunSuite {
       renderedSummary = None,
       error = Some("No 'badTask' tasks found — did you mean: compile, test?")
     )
-    val json = withError.toJson
+    val json = withError.toJson()
     val parsed = json.parseJson[TaskInvokeResult]
     assertEquals(parsed.error, Some("No 'badTask' tasks found — did you mean: compile, test?"))
     assertEquals(parsed.outcomes, Seq.empty)
@@ -182,7 +182,7 @@ class DederProjectInternalsImplSuite extends munit.FunSuite {
       renderedSummary = Some("Build succeeded"),
       error = None
     )
-    val json = withoutError.toJson
+    val json = withoutError.toJson()
     val parsed = json.parseJson[TaskInvokeResult]
     assertEquals(parsed.error, None)
     assertEquals(parsed.outcomes.size, 1)

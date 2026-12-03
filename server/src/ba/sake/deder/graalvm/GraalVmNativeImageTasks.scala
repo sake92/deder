@@ -8,7 +8,6 @@ import scala.util.{Properties, Using}
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
-import org.typelevel.jawn.ast.*
 import ba.sake.deder.config.DederProject.{JavaModule, ModuleType}
 import ba.sake.deder.{*, given}
 
@@ -74,6 +73,12 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       requires: Seq[String] = Nil
   ) derives JsonRW
 
+  private case class ReachabilityMetadataVersionEntry(
+      `metadata-version`: String,
+      `tested-versions`: Seq[String] = Nil,
+      latest: Boolean = false
+  ) derives JsonRW
+
   val graalvmReachabilityMetadataOptionsTask = CachedTaskBuilder
     .make[Seq[String]](
       name = "graalvmReachabilityMetadataOptions",
@@ -117,20 +122,12 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       def configDirFor(moduleCoord: String, version: String): Option[os.Path] =
         coordToDirectory.get(moduleCoord).flatMap { directory =>
           val versionEntries = readStringFromZip(metadataZip, s"$directory/index.json")
-            .parseJson[Seq[Map[String, JValue]]]
+            .parseJson[Seq[ReachabilityMetadataVersionEntry]]
           val matchingEntry = versionEntries
-            .find { entry =>
-              JsonRW[Seq[String]]
-                .parse("tested-versions", entry.getOrElse("tested-versions", JNull))
-                .contains(version)
-            }
-            .orElse(versionEntries.find { entry =>
-              JsonRW[Option[Boolean]]
-                .parse("latest", entry.getOrElse("latest", JNull))
-                .getOrElse(false)
-            })
+            .find(_.`tested-versions`.contains(version))
+            .orElse(versionEntries.find(_.latest))
           matchingEntry.map { entry =>
-            val metadataVer = JsonRW[String].parse("metadata-version", entry.getOrElse("metadata-version", JNull))
+            val metadataVer = entry.`metadata-version`
             val prefix  = s"$directory/$metadataVer/"
             val destDir = ctx.out / os.RelPath(directory) / os.RelPath(metadataVer)
             extractDirFromZip(metadataZip, prefix, destDir)

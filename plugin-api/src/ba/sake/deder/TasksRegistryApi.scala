@@ -2,17 +2,12 @@ package ba.sake.deder
 
 import ba.sake.tupson.{*, given}
 import ba.sake.deder.config.DederProject.ModuleType
-import org.typelevel.jawn.ast.{JValue, JString}
 
-given JsonRW[ModuleType] with
-  def write(value: ModuleType): JValue = JString(value.name())
-  def parse(path: String, jValue: JValue): ModuleType =
-    jValue match
-      case JString(s) =>
-        try ModuleType.valueOf(s)
-        catch case _: IllegalArgumentException =>
-          throw ParsingException(ParseError(path, s"Invalid ModuleType: $s"))
-      case _ => throw ParsingException(ParseError(path, "Expected a string for ModuleType"))
+given JsonRW[ModuleType] =
+  JsonRW[String].emap { s =>
+    try Right(ModuleType.valueOf(s))
+    catch case _: IllegalArgumentException => Left(s"Invalid ModuleType: $s")
+  }(_.name())
 
 trait TasksRegistryApi {
   /** All registered tasks (built-in + plugins), across all modules. */

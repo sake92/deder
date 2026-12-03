@@ -9,7 +9,6 @@ import scala.util.boundary
 import scala.util.chaining.*
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.JsonRW
-import org.typelevel.jawn.ast.JValue
 import ba.sake.deder.*
 import ba.sake.deder.importing.Importer
 import io.opentelemetry.api.trace.{Span, SpanBuilder, StatusCode}
@@ -696,10 +695,8 @@ private case class ModulesOutput(
     graph: Graph[DederModule, DefaultEdge]
 )
 private object ModulesOutput:
-  given JsonRW[ModulesOutput] with
-    def write(value: ModulesOutput): JValue = JsonRW[Seq[String]].write(value.moduleIds)
-    def parse(path: String, jValue: JValue): ModulesOutput =
-      throw UnsupportedOperationException("ModulesOutput is write-only")
+  given JsonRW[ModulesOutput] =
+    JsonRW[Seq[String]].bimap[ModulesOutput](_ => throw UnsupportedOperationException("ModulesOutput is write-only"))(_.moduleIds)
 
   given PlainTextWritable[ModulesOutput] with
     def write(value: ModulesOutput): String = value.moduleIds.mkString("\n")
@@ -718,10 +715,8 @@ private case class TasksOutput(
     groups: Map[String, Seq[TaskInstance]]
 )
 private object TasksOutput:
-  given JsonRW[TasksOutput] with
-    def write(value: TasksOutput): JValue = JsonRW[Map[String, Seq[TaskInfo]]].write(value.taskInfosPerModule)
-    def parse(path: String, jValue: JValue): TasksOutput =
-      throw UnsupportedOperationException("TasksOutput is write-only")
+  given JsonRW[TasksOutput] =
+    JsonRW[Map[String, Seq[TaskInfo]]].bimap[TasksOutput](_ => throw UnsupportedOperationException("TasksOutput is write-only"))(_.taskInfosPerModule)
 
   given PlainTextWritable[TasksOutput] with
     def write(value: TasksOutput): String =
@@ -768,12 +763,8 @@ private object TasksOutput:
 
 private[cli] case class PluginsOutput(plugins: Seq[LoadedPluginInfo])
 private[cli] object PluginsOutput:
-  given JsonRW[PluginsOutput] with
-    def write(value: PluginsOutput): JValue =
-      val map = value.plugins.map(p => p.id -> p).toMap
-      JsonRW[Map[String, LoadedPluginInfo]].write(map)
-    def parse(path: String, jValue: JValue): PluginsOutput =
-      throw UnsupportedOperationException("PluginsOutput is write-only")
+  given JsonRW[PluginsOutput] =
+    JsonRW[Map[String, LoadedPluginInfo]].bimap[PluginsOutput](_ => throw UnsupportedOperationException("PluginsOutput is write-only"))(_.plugins.map(p => p.id -> p).toMap)
 
   given PlainTextWritable[PluginsOutput] with
     def write(value: PluginsOutput): String =
@@ -797,10 +788,8 @@ private case class PlanOutput(
     stageIdxByTask: Map[TaskInstance, Int]
 )
 private object PlanOutput:
-  given JsonRW[PlanOutput] with
-    def write(value: PlanOutput): JValue = JsonRW[Seq[Seq[String]]].write(value.stages.map(_._2))
-    def parse(path: String, jValue: JValue): PlanOutput =
-      throw UnsupportedOperationException("PlanOutput is write-only")
+  given JsonRW[PlanOutput] =
+    JsonRW[Seq[Seq[String]]].bimap[PlanOutput](_ => throw UnsupportedOperationException("PlanOutput is write-only"))(_.stages.map(_._2))
 
   given PlainTextWritable[PlanOutput] with
     def write(value: PlanOutput): String =

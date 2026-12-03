@@ -205,13 +205,13 @@ class CachedTaskMetadataSuite extends munit.FunSuite {
   test("metadata publication replaces the destination rather than modifying its existing file") {
     withProject { root =>
       val destination = metadata(root)
-      val originalJson = TaskResult("original", "old-inputs", "old-output").toJson
+      val originalJson = TaskResult("original", "old-inputs", "old-output").toJson()
       os.write(destination, originalJson, createFolders = true)
       val previous = destination / os.up / "previous.json"
       java.nio.file.Files.createLink(previous.toNIO, destination.toNIO)
       val replacement = TaskResult("replacement", "new-inputs", "new-output")
 
-      CacheMetadata.write(destination, replacement.toJson)
+      CacheMetadata.write(destination, replacement.toJson())
 
       assertEquals(os.read(destination).parseJson[TaskResult[String]], replacement)
       assertEquals(os.read(previous), originalJson, "Existing readers must retain the old complete file")

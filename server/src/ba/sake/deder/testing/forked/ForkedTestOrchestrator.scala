@@ -676,7 +676,7 @@ object ForkedTestOrchestrator extends StrictLogging {
   ): ForkOutcome =
     if os.exists(resultsFilePath) then
       try {
-        val payload = os.read(resultsFilePath).parseJson[ForkedTestResultsPayload]
+        val payload = os.read.bytes(resultsFilePath).parseJson[ForkedTestResultsPayload]
         ForkOutcome.Success(
           payload.copy(
             results = payload.results.withSuiteStdout(suiteOutputs.asScala.view.mapValues(_.result()).toMap)

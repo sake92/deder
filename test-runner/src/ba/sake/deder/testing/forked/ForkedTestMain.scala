@@ -4,13 +4,22 @@ import ba.sake.tupson.{*, given}
 import ba.sake.deder.testing.*
 
 object ForkedTestMain {
+  // Stream the payload straight to the file: it can be large (all suites with their reports).
+  private def writeResults(resultsFile: String, payload: ForkedTestResultsPayload): Unit = {
+    val path = os.Path(resultsFile)
+    os.makeDir.all(path / os.up)
+    val out = java.nio.file.Files.newOutputStream(path.toNIO)
+    try payload.writeJson(out)
+    finally out.close()
+  }
+
   def main(args: Array[String]): Unit = {
     if (args.length < 1) {
       System.err.println("Usage: ForkedTestMain <args-file-path>")
       System.exit(2)
     }
     val argsFilePath = args(0)
-    val forkedArgs = os.read(os.Path(argsFilePath)).parseJson[ForkedTestArgs]
+    val forkedArgs = os.read.bytes(os.Path(argsFilePath)).parseJson[ForkedTestArgs]
 
     // Install capturing stdout BEFORE any logger captures System.out so logger writes flow through
     // the per-suite capture path.
@@ -40,7 +49,7 @@ object ForkedTestMain {
         )
       )
       val payload = ForkedTestResultsPayload(results, testRunner.perClassStats)
-      os.write.over(os.Path(forkedArgs.resultsFile), payload.toJson(spaces = 0, sort = false), createFolders = true)
+      writeResults(forkedArgs.resultsFile, payload)
       reporter.emit(ForkedTestEnvelope.ForkCompleted(forkedArgs.forkId, results))
       System.exit(if results.success then 0 else 1)
     } catch {
@@ -80,7 +89,7 @@ object ForkedTestMain {
         )
         try {
           val payload = ForkedTestResultsPayload(errorResults, Map.empty)
-          os.write.over(os.Path(forkedArgs.resultsFile), payload.toJson(spaces = 0, sort = false), createFolders = true)
+          writeResults(forkedArgs.resultsFile, payload)
         } catch {
           case _: Throwable => // best effort
         }

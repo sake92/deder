@@ -122,8 +122,8 @@ class DepTreeSuite extends FunSuite {
       totalUniqueSizeBytes = 1024
     )
     
-    import ba.sake.tupson.JsonRW
-    val json = summon[JsonRW[DepTree]].write(tree).toJson(spaces = 2, sort = true)
+    import ba.sake.tupson.toJson
+    val json = tree.toJson(spaces = 2, sort = true)
     assert(json.contains("module"))
     assert(json.contains("allDeps"))
     assert(!json.isBlank)

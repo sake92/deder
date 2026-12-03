@@ -468,7 +468,7 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
 
     val cachedResult =
       if os.exists(metadataFile) then
-        try Some(os.read(metadataFile).parseJson[TaskResult[T]])
+        try Some(os.read.bytes(metadataFile).parseJson[TaskResult[T]])
         catch {
           case _: TupsonException => None // Corrupt metadata is a cache miss, not an execution retry.
         }

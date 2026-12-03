@@ -34,7 +34,7 @@ class DederTestOptionsSuite extends munit.FunSuite {
       resultsFile = "results.json",
       frameworkArgs = Seq("--include-tags=Slow", "--option", "a value")
     )
-    assertEquals(args.toJson.parseJson[ForkedTestArgs], args)
+    assertEquals(args.toJson().parseJson[ForkedTestArgs], args)
   }
 
   test("older fork arguments default to no framework arguments") {

@@ -40,7 +40,7 @@ local const versions = new {
   scalaLogging = "3.9.6"
   scalaNative = "0.5.12"
   testInterface = "1.0"
-  tupson = "0.31.0"
+  tupson = "0.33.0"
   zinc = "1.13.0"
 }
 
@@ -143,9 +143,6 @@ local const serverModules =
       publish = false
       moduleDeps { config; dederCommonModules.main; pluginApi }
       mainClass = "ba.sake.deder.ServerMain"
-      scalacOptions {
-        "-Yretain-trees"
-      }
       manifest {
         mainAttributes {
           ["Multi-Release"] = "true"
