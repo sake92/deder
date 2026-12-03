@@ -27,7 +27,7 @@ import xsbti.compile.{
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import sbt.internal.inc.ScalaInstance
-import ba.sake.deder.{CacheStatsRegistry, CloseUtils, DederGlobals, DederPath, FileDiagnostics, OTEL, RequestContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.{CacheStatsRegistry, CloseUtils, DederGlobals, DederPath, FileDiagnostics, LargeStack, OTEL, RequestContext, ServerNotification, ServerNotificationsLogger}
 import scala.jdk.CollectionConverters.*
 
 object ZincCompiler {
@@ -330,7 +330,7 @@ class ZincCompiler(
         .setAttribute("sources.count", sources.size.toLong)
         .startSpan()
       val newResult =
-        try incrementalCompiler.compile(inputs, zincLogger)
+        try LargeStack.run(s"deder-compile-$moduleId")(incrementalCompiler.compile(inputs, zincLogger))
         finally compileSpan.end()
       lastAnalysis = Some(newResult.analysis())
       val storeSpan = OTEL.TRACER.spanBuilder("ZincCompiler.analysisStore.set")

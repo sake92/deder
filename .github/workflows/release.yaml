@@ -71,6 +71,10 @@ jobs:
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
         run: brew install sake92/tap/deder
+      # The released bootstrap server compiles on default-stack threads; give scalac room for deep macro expansion.
+      - name: Bootstrap server stack size
+        shell: bash
+        run: mkdir -p .deder && echo "JAVA_OPTS=-Xss8m" >> .deder/server.properties
       - name: Build JARs
         env:
           VERSION: ${{ needs.precheck.outputs.VERSION }}
@@ -211,6 +215,10 @@ jobs:
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
         run: brew install sake92/tap/deder
+      # The released bootstrap server compiles on default-stack threads; give scalac room for deep macro expansion.
+      - name: Bootstrap server stack size
+        shell: bash
+        run: mkdir -p .deder && echo "JAVA_OPTS=-Xss8m" >> .deder/server.properties
       - name: Publish to Maven Central
         run: |
           ./scripts/gen-config-bindings.sh
