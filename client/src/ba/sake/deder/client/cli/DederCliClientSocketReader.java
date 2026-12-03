@@ -47,10 +47,12 @@ public class DederCliClientSocketReader implements Runnable {
         while (running.get() && (messageJson = reader.readLine()) != null) {
             var message = messageType.fromJson(messageJson);
             // System.err.println("Received message from server: " + messageJson); // for debugging
-            if (message instanceof ServerMessage.Output(String text)) {
-                System.out.println(text);
-            } else if (message instanceof ServerMessage.Log(var logText, var level)) {
-                System.err.println(logText);
+            if (message instanceof ServerMessage.Output(String text, boolean partial)) {
+                if (partial) System.out.print(text);
+                else System.out.println(text);
+            } else if (message instanceof ServerMessage.Log(var logText, var level, boolean partial)) {
+                if (partial) System.err.print(logText);
+                else System.err.println(logText);
             } else if (message instanceof ServerMessage.RunSubprocess(String[] cmd, var envVars, boolean watch)) {
                 if (subprocessRunnerThread != null && subprocessRunnerThread.isAlive()) {
                     logger.accept("Interrupting current subprocess...");

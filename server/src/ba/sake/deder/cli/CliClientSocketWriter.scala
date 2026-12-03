@@ -27,14 +27,17 @@ class CliClientSocketWriter(
     lineBuffer.writeTo(outputStream)
 
   /** Write a large-text message split into chunks to keep each JSON line under avaje-jsonb's
-    * hardcoded 50 K string-buffer limit.
+    * hardcoded 50 K string-buffer limit. All chunks except the last are marked `partial`,
+    * so the client prints them without a trailing newline and the text is reassembled exactly.
     */
   private def writeChunks(
       text: String,
-      makeMsg: String => CliServerMessage,
+      makeMsg: (String, Boolean) => CliServerMessage,
       outputStream: OutputStream
   ): Unit =
-    text.grouped(MaxMessageChunkSize).foreach(chunk => writeLine(makeMsg(chunk), outputStream))
+    CliClientSocketWriter.splitChunks(text, MaxMessageChunkSize).foreach { case (chunk, isLast) =>
+      writeLine(makeMsg(chunk, !isLast), outputStream)
+    }
 
   override def run(): Unit = {
     try {
@@ -44,10 +47,10 @@ class CliClientSocketWriter(
         // newline delimited JSON messages
         val message = serverMessages.take()
         message match
-          case CliServerMessage.Output(text) if text.length > MaxMessageChunkSize =>
-            writeChunks(text, CliServerMessage.Output(_), outputStream)
-          case CliServerMessage.Log(text, level) if text.length > MaxMessageChunkSize =>
-            writeChunks(text, CliServerMessage.Log(_, level), outputStream)
+          case CliServerMessage.Output(text, false) if text.length > MaxMessageChunkSize =>
+            writeChunks(text, CliServerMessage.Output(_, _), outputStream)
+          case CliServerMessage.Log(text, level, false) if text.length > MaxMessageChunkSize =>
+            writeChunks(text, CliServerMessage.Log(_, level, _), outputStream)
           case _ =>
             writeLine(message, outputStream)
         running = !message.isInstanceOf[CliServerMessage.Exit] // to exit this thread..
@@ -59,5 +62,24 @@ class CliClientSocketWriter(
       if clientChannel.isOpen then clientChannel.close()
       projectState.removeWatchedTasks(clientId)
     }
+  }
+}
+
+object CliClientSocketWriter {
+
+  /** Splits `text` into chunks of at most `maxSize` chars, never between a surrogate pair.
+    * Returns each chunk with a flag telling whether it is the last one.
+    */
+  private[cli] def splitChunks(text: String, maxSize: Int): Seq[(String, Boolean)] = {
+    require(maxSize >= 2, "maxSize must be at least 2")
+    val chunks = Seq.newBuilder[(String, Boolean)]
+    var start = 0
+    while start < text.length do {
+      var end = math.min(start + maxSize, text.length)
+      if end < text.length && Character.isHighSurrogate(text.charAt(end - 1)) then end -= 1
+      chunks += (text.substring(start, end) -> (end == text.length))
+      start = end
+    }
+    chunks.result()
   }
 }

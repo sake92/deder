@@ -12,11 +12,12 @@ import java.util.Map;
 public sealed interface ServerMessage {
 
 	// goes to stdout
-	record Output(String text) implements ServerMessage {
+	// partial=true means a non-final chunk of a larger text: print it without a trailing newline
+	record Output(String text, boolean partial) implements ServerMessage {
 	}
 
 	// goes to stderr
-	record Log(String text, LogLevel level) implements ServerMessage {
+	record Log(String text, LogLevel level, boolean partial) implements ServerMessage {
 	}
 
 	record RunSubprocess(String[] cmd, Map<String, String> envVars, boolean watch) implements ServerMessage {
