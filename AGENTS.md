@@ -105,7 +105,6 @@ CLI communication uses newline-delimited JSON over Unix sockets. Message types a
 - **OpenTelemetry**: tracing spans wrap BSP/CLI requests (`OTEL.TRACER`, see `OTEL.scala`). Use `traced()` / `javaFuture()` wrappers in BSP server
 - **Test framework**: munit for both unit and integration tests
 - **Examples**: `examples/` contains working sample projects (multi-module, cross-platform, ScalaJS, etc.). Each has a `reset.sh` that copies the server JAR and runs `deder bsp install`
-- **Design docs**: Never commit files in `docs/superpowers/` directory
 - **Git**: Do not commit anything without explicit user permission
 - **Git**: See the `## Git Worktree` section at the top of this file — always use worktrees for code changes
 
@@ -135,6 +134,15 @@ Keep integration test classes rather small, because then it is easier to run the
 Run minimal affected integration tests, rarely all of them.
 
 Never run `deder` directly inside `integration/test/resources/sample-projects/**`. Those directories are shared fixtures, and Deder creates runtime artifacts in `.deder/` (including Unix sockets) that can pollute later tests. Always copy the fixture to `tmp/` first via `withTestProject` / `stageTestProject` or an equivalent temp staging helper, and when copying fixtures ignore any existing top-level `.deder/` directory instead of propagating it.
+
+## Tool Workers (Scala.js / Scala Native)
+
+Linkers and test adapters are loaded per module version by `IsolatedWorkerLoader` (`ScalaJsWorkerLoader`, `ScalaNativeWorkerLoader`). The worker classes ship in the server JAR, compiled against `baselineVersion` (= `versions.scalaJs` / `versions.scalaNative` in `deder.pkl`), but run against whatever tools version the module needs.
+
+- **Scala Native must link with the module's exact version** (`exactVersion = true`). The linker references runtime symbols that only the same version's `nativelib` has: linking a 0.5.10 module with the 0.5.13 linker fails with "Unreachable symbols found" (`Thread$.scalanative_externalThread_adopt`). It happened to work with 0.5.12, which is how the bump slipped through.
+- **Scala.js may use the newer baseline linker** for older modules: its linker reads older IR, and its test adapter works with older test bridges (verified with 1.16–1.21 against 1.22).
+- **The worker may only call APIs that exist in every supported tools version**, or call newer ones only when needed. The JVM resolves a method on its first call, so guard newer settings: apply them only when the user set them, and turn `NoSuchMethodError` into a clear "requires X or newer" error (see `ScalaNativeWorkerImpl.newerSetting`). Use the oldest API available, e.g. `Build.buildCached` (all 0.5.x), not `buildCachedAwait` (0.5.8+). To compare APIs across versions, run `javap` on the tools JARs from Maven Central.
+- **When bumping a baseline**, test an example on an older version than the new baseline (link, run, test), not only on the baseline. The `scalanative` and `cross` fixtures deliberately pin an older Scala Native version than the baseline, so the old-version path stays covered: don't bump them along with the baseline. All Scala.js fixtures currently use the baseline.
 
 ## JarJar Shading (`jarjar-abrams 1.16.0`)
 
