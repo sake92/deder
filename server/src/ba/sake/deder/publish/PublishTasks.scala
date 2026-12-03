@@ -470,13 +470,13 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     }
 
   val publishTask = TaskBuilder
-    .make[String](
+    .make[Option[PomSettings]](
       name = "publish",
       enabled = { case jm: JavaModule => jm.publish },
       category = "Publishing",
       transitive = true
     )
-    .withDescription("Publish artifacts to the configured remote repository")
+    .withDescription("Publish artifacts to the configured remote repository; returns the published groupId/artifactId/version")
     .dependsOn(publishArtifactsTask)
     .build { ctx =>
       val publishArtifactsResOpt = ctx.depResults._1
@@ -568,8 +568,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             val allFiles = stagingFiles.flatMap(f => Seq(f) ++ Hasher.generateChecksums(f))
             publisher.publishMavenRepo(baCreds.username, baCreds.password, mavenRepo.url, pom, allFiles)
         }
+        pom
       }
-      ""
     }
 
   val all: Seq[Task[?, ?, ?]] = Seq(

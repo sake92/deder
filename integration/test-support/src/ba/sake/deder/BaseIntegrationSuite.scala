@@ -63,11 +63,14 @@ trait BaseIntegrationSuite extends munit.FunSuite {
     }
   }
 
-  def executeDederCommand(projectPath: os.Path, command: String*): os.CommandResult = {
+  def executeDederCommand(projectPath: os.Path, command: String*): os.CommandResult =
+    executeDederCommandWithEnv(projectPath, Map.empty, command*)
+
+  def executeDederCommandWithEnv(projectPath: os.Path, env: Map[String, String], command: String*): os.CommandResult = {
     // val shell = if Properties.isWin then Seq("cmd.exe", "/C") else Seq("bash", "-c")
     // val cmd = shell ++ Seq(s"$dederClientPath $command")
     val cmd = Seq("java", "-jar", dederClientPath) ++ command
    // println(s"Executing command: ${cmd.mkString(" ")} in $projectPath")
-    os.proc(cmd).call(cwd = projectPath, stderr = os.Pipe, check = false)
+    os.proc(cmd).call(cwd = projectPath, env = env, stderr = os.Pipe, check = false)
   }
 }

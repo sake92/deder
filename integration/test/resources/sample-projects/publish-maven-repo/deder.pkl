@@ -1,0 +1,21 @@
+amends "../../../../../config/DederProject.pkl"
+
+local const lib1 = new ScalaModule {
+  id = "lib1"
+  scalaVersion = "3.7.1"
+  publish = true
+  // the test replaces REPO_URL_PLACEHOLDER with the URL of an in-process HTTP server
+  publishTo = new MavenRepo {
+    id = "test-repo"
+    url = "REPO_URL_PLACEHOLDER"
+  }
+  pomSettings {
+    groupId = "com.example"
+    artifactId = "lib1"
+    version = "1.2.3"
+  }
+}
+
+modules {
+  lib1
+}

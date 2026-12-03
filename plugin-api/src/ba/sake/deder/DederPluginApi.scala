@@ -130,7 +130,7 @@ trait CoreTasksApi {
   def javadocJarTask: AbstractTask[Option[DederPath]]
   def publishArtifactsTask: AbstractTask[Option[PublishArtifactsRes]]
   def publishLocalTask: AbstractTask[Option[os.Path]]
-  def publishTask: AbstractTask[String]
+  def publishTask: AbstractTask[Option[PomSettings]]
 
   // GraalVM
   def graalvmHomeTask: AbstractTask[Option[os.Path]]

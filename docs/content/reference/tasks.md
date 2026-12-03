@@ -128,7 +128,7 @@ Publishing tasks build JARs, assemble uber-JARs, and publish Maven artifacts.
 | `version` | all | Returns the resolved module version: `pomSettings.version` if set, otherwise auto-detected from git tags (SemVer); always a `-SNAPSHOT` when `DEDER_VERSION_SNAPSHOT=true` is set for the CLI command. Always runs. |
 | `finalManifest` | all | Merges `manifest` config with the resolved main class and version. Cached. |
 | `publishLocal` | all | Publishes the module to the local Maven repository (`~/.m2/repository`) or configured `publishLocalTo` path. Requires `publish = true` in `deder.pkl`. Always runs. |
-| `publish` | all | Publishes the module to a remote Maven repository. Requires `publish = true` in `deder.pkl` and publish credentials (`publishTo`) in config/credentials. Always runs. |
+| `publish` | all | Publishes the module to a remote Maven repository. Requires `publish = true` in `deder.pkl` and publish credentials (`publishTo`) in config/credentials. Returns the published `groupId`/`artifactId`/`version` (`artifactId` includes the Scala suffix, e.g. `mylib_3`). Always runs. |
 
 **Examples:**
 
@@ -138,6 +138,9 @@ java -jar .deder/out/myapp/assembly/out.jar
 
 deder exec -t publishLocal -m mylib
 deder exec -t publish -m mylib
+
+# print the published coordinates of all modules, e.g. for release notes
+deder exec -t publish --format json | jq -r '.results[] | select(. != null) | "\(.groupId):\(.artifactId):\(.version)"'
 ```
 
 > For jar shading (`assembly` only), set `shadeRulesFile` on the module in `deder.pkl` to point to a jarjar rules file.

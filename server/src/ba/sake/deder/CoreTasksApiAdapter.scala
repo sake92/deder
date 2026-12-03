@@ -77,7 +77,7 @@ class CoreTasksApiAdapter(
   def javadocJarTask: AbstractTask[Option[DederPath]] = publishTasks.javadocJarTask
   def publishArtifactsTask: AbstractTask[Option[PublishArtifactsRes]] = publishTasks.publishArtifactsTask
   def publishLocalTask: AbstractTask[Option[os.Path]] = publishTasks.publishLocalTask
-  def publishTask: AbstractTask[String] = publishTasks.publishTask
+  def publishTask: AbstractTask[Option[PomSettings]] = publishTasks.publishTask
 
   // GraalVM
   def graalvmHomeTask: AbstractTask[Option[os.Path]] = graalvmTasks.graalvmHomeTask
