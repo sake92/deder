@@ -1085,7 +1085,14 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       .build { ctx =>
         val (sources, scalaVersion, scalacOptions, jvmOptions, javaHome, _, compileClasspath) = ctx.depResults
         val semanticdbDir = DederPath(DederGlobals.semanticdbDir(ctx.module.id))
-        val dependency = Dependency.make(ScalafixUtils.scalafixDep(scalaVersion), scalaVersion)
+        val scalafixVersion = ctx.module match {
+          case m: ScalaModule => m.scalafixVersion
+          case other          => throw DederException(s"Module '${other.id}' is not a Scala module")
+        }
+        val dependency = Dependency.make(
+          ScalafixUtils.scalafixDep(scalafixVersion, scalaVersion, ctx.dependencyResolver),
+          scalaVersion
+        )
         val jars = ctx.dependencyResolver.fetchFiles(Seq(dependency), Some(ctx.notifications))
         val sourcePaths = sources.map(_.absPath).filter(os.exists(_)).map(_.toString)
         val scalafixArgs = ScalafixUtils.buildArgs(

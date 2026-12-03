@@ -116,7 +116,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       }
       val autoMvnAppsMap: Map[String, DederProject.MvnApp] = ctx.module match {
         case m: ScalaModule =>
-          val scalafmtDeps = List("org.scalameta:scalafmt-cli_2.13:3.10.7")
+          val scalafmtDeps = List("org.scalameta:scalafmt-cli_2.13:3.11.5")
           val scalafmtMain = "org.scalafmt.cli.Cli"
           Map(
             "fmt" -> DederProject.MvnApp(scalafmtDeps.asJava, scalafmtMain, sourcePaths.asJava),
@@ -124,7 +124,8 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
           )
         case _ => Map.empty
       }
-      val effectiveMap = (userMvnAppsMap ++ autoMvnAppsMap).map { case (name, app) =>
+      // User-defined apps win over the auto-provided ones (e.g. a custom `fmt`).
+      val effectiveMap = (autoMvnAppsMap ++ userMvnAppsMap).map { case (name, app) =>
         name -> (app.deps.asScala.toSeq, app.mainClass, app.args.asScala.toSeq)
       }
 

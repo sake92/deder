@@ -811,7 +811,7 @@ class DederPklRendererSuite extends FunSuite {
     assert(rendered.contains("""testTemplate = (DederTypelevel.typelevelScala213Test) {"""))
     assert(!rendered.contains("""testTemplate = (DederTypelevel.typelevelScala213Test) {
        |    scalaVersion = "2.13.15"
-       |    deps { "org.scalameta::munit:1.2.1" }
+       |    deps { "org.scalameta::munit:1.3.6" }
        |    scalacPluginDeps {""".stripMargin))
   }
 

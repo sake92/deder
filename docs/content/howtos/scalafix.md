@@ -34,4 +34,12 @@ To check for rewrites without changing files, for example in CI, run:
 deder exec -t fixCheck -m mymodule
 ```
 
-The check fails if rewrites are needed. Both tasks compile the module before running Scalafix. See the [Scalafix rules](https://scalacenter.github.io/scalafix/docs/rules/overview.html) for other available rules and their requirements.
+The check fails if rewrites are needed. Both tasks compile the module before running Scalafix.
+
+Deder uses Scalafix 0.14.10 by default. To use another version, for example to match the version your rule dependencies are built for, set it on the module:
+
+```pkl
+scalafixVersion = "0.14.10"
+```
+
+Deder picks the `scalafix-cli` build matching your Scala version from the Scala versions that Scalafix release is published for. See the [Scalafix rules](https://scalacenter.github.io/scalafix/docs/rules/overview.html) for other available rules and their requirements.

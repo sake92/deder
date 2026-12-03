@@ -21,7 +21,7 @@ local const myModules = new CreateScalaModules {
   }
   testTemplate = (template.asTest()) {
     deps {
-      "org.scalameta::munit:1.2.1"
+      "org.scalameta::munit:1.3.6"
     }
   }
 }.get

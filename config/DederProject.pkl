@@ -344,6 +344,9 @@ open class ScalaModule extends JavaModule {
   scalacOptions: Listing<String> = new Listing {}
   scalacPluginDeps: Listing<String> = new Listing {}
   scalaSemanticdbVersion: String?
+  /// Scalafix version used by the `fix` and `fixCheck` tasks.
+  /// Scalafix rule dependencies are built for a specific Scalafix version, so keep them in sync.
+  scalafixVersion: String(!isEmpty) = "0.14.10"
   function asTest(): ScalaTestModule = (this.toDynamic().toTyped(ScalaTestModule)) {
     type = "scala-test"
     deps = new Listing {}

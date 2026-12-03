@@ -1022,7 +1022,7 @@ object DederPklRenderer {
     val testModuleDepsStr = renderModuleDepsPkl(jvmModule.testModuleDeps, indent = 6, scalaVersionCtx, groupLookup)
     val testDepsStr =
       if (jvmModule.testDeps.nonEmpty) renderDeps(jvmModule.testDeps, indent = 6)
-      else """    deps { "org.scalameta::munit:1.2.1" }"""
+      else """    deps { "org.scalameta::munit:1.3.6" }"""
     val testPluginDeps = diffTemplatePluginDeps(jvmModule.scalacPluginDeps, g, jvmModule.scalaVersion)
     val testPluginDepsStr = renderPluginDeps(testPluginDeps, indent = 6)
     s"""  testTemplate = ($amendExpr) {

@@ -29,6 +29,7 @@ class ZincCompilersCache(cacheRegistry: CacheStatsRegistry):
   private def resolveCompilerBridge(scalaVersion: String, dependencyResolver: DependencyResolverApi): os.Path = {
     val dep =
       if scalaVersion.startsWith("3.") then s"org.scala-lang:scala3-sbt-bridge:${scalaVersion}"
-      else "org.scala-sbt::compiler-bridge:1.11.0"
+      // Keep in sync with `versions.zinc` in Deder's own deder.pkl (the Zinc version the server runs).
+      else "org.scala-sbt::compiler-bridge:1.13.0"
     dependencyResolver.fetchFile(Dependency.make(dep, scalaVersion))
   }
