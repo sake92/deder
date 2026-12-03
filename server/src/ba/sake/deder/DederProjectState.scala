@@ -281,7 +281,7 @@ class DederProjectState(
             .collect { case s: TaskExecResult.Skipped => s.because }
             .distinctBy(_.taskInstance.id)
             .filterNot(root =>
-              reportedTaskIds.contains(root.taskInstance.id) || root.error == TaskExecResult.UnsuccessfulResultError
+              reportedTaskIds.contains(root.taskInstance.id) || root.reportedByTask
             )
             .groupBy(_.error)
             .toSeq
@@ -423,7 +423,7 @@ class DederProjectState(
 
         res match
           case TaskExecResult.Success(_, value, changed, fromCache) => (value.asInstanceOf[T], changed, fromCache)
-          case TaskExecResult.Failure(ti, error) =>
+          case TaskExecResult.Failure(ti, error, _) =>
             throw TaskEvaluationException(s"${ti.id}: $error")
           case TaskExecResult.Skipped(ti, because) =>
             throw TaskEvaluationException(s"${ti.id} skipped — ${because.taskInstance.id} failed: ${because.error}")
@@ -540,9 +540,9 @@ class DederProjectState(
         val errors = results.flatMap {
           case s: TaskExecResult.Success =>
             if !s.taskInstance.task.isResultSuccessfulUnsafe(s.value) then
-              Some(s"${s.taskInstance.id}: result was unsuccessful")
+              Some(s"${s.taskInstance.id}: ${TaskExecResult.unsuccessfulResultError(s.value)}")
             else None
-          case TaskExecResult.Failure(ti, msg) =>
+          case TaskExecResult.Failure(ti, msg, _) =>
             Some(s"${ti.id}: $msg")
           case TaskExecResult.Skipped(ti, because) =>
             Some(s"${ti.id}: skipped — ${because.taskInstance.id} failed: ${because.error}")

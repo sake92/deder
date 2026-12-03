@@ -18,7 +18,12 @@ case class CompileResult(
 
 // One source file's diagnostics. A list (not a Map) because tupson cannot derive JsonRW
 // for a Map with a non-String key (DederPath). Clean files are present with an empty list.
-case class FileDiagnostics(file: DederPath, diagnostics: List[CompileDiagnostic]) derives JsonRW
+case class FileDiagnostics(file: DederPath, diagnostics: List[CompileDiagnostic]) derives JsonRW {
+
+  /** Human-readable `file:line:col: message` lines (1-based line; ranges are stored 0-based). */
+  def formatted(severity: CompileSeverity): List[String] =
+    diagnostics.filter(_.severity == severity).map(d => s"${d.location(file)}: ${d.message}")
+}
 
 // `Compile*` prefix avoids clashing with bsp4j's Diagnostic/Range/DiagnosticSeverity, so the
 // BSP layer can import both packages without qualification gymnastics.
@@ -27,7 +32,12 @@ case class CompileDiagnostic(
     severity: CompileSeverity,
     message: String,
     code: Option[String]
-) derives JsonRW
+) derives JsonRW {
+
+  /** `file:line:col`, with a 1-based line (ranges are stored 0-based); just `file` when there is no position. */
+  def location(file: DederPath): String =
+    if range.startLine >= 0 then s"${file.path}:${range.startLine + 1}:${range.startChar}" else s"${file.path}"
+}
 
 case class CompileRange(startLine: Int, startChar: Int, endLine: Int, endChar: Int) derives JsonRW
 

@@ -1,7 +1,7 @@
 package ba.sake.deder.compilation
 
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.{CompileResult, ModuleFailure, PlainTextWritable, Summarizable}
+import ba.sake.deder.{CompileResult, ModuleFailure, PlainTextWritable, Summarizable, TaskExecResult}
 
 case class CompilationSummary(
     success: Boolean,
@@ -19,7 +19,9 @@ case class CompileModuleInfo(
     sourceCount: Int,
     failureReason: Option[String] = None,
     /** Module whose failure caused this one to be skipped (None when this module failed itself). */
-    skippedBecauseOf: Option[String] = None
+    skippedBecauseOf: Option[String] = None,
+    /** `file:line:col: message` of each compile error (plain text), for tools reading JSON output. */
+    errorMessages: Seq[String] = Seq.empty
 ) derives JsonRW {
   def success: Boolean = errors == 0 && failureReason.isEmpty
 }
@@ -69,7 +71,7 @@ object CompilationSummary {
     def summarize(resultsMap: Seq[(String, CompileResult)], failures: Seq[ModuleFailure], totalDuration: java.time.Duration): CompilationSummary = {
       val allResults = resultsMap.map(_._2)
       val successModules = resultsMap.map { case (id, cr) =>
-        id -> CompileModuleInfo(cr.errors, cr.warnings, cr.sourceCount)
+        id -> CompileModuleInfo(cr.errors, cr.warnings, cr.sourceCount, errorMessages = TaskExecResult.compileErrorLines(cr))
       }.toMap
       val failureModules = failures.map { f =>
         f.moduleId -> CompileModuleInfo(

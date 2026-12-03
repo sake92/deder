@@ -803,10 +803,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             case CompileSeverity.Warning => ServerNotification.LogLevel.WARNING
             case _                       => ServerNotification.LogLevel.INFO
           }
-          val location =
-            if diag.range.startLine > 0 then s"${fd.file.path}:${diag.range.startLine}:${diag.range.startChar}"
-            else s"${fd.file.path}"
-          val text = s"$location: ${diag.message}"
+          val text = s"${diag.location(fd.file)}: ${diag.message}"
           logger.add(ServerNotification.log(level, text, Some(moduleId), source = Some("server1")))
         }
       }
