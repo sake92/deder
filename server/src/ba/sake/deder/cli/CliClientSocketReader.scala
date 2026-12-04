@@ -97,7 +97,16 @@ class CliClientSocketReader(
         val logLevel = opts.map(_.logLevel).getOrElse(cli.LogLevel.INFO)
         val noColor = m.envVars.contains("NO_COLOR") || opts.exists(_.noColor.value)
         RequestContext(clientId, requestId, m.envVars, outputFormat, logLevel, noColor)
+      case m: CliClientMessage.Modules => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
+      case m: CliClientMessage.Tasks   => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
+      case m: CliClientMessage.Plugins => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
+      case m: CliClientMessage.Plan    => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
+      case m: CliClientMessage.Clean   => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
+      case m: CliClientMessage.Import  => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
       case _ =>
         RequestContext(clientId, requestId)
     }
+
+  // these commands take no free-form arguments, so the flag can't be a task argument
+  private def hasNoColorFlag(args: Seq[String]): Boolean = args.contains("--no-color")
 }

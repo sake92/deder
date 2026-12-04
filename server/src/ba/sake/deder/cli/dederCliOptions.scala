@@ -39,13 +39,17 @@ case class DederCliModulesOptions(
     @arg(doc = "Max hops following reverse-dependency edges (upstream). Default: unlimited")
     depthUp: Int = Int.MaxValue,
     @arg(doc = "Output format: plain, json, densejson, dot, or mermaid", short = 'f')
-    format: OutputFormat = OutputFormat.PlainText
+    format: OutputFormat = OutputFormat.PlainText,
+    @arg(doc = "Disable terminal color output")
+    noColor: Flag
 )
 
 @main("plugins command", "List configured plugins and their tasks")
 case class DederCliPluginsOptions(
-    @arg(doc = "Output format: plain, json, densejson", short = 'f') 
-    format: OutputFormat = OutputFormat.PlainText
+    @arg(doc = "Output format: plain, json, densejson", short = 'f')
+    format: OutputFormat = OutputFormat.PlainText,
+    @arg(doc = "Disable terminal color output")
+    noColor: Flag
 )
 
 @main("tasks command", "List tasks per module")
@@ -53,7 +57,9 @@ case class DederCliTasksOptions(
     @arg(doc = "Filter tasks by Module ID(s); supports % wildcards and ~ exclusions", short = 'm')
     modules: Seq[String],
     @arg(doc = "Output format: plain, json, densejson, dot, or mermaid", short = 'f')
-    format: OutputFormat = OutputFormat.PlainText
+    format: OutputFormat = OutputFormat.PlainText,
+    @arg(doc = "Disable terminal color output")
+    noColor: Flag
 )
 
 @main("plan command", "Plan for task execution in a module")
@@ -63,7 +69,9 @@ case class DederCliPlanOptions(
     @arg(doc = "The task to plan", short = 't')
     task: String,
     @arg(doc = "Output format: plain, json, densejson, dot, or mermaid", short = 'f')
-    format: OutputFormat = OutputFormat.PlainText
+    format: OutputFormat = OutputFormat.PlainText,
+    @arg(doc = "Disable terminal color output")
+    noColor: Flag
 )
 
 @main("clean command", "Clean build artifacts for module(s)")
@@ -71,7 +79,9 @@ case class DederCliCleanOptions(
     @arg(doc = "Module IDs to clean", short = 'm')
     modules: Seq[String], // cant have a default.. :/
     @arg(doc = "The task to clean (if not specified, cleans entire module)", short = 't')
-    task: Option[String]
+    task: Option[String],
+    @arg(doc = "Disable terminal color output")
+    noColor: Flag
 )
 
 @main("exec command", "Execute a task in module(s)")
@@ -113,7 +123,9 @@ given TokensReader.Simple[ImportBuildTool] with {
 @main("import command", "Import from another build tool. Autodetects the build tool if --from is omitted.")
 case class DederCliImportOptions(
     @arg(doc = "Build tool to import from (e.g. sbt). If omitted, the build tool is autodetected.")
-    from: Option[ImportBuildTool] = None
+    from: Option[ImportBuildTool] = None,
+    @arg(doc = "Disable terminal color output")
+    noColor: Flag
 )
 
 enum ShellType:

@@ -32,23 +32,28 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
       FlagDef("--modules", Some("-m"), Some(ValueType.ModuleIds)),
       FlagDef("--depth-down", None, None),
       FlagDef("--depth-up", None, None),
-      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats))
+      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats)),
+      FlagDef("--no-color", None, None)
     ),
     "tasks" -> Seq(
-      FlagDef("--module", Some("-m"), Some(ValueType.ModuleIds)),
-      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats))
+      FlagDef("--modules", Some("-m"), Some(ValueType.ModuleIds)),
+      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats)),
+      FlagDef("--no-color", None, None)
     ),
     "plugins" -> Seq(
-      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats))
+      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats)),
+      FlagDef("--no-color", None, None)
     ),
     "plan" -> Seq(
       FlagDef("--modules", Some("-m"), Some(ValueType.ModuleIds)),
       FlagDef("--task", Some("-t"), Some(ValueType.TaskNames)),
-      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats))
+      FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats)),
+      FlagDef("--no-color", None, None)
     ),
     "clean" -> Seq(
       FlagDef("--modules", Some("-m"), Some(ValueType.ModuleIds)),
-      FlagDef("--task", Some("-t"), Some(ValueType.TaskNames))
+      FlagDef("--task", Some("-t"), Some(ValueType.TaskNames)),
+      FlagDef("--no-color", None, None)
     ),
     "exec" -> Seq(
       FlagDef("--task", Some("-t"), Some(ValueType.TaskNames)),
@@ -59,7 +64,8 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
       FlagDef("--no-color", None, None)
     ),
     "import" -> Seq(
-      FlagDef("--from", None, Some(ValueType.ImportFrom))
+      FlagDef("--from", None, Some(ValueType.ImportFrom)),
+      FlagDef("--no-color", None, None)
     ),
     "complete" -> Seq(
       FlagDef("--shell", Some("-s"), Some(ValueType.ShellTypes)),

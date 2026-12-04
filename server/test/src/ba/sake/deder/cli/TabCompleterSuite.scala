@@ -99,12 +99,12 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder modules ", cs("deder modules ")).toSet,
-      Set("-m", "--modules", "--depth-down", "--depth-up", "-f", "--format")
+      Set("-m", "--modules", "--depth-down", "--depth-up", "-f", "--format", "--no-color")
     )
 
     assertEquals(
       completer.complete("deder modules --", cs("deder modules --")).toSet,
-      Set("--modules", "--depth-down", "--depth-up", "--format")
+      Set("--modules", "--depth-down", "--depth-up", "--format", "--no-color")
     )
   }
 
@@ -136,12 +136,12 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder tasks ", cs("deder tasks ")).toSet,
-      Set("-m", "--module", "-f", "--format")
+      Set("-m", "--modules", "-f", "--format", "--no-color")
     )
 
     assertEquals(
       completer.complete("deder tasks --", cs("deder tasks --")).toSet,
-      Set("--module", "--format")
+      Set("--modules", "--format", "--no-color")
     )
   }
 
@@ -154,12 +154,12 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder plan ", cs("deder plan ")).toSet,
-      Set("-m", "--modules", "-t", "--task", "-f","--format")
+      Set("-m", "--modules", "-t", "--task", "-f", "--format", "--no-color")
     )
 
     assertEquals(
       completer.complete("deder plan --", cs("deder plan --")).toSet,
-      Set("--modules", "--task","--format")
+      Set("--modules", "--task", "--format", "--no-color")
     )
   }
 
@@ -239,7 +239,7 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder clean ", cs("deder clean ")).toSet,
-      Set("-m", "--modules", "-t", "--task")
+      Set("-m", "--modules", "-t", "--task", "--no-color")
     )
 
     assertEquals(
@@ -262,7 +262,7 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder import ", cs("deder import ")).toSet,
-      Set("--from")
+      Set("--from", "--no-color")
     )
 
     assertEquals(
