@@ -54,6 +54,7 @@ class ServerRootDeletionSuite extends BaseIntegrationSuite {
       )
 
       // Delete only the config file — the project root still exists
+      val dederPkl = os.read(projectPath / "deder.pkl")
       os.remove(projectPath / "deder.pkl")
 
       // Wait longer than one root-checker cycle (10s) — server must NOT shut down
@@ -64,13 +65,15 @@ class ServerRootDeletionSuite extends BaseIntegrationSuite {
         s"Server PID $serverPid should stay alive when only deder.pkl is deleted"
       )
 
-      // Server should still respond to commands
+      // Without deder.pkl the client answers `version` itself, so restore it to reach the server
+      os.write(projectPath / "deder.pkl", dederPkl)
       val res = executeDederCommand(projectPath, "version")
       assertEquals(res.exitCode, 0, "Server should still respond after deder.pkl deletion")
       assert(
         res.out.text().contains("Server version:"),
         s"Should get server version output. Got: ${res.out.text().take(500)}"
       )
+      assertEquals(os.read(lockFile).trim.toLong, serverPid, "The same server should still be running")
     } finally {
       // Project dir is intact — normal shutdown
       if os.exists(projectPath) then

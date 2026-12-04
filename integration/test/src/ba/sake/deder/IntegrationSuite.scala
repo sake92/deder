@@ -323,10 +323,11 @@ class IntegrationSuite extends BaseIntegrationSuite {
       assert(!output.contains("\u001b["), s"output should not contain ANSI escapes with --no-color flag")
     }
     // Test 3: Without flag or env var, colors should be present at debug level (sanity check)
+    // FORCE_COLOR: stdout is a pipe here, and the client turns colors off when it isn't a terminal
     locally {
       executeDederCommand(projectPath, "clean", "-m", "backend", "-t", "compile")
       val cmd = Seq("java", "-jar", dederClientPath, "exec", "-t", "compile", "-m", "backend", "-l", "debug")
-      val res = os.proc(cmd).call(cwd = projectPath, stderr = os.Pipe, check = false)
+      val res = os.proc(cmd).call(cwd = projectPath, env = Map("FORCE_COLOR" -> "1"), stderr = os.Pipe, check = false)
       val output = res.out.text() + res.err.text()
       if !sys.env.contains("NO_COLOR") then
         assert(output.contains("\u001b["), s"output should contain ANSI escapes by default")
@@ -340,7 +341,7 @@ class IntegrationSuite extends BaseIntegrationSuite {
       val stderr = res.err.text()
 
       assertEquals(res.exitCode, 0, stderr + res.out.text())
-      assert(stderr.contains("[common] Compiling 1 source..."), stderr)
+      assert(stderr.contains("[common] Compiling 1 Scala source"), stderr)
       assert(stderr.contains("[common] Compiled in "), stderr)
       assert(!res.out.text().contains("Compile progress:"), res.out.text())
     }
