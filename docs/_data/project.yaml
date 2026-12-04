@@ -52,6 +52,8 @@ howtos:
     url: "/howtos/parallel-tests.html"
   - label: "Clean output artifacts"
     url: "/howtos/clean-output.html"
+  - label: "Set up shell completions"
+    url: "/howtos/shell-completions.html"
   - label: "Plugins"
     url: "/howtos/plugins.html"
   - label: "Alpine Scala Native image"

@@ -32,7 +32,7 @@ deder import --from sbt               # explicit override
 ################ install shell completions
 deder complete -s bash -o > ~/.local/share/bash-completion/completions/deder
 # open another shell to test it
-# also supports zsh, fish, powershell
+# also supports zsh, fish, powershell, see https://sake92.github.io/deder/howtos/shell-completions.html
 
 ################ explore the build
 # list modules
