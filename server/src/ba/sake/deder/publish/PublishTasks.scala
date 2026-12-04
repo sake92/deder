@@ -543,9 +543,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             )
             val allFiles = stagingFiles.flatMap { f =>
               val signatureFile = f / os.up / s"${f.last}.asc"
-              Seq(f, signatureFile) ++
-                Hasher.generateChecksums(f) ++
-                Hasher.generateChecksums(signatureFile)
+              // Central requires checksums only for artifacts, not for .asc signatures
+              Seq(f, signatureFile) ++ Hasher.generateChecksums(f)
             }
             // clean previous output (but keep staging dir), then assemble final bundle
             os.remove.all(ctx.out / "final")
