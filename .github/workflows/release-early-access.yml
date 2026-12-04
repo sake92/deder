@@ -52,10 +52,6 @@ jobs:
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
         run: brew install sake92/tap/deder
-      # The released bootstrap server compiles on default-stack threads; give scalac room for deep macro expansion.
-      - name: Bootstrap server stack size
-        shell: bash
-        run: mkdir -p .deder && echo "JAVA_OPTS=-Xss8m" >> .deder/server.properties
       - name: Version
         id: vars
         shell: bash
@@ -95,10 +91,6 @@ jobs:
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
         run: brew install sake92/tap/deder
-      # The released bootstrap server compiles on default-stack threads; give scalac room for deep macro expansion.
-      - name: Bootstrap server stack size
-        shell: bash
-        run: mkdir -p .deder && echo "JAVA_OPTS=-Xss8m" >> .deder/server.properties
       - name: Build JARs
         run: |
           ./scripts/gen-config-bindings.sh
@@ -237,10 +229,6 @@ jobs:
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
         run: brew install sake92/tap/deder
-      # The released bootstrap server compiles on default-stack threads; give scalac room for deep macro expansion.
-      - name: Bootstrap server stack size
-        shell: bash
-        run: mkdir -p .deder && echo "JAVA_OPTS=-Xss8m" >> .deder/server.properties
       - name: Publish snapshots to Sonatype Central Snapshots
         run: |
           ./scripts/gen-config-bindings.sh
