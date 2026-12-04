@@ -12,6 +12,7 @@
 - import from other mill
 - import from other gradle
 - sbt-updates for deps
+- local/unmanaged jars: `jars: Listing<String>` on JavaModule, added to compileClasspath (hash jar contents, not just paths); today `,url=file:///...` in deps is dropped by dependency-interface `toCs`
 - report core/build issues to metals: e.g. when dep doesnt exist
 - run pkldoc on each tag, and publish to ghpages https://pkl-lang.org/main/current/pkl-doc/index.html
 
