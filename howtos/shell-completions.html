@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Set up shell completions | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#set-up-shell-completions">Set up shell completions</a>
+         <ul>
+          <li><a href="#bash">Bash</a></li>
+          <li><a href="#zsh">Zsh</a></li>
+          <li><a href="#fish">Fish</a></li>
+          <li><a href="#powershell">PowerShell</a></li>
+          <li><a href="#try-it">Try it</a></li>
+          <li><a href="#updating">Updating</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="set-up-shell-completions">Set up shell completions<a href="#set-up-shell-completions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>Deder completes commands, flags, module ids and task names when you press TAB. <code>deder complete -s &lt;shell&gt; -o</code> prints the completion script for your shell, you install it once.</p>
+   <p>Generating the script works in any directory, it doesn't need a project or a running server.</p>
+   <h2 id="bash">Bash<a href="#bash" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Requires the <a href="https://github.com/scop/bash-completion">bash-completion</a> package (on macOS: <code>brew install bash-completion@2</code>).</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">mkdir -p ~/.local/share/bash-completion/completions
+deder complete -s bash -o &gt; ~/.local/share/bash-completion/completions/deder
+</code></pre>
+   <h2 id="zsh">Zsh<a href="#zsh" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Put the script in a directory on your <code>fpath</code>, named <code>_deder</code>:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">mkdir -p ~/.zsh/completions
+deder complete -s zsh -o &gt; ~/.zsh/completions/_deder
+</code></pre>
+   <p>Then make sure your <code>~/.zshrc</code> adds that directory to <code>fpath</code> <strong>before</strong> <code>compinit</code> runs:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">fpath=(~/.zsh/completions $fpath)
+autoload -Uz compinit &amp;&amp; compinit
+</code></pre>
+   <p>If you use a framework like Oh My Zsh, which calls <code>compinit</code> itself, put the <code>fpath</code> line before it is loaded. If completions don't show up, remove the stale cache with <code>rm -f ~/.zcompdump*</code> and open a new shell.</p>
+   <h2 id="fish">Fish<a href="#fish" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Fish loads completions from its completions directory automatically:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder complete -s fish -o &gt; ~/.config/fish/completions/deder.fish
+</code></pre>
+   <h2 id="powershell">PowerShell<a href="#powershell" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Save the script and load it from your profile:</p>
+   <pre><code class="language-powershell hljs" data-highlighted="yes">deder complete <span class="hljs-literal">-s</span> powershell <span class="hljs-literal">-o</span> &gt; ~/deder<span class="hljs-literal">-completion</span>.ps1
+<span class="hljs-built_in">Add-Content</span> <span class="hljs-variable">$PROFILE</span> <span class="hljs-string">'. ~/deder-completion.ps1'</span>
+</code></pre>
+   <h2 id="try-it">Try it<a href="#try-it" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Open a new shell, then:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder &lt;TAB&gt;            # commands: exec, modules, tasks, ...
+deder exec -m &lt;TAB&gt;    # module ids of the project
+deder exec -t comp&lt;TAB&gt; # task names
+</code></pre>
+   <p>Command names complete anywhere, instantly. Module ids, task names and flags come from the Deder server of the project, so they only complete inside a project (a directory with <code>deder.pkl</code>). If the server isn't running yet, the first such TAB starts it, which takes a few seconds.</p>
+   <h2 id="updating">Updating<a href="#updating" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The script only calls <code>deder complete</code>, so it keeps working when you upgrade Deder. You don't need to regenerate it after upgrades.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/clean-output.html">⬅️ Clean output artifacts</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/plugins.html">Plugins ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>
