@@ -55,4 +55,24 @@ class CliErrorReportingSuite extends BaseIntegrationSuite {
       assert(!os.exists(subdir / ".deder"), s"stray .deder created in $subdir")
     }
   }
+
+  test("version, help and unknown commands work outside a project without creating .deder") {
+    val dir = os.temp.dir(prefix = "deder-no-project")
+    try {
+      val version = executeDederCommand(dir, "version")
+      assertEquals(version.exitCode, 0, version.err.text())
+      assert(version.out.text().contains("Client version:"), version.out.text())
+      assert(version.err.text().contains("server not started"), version.err.text())
+
+      val help = executeDederCommand(dir, "help")
+      assertEquals(help.exitCode, 0, help.err.text())
+      assert(help.out.text().contains("Available commands:"), help.out.text())
+
+      val unknown = executeDederCommand(dir, "versoin")
+      assertEquals(unknown.exitCode, 1, unknown.err.text())
+      assert(unknown.err.text().contains("Did you mean 'version'?"), unknown.err.text())
+
+      assert(!os.exists(dir / ".deder"), s"stray .deder created in $dir")
+    } finally os.remove.all(dir)
+  }
 }

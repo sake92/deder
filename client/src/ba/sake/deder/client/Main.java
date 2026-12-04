@@ -63,6 +63,17 @@ public class Main {
         });
 
         // before creating .deder/ or starting a server, which would otherwise happen in the wrong directory
+        // fail fast on typos, without starting/connecting to the server or creating .deder/
+        if (args.length > 0 && !(args.length == 1 && args[0].equals("bsp"))) {
+            var unknownCommandError = DederCliClient.unknownCommandError(args[0]);
+            if (unknownCommandError != null) {
+                System.err.println(unknownCommandError);
+                System.exit(1);
+            }
+        }
+        if (!Files.isRegularFile(Path.of("deder.pkl")) && answeredWithoutProject(args)) {
+            return;
+        }
         var noProjectError = noProjectError(args);
         if (noProjectError != null) {
             System.err.println(noProjectError);
@@ -94,16 +105,6 @@ public class Main {
             // only the executable, the full command line can contain secrets (e.g. `TOKEN=.. deder ..` in a script)
             pp.info().command().ifPresent(cmd -> log("Parent Command: " + cmd));
         }, () -> log("No parent process"));
-
-        // fail fast on typos, without starting/connecting to the server
-        if (!isBspClient && args.length > 0) {
-            var unknownCommandError = DederCliClient.unknownCommandError(args[0]);
-            if (unknownCommandError != null) {
-                log(unknownCommandError);
-                System.err.println(unknownCommandError);
-                System.exit(1);
-            }
-        }
 
         var doctorClientChecksFailed = false;
         if (args.length > 0 && args[0].equals("doctor")) {
@@ -166,15 +167,59 @@ public class Main {
     }
 
     /** Commands that work without a deder.pkl in the current directory (e.g. import creates one). */
-    private static final List<String> NO_PROJECT_COMMANDS =
-            List.of("version", "shutdown", "doctor", "import", "complete", "help");
+    private static final List<String> NO_PROJECT_COMMANDS = List.of("shutdown", "doctor", "import", "complete");
+
+    // keep in sync with the server's help (CliClientMessageHandler.handleHelp), shown inside a project
+    private static final String GENERAL_HELP = """
+            Deder Build Tool Help:
+
+            Available commands:
+              version                 Show client and server versions
+              modules [options]       List modules
+              tasks [options]         List tasks
+              plugins [options]       List configured plugins
+              plan [options]          Show execution plan for a task
+              exec [options]          Execute a task
+              clean [options]         Clean modules
+              bsp install             Generate BSP configuration for this project
+              bsp                     Start BSP server for this project
+              import [options]        Import from other build tool
+              complete [options]      Generate shell completion script
+              tool [options]          Launch a server-level tool
+              doctor                  Diagnose common setup problems
+              shutdown                Shutdown the server
+
+            Use help -c <command> for more details about each command.""";
+
+    /** Answers `version` and `help` locally when there is no project, instead of starting a server in this directory.
+     * Returns false if the command needs to go on. */
+    private static boolean answeredWithoutProject(String[] args) {
+        if (args.length == 0) return false;
+        var noServerNote = "No deder.pkl in " + Path.of("").toAbsolutePath() + ", server not started.";
+        switch (args[0]) {
+            case "version" -> {
+                System.out.println("Client version: " + DederCliClient.clientVersion());
+                System.err.println(noServerNote);
+                return true;
+            }
+            case "help", "--help", "-h" -> {
+                System.out.println(GENERAL_HELP);
+                if (args.length > 1) {
+                    System.err.println();
+                    System.err.println("Detailed command help comes from the server: run it in a Deder project.");
+                }
+                return true;
+            }
+            default -> {
+                return false;
+            }
+        }
+    }
 
     /** Error for a command that needs a project, run where there is no deder.pkl; null if it can run. */
     static String noProjectError(String[] args) {
         if (Files.isRegularFile(Path.of("deder.pkl"))) return null;
         if (args.length > 0 && NO_PROJECT_COMMANDS.contains(args[0])) return null;
-        if (args.length > 0 && (args[0].equals("--help") || args[0].equals("-h"))) return null;
-        if (args.length > 0 && DederCliClient.unknownCommandError(args[0]) != null) return null; // reported later
         var cwd = Path.of("").toAbsolutePath();
         for (var dir = cwd.getParent(); dir != null; dir = dir.getParent()) {
             if (Files.isRegularFile(dir.resolve("deder.pkl"))) {

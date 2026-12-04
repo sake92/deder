@@ -113,9 +113,11 @@ class ExecutionPlannerSuite extends munit.FunSuite {
     val projectConfig = parsedConfig.toOption.get
     val tasksResolver = TasksResolver(projectConfig, tasksRegistry)
     val executionPlanner = ExecutionPlanner(tasksResolver.taskInstancesGraph, tasksResolver.taskInstancesPerModule)
-    val result = executionPlanner.getTaskInstances(Seq("common"), "nonexistentTask")
-    assert(result.isLeft)
-    assert(result.left.getOrElse(Seq.empty).nonEmpty) // should have recommendations
+    val typo = executionPlanner.getTaskInstances(Seq("common"), "compil")
+    assert(typo.isLeft)
+    assert(typo.left.getOrElse(Seq.empty).contains("compile"), typo)
+    // nothing close: no misleading recommendations
+    assertEquals(executionPlanner.getTaskInstances(Seq("common"), "nonexistentTask"), Left(Seq.empty))
   }
 
   test("ExecutionPlanner returns correct tasks for getAffectingConfigValueTasks") {

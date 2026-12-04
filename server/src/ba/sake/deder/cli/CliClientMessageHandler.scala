@@ -52,6 +52,7 @@ class CliClientMessageHandler(
 
   private def handleHelp(m: CliClientMessage.Help): Unit =
     withCliSpan("help") { span =>
+      // keep in sync with the client's GENERAL_HELP (Main.java), shown outside a project
       val defaultHelpText =
         """Deder Build Tool Help:
           |

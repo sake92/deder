@@ -2,23 +2,24 @@ package ba.sake.deder
 
 object StringUtils {
 
+  /** "Did you mean" candidates for a misspelled `attempt`: entries starting with it, else entries containing it,
+    * else the nearest entries by edit distance, but only when they are close enough to be a plausible typo.
+    */
   def recommend(attempt: String, allEntries: Seq[String]): Seq[String] = {
-    // entries that startWith(attempt) take priority on Levenshtein distance
-    val startWithTaskNames = allEntries.filter(_.startsWith(attempt)).sortBy(_.length)
-    val nearestTaskNames = locally {
-      val nearest = allEntries
-        .map(entry => entry -> levenshtein(attempt, entry))
-        .sortBy(_._2)
-      if nearest.isEmpty then Seq.empty
+    val startingWith = allEntries.filter(_.startsWith(attempt)).sortBy(_.length)
+    lazy val containing = allEntries.filter(_.contains(attempt)).sortBy(_.length)
+    lazy val nearest = {
+      val maxDistance = math.max(2, attempt.length / 3)
+      val close = allEntries.map(entry => entry -> levenshtein(attempt, entry)).filter(_._2 <= maxDistance)
+      if close.isEmpty then Seq.empty
       else {
-        val firstDistance = nearest.head._2
-        nearest
-          .takeWhile(_._2 == firstDistance)
-          .map(_._1)
+        val minDistance = close.map(_._2).min
+        close.filter(_._2 == minDistance).map(_._1)
       }
     }
-    if startWithTaskNames.nonEmpty then startWithTaskNames.take(10)
-    else nearestTaskNames.take(5)
+    if startingWith.nonEmpty then startingWith.take(10)
+    else if containing.nonEmpty then containing.take(10)
+    else nearest.take(5)
   }
 
   private def levenshtein(s1: String, s2: String): Int = {
