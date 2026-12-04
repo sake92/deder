@@ -50,7 +50,7 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Restore Deder output cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .deder/out
           key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
@@ -64,9 +64,6 @@ jobs:
       - uses: coursier/cache-action@v7
         with:
           extraFiles: deder.pkl
-      - name: Set Homebrew env
-        shell: bash
-        run: echo "HOMEBREW_NO_SANDBOX_LINUX=1" >> $GITHUB_ENV
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
@@ -83,7 +80,7 @@ jobs:
           cp .deder/out/client/assembly/out.jar deder-client.jar
           cp .deder/out/test-runner/assembly/out.jar deder-test-runner.jar
       - name: Upload JARs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deder-jars
           path: |
@@ -112,7 +109,7 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Restore Deder output cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .deder/out
           key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
@@ -133,10 +130,6 @@ jobs:
       - uses: coursier/cache-action@v7
         with:
           extraFiles: deder.pkl
-      - name: Set Homebrew env
-        if: runner.os != 'Windows'
-        shell: bash
-        run: echo "HOMEBREW_NO_SANDBOX_LINUX=1" >> $GITHUB_ENV
       - name: Set up Homebrew
         if: runner.os != 'Windows'
         uses: Homebrew/actions/setup-homebrew@main
@@ -173,7 +166,7 @@ jobs:
           Rename-Item deder-client-${{ matrix.os.name }}${{ matrix.os.ext }} deder${{ matrix.os.ext }}
           Compress-Archive deder${{ matrix.os.ext }} deder-client-${{ matrix.os.name }}.zip
       - name: Upload artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deder-client-${{ matrix.os.name }}
           path: deder-client-${{ matrix.os.name }}*
@@ -190,7 +183,7 @@ jobs:
           ref: main
           fetch-depth: 0
       - name: Restore Deder output cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .deder/out
           key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
@@ -204,9 +197,6 @@ jobs:
       - uses: coursier/cache-action@v7
         with:
           extraFiles: deder.pkl
-      - name: Set Homebrew env
-        shell: bash
-        run: echo "HOMEBREW_NO_SANDBOX_LINUX=1" >> $GITHUB_ENV
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
@@ -234,7 +224,7 @@ jobs:
         with:
           extraFiles: deder.pkl
       - name: Download artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: deder-*
           merge-multiple: true
@@ -251,7 +241,7 @@ jobs:
           JRELEASER_WINGET_GITHUB_TOKEN: ${{ secrets.JRELEASER_WINGET_GITHUB_TOKEN }}
       - name: JReleaser output
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: jreleaser-release
           path: |

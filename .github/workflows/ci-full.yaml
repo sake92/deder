@@ -21,7 +21,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Restore Deder output cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .deder/out
           key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
@@ -34,9 +34,6 @@ jobs:
       - uses: coursier/cache-action@v7
         with:
           extraFiles: deder.pkl
-      - name: Set Homebrew env
-        shell: bash
-        run: echo "HOMEBREW_NO_SANDBOX_LINUX=1" >> $GITHUB_ENV
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
@@ -57,7 +54,7 @@ jobs:
             .deder/out/bsp-integration-test/test/run-*/reports/junit/TEST-*.xml
       - name: Deder output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deder-logs
           path: |

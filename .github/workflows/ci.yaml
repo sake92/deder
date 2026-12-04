@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
       - name: Restore Deder output cache
         id: deder-output-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .deder/out
           key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
@@ -34,9 +34,6 @@ jobs:
           distribution: 'zulu'
           java-version: 21
       - uses: coursier/cache-action@v7
-      - name: Set Homebrew env
-        shell: bash
-        run: echo "HOMEBREW_NO_SANDBOX_LINUX=1" >> $GITHUB_ENV
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
@@ -56,7 +53,7 @@ jobs:
       - name: Build Windows test artifacts
         run: deder exec --log-level warning --no-color -t assembly -m client -m server -m test-runner
       - name: Upload Windows test artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deder-test-artifacts
           include-hidden-files: true
@@ -65,7 +62,7 @@ jobs:
             .deder/out/server/assembly/out.jar
             .deder/out/test-runner/assembly/out.jar
       - name: Upload generated config bindings
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-config-bindings
           path: |
@@ -73,7 +70,7 @@ jobs:
             config/resources/
       - name: Save Deder output cache
         if: ${{ success() && github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.deder-output-cache.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .deder/out
           key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
@@ -85,7 +82,7 @@ jobs:
           report_paths: '.deder/out/**/reports/junit/TEST-*.xml'
       - name: Deder output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deder-logs
           path: |
@@ -99,7 +96,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Restore Deder output cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .deder/out
           key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
@@ -112,9 +109,6 @@ jobs:
       - uses: coursier/cache-action@v7
         with:
           extraFiles: deder.pkl
-      - name: Set Homebrew env
-        shell: bash
-        run: echo "HOMEBREW_NO_SANDBOX_LINUX=1" >> $GITHUB_ENV
       - name: Set up Homebrew
         uses: Homebrew/actions/setup-homebrew@main
       - name: Install deder
@@ -135,7 +129,7 @@ jobs:
             .deder/out/bsp-integration-test/test/run-*/reports/junit/TEST-*.xml
       - name: Deder output
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: deder-logs
           path: |
@@ -151,12 +145,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: 25
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: deder-test-artifacts
           path: bootstrap
       - name: Download generated config bindings
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-config-bindings
           path: config
@@ -190,7 +184,7 @@ jobs:
         run: deder exec --log-level warning --no-color -t test -m server-test -m deder-common-test
       - name: Upload Windows unit test reports
         if: success() || failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-unit-test-reports
           include-hidden-files: true
@@ -201,7 +195,7 @@ jobs:
         run: deder shutdown && sleep 1
       - name: Upload Windows failure logs
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-test-logs
           include-hidden-files: true
