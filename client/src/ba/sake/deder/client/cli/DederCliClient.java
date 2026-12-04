@@ -6,6 +6,8 @@ import java.net.UnixDomainSocketAddress;
 import java.nio.channels.Channels;
 import java.nio.channels.SocketChannel;
 import java.nio.file.*;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -83,6 +85,19 @@ public class DederCliClient implements DederClient {
         return result;
     }
 
+    /** The env vars sent with a command. Except for exec, NO_COLOR is added when stdout isn't a terminal (and
+     * FORCE_COLOR isn't set), so the server renders plain text. Exec gets --no-color instead: its env vars also
+     * reach the processes it runs, which shouldn't lose their colors. */
+    private static Map<String, String> commandEnv(String command) {
+        var env = System.getenv();
+        if (command.equals("exec") || env.containsKey("NO_COLOR") || env.containsKey("FORCE_COLOR") || isTerminal()) {
+            return env;
+        }
+        var plainEnv = new HashMap<>(env);
+        plainEnv.put("NO_COLOR", "1");
+        return plainEnv;
+    }
+
     private static boolean isTerminal() {
         var console = System.console();
         if (console == null) {
@@ -131,29 +146,30 @@ public class DederCliClient implements DederClient {
             if (args.length > 0) {
                 var leftoverArgs = new String[args.length - 1];
                 System.arraycopy(args, 1, leftoverArgs, 0, args.length - 1);
+                var env = commandEnv(args[0]);
                 message = switch (args[0]) {
                     case "version" -> {
                         // printed locally, so it shows even when the server fails to start
                         var version = clientVersion();
                         System.out.println("Client version: " + version);
-                        yield new ClientMessage.Version();
+                        yield new ClientMessage.Version(env);
                     }
-                    case "clean" -> new ClientMessage.Clean(leftoverArgs);
-                    case "modules" -> new ClientMessage.Modules(leftoverArgs);
-                    case "tasks" -> new ClientMessage.Tasks(leftoverArgs);
-                    case "plugins" -> new ClientMessage.Plugins(leftoverArgs);
-                    case "plan" -> new ClientMessage.Plan(leftoverArgs);
-                    case "exec" -> new ClientMessage.Exec(requestId, execArgs(leftoverArgs), System.getenv());
-                    case "shutdown" -> new ClientMessage.Shutdown();
-                    case "tool" -> new ClientMessage.Tool(leftoverArgs);
-                    case "doctor" -> new ClientMessage.Doctor(leftoverArgs, clientVersion(), doctorClientChecksFailed);
-                    case "import" -> new ClientMessage.Import(leftoverArgs);
-                    case "complete" -> new ClientMessage.Complete(leftoverArgs);
-                    case "help", "--help", "-h" -> new ClientMessage.Help(leftoverArgs);
-                    default -> new ClientMessage.Help(args);
+                    case "clean" -> new ClientMessage.Clean(leftoverArgs, env);
+                    case "modules" -> new ClientMessage.Modules(leftoverArgs, env);
+                    case "tasks" -> new ClientMessage.Tasks(leftoverArgs, env);
+                    case "plugins" -> new ClientMessage.Plugins(leftoverArgs, env);
+                    case "plan" -> new ClientMessage.Plan(leftoverArgs, env);
+                    case "exec" -> new ClientMessage.Exec(requestId, execArgs(leftoverArgs), env);
+                    case "shutdown" -> new ClientMessage.Shutdown(env);
+                    case "tool" -> new ClientMessage.Tool(leftoverArgs, env);
+                    case "doctor" -> new ClientMessage.Doctor(leftoverArgs, clientVersion(), doctorClientChecksFailed, env);
+                    case "import" -> new ClientMessage.Import(leftoverArgs, env);
+                    case "complete" -> new ClientMessage.Complete(leftoverArgs, env);
+                    case "help", "--help", "-h" -> new ClientMessage.Help(leftoverArgs, env);
+                    default -> new ClientMessage.Help(args, env);
                 };
             } else {
-                message = new ClientMessage.Help(args);
+                message = new ClientMessage.Help(args, commandEnv("help"));
             }
             clientMessages.add(message);
             readThread.join();
@@ -168,7 +184,7 @@ public class DederCliClient implements DederClient {
     public void stop(boolean isCancel) throws Exception {
         if (isCancel) {
             logger.accept("Cancel requested, sending cancel message to server...");
-            clientMessages.add(new ClientMessage.Cancel(requestId));
+            clientMessages.add(new ClientMessage.Cancel(requestId, System.getenv()));
             // wait a bit for the message to be sent
             int maxWaitMs = 500;
             int waitedMs = 0;

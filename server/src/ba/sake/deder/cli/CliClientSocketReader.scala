@@ -52,7 +52,7 @@ class CliClientSocketReader(
         catch {
           case e: TupsonException =>
             logger.error(s"Failed to parse message from client $clientId: $messageJson", e)
-            CliClientMessage.Help(Seq.empty)
+            CliClientMessage.Help(Seq.empty, Map.empty)
         }
       val requestId = message.getRequestId
       val ctx = requestContext(clientId, requestId, message)
@@ -97,16 +97,23 @@ class CliClientSocketReader(
         val logLevel = opts.map(_.logLevel).getOrElse(cli.LogLevel.INFO)
         val noColor = m.envVars.contains("NO_COLOR") || opts.exists(_.noColor.value)
         RequestContext(clientId, requestId, m.envVars, outputFormat, logLevel, noColor)
-      case m: CliClientMessage.Modules => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
-      case m: CliClientMessage.Tasks   => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
-      case m: CliClientMessage.Plugins => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
-      case m: CliClientMessage.Plan    => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
-      case m: CliClientMessage.Clean   => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
-      case m: CliClientMessage.Import  => RequestContext(clientId, requestId, noColor = hasNoColorFlag(m.args))
-      case _ =>
-        RequestContext(clientId, requestId)
+      case m =>
+        // only exec got env vars from older clients, which can't say whether their stdout is a terminal: stay plain
+        val noColor = m.envVars.isEmpty || m.envVars.contains("NO_COLOR") || hasNoColorFlag(m)
+        RequestContext(clientId, requestId, m.envVars, noColor = noColor)
     }
 
-  // these commands take no free-form arguments, so the flag can't be a task argument
-  private def hasNoColorFlag(args: Seq[String]): Boolean = args.contains("--no-color")
+  // exec parses its own options; tool and complete pass their arguments on, so the flag isn't theirs
+  private def hasNoColorFlag(message: CliClientMessage): Boolean = {
+    val args = message match {
+      case m: CliClientMessage.Modules => m.args
+      case m: CliClientMessage.Tasks   => m.args
+      case m: CliClientMessage.Plugins => m.args
+      case m: CliClientMessage.Plan    => m.args
+      case m: CliClientMessage.Clean   => m.args
+      case m: CliClientMessage.Import  => m.args
+      case _                           => Seq.empty
+    }
+    args.contains("--no-color")
+  }
 }

@@ -204,7 +204,7 @@ class CliClientMessageHandler(
                       serverMessages.put(CliServerMessage.Exit(1))
                     case Right(graph) =>
                       val filteredModules = graph.vertexSet().asScala.toSeq.sortBy(_.id)
-                      val modulesOutput = ModulesOutput(filteredModules.map(_.id), graph)
+                      val modulesOutput = ModulesOutput(filteredModules.map(_.id), graph, RequestContext.current.get().noColor)
                       val output = OutputFormat.render(modulesOutput, cliOptions.format)
                       serverMessages.put(CliServerMessage.Output(output))
                       serverMessages.put(CliServerMessage.Exit(0))
@@ -272,7 +272,8 @@ class CliClientMessageHandler(
                 val tasksOutput = TasksOutput(
                   taskInfosPerModule,
                   graph,
-                  groups
+                  groups,
+                  RequestContext.current.get().noColor
                 )
                 val output = OutputFormat.render(tasksOutput, cliOptions.format)
                 serverMessages.put(CliServerMessage.Output(output))
@@ -701,7 +702,8 @@ object CliClientMessageHandler {
 
 private case class ModulesOutput(
     moduleIds: Seq[String],
-    graph: Graph[DederModule, DefaultEdge]
+    graph: Graph[DederModule, DefaultEdge],
+    noColor: Boolean
 )
 private object ModulesOutput:
   given JsonRW[ModulesOutput] =
@@ -714,7 +716,9 @@ private object ModulesOutput:
       value.moduleIds
         .map { id =>
           val description = modulesById.get(id).map(describe).getOrElse("")
-          if description.isEmpty then id else id.padTo(idWidth, ' ') + "   " + description
+          // pad outside the color codes, so they don't count towards the column width
+          val coloredId = ModuleColors.colorize(id, value.noColor)
+          if description.isEmpty then coloredId else coloredId + " " * (idWidth - id.length) + "   " + description
         }
         .mkString("\n")
 
@@ -749,7 +753,8 @@ private object ModulesOutput:
 private case class TasksOutput(
     taskInfosPerModule: Map[String, Seq[TaskInfo]],
     graph: Graph[TaskInstance, DefaultEdge],
-    groups: Map[String, Seq[TaskInstance]]
+    groups: Map[String, Seq[TaskInstance]],
+    noColor: Boolean
 )
 private object TasksOutput:
   given JsonRW[TasksOutput] =
@@ -782,7 +787,7 @@ private object TasksOutput:
           }
           Seq(s"  ${cat}:") ++ taskNames
         }
-        s"${groupId}:\n${categoryLines.mkString("\n")}"
+        s"${ModuleColors.colorize(groupId, value.noColor)}:\n${categoryLines.mkString("\n")}"
       }
       val legend = FeatureTag.values.map(ft => s"${ft.emoji} = ${ft.description}").mkString("  |  ")
       modulesWithTasks.mkString("\n") + "\n\n  " + legend

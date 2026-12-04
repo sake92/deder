@@ -1,6 +1,7 @@
 package ba.sake.deder.client.cli;
 
 import io.avaje.jsonb.JsonType;
+import io.avaje.jsonb.Jsonb;
 
 import java.io.IOException;
 import java.io.OutputStream;
@@ -52,18 +53,21 @@ public class DederCliClientSocketWriter implements Runnable {
             }
             // newline delimited JSON messages
             var messageJson = messageType.toJson(message);
-            logger.accept("Sending message to server: " + messageForLog(message, messageJson));
+            logger.accept("Sending message to server: " + messageForLog(messageJson));
             os.write((messageJson + '\n').getBytes(StandardCharsets.UTF_8));
             logger.accept("Sent message to server");
         }
     }
 
     // Env vars often contain secrets (tokens, keys..), never write them to the log file.
-    private String messageForLog(ClientMessage message, String messageJson) {
-        if (message instanceof ClientMessage.Exec exec) {
-            var envCount = exec.envVars() == null ? 0 : exec.envVars().size();
-            var redacted = new ClientMessage.Exec(exec.requestId(), exec.args(), java.util.Map.of());
-            return messageType.toJson(redacted) + " (" + envCount + " env vars omitted)";
+    private static final JsonType<Object> JSON_OBJECT = Jsonb.builder().build().type(Object.class);
+
+    private String messageForLog(String messageJson) {
+        var jsonObject = JSON_OBJECT.fromJson(messageJson);
+        if (jsonObject instanceof java.util.Map<?, ?> fields && fields.get("envVars") instanceof java.util.Map<?, ?> env) {
+            var redacted = new java.util.LinkedHashMap<Object, Object>(fields);
+            redacted.remove("envVars");
+            return JSON_OBJECT.toJson(redacted) + " (" + env.size() + " env vars omitted)";
         }
         return messageJson;
     }
