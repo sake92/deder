@@ -179,7 +179,7 @@ class DederTestRunner(
     def runOne(task: SbtTestTask): Unit = {
       if isCancelled() then throw CancelledException("Tests execution cancelled")
       val suiteName = task.taskDef().fullyQualifiedName()
-      handler.setCurrentSuiteName(suiteName)
+      val suiteHandler = handler.forSuite(suiteName)
       val threadId = Thread.currentThread().getId
       if forkHooks.isEmpty then logger.info(s"  ▶ $suiteName")
       forkHooks.foreach { h =>
@@ -194,7 +194,7 @@ class DederTestRunner(
         while (remaining.nonEmpty && !isCancelled()) {
           val current = remaining.head
           remaining = remaining.tail
-          val next = current.execute(handler, Array(logger))
+          val next = current.execute(suiteHandler, Array(logger))
           remaining = next.toList ::: remaining
         }
       } finally {
@@ -251,13 +251,15 @@ class DederTestEventHandler(logger: TestRunnerLogger, frameworkName: String) ext
   private val _results = mutable.ArrayBuffer[DederTestResult]()
   private val _classStats = mutable.Map[String, TestClassStats]()
 
-  /** Set by the runner before executing each task so the handler knows the correct suite name. */
-  private val _currentSuiteName = new ThreadLocal[String]()
-  def setCurrentSuiteName(name: String): Unit = _currentSuiteName.set(name)
+  /** Handler for the events of one suite's task. The suite name can't be taken from the event:
+    * munit on Scala.js/Native puts the test name in `fullyQualifiedName`, and those events
+    * arrive on the test adapter's receiver thread, not the thread that runs the task. */
+  def forSuite(suiteName: String): EventHandler = event => handleEvent(event, suiteName)
 
-  def handle(event: Event): Unit = {
-    val fqn = event.fullyQualifiedName()
-    val suiteName = Option(_currentSuiteName.get()).getOrElse(DederTestNames.normalizeSuiteName(fqn))
+  def handle(event: Event): Unit =
+    handleEvent(event, DederTestNames.normalizeSuiteName(event.fullyQualifiedName()))
+
+  private def handleEvent(event: Event, suiteName: String): Unit = {
     val testCaseName = event.selector() match {
       case s: TestSelector       => s.testName()
       case s: NestedTestSelector => s.testName()

@@ -15,7 +15,8 @@ import sbt.testing.{
   SubclassFingerprint,
   SuiteSelector,
   Task as SbtTestTask,
-  TaskDef
+  TaskDef,
+  TestSelector
 }
 import ba.sake.deder.{ProjectContext, RequestContext, ServerNotification, ServerNotificationsLogger}
 
@@ -235,7 +236,41 @@ class DederTestRunnerSuite extends munit.FunSuite {
     }
   }
 
+  test("events reported from another thread with test names as fqn are grouped by the task's suite") {
+    // like munit on Scala.js/Native: events come from the adapter's receiver thread, with
+    // fullyQualifiedName and TestSelector both set to "<suite>.<test name>"
+    val jsLike = new FakeFramework(
+      taskCount = 2,
+      onExecute = () => (),
+      eventsFor = td =>
+        Seq("passes", "fails").map { name =>
+          val testName = s"${td.fullyQualifiedName()}.$name"
+          fakeEvent(td, testName, new TestSelector(testName), if name == "fails" then Status.Failure else Status.Success)
+        },
+      emitOnOtherThread = true
+    )
+    val results = buildRunner(jsLike, testParallelism = 1).run(DederTestOptions(testSelectors = Seq.empty))
+
+    assertEquals(results.suites.map(_.name), Seq("fake.Task0", "fake.Task1"))
+    assertEquals(
+      results.suites.map(_.testCases.map(_.name)),
+      Seq(Seq("fake.Task0.fails", "fake.Task0.passes"), Seq("fake.Task1.fails", "fake.Task1.passes"))
+    )
+    assertEquals(results.suitesTotal, 2)
+    assertEquals(results.failed, 2)
+  }
+
   // --- helpers ---
+
+  private def fakeEvent(td: TaskDef, fqn: String, testSelector: Selector, testStatus: Status, testDuration: Long = 0L): Event =
+    new Event {
+      override def fullyQualifiedName(): String = fqn
+      override def fingerprint(): Fingerprint = td.fingerprint()
+      override def selector(): Selector = testSelector
+      override def status(): Status = testStatus
+      override def throwable(): OptionalThrowable = new OptionalThrowable()
+      override def duration(): Long = testDuration
+    }
 
   private def buildCancellableRunner(
       framework: Framework,
@@ -309,7 +344,9 @@ class DederTestRunnerSuite extends munit.FunSuite {
       val taskCount: Int,
       val onExecute: () => Unit,
       val classNameForTask: Int => String = i => s"fake.Task$i",
-      val nextEvent: () => (Status, Long) = () => (Status.Success, 0L)
+      val nextEvent: () => (Status, Long) = () => (Status.Success, 0L),
+      val eventsFor: TaskDef => Seq[Event] = null,
+      val emitOnOtherThread: Boolean = false
   ) extends Framework {
     override def name(): String = "fake"
     override def fingerprints(): Array[Fingerprint] = Array(
@@ -325,7 +362,7 @@ class DederTestRunnerSuite extends munit.FunSuite {
         override def remoteArgs(): Array[String] = runnerRemoteArgs
         override def done(): String = ""
         override def tasks(taskDefs: Array[TaskDef]): Array[SbtTestTask] =
-          taskDefs.map(td => FakeTask(td, onExecute, nextEvent))
+          taskDefs.map(td => FakeTask(td, onExecute, nextEvent, eventsFor, emitOnOtherThread))
       }
   }
 
@@ -334,20 +371,26 @@ class DederTestRunnerSuite extends munit.FunSuite {
       new FakeFramework(taskCount, onExecute)
   }
 
-  private class FakeTask(td: TaskDef, onExecute: () => Unit, nextEvent: () => (Status, Long)) extends SbtTestTask {
+  private class FakeTask(
+      td: TaskDef,
+      onExecute: () => Unit,
+      nextEvent: () => (Status, Long),
+      eventsFor: TaskDef => Seq[Event],
+      emitOnOtherThread: Boolean
+  ) extends SbtTestTask {
     override def tags(): Array[String] = Array.empty
     override def taskDef(): TaskDef = td
     override def execute(handler: EventHandler, loggers: Array[Logger]): Array[SbtTestTask] = {
       onExecute()
-      val (testStatus, testDuration) = nextEvent()
-      handler.handle(new Event {
-        override def fullyQualifiedName(): String = td.fullyQualifiedName()
-        override def fingerprint(): Fingerprint = td.fingerprint()
-        override def selector(): Selector = td.selectors().headOption.getOrElse(new SuiteSelector)
-        override def status(): Status = testStatus
-        override def throwable(): OptionalThrowable = new OptionalThrowable()
-        override def duration(): Long = testDuration
-      })
+      val events =
+        if eventsFor != null then eventsFor(td)
+        else {
+          val (testStatus, testDuration) = nextEvent()
+          val selector = td.selectors().headOption.getOrElse(new SuiteSelector)
+          Seq(fakeEvent(td, td.fullyQualifiedName(), selector, testStatus, testDuration))
+        }
+      val emit: Runnable = () => events.foreach(handler.handle)
+      if emitOnOtherThread then Thread.ofPlatform().start(emit).join() else emit.run()
       Array.empty
     }
   }
