@@ -30,6 +30,9 @@ class IntegrationSuite extends BaseIntegrationSuite {
         List("common", "frontend", "backend", "uber", "uber-test").foreach { moduleId =>
           assert(dederOutput.contains(moduleId), s"Module '$moduleId' not found in 'deder modules' output")
         }
+        val lines = dederOutput.linesIterator.map(_.trim.replaceAll("\\s{2,}", "  ")).toSet
+        assert(lines.contains("common  Scala 3.7.1"), s"Unexpected 'deder modules' output:\n$dederOutput")
+        assert(lines.contains("uber-test  Scala 3.7.1 · test"), s"Unexpected 'deder modules' output:\n$dederOutput")
       }
       locally {
         val dederRes = executeDederCommand(projectPath, "modules", "--format", "json")

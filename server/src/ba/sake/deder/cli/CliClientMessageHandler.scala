@@ -708,15 +708,43 @@ private object ModulesOutput:
     JsonRW[Seq[String]].bimap[ModulesOutput](_ => throw UnsupportedOperationException("ModulesOutput is write-only"))(_.moduleIds)
 
   given PlainTextWritable[ModulesOutput] with
-    def write(value: ModulesOutput): String = value.moduleIds.mkString("\n")
+    def write(value: ModulesOutput): String =
+      val modulesById = value.graph.vertexSet().asScala.map(m => m.id -> m).toMap
+      val idWidth = value.moduleIds.map(_.length).maxOption.getOrElse(0)
+      value.moduleIds
+        .map { id =>
+          val description = modulesById.get(id).map(describe).getOrElse("")
+          if description.isEmpty then id else id.padTo(idWidth, ' ') + "   " + description
+        }
+        .mkString("\n")
 
   given DotWritable[ModulesOutput] with
     def write(value: ModulesOutput): String =
-      GraphUtils.generateDOT(value.graph, v => v.id, v => Map("label" -> v.id))
+      GraphUtils.generateDOT(value.graph, v => v.id, v => Map("label" -> label(v, "\\n")))
 
   given MermaidWritable[ModulesOutput] with
     def write(value: ModulesOutput): String =
-      GraphUtils.generateMermaid(value.graph, v => v.id, v => v.id)
+      GraphUtils.generateMermaid(value.graph, v => v.id, v => label(v, "<br/>"))
+
+  private def label(module: DederModule, lineBreak: String): String =
+    val description = describe(module)
+    if description.isEmpty then module.id else module.id + lineBreak + description
+
+  /** Short human description of a module's platform and versions, e.g. "Scala.js 1.22.0 · Scala 3.9.0 · test". */
+  private[cli] def describe(module: DederModule): String =
+    import ba.sake.deder.config.DederProject.*
+    val platform = module match
+      case m: ScalaJsModule     => Seq(s"Scala.js ${m.scalaJsVersion}", s"Scala ${m.scalaVersion}")
+      case m: ScalaNativeModule => Seq(s"Scala Native ${m.scalaNativeVersion}", s"Scala ${m.scalaVersion}")
+      case m: ScalaModule       => Seq(s"Scala ${m.scalaVersion}")
+      case _                    => Seq.empty
+    val javaVersion = module match
+      case m: JavaModule => Option(m.javaVersion).map(v => s"Java $v")
+      case _             => None
+    // pure Java modules always say "Java", Scala modules mention Java only when a target is set
+    val javaPart = if platform.isEmpty then javaVersion.orElse(Some("Java")) else javaVersion
+    val test = Option.when(module.`type`.name.endsWith("_TEST"))("test")
+    (platform ++ javaPart ++ test).mkString(" · ")
 
 private case class TasksOutput(
     taskInfosPerModule: Map[String, Seq[TaskInfo]],
