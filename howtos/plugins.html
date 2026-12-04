@@ -46,6 +46,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#plugins">Plugins</a>
          <ul>
           <li><a href="#core-moving-parts">Core moving parts</a></li>
+          <li><a href="#trying-unreleased-plugin-api-snapshots">Trying unreleased plugin API (snapshots)</a></li>
           <li><a href="#implementing-dederpluginapi">Implementing DederPluginApi</a></li>
           <li><a href="#depending-on-built-in-tasks-from-a-plugin">Depending on built-in tasks from a plugin</a></li>
           <li><a href="#public-task-surface-vs-internal-tasks">Public task surface vs internal tasks</a></li>
@@ -97,6 +98,13 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      </tr>
     </tbody>
    </table>
+   <h2 id="trying-unreleased-plugin-api-snapshots">Trying unreleased plugin API (snapshots)<a href="#trying-unreleased-plugin-api-snapshots" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Every green build on Deder's <code>main</code> publishes <code>deder-plugin-api</code> (with <code>deder-config</code> and <code>deder-common</code>) as a <code>-SNAPSHOT</code> to Sonatype Central Snapshots, together with the <a href="https://github.com/sake92/deder/releases/tag/early-access">early-access release</a>. To build a plugin against it, add the snapshots repository to your plugin's <code>deder.pkl</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">repositories</span> {
+  <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepository</span> { <span class="hljs-property">url</span> = <span class="hljs-string">"https://central.sonatype.com/repository/maven-snapshots/"</span> }
+}
+</code></pre>
+   <p>and depend on the snapshot version, e.g. <code>"ba.sake::deder-plugin-api:0.23.1-SNAPSHOT"</code>. For the next patch version after the latest release, check the <a href="https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml">snapshots repository</a>. Run the consumer project on the early-access server, so it matches the API your plugin was built against.</p>
    <h2 id="implementing-dederpluginapi">Implementing <code>DederPluginApi</code><a href="#implementing-dederpluginapi" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.*
 
