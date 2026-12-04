@@ -201,6 +201,51 @@ jobs:
           name: deder-client-${{ matrix.os.name }}
           path: deder-client-${{ matrix.os.name }}*
 
+  publish-maven-snapshot:
+    needs: [ precheck ]
+    if: ${{ endsWith(needs.precheck.outputs.VERSION, '-SNAPSHOT') }}
+    runs-on: ubuntu-latest
+    env:
+      # VERSION must be in the server's env: deder.pkl picks SonatypeSnapshotRepo for -SNAPSHOT versions
+      VERSION: ${{ needs.precheck.outputs.VERSION }}
+      DEDER_SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+      DEDER_SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Restore Deder output cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .deder/out
+          key: deder-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: |
+            deder-${{ runner.os }}-${{ runner.arch }}-
+      - name: Setup Java
+        uses: actions/setup-java@v5
+        with:
+          java-version: ${{ env.JAVA_VERSION }}
+          distribution: ${{ env.JAVA_DISTRO }}
+      - uses: coursier/cache-action@v7
+        with:
+          extraFiles: deder.pkl
+      - name: Set Homebrew env
+        shell: bash
+        run: echo "HOMEBREW_NO_SANDBOX_LINUX=1" >> $GITHUB_ENV
+      - name: Set up Homebrew
+        uses: Homebrew/actions/setup-homebrew@main
+      - name: Install deder
+        run: brew install sake92/tap/deder
+      # The released bootstrap server compiles on default-stack threads; give scalac room for deep macro expansion.
+      - name: Bootstrap server stack size
+        shell: bash
+        run: mkdir -p .deder && echo "JAVA_OPTS=-Xss8m" >> .deder/server.properties
+      - name: Publish snapshots to Sonatype Central Snapshots
+        run: |
+          ./scripts/gen-config-bindings.sh
+          deder exec -t publish -m config -m plugin-api
+
   release:
     needs: [ precheck, build-jars, build-client-native-image ]
     if: ${{ endsWith(needs.precheck.outputs.VERSION, '-SNAPSHOT') }}

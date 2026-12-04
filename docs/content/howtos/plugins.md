@@ -23,6 +23,23 @@ Check out some official plugins in [deder-plugins repo](https://github.com/sake9
 | `config/DederProject.pkl` | The base Pkl schema. If your plugin needs typed config, extend `DederPlugin` in your own `.pkl` file. |
 | Generated config bindings | Java classes generated from your plugin's Pkl schema via `pkl-codegen-java`. Regenerate after any schema change. |
 
+## Trying unreleased plugin API (snapshots)
+
+Every green build on Deder's `main` publishes `deder-plugin-api` (with `deder-config` and `deder-common`) as a
+`-SNAPSHOT` to Sonatype Central Snapshots, together with the [early-access release](https://github.com/sake92/deder/releases/tag/early-access).
+To build a plugin against it, add the snapshots repository to your plugin's `deder.pkl`:
+
+```pkl
+repositories {
+  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
+}
+```
+
+and depend on the snapshot version, e.g. `"ba.sake::deder-plugin-api:0.23.1-SNAPSHOT"`.
+For the next patch version after the latest release, check the
+[snapshots repository](https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml).
+Run the consumer project on the early-access server, so it matches the API your plugin was built against.
+
 ## Implementing `DederPluginApi`
 
 ```scala

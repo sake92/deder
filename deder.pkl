@@ -44,6 +44,12 @@ local const versions = new {
   zinc = "1.13.0"
 }
 
+// Snapshot versions (early-access CI) go to Sonatype Central Snapshots, releases to Sonatype Central.
+// Both use the same "sonatype" credentials (DEDER_SONATYPE_USERNAME / DEDER_SONATYPE_PASSWORD).
+local const publishRepo: PublishRepo =
+  if ((read?("env:VERSION") ?? "").endsWith("-SNAPSHOT")) new SonatypeSnapshotRepo { id = "sonatype" }
+  else new SonatypeCentralRepo { id = "sonatype" }
+
 local const function pom(artId: String, artName: String): PomSettings = new {
   groupId = "ba.sake"
   artifactId = artId
@@ -78,6 +84,7 @@ local const config = new JavaModule {
   pomSettings = pom("deder-config", "Deder config")
   publish = true
   publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
+  publishTo = publishRepo
 }
 
 local const dederCommonModules =
@@ -87,6 +94,7 @@ local const dederCommonModules =
       scalaVersion = scalaVer
       publish = true
       publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
+      publishTo = publishRepo
       pomSettings = pom("deder-common", "Deder common")
       deps {
         "ba.sake::tupson:\(versions.tupson)"
@@ -124,6 +132,7 @@ local const pluginApi = new ScalaModule {
   pomSettings = pom("deder-plugin-api", "Deder plugin API")
   publish = true
   publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
+  publishTo = publishRepo
   deps {
     "ba.sake::tupson:\(versions.tupson)"
     "com.lihaoyi::os-lib:\(versions.osLib)"
