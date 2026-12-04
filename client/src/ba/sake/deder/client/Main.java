@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
 import sun.misc.Signal;
+import ba.sake.deder.client.cli.Completion;
 import ba.sake.deder.client.cli.DederCliClient;
 import ba.sake.deder.client.bsp.BspConfig;
 import ba.sake.deder.client.bsp.DederBspProxyClient;
@@ -71,7 +72,17 @@ public class Main {
                 System.exit(1);
             }
         }
-        if (!Files.isRegularFile(Path.of("deder.pkl")) && answeredWithoutProject(args)) {
+        var inProject = Files.isRegularFile(Path.of("deder.pkl"));
+        if (args.length > 0 && args[0].equals("complete")) {
+            var completion = Completion.handleLocally(Arrays.asList(args).subList(1, args.length), inProject);
+            if (completion != null) {
+                var out = completion.exitCode() == 0 ? System.out : System.err;
+                out.print(completion.output().endsWith("\n") ? completion.output() : completion.output() + "\n");
+                out.flush();
+                System.exit(completion.exitCode());
+            }
+        }
+        if (!inProject && answeredWithoutProject(args)) {
             return;
         }
         var noProjectError = noProjectError(args);
@@ -167,7 +178,7 @@ public class Main {
     }
 
     /** Commands that work without a deder.pkl in the current directory (e.g. import creates one). */
-    private static final List<String> NO_PROJECT_COMMANDS = List.of("shutdown", "doctor", "import", "complete");
+    private static final List<String> NO_PROJECT_COMMANDS = List.of("shutdown", "doctor", "import");
 
     // keep in sync with the server's help (CliClientMessageHandler.handleHelp), shown inside a project
     private static final String GENERAL_HELP = """

@@ -39,7 +39,7 @@ public class DederCliClient implements DederClient {
     }
 
     // keep in sync with the switch in start()
-    private static final java.util.List<String> COMMANDS = java.util.List.of(
+    static final java.util.List<String> COMMANDS = java.util.List.of(
             "version", "clean", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "tool", "doctor",
             "import", "complete", "help", "bsp");
 

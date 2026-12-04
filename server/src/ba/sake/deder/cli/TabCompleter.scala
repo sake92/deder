@@ -151,6 +151,7 @@ object TabCompleter {
       toolNames = toolNames
     )
 
+  // Clients print these scripts themselves (client Completion.java, keep in sync); older clients still ask the server.
   val bashScript: String =
     """|_deder_completion() {
        |    local cur line point completions
