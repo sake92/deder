@@ -28,6 +28,8 @@ case class CompileModuleInfo(
 
 object CompilationSummary {
 
+  private def plural(count: Int, word: String): String = if count == 1 then s"1 $word" else s"$count ${word}s"
+
   given PlainTextWritable[CompilationSummary] with {
     def write(summary: CompilationSummary): String = {
       val statusIcon = if summary.success then "✅ COMPILED" else "🔴 COMPILE FAILED"
@@ -43,12 +45,12 @@ object CompilationSummary {
       val skippedModules = sortedModules.filter(_._2.skippedBecauseOf.isDefined)
 
       val successfulSection = successfulModules.map { case (moduleId, info) =>
-        val warningsStr = if info.warnings > 0 then s" (${info.warnings} warnings)" else ""
+        val warningsStr = if info.warnings > 0 then s" (${plural(info.warnings, "warning")})" else ""
         s"  ✅ COMPILED $moduleId$warningsStr"
       }.mkString("\n")
 
       val failedSection = failedModules.map { case (moduleId, info) =>
-        val reason = info.failureReason.getOrElse(s"${info.errors} errors, ${info.warnings} warnings")
+        val reason = info.failureReason.getOrElse(s"${plural(info.errors, "error")}, ${plural(info.warnings, "warning")}")
         s"  🔴 FAILED $moduleId ($reason)"
       }.mkString("\n")
 

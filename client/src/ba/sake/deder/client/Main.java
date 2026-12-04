@@ -62,6 +62,13 @@ public class Main {
             System.exit(130);
         });
 
+        // before creating .deder/ or starting a server, which would otherwise happen in the wrong directory
+        var noProjectError = noProjectError(args);
+        if (noProjectError != null) {
+            System.err.println(noProjectError);
+            System.exit(1);
+        }
+
         var thisProcess = ProcessHandle.current();
         var parentProcess = thisProcess.parent();
         var isBspClient = args.length == 1 && args[0].equals("bsp");
@@ -156,6 +163,27 @@ public class Main {
                 System.exit(1);
             }
         }
+    }
+
+    /** Commands that work without a deder.pkl in the current directory (e.g. import creates one). */
+    private static final List<String> NO_PROJECT_COMMANDS =
+            List.of("version", "shutdown", "doctor", "import", "complete", "help");
+
+    /** Error for a command that needs a project, run where there is no deder.pkl; null if it can run. */
+    static String noProjectError(String[] args) {
+        if (Files.isRegularFile(Path.of("deder.pkl"))) return null;
+        if (args.length > 0 && NO_PROJECT_COMMANDS.contains(args[0])) return null;
+        if (args.length > 0 && (args[0].equals("--help") || args[0].equals("-h"))) return null;
+        if (args.length > 0 && DederCliClient.unknownCommandError(args[0]) != null) return null; // reported later
+        var cwd = Path.of("").toAbsolutePath();
+        for (var dir = cwd.getParent(); dir != null; dir = dir.getParent()) {
+            if (Files.isRegularFile(dir.resolve("deder.pkl"))) {
+                return "No deder.pkl in " + cwd + "\nThe project root is " + dir
+                        + ", run deder from there (cd " + cwd.relativize(dir) + ").";
+            }
+        }
+        return "No deder.pkl in " + cwd + " or any parent directory.\n"
+                + "Create one to get started, or run 'deder import' to import an sbt project.";
     }
 
     private void shutdownDisconnectedServer() throws Exception {

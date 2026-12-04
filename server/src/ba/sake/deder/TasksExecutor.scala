@@ -102,7 +102,12 @@ class TasksExecutor(
                   // Task produced an unsuccessful result (e.g. compile with errors).
                   // Mark module as failed so downstream tasks get skipped, but keep
                   // the Success in targetResults so the task's own summary still works.
-                  val f: TaskExecResult.Failure = TaskExecResult.Failure(s.taskInstance, TaskExecResult.unsuccessfulResultError(s.value), reportedByTask = true)
+                  val f: TaskExecResult.Failure = TaskExecResult.Failure(
+                    s.taskInstance,
+                    TaskExecResult.unsuccessfulResultError(s.value),
+                    reportedByTask = true,
+                    unsuccessfulValue = Some(s.value)
+                  )
                   moduleFailures.getOrElseUpdate(s.taskInstance.moduleId, f)
                   propagateModuleFailure(s.taskInstance.moduleId, f)
                 if isTargetTask(s.taskInstance, taskName, moduleIds) then targetResults += s
@@ -307,8 +312,15 @@ enum TaskExecResult:
   case Success(taskInstance: TaskInstance, value: Any, changed: Boolean, fromCache: Boolean)
   /** @param reportedByTask true when the task already reported the details itself (e.g. compile diagnostics, test
     *                       reports), so the CLI must not print `error` again
+    * @param unsuccessfulValue the task's own result when it ran but was unsuccessful (e.g. a CompileResult with
+    *                          errors), so summaries can include upstream modules whose failure skipped the targets
     */
-  case Failure(taskInstance: TaskInstance, error: String, reportedByTask: Boolean = false)
+  case Failure(
+      taskInstance: TaskInstance,
+      error: String,
+      reportedByTask: Boolean = false,
+      unsuccessfulValue: Option[Any] = None
+  )
   case Skipped(taskInstance: TaskInstance, because: Failure)
   case Cancelled(taskInstance: TaskInstance, message: String)
 

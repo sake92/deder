@@ -92,6 +92,12 @@ class DederProjectState(
   private def readCurrentOrLastGood: Either[String, DederProjectStateData] =
     stateLock.synchronized { current.orElse(lastGood) }
 
+  /** Tells the user when an operation falls back to the last valid config because the current one has errors. */
+  private def warnIfUsingLastGood(onOutput: String => Unit): Unit =
+    stateLock.synchronized(current.left.toOption).foreach { err =>
+      onOutput(s"⚠️  deder.pkl has errors, using the last valid configuration:\n$err")
+    }
+
   /** Returns watch-ignore patterns from the Pkl project config. Uses lastGood state as a fallback (consistent with BSP
     * behavior). Returns an empty Seq if no valid project config is loaded.
     */
@@ -317,7 +323,16 @@ class DederProjectState(
           }
           // generate cross-module summary, also when every module failed (tools parsing e.g. JSON output need one)
           val task = results.head.taskInstance.task
-          val moduleResults = successes.sortBy(_.taskInstance.moduleId).map(r => r.taskInstance.moduleId -> r.value)
+          // Upstream modules whose own run of this task was unsuccessful (e.g. compile errors) caused the targets to be
+          // skipped: include their results, so the summary shows them as failed and counts their errors.
+          val targetModuleIds = results.map(_.taskInstance.moduleId).toSet
+          val upstreamUnsuccessful = results
+            .collect { case s: TaskExecResult.Skipped => s.because }
+            .filter(root => root.taskInstance.task.name == task.name && !targetModuleIds.contains(root.taskInstance.moduleId))
+            .distinctBy(_.taskInstance.moduleId)
+            .flatMap(root => root.unsuccessfulValue.map(root.taskInstance.moduleId -> _))
+          val moduleResults =
+            (successes.map(r => r.taskInstance.moduleId -> r.value) ++ upstreamUnsuccessful).sortBy(_._1)
           // Render cross-module summary in the chosen output format
           val summaryOpt =
             try Some(task.summarizeValueUnsafe(moduleResults, failures, totalDuration))
@@ -423,7 +438,7 @@ class DederProjectState(
 
         res match
           case TaskExecResult.Success(_, value, changed, fromCache) => (value.asInstanceOf[T], changed, fromCache)
-          case TaskExecResult.Failure(ti, error, _) =>
+          case TaskExecResult.Failure(ti, error, _, _) =>
             throw TaskEvaluationException(s"${ti.id}: $error")
           case TaskExecResult.Skipped(ti, because) =>
             throw TaskEvaluationException(s"${ti.id} skipped — ${because.taskInstance.id} failed: ${because.error}")
@@ -542,7 +557,7 @@ class DederProjectState(
             if !s.taskInstance.task.isResultSuccessfulUnsafe(s.value) then
               Some(s"${s.taskInstance.id}: ${TaskExecResult.unsuccessfulResultError(s.value)}")
             else None
-          case TaskExecResult.Failure(ti, msg, _) =>
+          case TaskExecResult.Failure(ti, msg, _, _) =>
             Some(s"${ti.id}: $msg")
           case TaskExecResult.Skipped(ti, because) =>
             Some(s"${ti.id}: skipped — ${because.taskInstance.id} failed: ${because.error}")
@@ -629,6 +644,7 @@ class DederProjectState(
         logger.error(s"Cannot clean modules, project state is not available: ${err}")
         false
       case Right(state) =>
+        warnIfUsingLastGood(onOutput)
         val allModuleIds = state.tasksResolver.allModules.map(_.id)
         val resolvedModuleIds =
           if moduleSelectors.isEmpty then Right(allModuleIds)
@@ -697,6 +713,7 @@ class DederProjectState(
         logger.error(s"Cannot clean tasks, project state is not available: ${err}")
         false
       case Right(state) =>
+        warnIfUsingLastGood(onOutput)
         val allModuleIds = state.tasksResolver.allModules.map(_.id)
         val resolvedModuleIds =
           if moduleSelectors.isEmpty then Right(allModuleIds)

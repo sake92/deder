@@ -18,7 +18,7 @@ class CompilationSummarySuite extends munit.FunSuite {
         ModuleFailure("frontend", "result was unsuccessful", Some("common"))
       )
     )
-    assert(out.contains("🔴 FAILED common (2 errors, 1 warnings)"), out)
+    assert(out.contains("🔴 FAILED common (2 errors, 1 warning)"), out)
     assert(out.contains("🔴 FAILED app (Error downloading org.scala-lang:scala3-compiler_3:3.99.0)"), out)
     assert(out.contains("⏭️  SKIPPED frontend (common failed)"), out)
   }

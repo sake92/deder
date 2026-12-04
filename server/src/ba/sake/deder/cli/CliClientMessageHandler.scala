@@ -225,7 +225,7 @@ class CliClientMessageHandler(
           }
         case Right(cliOptions) =>
           withCliSpan("tasks", _.setAttribute("cli.modules", cliOptions.modules.mkString(","))) { span =>
-            projectState.readState(useLastGood = true) match {
+            projectState.readState(useLastGood = false) match {
               case Left(error) =>
                 span.setStatus(StatusCode.ERROR)
                 span.setAttribute("error", error)
@@ -300,6 +300,14 @@ class CliClientMessageHandler(
                 serverMessages.put(CliServerMessage.Log("Format not supported for plugins (try plain, json, or densejson)", LogLevel.ERROR))
                 serverMessages.put(CliServerMessage.Exit(1))
               case _ =>
+                val configError = projectState.readState(useLastGood = false).left.toOption
+                configError.foreach { error =>
+                  span.setStatus(StatusCode.ERROR)
+                  span.setAttribute("error", error)
+                  serverMessages.put(
+                    CliServerMessage.Log(s"$error\nShowing plugins of the last valid configuration.", LogLevel.ERROR)
+                  )
+                }
                 val output = projectState.readState(useLastGood = true) match {
                   case Left(_) =>
                     // Can't read project config, fall back to just loaded plugins
@@ -315,7 +323,7 @@ class CliClientMessageHandler(
                     OutputFormat.render(PluginsOutput(allPlugins), cliOptions.format)
                 }
                 serverMessages.put(CliServerMessage.Output(output))
-                serverMessages.put(CliServerMessage.Exit(0))
+                serverMessages.put(CliServerMessage.Exit(if configError.isEmpty then 0 else 1))
           }
       }
 
@@ -332,7 +340,7 @@ class CliClientMessageHandler(
         case Right(cliOptions) =>
           withCliSpan("plan", _.setAttribute("cli.task", cliOptions.task)
               .setAttribute("cli.moduleFilters", cliOptions.modules.mkString(","))) { span =>
-            projectState.readState(useLastGood = true) match {
+            projectState.readState(useLastGood = false) match {
               case Left(error) =>
                 span.setStatus(StatusCode.ERROR)
                 span.setAttribute("error", error)

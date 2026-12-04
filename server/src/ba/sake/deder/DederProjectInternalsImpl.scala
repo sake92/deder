@@ -167,7 +167,7 @@ class DederProjectInternalsImpl private (
     val outcomes = results.map {
       case TaskExecResult.Success(ti, _, _, fromCache) =>
         TaskInvokeOutcome(ti.moduleId, success = true, None, fromCache)
-      case TaskExecResult.Failure(ti, error, _) =>
+      case TaskExecResult.Failure(ti, error, _, _) =>
         TaskInvokeOutcome(ti.moduleId, success = false, Some(error), fromCache = false)
       case TaskExecResult.Skipped(ti, because) =>
         TaskInvokeOutcome(ti.moduleId, success = false,
