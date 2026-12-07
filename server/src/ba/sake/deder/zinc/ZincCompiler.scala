@@ -31,6 +31,13 @@ import ba.sake.deder.{CacheStatsRegistry, CloseUtils, DederGlobals, DederPath, F
 import scala.jdk.CollectionConverters.*
 
 object ZincCompiler {
+
+  // Must stay false. A reproducible store writes every class's compilationTimestamp as a constant,
+  // and Zinc detects a changed macro in an upstream module only by that timestamp (the API hash
+  // does not cover the macro implementation). With constant timestamps, downstream modules keep
+  // stale macro expansions. Nothing hashes inc_compile.zip, so its bytes need not be reproducible.
+  private[zinc] val ReproducibleAnalysis = false
+
   def apply(
       compilerBridgeJar: os.Path,
       cacheRegistry: CacheStatsRegistry,
@@ -44,6 +51,7 @@ class ZincCompiler(
     cacheRegistry: CacheStatsRegistry,
     scalaVersion: String
 ) extends StrictLogging {
+  import ZincCompiler.ReproducibleAnalysis
 
   private val incrementalCompiler = ZincUtil.defaultIncrementalCompiler
 
@@ -262,7 +270,7 @@ class ZincCompiler(
             val store = ConsistentFileAnalysisStore.binary(
               file = inferredZincCache.toIO,
               mappers = mappers,
-              reproducible = true,
+              reproducible = ReproducibleAnalysis,
               parallelism = math.min(Runtime.getRuntime.availableProcessors(), 8)
             )
             Option(store.get().orElse(null))
@@ -288,7 +296,7 @@ class ZincCompiler(
     val analysisStore = ConsistentFileAnalysisStore.binary(
       file = zincCacheFile.toIO,
       mappers = mappers,
-      reproducible = true,
+      reproducible = ReproducibleAnalysis,
       // No need to utilize more than 8 cores to serialize a small file
       parallelism = math.min(Runtime.getRuntime.availableProcessors(), 8)
     )
@@ -422,9 +430,14 @@ class ZincCompiler(
     // Scala 3 reads APIs from .tasty files, so deleting only .class products can leave
     // downstream compilation succeeding against a source that no longer exists.
     // Scala Native's .nir files (incl. per-lambda ones) must be deleted too, see [[NirFiles]].
+    // Likewise Scala.js's .sjsir files: a stale one keeps a renamed test suite reachable
+    // (reflective instantiation) and breaks linking once something it calls changes.
+    // Both are no-ops on modules that don't produce such files.
+    val tastyFiles = xsbti.compile.TastyFiles.instance()
+    val scalaJsFiles = xsbti.compile.ScalaJSFiles.instance()
     val auxiliaryClassFiles: Array[xsbti.compile.AuxiliaryClassFiles] =
-      if scalaVersion.startsWith("3.") then Array(xsbti.compile.TastyFiles.instance(), NirFiles)
-      else Array(NirFiles)
+      if scalaVersion.startsWith("3.") then Array(tastyFiles, NirFiles, scalaJsFiles)
+      else Array(NirFiles, scalaJsFiles)
     val incOptions: IncOptions = IncOptions.of().withAuxiliaryClassFiles(auxiliaryClassFiles)
 
     val compileProgress = new CompileProgress {
