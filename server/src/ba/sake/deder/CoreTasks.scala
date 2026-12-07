@@ -310,10 +310,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaVersionTask)
     .dependsOn(scalaJsVersionTask)
     .dependsOn(scalaNativeVersionTask)
+    .withCacheVersion(1) // added nativeScalalibExclusion
     .build { ctx =>
       val (compileOnlyDeps, scalaVersion, scalaJsVersion, scalaNativeVersion) = ctx.depResults
-      val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
-      compileOnlyDeps.map(depDecl => Dependency.make(depDecl, scalaVersion, platformSuffix))
+      makeDependencies(compileOnlyDeps, scalaVersion, scalaJsVersion, scalaNativeVersion)
     }
 
   // applied deps, with scala version resolved
@@ -327,11 +327,23 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaVersionTask)
     .dependsOn(scalaJsVersionTask)
     .dependsOn(scalaNativeVersionTask)
+    .withCacheVersion(1) // added nativeScalalibExclusion
     .build { ctx =>
       val (deps, scalaVersion, scalaJsVersion, scalaNativeVersion) = ctx.depResults
-      val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
-      deps.map(depDecl => Dependency.make(depDecl, scalaVersion, platformSuffix))
+      makeDependencies(deps, scalaVersion, scalaJsVersion, scalaNativeVersion)
     }
+
+  private def makeDependencies(
+      declarations: Seq[String],
+      scalaVersion: String,
+      scalaJsVersion: Option[String],
+      scalaNativeVersion: Option[String]
+  ): Seq[deps.Dependency] = {
+    val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
+    val exclusion = scalaNativeVersion.flatMap(CoreTasks.nativeScalalibExclusion(scalaVersion, _)).getOrElse("")
+    declarations.map(depDecl => Dependency.make(depDecl + exclusion, scalaVersion, platformSuffix))
+  }
+
 
   /** Artifact suffix like `sjs1` or `native0.5`, None for JVM modules. */
   private def scalaPlatformSuffix(scalaJsVersion: Option[String], scalaNativeVersion: Option[String]): Option[String] =
@@ -1319,4 +1331,24 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     sleepTask
   )
 
+}
+
+object CoreTasks {
+
+  /** Scala Native publishes its Scala standard library once per Scala line: `scalalib_native0.5_2.13` for Scala 2.13
+    * and Scala 3 before 3.8, and `scalalib_native0.5_3` for Scala 3.8+, whose standard library is compiled with Scala 3.
+    * The two contain the same classes. A library built for the other line (e.g. `portable-scala-reflect_native0.5_2.13`,
+    * pulled in by munit) brings the other one along, and its classes can shadow the right ones at link time ("Unknown
+    * method scala.Option.orNull()"). The native artifacts' POMs exclude it only from their own subtrees, so, like
+    * sbt-scala-native's `excludeDependencies`, add the exclusion to every dependency, which excludes it everywhere.
+    */
+  def nativeScalalibExclusion(scalaVersion: String, scalaNativeVersion: String): Option[String] =
+    ScalaVersion.nativeBinary(scalaNativeVersion).flatMap { nativeBinary =>
+      val foreignSuffix = scalaVersion match {
+        case s"3.${minor}.${_}" if minor.toIntOption.exists(_ >= 8) => Some("2.13")
+        case s"2.13.${_}"                                            => Some("3")
+        case _                                                       => None
+      }
+      foreignSuffix.map(suffix => s",exclude=org.scala-native%scalalib_native${nativeBinary}_${suffix}")
+    }
 }
