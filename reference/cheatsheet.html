@@ -90,6 +90,10 @@ deder complete -s bash -o &gt; ~/.local/share/bash-completion/completions/deder
 <span class="hljs-meta prompt_"># </span><span class="language-bash">list modules</span>
 <span class="hljs-meta prompt_"># </span><span class="language-bash">supports --format json|mermaid|dot</span>
 deder modules
+<span class="hljs-meta prompt_"># </span><span class="language-bash">only the selected modules (supports % wildcards and ~ exclusions)</span>
+deder modules -m common -m ~example%
+<span class="hljs-meta prompt_"># </span><span class="language-bash">also show what they depend on / what depends on them, up to N hops</span>
+deder modules -m common --depth-down 1 --depth-up 2
 <span class="hljs-meta prompt_">
 #</span><span class="language-bash"><span class="hljs-comment">###############</span></span>
 <span class="hljs-meta prompt_"># </span><span class="language-bash">list tasks</span>

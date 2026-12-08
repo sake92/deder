@@ -48,6 +48,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#macos-and-linux-homebrew">MacOS and Linux (Homebrew)</a></li>
           <li><a href="#windows-10">Windows 10+</a></li>
           <li><a href="#manual-installation">Manual installation</a></li>
+          <li><a href="#client-and-server-versions">Client and server versions</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -82,6 +83,16 @@ scoop install deder
    </ol>
    <pre><code class="language-bash hljs" data-highlighted="yes"><span class="hljs-built_in">sudo</span> <span class="hljs-built_in">mv</span> deder /usr/local/bin/
 </code></pre>
+   <h2 id="client-and-server-versions">Client and server versions<a href="#client-and-server-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>You only install the client. The server version is set per project, by the version in the <code>amends</code> URL of <code>deder.pkl</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"https://sake92.github.io/deder/config/v0.24.0/DederProject.pkl"</span></span>
+</code></pre>
+   <p>The client downloads that server version and starts it. You can override it with <code>version</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html">.deder/server.properties</a>.</p>
+   <p>So the client and server versions don't have to match, and usually won't. An older client works with a newer server, and <code>deder version</code> shows both:</p>
+   <pre><code class="language- hljs language-apache" data-highlighted="yes"><span class="hljs-attribute">Client</span> version: <span class="hljs-number">0</span>.<span class="hljs-number">20</span>.<span class="hljs-number">0</span>
+<span class="hljs-attribute">Server</span> version: <span class="hljs-number">0</span>.<span class="hljs-number">24</span>.<span class="hljs-number">0</span>
+</code></pre>
+   <p>This is fine. To upgrade Deder in a project, change the version in the <code>amends</code> URL and run <code>deder shutdown</code>. Upgrade the client only when you want a fix or feature in the client itself.</p>
    <div role="group">
     <span></span> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/quickstart.html">Quickstart ➡️</a>
    </div>

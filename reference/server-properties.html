@@ -68,6 +68,7 @@ deder version
    <p>Run <code>deder doctor</code> to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.</p>
    <p>Available properties:</p>
    <ul>
+    <li><code>version</code> - server version to download and run, e.g. <code>v0.24.0</code> or <code>early-access</code>. Overrides the version from the <code>amends</code> URL in <code>deder.pkl</code>. It doesn't have to match the client version.</li>
     <li><code>logLevel</code> - log level used for server log at <code>.deder/logs/server.log</code>, one of <code>ERROR</code>, <code>WARN</code>, <code>INFO</code>, <code>DEBUG</code>, <code>TRACE</code>. Defaults to <code>INFO</code></li>
     <li><code>maxInactiveSeconds</code> - max number of seconds server is inactive before it shuts down automatically</li>
     <li><code>JAVA_OPTS</code> - java options passed to server java process</li>
