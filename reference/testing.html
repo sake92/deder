@@ -46,6 +46,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#testing">Testing</a>
          <ul>
           <li><a href="#tasks">Tasks</a></li>
+          <li><a href="#selecting-tests">Selecting tests</a></li>
           <li><a href="#framework-arguments">Framework arguments</a></li>
           <li><a href="#junit-xml-reports">JUnit XML reports</a></li>
           <li><a href="#execution-modes">Execution modes</a>
@@ -103,6 +104,13 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <blockquote>
     <p>ScalaJS and Scala Native only have <code>test</code> — they use their own runners and are unaffected by this split.</p>
    </blockquote>
+   <h2 id="selecting-tests">Selecting tests<a href="#selecting-tests" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Pass suite or test selectors to run only some tests:</p>
+   <pre><code class="language-sh hljs language-bash" data-highlighted="yes">deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> example.MySuite         <span class="hljs-comment"># one suite</span>
+deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> example.MySuite#test1   <span class="hljs-comment"># one test</span>
+deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> example.%               <span class="hljs-comment"># suites matching a prefix</span>
+</code></pre>
+   <p>A selector usually matches suites in only some of the test modules, which is fine. But if a selector matches no test in <strong>any</strong> module, the run fails with <code>No tests matched selector(s): ...</code>, so a mistyped suite name in CI doesn't pass silently with 0 tests.</p>
    <h2 id="framework-arguments">Framework arguments<a href="#framework-arguments" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Test task arguments before a literal <code>--</code> select suites or tests. Arguments after it are passed unchanged to each test framework. For example, MUnit supports tag filters:</p>
    <pre><code class="language-sh hljs language-bash" data-highlighted="yes">deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> -m app-test example.MySuite -- --exclude-tags=Slow

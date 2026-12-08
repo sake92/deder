@@ -43,7 +43,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <summary>On this page</summary>
       <nav aria-label="Table of contents">
        <ul>
-        <li><a href="#scala-native-tutorial">Scala Native Tutorial</a></li>
+        <li><a href="#scala-native-tutorial">Scala Native Tutorial</a>
+         <ul>
+          <li><a href="#scala-native-versions">Scala Native versions</a></li>
+         </ul></li>
        </ul>
       </nav>
      </details>
@@ -71,6 +74,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>and run it:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">./.deder/out/cli/nativeLink/cli
 </code></pre>
+   <h2 id="scala-native-versions">Scala Native versions<a href="#scala-native-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Set <code>scalaNativeVersion</code> to the version your project needs, any Scala Native <code>0.5.x</code> is supported. Deder always links with the module's exact version, because the linker must match the module's <code>nativelib</code>. A few settings (<code>nativeCOptions</code>, <code>nativeCppOptions</code>) need Scala Native 0.5.9 or newer, Deder reports a clear error if you use them with an older version.</p>
    <p>To build the executable in Alpine and ship it in a small container, see <a href="https://sake92.github.io/deder/howtos/alpine-containers.html">Build a Scala Native app in Alpine</a>.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/tutorials/scalajs.html">⬅️ Scala.js</a> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/cross-project.html">Cross Project ➡️</a>

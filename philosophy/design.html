@@ -64,7 +64,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h1 id="deder-design">Deder Design<a href="#deder-design" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
    <h2 id="file-watching">File watching<a href="#file-watching" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Deder instantiates a file watcher in the project root.</p>
-   <p>If <code>deder.pkl</code> changes, the config is reloaded automatically, no need to do anything.</p>
+   <p>If <code>deder.pkl</code> or any local <code>.pkl</code> file it imports or amends changes, the config is reloaded automatically, no need to do anything.</p>
    <p>If any source files change, the affected watched tasks are re-executed.
     <br>
     E.g. if you do <code>deder exec -t compile --watch</code>, then the <code>compile</code> task is re-executed whenever source files change.</p>

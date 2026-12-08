@@ -65,7 +65,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder shutdown
 deder version
 </code></pre>
-   <p>Run <code>deder doctor</code> to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.</p>
+   <p>Run <a href="https://sake92.github.io/deder/reference/doctor.html"><code>deder doctor</code></a> to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.</p>
    <p>Available properties:</p>
    <ul>
     <li><code>version</code> - server version to download and run, e.g. <code>v0.24.0</code> or <code>early-access</code>. Overrides the version from the <code>amends</code> URL in <code>deder.pkl</code>. It doesn't have to match the client version.</li>
@@ -75,6 +75,7 @@ deder version
     <li><code>maxConnectSeconds</code> - max number of seconds the client waits for the server to start before giving up. Defaults to <code>30</code>. Increase this on slow machines or CI environments.</li>
     <li><code>localPath</code> - fixed local path to server JAR, useful for developing Deder and debugging. <strong>Note:</strong> When using localPath, the global cache is bypassed - the artifact is copied directly without caching. This ensures you're always testing your latest local build.</li>
     <li><code>testRunnerLocalPath</code> - fixed local path to test-runner JAR, useful for developing Deder and debugging. <strong>Note:</strong> When using testRunnerLocalPath, the global cache is bypassed - the artifact is copied directly without caching.</li>
+    <li><code>watchDebounceMillis</code> - in watch mode, how many milliseconds of quiet to wait after the last file change before re-executing tasks. Several quick changes (e.g. a save that touches many files) then trigger a single run. Defaults to <code>300</code>.</li>
     <li><code>forkTestFlushIntervalMs</code> - interval in milliseconds for flushing partial test output from forked test JVMs. Setting to <code>0</code> disables periodic flushing (output only appears when each test suite completes). Defaults to <code>1000</code> (1 second).</li>
     <li><code>compileProgressIntervalMs</code> - minimum interval in milliseconds between compile-progress lines shown by CLI clients. The limit is global across concurrent compilations. Setting to <code>0</code> disables dedicated compile progress output. Defaults to <code>500</code>.</li>
     <li><code>taskLockTimeoutSeconds</code> - maximum number of seconds to wait when acquiring a task lock before giving up. If another request is holding the lock (e.g., a long-running compilation), the waiting request will fail with a timeout error instead of blocking indefinitely. Must be greater than <code>0</code>. Defaults to <code>600</code> (10 minutes).</li>
@@ -84,7 +85,7 @@ deder version
     <li><code>logTotalSizeCap</code> - maximum total size of all archived log files. Supports <code>KB</code>, <code>MB</code>, <code>GB</code> suffixes. Defaults to <code>1GB</code>.</li>
    </ul>
    <div role="group">
-    <a role="button" href="https://sake92.github.io/deder/reference/files-layout.html">⬅️ Files layout</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/project-layout.html">Project layout ➡️</a>
+    <a role="button" href="https://sake92.github.io/deder/reference/files-layout.html">⬅️ Files layout</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/doctor.html">Doctor ➡️</a>
    </div>
   </main>
   <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>

@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Doctor | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#doctor">Doctor</a>
+         <ul>
+          <li><a href="#client-checks">Client checks</a></li>
+          <li><a href="#server-checks">Server checks</a></li>
+          <li><a href="#when-doctor-isnt-enough">When doctor isn't enough</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="doctor">Doctor<a href="#doctor" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p><code>deder doctor</code> diagnoses common problems with the Deder setup of a project. Run it from the project root when the server won't start, the IDE won't connect, or something behaves oddly.</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder doctor
+</code></pre>
+   <p>It runs in two phases:</p>
+   <ol>
+    <li><strong>Client checks</strong> never need a server, so they still work when the server can't start.</li>
+    <li><strong>Server checks</strong> run on the server, which is started if needed.</li>
+   </ol>
+   <p>If a client check fails and no server is running, the server checks are skipped (starting the server would fail or hang anyway), so fix the reported problems and run it again.</p>
+   <p>Each line has a status, and some have a <code>-&gt;</code> hint with the fix:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Status</th>
+      <th>Meaning</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>[ OK ]</code></td>
+      <td>all good</td>
+     </tr>
+     <tr>
+      <td><code>[INFO]</code></td>
+      <td>worth knowing, nothing to fix</td>
+     </tr>
+     <tr>
+      <td><code>[WARN]</code></td>
+      <td>works, but probably not as you intended</td>
+     </tr>
+     <tr>
+      <td><code>[FAIL]</code></td>
+      <td>broken, the server or a feature won't work until it's fixed</td>
+     </tr>
+    </tbody>
+   </table>
+   <p><code>deder doctor</code> exits with <code>1</code> if any check fails, so you can use it in scripts and CI.</p>
+   <p>Example output:</p>
+   <pre><code class="language- hljs language-pkl" data-highlighted="yes">Client <span class="hljs-property">checks</span>:
+<span class="hljs-type">[<span class="hljs-type">INFO</span></span>] <span class="hljs-property">Client</span>: <span class="hljs-type">0.24.0 (<span class="hljs-type">Mac</span> <span class="hljs-type">OS</span> <span class="hljs-type">X</span> <span class="hljs-type">aarch64</span></span>)
+[ OK ] <span class="hljs-property">Java</span>: <span class="hljs-type"><span class="hljs-type">openjdk</span> <span class="hljs-type">version</span> "21.0.5" 2024-10-15</span>
+[ OK ] <span class="hljs-property">Project</span>: <span class="hljs-type"><span class="hljs-type">deder</span>.<span class="hljs-type">pkl</span> <span class="hljs-type">found</span></span>, server <span class="hljs-property">version</span>: <span class="hljs-type">0.24.0 (<span class="hljs-type">deder</span>.<span class="hljs-type">pkl</span> <span class="hljs-type">amends</span></span>)
+[WARN] server.<span class="hljs-property">properties</span>: <span class="hljs-type"><span class="hljs-type">Unknown</span> <span class="hljs-type">property</span> '<span class="hljs-type">logLvl</span>'</span>, it <span class="hljs-keyword">is</span> ignored
+       -&gt; Did you mean 'logLevel'?
+[INFO] <span class="hljs-property">Server</span>: <span class="hljs-type"><span class="hljs-type">not</span> <span class="hljs-type">running</span></span>, it will be started <span class="hljs-keyword">for</span> the server-side checks
+[INFO] <span class="hljs-property">BSP</span>: <span class="hljs-type">.<span class="hljs-type">bsp</span>/<span class="hljs-type">deder</span>-<span class="hljs-type">bsp</span>.<span class="hljs-type">json</span> <span class="hljs-type">not</span> <span class="hljs-type">found</span></span>
+       -&gt; Run `deder bsp install` <span class="hljs-keyword">if</span> you use IntelliJ (Metals detects Deder automatically)
+...
+</code></pre>
+   <h2 id="client-checks">Client checks<a href="#client-checks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <table>
+    <thead>
+     <tr>
+      <th>Check</th>
+      <th>What it checks</th>
+      <th>How to fix</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>Client</code></td>
+      <td>Prints the client version, OS and architecture.</td>
+      <td>-</td>
+     </tr>
+     <tr>
+      <td><code>Java</code></td>
+      <td>The <code>java</code> on <code>PATH</code>, which is the one used to start the server. Fails if it is missing or older than JDK 21.</td>
+      <td>Install JDK 21+ and put it first on <code>PATH</code>.</td>
+     </tr>
+     <tr>
+      <td><code>Project</code></td>
+      <td><code>deder.pkl</code> exists in the current directory. Shows which server version will be used: <code>localPath</code>, the <code>version</code> property, the <code>amends</code> URL in <code>deder.pkl</code>, or the latest release.</td>
+      <td>Run Deder from the project root, or create a project with <code>deder import</code>.</td>
+     </tr>
+     <tr>
+      <td><code>server.properties</code></td>
+      <td>Validates <a href="https://sake92.github.io/deder/reference/server-properties.html"><code>.deder/server.properties</code></a>. Warns about unknown (e.g. misspelled) properties and suggests the closest known one. Fails on values the server would reject: non-numeric or too small numbers, an invalid <code>logTotalSizeCap</code>, or a <code>localPath</code>/<code>testRunnerLocalPath</code> that doesn't exist. Warns about an unknown <code>logLevel</code>, because logging then silently falls back to <code>DEBUG</code> (note that <code>WARNING</code> is not valid here, use <code>WARN</code>).</td>
+      <td>Fix or remove the property. After changing the file, restart the server with <code>deder shutdown</code>.</td>
+     </tr>
+     <tr>
+      <td><code>Server</code></td>
+      <td>Whether a server is running and accepts connections on <code>.deder/server-cli.sock</code>. Fails if a Deder server process holds <code>.deder/server.lock</code> but does not respond.</td>
+      <td>Run <code>deder shutdown</code> to stop the stuck server, and check <code>.deder/logs/server.log</code> for what happened.</td>
+     </tr>
+     <tr>
+      <td><code>BSP</code></td>
+      <td><code>.bsp/deder-bsp.json</code> exists and points at an executable client. Warns about other build servers' configs in <code>.bsp/</code>, because IDEs may then connect to another build server or ask which one to use.</td>
+      <td>Run <code>deder bsp install</code>. Delete other <code>.bsp/*.json</code> files if you only use Deder.</td>
+     </tr>
+    </tbody>
+   </table>
+   <h2 id="server-checks">Server checks<a href="#server-checks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <table>
+    <thead>
+     <tr>
+      <th>Check</th>
+      <th>What it checks</th>
+      <th>How to fix</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>Server</code></td>
+      <td>Prints the server version, PID and the JVM it runs on.</td>
+      <td>-</td>
+     </tr>
+     <tr>
+      <td><code>Versions</code></td>
+      <td>Compares client and server versions. They don't have to match, so a difference is only a warning.</td>
+      <td>If something misbehaves, update the client or the <code>amends</code> version in <code>deder.pkl</code>.</td>
+     </tr>
+     <tr>
+      <td><code>deder.pkl</code></td>
+      <td>Evaluates <code>deder.pkl</code> and shows the number of modules, or the Pkl evaluation error.</td>
+      <td>Fix the config. The server reloads it automatically on save.</td>
+     </tr>
+     <tr>
+      <td><code>Plugins</code></td>
+      <td>Every configured plugin loaded, with its number of tasks, or the error it failed with.</td>
+      <td>See the error, or <code>.deder/logs/server.log</code>. See <a href="https://sake92.github.io/deder/howtos/plugins.html">Plugins</a>.</td>
+     </tr>
+     <tr>
+      <td><code>BSP</code></td>
+      <td>Whether BSP is enabled in <code>deder.pkl</code>. Warns when it is disabled but <code>.bsp/deder-bsp.json</code> exists, because the IDE then cannot connect. <code>bspEnabled</code> defaults to <code>false</code> when the <code>CI</code> environment variable is set.</td>
+      <td>Set <code>bspEnabled = true</code> and restart the server with <code>deder shutdown</code>.</td>
+     </tr>
+    </tbody>
+   </table>
+   <h2 id="when-doctor-isnt-enough">When doctor isn't enough<a href="#when-doctor-isnt-enough" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li>Server logs are in <code>.deder/logs/server.log</code>. Set <code>logLevel=DEBUG</code> in <code>.deder/server.properties</code> for more detail.</li>
+    <li>Client logs are in <code>.deder/logs/client/</code>, one file per client run.</li>
+    <li><code>deder shutdown</code> followed by any command restarts the server with a fresh state.</li>
+   </ul>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/reference/server-properties.html">⬅️ Server Properties</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/project-layout.html">Project layout ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

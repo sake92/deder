@@ -43,7 +43,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <summary>On this page</summary>
       <nav aria-label="Table of contents">
        <ul>
-        <li><a href="#scalajs-tutorial">Scala.js Tutorial</a></li>
+        <li><a href="#scalajs-tutorial">Scala.js Tutorial</a>
+         <ul>
+          <li><a href="#scalajs-versions">Scala.js versions</a></li>
+         </ul></li>
        </ul>
       </nav>
      </details>
@@ -75,6 +78,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>The output will be in <code>.deder/out/frontend/fastLinkJs/main.js</code>.
     <br>
     You can include this in an HTML page to run your Scala.js code in the browser.</p>
+   <h2 id="scalajs-versions">Scala.js versions<a href="#scalajs-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Set <code>scalaJsVersion</code> to the version your project needs, any Scala.js <code>1.x</code> is supported. Deder links with its own newer Scala.js linker (currently 1.22.0) when the module's version is older, since newer linkers read older IR. A newer version than that is linked with the module's own version.</p>
    <p>For a more elaborate example, you can check out the <a href="https://github.com/sake92/deder/tree/main/examples/scalajs">Example with Vite + Sharaf backend</a></p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/tutorials/publishing.html">⬅️ Publishing</a> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/scalanative.html">Scala Native ➡️</a>

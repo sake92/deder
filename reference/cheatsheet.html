@@ -63,6 +63,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder version
 <span class="hljs-meta prompt_">
 # </span><span class="language-bash">diagnose setup problems: java, server.properties, stuck server, deder.pkl, plugins, BSP</span>
+<span class="hljs-meta prompt_"># </span><span class="language-bash">see https://sake92.github.io/deder/reference/doctor.html</span>
 deder doctor
 <span class="hljs-meta prompt_">
 # </span><span class="language-bash">shutdown server</span>
@@ -145,6 +146,14 @@ deder exec -t test uber.MyTestSuite1
 deder exec -t test uber.%
 <span class="hljs-meta prompt_"># </span><span class="language-bash">execute specific <span class="hljs-built_in">test</span> called <span class="hljs-string">"test1"</span> <span class="hljs-keyword">in</span> suite uber.MyTestSuite1</span>
 deder exec -t test uber.MyTestSuite1#test1
+<span class="hljs-meta prompt_">
+#</span><span class="language-bash"><span class="hljs-comment">############### Output</span></span>
+<span class="hljs-meta prompt_"># </span><span class="language-bash">quiet output: only warnings and errors</span>
+deder exec -t compile --log-level warning
+<span class="hljs-meta prompt_"># </span><span class="language-bash">no colors (every <span class="hljs-built_in">command</span> accepts --no-color), or <span class="hljs-built_in">set</span> NO_COLOR=1</span>
+deder exec -t compile --no-color
+NO_COLOR=1 deder exec -t compile
+<span class="hljs-meta prompt_"># </span><span class="language-bash">when output is not a terminal (pipes, CI), it is plain automatically: no progress redraws</span>
 <span class="hljs-meta prompt_">
 #</span><span class="language-bash"><span class="hljs-comment">############### Misc</span></span>
 <span class="hljs-meta prompt_"># </span><span class="language-bash">write BSP config file</span>

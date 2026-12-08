@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Use Deder with AI coding agents | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#use-deder-with-ai-coding-agents">Use Deder with AI coding agents</a>
+         <ul>
+          <li><a href="#quiet-plain-output">Quiet, plain output</a></li>
+          <li><a href="#scope-the-work">Scope the work</a></li>
+          <li><a href="#explore-the-build-with-structured-output">Explore the build with structured output</a></li>
+          <li><a href="#diagnose-problems">Diagnose problems</a></li>
+          <li><a href="#give-your-agent-up-to-date-deder-docs-with-context7">Give your agent up-to-date Deder docs with Context7</a></li>
+          <li><a href="#tell-your-agent-about-it">Tell your agent about it</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="use-deder-with-ai-coding-agents">Use Deder with AI coding agents<a href="#use-deder-with-ai-coding-agents" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>AI coding agents (Claude Code, Codex, Cursor etc.) run <code>deder</code> like any other CLI. Deder's default output is made for humans: colors, progress lines, info logs. A few flags make it shorter and easier to parse, which saves the agent's context and tokens.</p>
+   <h2 id="quiet-plain-output">Quiet, plain output<a href="#quiet-plain-output" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec --log-level warning --no-color -t compile -m mymodule
+</code></pre>
+   <ul>
+    <li><code>--log-level warning</code> (or <code>-l warning</code>) hides info logs and progress, warnings and errors are still shown. Valid levels are <code>error</code>, <code>warning</code>, <code>info</code>, <code>debug</code>, <code>trace</code>.</li>
+    <li><code>--no-color</code> disables ANSI colors. Every command accepts it.</li>
+    <li>Set <code>NO_COLOR=1</code> in the environment instead, when passing flags is inconvenient.</li>
+   </ul>
+   <p>When Deder's output doesn't go to a terminal it is already plain (no progress bars or redraws).</p>
+   <h2 id="scope-the-work">Scope the work<a href="#scope-the-work" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Building or testing the whole project is slow and noisy. Select only what is needed:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t compile -m mymodule              # one module
+deder exec -t compile -m app% -m ~app-test     # % wildcard, ~ excludes
+deder exec -t test -m mymodule-test            # tests of one module
+deder exec -t test com.example.MySuite         # one suite
+deder exec -t test com.example.MySuite#myTest  # one test
+deder exec -t test com.example.%               # suites matching a prefix
+</code></pre>
+   <h2 id="explore-the-build-with-structured-output">Explore the build with structured output<a href="#explore-the-build-with-structured-output" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><code>modules</code>, <code>tasks</code>, <code>plan</code> and <code>exec</code> accept <code>--format</code> (<code>-f</code>): <code>plain</code>, <code>json</code>, <code>densejson</code>, <code>dot</code> or <code>mermaid</code>. <code>densejson</code> is JSON without whitespace, the most compact for agents:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder modules --format densejson                         # all modules
+deder modules -m common --depth-up 1 --format densejson  # common and the modules that depend on it directly
+deder tasks -m common --format densejson                 # tasks available on a module
+deder plan -m app -t assembly --format densejson         # what a task would run
+</code></pre>
+   <p>With <code>-m</code>, <code>modules</code> lists only the selected modules. <code>--depth-down N</code> adds their dependencies and <code>--depth-up N</code> the modules that depend on them, up to <code>N</code> hops.</p>
+   <h2 id="diagnose-problems">Diagnose problems<a href="#diagnose-problems" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>When the server won't start, the build behaves strangely, or the IDE won't connect, run:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder doctor
+</code></pre>
+   <p>It checks Java, <code>deder.pkl</code>, <code>.deder/server.properties</code>, the server process, plugins and BSP setup, and prints a hint for every problem. It exits with <code>1</code> if any check fails. See <a href="https://sake92.github.io/deder/reference/doctor.html">Doctor</a> for all checks.</p>
+   <p>If a server is stuck, <code>deder shutdown</code> stops it, the next command starts a fresh one. Server logs are in <code>.deder/logs/server.log</code>.</p>
+   <h2 id="give-your-agent-up-to-date-deder-docs-with-context7">Give your agent up-to-date Deder docs with Context7<a href="#give-your-agent-up-to-date-deder-docs-with-context7" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Agents often know little about Deder, or know an older version. <a href="https://context7.com/sake92/deder">Context7</a> serves the current Deder docs and examples to agents, together with rules for using Deder correctly (e.g. that the client and server versions may differ).</p>
+   <p>Set Context7 up once for the agents on your machine (requires Node.js):</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">npx ctx7 setup
+</code></pre>
+   <p>It asks whether to install it as a <strong>skill</strong> (the agent uses the <code>ctx7</code> CLI, no MCP needed) or as an <strong>MCP server</strong>. See the <a href="https://context7.com/docs">Context7 docs</a> for other options and clients.</p>
+   <p>Then add <code>use library /sake92/deder</code> to a prompt, or put it in your agent instructions (see the snippet below), so the agent looks up the Deder docs instead of guessing:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">ctx7 docs /sake92/deder "how to cross-build for Scala.js"
+</code></pre>
+   <h2 id="tell-your-agent-about-it">Tell your agent about it<a href="#tell-your-agent-about-it" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Agents read instructions from files like <code>AGENTS.md</code> or <code>CLAUDE.md</code> in your repository. Paste this snippet into it and adapt the module names:</p>
+   <pre><code class="language-markdown hljs" data-highlighted="yes"><span class="hljs-section">## Building with Deder</span>
+
+This project is built with [<span class="hljs-string">Deder</span>](<span class="hljs-link">https://sake92.github.io/deder/</span>) (<span class="hljs-code">`deder.pkl`</span>).
+For Deder docs, use Context7 library <span class="hljs-code">`/sake92/deder`</span> (https://context7.com/sake92/deder).
+
+<span class="hljs-bullet">-</span> Run commands quietly: <span class="hljs-code">`deder exec --log-level warning --no-color ...`</span>, or set <span class="hljs-code">`NO_COLOR=1`</span>.
+<span class="hljs-bullet">-</span> Scope work with <span class="hljs-code">`-m &lt;module&gt;`</span> and <span class="hljs-code">`-t &lt;task&gt;`</span>, don't build the whole project.
+  <span class="hljs-code">`%`</span> is a wildcard and <span class="hljs-code">`~`</span> excludes, e.g. <span class="hljs-code">`-m app% -m ~app-test`</span>.
+<span class="hljs-bullet">-</span> Run tests selectively: <span class="hljs-code">`deder exec -t test -m &lt;module&gt;`</span>, <span class="hljs-code">`deder exec -t test &lt;suite&gt;`</span>, <span class="hljs-code">`deder exec -t test &lt;suite&gt;#&lt;test&gt;`</span>.
+<span class="hljs-bullet">-</span> Explore the build with <span class="hljs-code">`deder modules`</span>, <span class="hljs-code">`deder tasks -m &lt;module&gt;`</span> and <span class="hljs-code">`deder plan -m &lt;module&gt; -t &lt;task&gt;`</span>, add <span class="hljs-code">`--format densejson`</span> for compact JSON.
+<span class="hljs-bullet">-</span> If the server won't start or the build behaves strangely, run <span class="hljs-code">`deder doctor`</span> and follow its hints.
+  <span class="hljs-code">`deder shutdown`</span> stops a stuck server, logs are in <span class="hljs-code">`.deder/logs/server.log`</span>.
+<span class="hljs-bullet">-</span> Clean a module's cached outputs with <span class="hljs-code">`deder clean -m &lt;module&gt;`</span> (add <span class="hljs-code">`-t &lt;task&gt;`</span> for one task).
+</code></pre>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/shell-completions.html">⬅️ Set up shell completions</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/plugins.html">Plugins ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>
