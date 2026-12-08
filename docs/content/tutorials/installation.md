@@ -37,3 +37,26 @@ chmod +x deder
 sudo mv deder /usr/local/bin/
 ```
 
+
+
+## Client and server versions
+
+You only install the client. The server version is set per project, by the version in the `amends` URL of `deder.pkl`:
+
+```pkl
+amends "https://sake92.github.io/deder/config/v0.24.0/DederProject.pkl"
+```
+
+The client downloads that server version and starts it.
+You can override it with `version` in [.deder/server.properties](/reference/server-properties.html).
+
+So the client and server versions don't have to match, and usually won't.
+An older client works with a newer server, and `deder version` shows both:
+
+```
+Client version: 0.20.0
+Server version: 0.24.0
+```
+
+This is fine. To upgrade Deder in a project, change the version in the `amends` URL and run `deder shutdown`.
+Upgrade the client only when you want a fix or feature in the client itself.

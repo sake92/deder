@@ -27,6 +27,7 @@ deder version
 Run `deder doctor` to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.
 
 Available properties:
+- `version` - server version to download and run, e.g. `v0.24.0` or `early-access`. Overrides the version from the `amends` URL in `deder.pkl`. It doesn't have to match the client version.
 - `logLevel` - log level used for server log at `.deder/logs/server.log`, one of `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE`. Defaults to `INFO`
 - `maxInactiveSeconds` - max number of seconds server is inactive before it shuts down automatically
 - `JAVA_OPTS` - java options passed to server java process

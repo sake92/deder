@@ -8,6 +8,7 @@
   ],
   "rules": [
     "Define the build in deder.pkl and use the DederProject.pkl schema selected by its amends URL. The client selects the matching server version from that URL.",
+    "The deder client and server are versioned separately, and different versions are expected. The client downloads and starts the server version named in the deder.pkl amends URL (or `version` in .deder/server.properties), so an older client works with a newer server. When `deder version` shows a client version older than the server version, that is not an error: do not upgrade or reinstall the client, and do not change the amends URL to match the client. To use a newer server, change the version in the amends URL and run deder shutdown.",
     "Use CreateScalaModules, CreateJavaModules, or CreateCrossModules to define modules. Match the project's source layout with the layout setting.",
     "Do not add ~/.m2/repository to repositories in deder.pkl. Deder already resolves from Maven Central, the local Maven repository (~/.m2/repository) and the local Ivy2 cache by default, so artifacts from publishLocal are found without extra configuration. Only declare it explicitly when includeDefaultRepos = false.",
     "Inspect the build with deder modules, deder tasks, and deder plan. Use --format densejson when automation needs structured output.",
