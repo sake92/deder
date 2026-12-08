@@ -63,6 +63,11 @@ Check out @README.md @CONTRIBUTING.md @docs/content/reference/server-properties.
 - Run tests selectively: `deder exec -t test -m <module>`, `deder exec -t test <suite>`, or `deder exec -t test <suite>#<test>`.
 - Use `%` to select related modules or test suites and prefix a selector with `~` to exclude it, e.g. `-m app% -m ~app-test` or `deder exec -t test app.%`.
 - Prefer `deder modules`, `deder tasks`, and `deder plan -m <module> -t <task>` to inspect targeted work; use `--format densejson` for compact structured output.
+- `deder modules -m <module>` lists only the selected modules; add `--depth-down N` for their dependencies and `--depth-up N` for their dependents, up to N hops.
+- If the server won't start, hangs, or the build/IDE behaves oddly, run `deder doctor` first and follow its hints (exits 1 on failure). `deder shutdown && sleep 1` stops a stuck server; logs are in `.deder/logs/server.log`.
+- Note: the CLI `--log-level` takes `warning`, but `logLevel` in `.deder/server.properties` takes `WARN` (`WARNING` there silently falls back to `DEBUG`; `deder doctor` flags it).
+
+User-facing docs for these live in `docs/content/howtos/ai-agents.md` and `docs/content/reference/doctor.md`; keep them in sync when adding CLI flags, output formats, or doctor checks.
 
 ### Task DAG
 The core abstraction is `Task[T, Deps]` (`server/src/ba/sake/deder/Task.scala`). Tasks form a typed DAG:

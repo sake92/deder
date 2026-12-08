@@ -11,6 +11,7 @@ title: Cheatsheet
 deder version
 
 # diagnose setup problems: java, server.properties, stuck server, deder.pkl, plugins, BSP
+# see https://sake92.github.io/deder/reference/doctor.html
 deder doctor
 
 # shutdown server

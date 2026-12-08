@@ -24,7 +24,7 @@ deder shutdown
 deder version
 ```
 
-Run `deder doctor` to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.
+Run [`deder doctor`](/reference/doctor.html) to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.
 
 Available properties:
 - `version` - server version to download and run, e.g. `v0.24.0` or `early-access`. Overrides the version from the `amends` URL in `deder.pkl`. It doesn't have to match the client version.

@@ -94,7 +94,9 @@ deder doctor                        # diagnose setup problems
 deder shutdown                      # stop the background server
 ```
 
-For the full command reference see the [Cheatsheet](https://sake92.github.io/deder/reference/cheatsheet.html).
+For the full command reference see the [Cheatsheet](https://sake92.github.io/deder/reference/cheatsheet.html).  
+If something doesn't work, start with [`deder doctor`](https://sake92.github.io/deder/reference/doctor.html).  
+Using an AI coding agent? See [Use Deder with AI coding agents](https://sake92.github.io/deder/howtos/ai-agents.html).
 
 ## IDE setup
 
