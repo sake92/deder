@@ -9,7 +9,7 @@ title: Deder Design
 ## File watching
 Deder instantiates a file watcher in the project root.
 
-If `deder.pkl` changes, the config is reloaded automatically, no need to do anything.  
+If `deder.pkl` or any local `.pkl` file it imports or amends changes, the config is reloaded automatically, no need to do anything.  
 
 If any source files change, the affected watched tasks are re-executed.  
 E.g. if you do `deder exec -t compile --watch`, then the `compile` task is re-executed whenever source files change.

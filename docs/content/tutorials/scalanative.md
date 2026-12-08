@@ -32,6 +32,12 @@ and run it:
 ./.deder/out/cli/nativeLink/cli
 ```
 
+## Scala Native versions
+
+Set `scalaNativeVersion` to the version your project needs, any Scala Native `0.5.x` is supported.
+Deder always links with the module's exact version, because the linker must match the module's `nativelib`.
+A few settings (`nativeCOptions`, `nativeCppOptions`) need Scala Native 0.5.9 or newer, Deder reports a clear error if you use them with an older version.
+
 To build the executable in Alpine and ship it in a small container, see
 [Build a Scala Native app in Alpine](/howtos/alpine-containers.html).
 

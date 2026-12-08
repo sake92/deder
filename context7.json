@@ -15,6 +15,10 @@
     "Scope deder exec to the affected module and task with -m and -t. Pass an optional suite or suite#test selector to narrow test runs.",
     "Use --log-level warning --no-color with deder exec for routine automation. Increase verbosity to diagnose failures.",
     "Run deder shutdown after editing .deder/server.properties so the next command starts a server with the updated settings.",
-    "deder.pkl env reads (read(\"env:NAME\")) are evaluated with the environment the Deder server started with. After changing such an environment variable, run deder shutdown so the next command starts a server that sees the new value; deder clean does not help."
+    "deder.pkl env reads (read(\"env:NAME\")) are evaluated with the environment the Deder server started with. After changing such an environment variable, run deder shutdown so the next command starts a server that sees the new value; deder clean does not help.",
+    "When the Deder server won't start, a command hangs, or the build or IDE behaves oddly, run deder doctor and follow its hints. It exits with 1 when a check fails. deder shutdown stops a stuck server; server logs are in .deder/logs/server.log.",
+    "Put deder options (-t, -m, --format, --log-level, --watch) before task arguments. Everything after the first task argument is passed to the task, e.g. deder exec -t run -m app -- --port 8080.",
+    "Edits to deder.pkl and to local .pkl files it imports or amends are reloaded automatically; do not run deder shutdown after them. Only changes to .deder/server.properties or to environment variables read by deder.pkl need deder shutdown.",
+    "A test selector that matches no test in any module fails the run with \"No tests matched selector(s)\". Use fully qualified suite names, and when that error appears fix the selector instead of assuming the tests ran."
   ]
 }

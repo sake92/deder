@@ -95,6 +95,14 @@ deder exec -t test uber.%
 # execute specific test called "test1" in suite uber.MyTestSuite1
 deder exec -t test uber.MyTestSuite1#test1
 
+################ Output
+# quiet output: only warnings and errors
+deder exec -t compile --log-level warning
+# no colors (every command accepts --no-color), or set NO_COLOR=1
+deder exec -t compile --no-color
+NO_COLOR=1 deder exec -t compile
+# when output is not a terminal (pipes, CI), it is plain automatically: no progress redraws
+
 ################ Misc
 # write BSP config file
 deder bsp install

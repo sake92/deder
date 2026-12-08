@@ -18,6 +18,20 @@ Use `test` (forked) for CI and when tests rely on isolation (static state, `Syst
 
 > ScalaJS and Scala Native only have `test` — they use their own runners and are unaffected by this split.
 
+## Selecting tests
+
+Pass suite or test selectors to run only some tests:
+
+```sh
+deder exec -t test example.MySuite         # one suite
+deder exec -t test example.MySuite#test1   # one test
+deder exec -t test example.%               # suites matching a prefix
+```
+
+A selector usually matches suites in only some of the test modules, which is fine.
+But if a selector matches no test in **any** module, the run fails with
+`No tests matched selector(s): ...`, so a mistyped suite name in CI doesn't pass silently with 0 tests.
+
 ## Framework arguments
 
 Test task arguments before a literal `--` select suites or tests. Arguments after it
