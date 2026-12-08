@@ -150,8 +150,8 @@ class CliClientMessageHandler(
           }
         case Right(cliOptions) =>
           withCliSpan("modules", _.setAttribute("cli.moduleFilters", cliOptions.modules.mkString(","))
-              .setAttribute("cli.depthDown", cliOptions.depthDown)
-              .setAttribute("cli.depthUp", cliOptions.depthUp)) { span =>
+              .setAttribute("cli.depthDown", cliOptions.effectiveDepthDown)
+              .setAttribute("cli.depthUp", cliOptions.effectiveDepthUp)) { span =>
             projectState.readState(useLastGood = false) match {
               case Left(error) =>
                 span.setStatus(StatusCode.ERROR)
@@ -159,7 +159,9 @@ class CliClientMessageHandler(
                 serverMessages.put(CliServerMessage.Log(error, LogLevel.ERROR))
                 serverMessages.put(CliServerMessage.Exit(1))
               case Right(state) =>
-                if cliOptions.depthDown < 0 || cliOptions.depthUp < 0 then {
+                val depthDown = cliOptions.effectiveDepthDown
+                val depthUp = cliOptions.effectiveDepthUp
+                if depthDown < 0 || depthUp < 0 then {
                   val errMsg = "--depth-down and --depth-up must be non-negative"
                   span.setStatus(StatusCode.ERROR)
                   span.setAttribute("error", errMsg)
@@ -168,7 +170,7 @@ class CliClientMessageHandler(
                 } else {
                   val fullGraph = state.tasksResolver.modulesGraph
                   val graphToRender =
-                    if cliOptions.modules.isEmpty && cliOptions.depthDown == Int.MaxValue && cliOptions.depthUp == Int.MaxValue
+                    if cliOptions.modules.isEmpty && depthDown == Int.MaxValue && depthUp == Int.MaxValue
                     then Right(fullGraph)
                     else {
                       val focalResult =
@@ -191,8 +193,8 @@ class CliClientMessageHandler(
                         GraphUtils.subgraphAround(
                           fullGraph,
                           focalModules.toSet,
-                          cliOptions.depthDown,
-                          cliOptions.depthUp
+                          depthDown,
+                          depthUp
                         )
                       }
                     }

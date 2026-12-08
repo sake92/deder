@@ -18,4 +18,26 @@ class DederCliOptionsSuite extends munit.FunSuite {
       assertEquals(result, Right(true), s"$command should accept --no-color")
     }
   }
+
+  private def parseModules(args: String*): DederCliModulesOptions =
+    mainargs.Parser[DederCliModulesOptions].constructEither(args).fold(e => fail(e), identity)
+
+  test("modules without -m shows the whole graph") {
+    val opts = parseModules()
+    assertEquals(opts.effectiveDepthDown, Int.MaxValue)
+    assertEquals(opts.effectiveDepthUp, Int.MaxValue)
+  }
+
+  test("modules -m only filters, it does not pull in neighbours") {
+    val opts = parseModules("-m", "~example%")
+    assertEquals(opts.effectiveDepthDown, 0)
+    assertEquals(opts.effectiveDepthUp, 0)
+  }
+
+  test("modules -m with explicit depths uses them") {
+    val opts = parseModules("-m", "app", "--depth-down", "2", "--depth-up", "1")
+    assertEquals(opts.effectiveDepthDown, 2)
+    assertEquals(opts.effectiveDepthUp, 1)
+    assertEquals(parseModules("-m", "app", "--depth-up", "1").effectiveDepthDown, 0)
+  }
 }

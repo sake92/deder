@@ -32,17 +32,26 @@ case class DederCliHelpOptions(
 
 @main("modules command", "List modules and their dependencies")
 case class DederCliModulesOptions(
-    @arg(doc = "Filter by Module ID(s) (focal nodes for depth filtering)", short = 'm')
+    @arg(doc = "Filter by Module ID(s); supports % wildcards and ~ exclusions", short = 'm')
     modules: Seq[String],
-    @arg(doc = "Max hops following dependency edges (downstream). Default: unlimited")
-    depthDown: Int = Int.MaxValue,
-    @arg(doc = "Max hops following reverse-dependency edges (upstream). Default: unlimited")
-    depthUp: Int = Int.MaxValue,
+    @arg(doc =
+      "Also include dependencies of the selected modules, up to N hops. Default: 0 with -m, otherwise unlimited"
+    )
+    depthDown: Option[Int] = None,
+    @arg(doc =
+      "Also include dependents of the selected modules, up to N hops. Default: 0 with -m, otherwise unlimited"
+    )
+    depthUp: Option[Int] = None,
     @arg(doc = "Output format: plain, json, densejson, dot, or mermaid", short = 'f')
     format: OutputFormat = OutputFormat.PlainText,
     @arg(doc = "Disable terminal color output")
     noColor: Flag
-)
+) {
+  // with -m the selection is a filter: neighbours are only added when asked for
+  private def defaultDepth: Int = if modules.isEmpty then Int.MaxValue else 0
+  def effectiveDepthDown: Int = depthDown.getOrElse(defaultDepth)
+  def effectiveDepthUp: Int = depthUp.getOrElse(defaultDepth)
+}
 
 @main("plugins command", "List configured plugins and their tasks")
 case class DederCliPluginsOptions(

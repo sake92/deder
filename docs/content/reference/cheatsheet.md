@@ -38,6 +38,10 @@ deder complete -s bash -o > ~/.local/share/bash-completion/completions/deder
 # list modules
 # supports --format json|mermaid|dot
 deder modules
+# only the selected modules (supports % wildcards and ~ exclusions)
+deder modules -m common -m ~example%
+# also show what they depend on / what depends on them, up to N hops
+deder modules -m common --depth-down 1 --depth-up 2
 
 ################
 # list tasks
