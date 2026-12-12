@@ -161,7 +161,7 @@ class PluginLoader(
       dederProject: DederProject
   ): Either[String, LoadedPlugin] = {
     val pluginUrls = pluginJarPaths.map(_.toIO.toURI.toURL).toArray
-    val pluginClassLoader = new URLClassLoader(pluginUrls, getClass.getClassLoader)
+    val pluginClassLoader = new URLClassLoader(pluginUrls, PluginParentClassLoader.create())
 
     try {
       val serviceLoader = java.util.ServiceLoader.load(DederPluginClass, pluginClassLoader)

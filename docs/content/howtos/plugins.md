@@ -131,6 +131,10 @@ The built-in tasks are a deliberately small, curated set, with results in plain 
 - `DederPlugin`, which plugins implement, only gets new methods with a default implementation
 - everything under `ba.sake.deder.plugin.internal` is internal and may change in any release
 
+A plugin runs in its own classloader. It shares only these with the server: `deder-plugin-api`, `deder-config`, the Scala standard library, tupson, os-lib (with geny) and Pkl. Those always come at the server's versions. Every other dependency of the plugin comes from the plugin's own JARs, at the version the plugin asked for, and the server's other libraries and internals are not visible to it.
+
+Because the Scala standard library is shared, build your plugin with a Scala version no newer than the server's (currently the 3.9 LTS line). Scala 3 is only backward compatible: a plugin compiled with a newer Scala can call library methods the server's older Scala library does not have, which fails with `NoSuchMethodError` when the plugin runs.
+
 ## Typed plugin config
 
 ### 1. Define the Pkl schema (bundled in the plugin JAR)
