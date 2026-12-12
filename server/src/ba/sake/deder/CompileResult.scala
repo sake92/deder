@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.Hashable
+
 import ba.sake.tupson.JsonRW
 
 case class CompileResult(
@@ -54,7 +56,7 @@ object CompileResult {
   // `classesDir` is deliberately NOT hashed; `diagnostics` is EXCLUDED (a BSP replay artifact, not
   // a build output — hashing it would churn jar/publish caches on a warning text change).
   given Hashable[CompileResult] with {
-    def hashStr(value: CompileResult): String =
+    def hash(value: CompileResult): String =
       s"${value.inputsHash}-${value.errors}-${value.warnings}-${value.sourceCount}".hashStr
   }
 }

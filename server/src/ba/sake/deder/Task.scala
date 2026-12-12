@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.Hashable
+
 import ba.sake.deder.plugin.internal.HashUtils
 
 import scala.util.control.Breaks.{break, breakable}
@@ -381,7 +383,7 @@ class TaskImpl[T: JsonRW: Hashable, Deps <: Tuple, S](
         dependencyResolver
       )
     )
-    val taskResult = TaskResult(res, "", Hashable[T].hashStr(res))
+    val taskResult = TaskResult(res, "", Hashable[T].hash(res))
     serverNotificationsLogger.add(
       ServerNotification.logDebug(s"Computed result for ${name}", Some(module.id))
     )
@@ -459,7 +461,7 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
           inputsHash
         )
       )
-      val outputHash = Hashable[T].hashStr(res)
+      val outputHash = Hashable[T].hash(res)
       val taskResult = TaskResult(res, inputsHash, outputHash)
       CacheMetadata.write(metadataFile, taskResult.toJson(spaces = 2, sort = true))
       serverNotificationsLogger.add(
@@ -623,7 +625,7 @@ class FanInTask[T: JsonRW: Hashable](
           )
           throw e
       }
-    val outputHash = Hashable[Seq[T]].hashStr(collected)
+    val outputHash = Hashable[Seq[T]].hash(collected)
     (TaskResult(collected, "", outputHash), true, false)
   }
 

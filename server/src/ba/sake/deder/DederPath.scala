@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.Hashable
+
 import ba.sake.deder.plugin.internal.HashUtils
 
 import ba.sake.tupson.JsonRW
@@ -19,7 +21,7 @@ object DederPath {
     DederPath(absPath.subRelativeTo(DederGlobals.projectRootDir))
 
   given Hashable[DederPath] with {
-    def hashStr(value: DederPath): String =
+    def hash(value: DederPath): String =
       val finalPath = value.absPath
       // Bind the path to the content hash: renaming a file with unchanged content
       // must still change the hash. Otherwise tasks whose results are path sets
@@ -27,7 +29,7 @@ object DederPath {
       // tasks (compile) never invalidate — stale diagnostics referencing the old
       // file name get replayed forever.
       if os.exists(finalPath) then
-        HashUtils.hashStr(s"${value.path.toString}=${Hashable[os.Path].hashStr(finalPath)}")
+        HashUtils.hashStr(s"${value.path.toString}=${Hashable[os.Path].hash(finalPath)}")
       else ""
   }
 

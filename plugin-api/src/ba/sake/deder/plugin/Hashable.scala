@@ -1,5 +1,6 @@
 package ba.sake.deder.plugin
 
+import java.nio.ByteBuffer
 import ba.sake.tupson.{JsonRW, toJson}
 import ba.sake.deder.plugin.internal.HashUtils
 
@@ -23,11 +24,14 @@ object Hashable extends HashableLowPriority {
 
   given stringHashable: Hashable[String] = HashUtils.hashStr(_)
 
-  given intHashable: Hashable[Int] = value => HashUtils.hashStr(value.toString)
+  // The encodings below are part of every cache key: changing one invalidates the caches of all tasks using it.
+
+  given intHashable: Hashable[Int] = value => HashUtils.hashStr(ByteBuffer.allocate(4).putInt(value).array())
 
   given longHashable: Hashable[Long] = value => HashUtils.hashStr(value.toString)
 
-  given booleanHashable: Hashable[Boolean] = value => HashUtils.hashStr(value.toString)
+  given booleanHashable: Hashable[Boolean] =
+    value => HashUtils.hashStr(ByteBuffer.allocate(1).put((if value then 1 else 0).toByte).array())
 
   /** Hashes the contents of the file or directory, recursively, but not the path itself. Missing paths hash to "". */
   given osPathHashable: Hashable[os.Path] = path => HashUtils.hashPath(path)
@@ -41,7 +45,7 @@ object Hashable extends HashableLowPriority {
   given mapHashable[K, V](using keys: Hashable[K], values: Hashable[V]): Hashable[Map[K, V]] =
     map =>
       HashUtils.hashStr(
-        map.toSeq.map((k, v) => s"${keys.hash(k)}=${values.hash(v)}").sorted.mkString("-")
+        map.toSeq.map((k, v) => (keys.hash(k), values.hash(v))).sortBy(_._1).map((k, v) => s"$k=$v").mkString("-")
       )
 
   given tuple2Hashable[A, B](using a: Hashable[A], b: Hashable[B]): Hashable[(A, B)] =

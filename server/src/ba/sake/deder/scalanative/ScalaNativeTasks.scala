@@ -1,5 +1,7 @@
 package ba.sake.deder.scalanative
 
+import ba.sake.deder.plugin.Hashable
+
 import scala.util.chaining.*
 import java.nio.file.Files
 import scala.util.Properties

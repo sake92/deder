@@ -204,10 +204,10 @@ final class PluginTaskConverter(pluginId: String) {
 
       case TaskSpec.Kind.Standard =>
         given JsonRW[Any] = spec.jsonRW
-        given Hashable[Any] = value => spec.hashable.hash(value)
+        given api.Hashable[Any] = spec.hashable.asInstanceOf[api.Hashable[Any]]
         val task = makeTask[Any](spec, taskDeps, TaskKind.Standard, enabled, ctx => spec.execute(apiContext(ctx)))(using
           summon[JsonRW[Any]],
-          summon[Hashable[Any]],
+          summon[api.Hashable[Any]],
           summon[TaskDeps[Tuple] =:= true],
           resultSummarizable(spec)
         )
@@ -229,7 +229,7 @@ final class PluginTaskConverter(pluginId: String) {
       execute: TaskExecContext[T, Tuple] => T
   )(using
       jsonRW: JsonRW[T],
-      hashable: Hashable[T],
+      hashable: api.Hashable[T],
       ev: TaskDeps[Tuple] =:= true,
       summarizable: Summarizable[T, MultiModuleResults[T]]
   ): Task[T, Tuple, MultiModuleResults[T]] =

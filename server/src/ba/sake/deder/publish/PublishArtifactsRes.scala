@@ -1,5 +1,7 @@
 package ba.sake.deder.publish
 
+import ba.sake.deder.plugin.Hashable
+
 import ba.sake.deder.{*, given}
 import ba.sake.tupson.JsonRW
 
@@ -13,9 +15,9 @@ object PublishArtifactsRes {
   // Without this, JsonRW-derived Hashable (low-priority fallback) only hashes the JSON
   // representation — which serializes outDir as a path string, missing any file content changes.
   given Hashable[PublishArtifactsRes] with {
-    def hashStr(value: PublishArtifactsRes): String =
-      val pomHash = Hashable[PomSettings].hashStr(value.pom)
-      val dirHash = Hashable[os.Path].hashStr(value.outDir)
+    def hash(value: PublishArtifactsRes): String =
+      val pomHash = Hashable[PomSettings].hash(value.pom)
+      val dirHash = Hashable[os.Path].hash(value.outDir)
       s"${pomHash}-${dirHash}".hashStr
   }
 }
