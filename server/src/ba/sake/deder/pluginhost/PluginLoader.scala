@@ -174,7 +174,6 @@ class PluginLoader(
           val ctx = PluginContextImpl(
             pluginId,
             configText,
-            pluginClassLoader,
             dederProject,
             DederGlobals.projectRootDir,
             services

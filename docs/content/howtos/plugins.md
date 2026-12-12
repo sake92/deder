@@ -198,6 +198,8 @@ class MyPluginImpl extends DederPlugin:
     Right(Seq(myTask))
 ```
 
+In tests, `PluginConfigEvaluator.evaluate("MyPluginModule.pkl", "config { greeting = \"Hi\" }", classOf[MyPluginModule])` evaluates config text the same way, without a server.
+
 ### 4. Use typed config in a `deder.pkl` (consumer project)
 
 Import your plugin's Pkl module and instantiate the typed plugin class directly:

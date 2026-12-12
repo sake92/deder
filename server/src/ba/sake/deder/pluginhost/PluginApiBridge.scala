@@ -93,13 +93,12 @@ final class NotificationsLogger(notifications: ServerNotificationsLogger, module
 final class PluginContextImpl(
     pluginId: String,
     val configText: String,
-    pluginClassLoader: ClassLoader,
     val project: DederProject,
     val projectRoot: os.Path,
     services: PluginHostServices
 ) extends api.PluginContext {
   def evaluateConfig[T](modulePath: String, clazz: Class[T]): T =
-    PluginConfigEvaluators.evaluate(pluginClassLoader, modulePath, configText, clazz)
+    api.PluginConfigEvaluator.evaluate(modulePath, configText, clazz)
   def dederVersion: String = Option(DederGlobals.version).getOrElse("unknown")
   def coreTasks: api.CoreTasks = services.coreTasks
   def scalaJsTasks: api.ScalaJsTasks = services.scalaJsTasks
