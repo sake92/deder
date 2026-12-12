@@ -22,6 +22,25 @@ private[deder] final case class TaskSpec[T](
 )
 
 private[deder] object TaskSpec {
+
+  /** A spec with the default options and no dependencies. */
+  def initial[T](name: String, kind: Kind)(using jsonRW: JsonRW[T], hashable: Hashable[T]): TaskSpec[T] =
+    TaskSpec[T](
+      name = name,
+      kind = kind,
+      deps = Vector.empty,
+      description = "",
+      category = "",
+      supportedModuleTypes = Set.empty,
+      enabled = _ => true,
+      singleton = false,
+      cached = false,
+      cacheVersion = 0,
+      jsonRW = jsonRW,
+      hashable = hashable,
+      execute = _ => throw new IllegalStateException(s"Task '$name' was not built")
+    )
+
   enum Kind {
     case Standard, SourceFiles, SourceGenerator, ResourceGenerator
   }

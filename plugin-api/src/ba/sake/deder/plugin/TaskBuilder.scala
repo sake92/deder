@@ -1,6 +1,7 @@
 package ba.sake.deder.plugin
 
 import scala.Tuple.:*
+import scala.annotation.implicitNotFound
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.config.DederProject.{DederModule, ModuleType}
 import ba.sake.deder.plugin.internal.TaskSpec
@@ -15,6 +16,9 @@ import ba.sake.deder.plugin.internal.TaskSpec
   *     s"Hello from Scala $scalaVersion"
   *   }
   * }}}
+  *
+  * Invalid combinations do not compile: [[buildCached]] needs at least one dependency, and source files tasks
+  * ([[TaskBuilder.sourceFiles]]) have their own builder without `dependsOn`.
   *
   * Every option is a `withX` method, so new options can be added without breaking compiled plugins.
   *
@@ -53,26 +57,50 @@ final class TaskBuilder[T, Deps <: Tuple] private (spec: TaskSpec[T]) {
   def withSingleton(singleton: Boolean): TaskBuilder[T, Deps] =
     new TaskBuilder(spec.copy(singleton = singleton))
 
-  /** A cached task runs again only when the results of its dependencies or its args change. Needs at least one
-    * dependency.
+  /** Bump it when a new plugin version makes results cached by an older one unusable. Starts at 0. Only used by
+    * [[buildCached]].
     */
-  def withCached(cached: Boolean): TaskBuilder[T, Deps] =
-    new TaskBuilder(spec.copy(cached = cached))
-
-  /** Bump it when a new plugin version makes results cached by an older one unusable. Starts at 0. */
   def withCacheVersion(version: Int): TaskBuilder[T, Deps] =
     new TaskBuilder(spec.copy(cacheVersion = version))
 
-  /** @throws IllegalArgumentException if the options are invalid, e.g. a cached task without dependencies */
-  def build(execute: TaskContext[Deps] => T): PluginTask[T] = {
-    require(!spec.name.isBlank, "Task name must not be blank")
-    if spec.kind == TaskSpec.Kind.SourceFiles then {
-      require(spec.deps.isEmpty, s"Source files task '${spec.name}' cannot have dependencies")
-      require(!spec.cached, s"Source files task '${spec.name}' cannot be cached, it runs on every change")
-    }
-    require(!spec.cached || spec.deps.nonEmpty, s"Cached task '${spec.name}' needs at least one dependency")
-    new PluginTask(spec.copy(execute = execute.asInstanceOf[TaskContext[Tuple] => T]))
-  }
+  /** Builds a task that runs on every invocation. */
+  def build(execute: TaskContext[Deps] => T): PluginTask[T] =
+    PluginTask.of(spec, execute)
+
+  /** Builds a cached task: it runs again only when the results of its dependencies or its args change, otherwise
+    * Deder reuses the stored result. Needs at least one dependency, checked when compiling.
+    */
+  def buildCached(execute: TaskContext[Deps] => T)(using
+      @implicitNotFound("A cached task needs at least one dependency: call dependsOn before buildCached")
+      hasDeps: Deps <:< NonEmptyTuple
+  ): PluginTask[T] =
+    PluginTask.of(spec.copy(cached = true), execute)
+}
+
+/** Builds a source files task, see [[TaskBuilder.sourceFiles]]. It has no `dependsOn`: Deder runs it on every build to
+  * see which files changed, so it cannot wait for other tasks.
+  */
+final class SourceFilesTaskBuilder private[plugin] (spec: TaskSpec[Seq[os.Path]]) {
+
+  /** Shown in `deder tasks`. */
+  def withDescription(description: String): SourceFilesTaskBuilder =
+    new SourceFilesTaskBuilder(spec.copy(description = description))
+
+  /** Groups the task in `deder tasks`. */
+  def withCategory(category: String): SourceFilesTaskBuilder =
+    new SourceFilesTaskBuilder(spec.copy(category = category))
+
+  /** Module types the task exists for. Empty (the default) means all module types. */
+  def withSupportedModuleTypes(moduleTypes: Set[ModuleType]): SourceFilesTaskBuilder =
+    new SourceFilesTaskBuilder(spec.copy(supportedModuleTypes = moduleTypes))
+
+  /** Decides per module whether the task exists for it. Enabled for all modules by default. */
+  def withEnabled(enabled: DederModule => Boolean): SourceFilesTaskBuilder =
+    new SourceFilesTaskBuilder(spec.copy(enabled = enabled))
+
+  /** Returns the files to watch, e.g. all `.proto` files under the module's `proto` directory. */
+  def build(execute: TaskContext[EmptyTuple] => Seq[os.Path]): PluginTask[Seq[os.Path]] =
+    PluginTask.of(spec, execute)
 }
 
 object TaskBuilder {
@@ -84,8 +112,8 @@ object TaskBuilder {
   /** Lists source files the plugin reads, e.g. `.proto` files. Deder runs it on every build and, in watch mode, on
     * every file change, and dependent tasks run again when the files change. It cannot have dependencies.
     */
-  def sourceFiles(name: String): TaskBuilder[Seq[os.Path], EmptyTuple] =
-    make(name, TaskSpec.Kind.SourceFiles)
+  def sourceFiles(name: String): SourceFilesTaskBuilder =
+    new SourceFilesTaskBuilder(TaskSpec.initial[Seq[os.Path]](name, TaskSpec.Kind.SourceFiles))
 
   /** Generates sources into the returned directory; the module compiles them together with its own sources. */
   def sourceGenerator(name: String): TaskBuilder[os.Path, EmptyTuple] =
@@ -95,25 +123,6 @@ object TaskBuilder {
   def resourceGenerator(name: String): TaskBuilder[os.Path, EmptyTuple] =
     make(name, TaskSpec.Kind.ResourceGenerator)
 
-  private def make[T](name: String, kind: TaskSpec.Kind)(using
-      jsonRW: JsonRW[T],
-      hashable: Hashable[T]
-  ): TaskBuilder[T, EmptyTuple] =
-    new TaskBuilder(
-      TaskSpec[T](
-        name = name,
-        kind = kind,
-        deps = Vector.empty,
-        description = "",
-        category = "",
-        supportedModuleTypes = Set.empty,
-        enabled = _ => true,
-        singleton = false,
-        cached = false,
-        cacheVersion = 0,
-        jsonRW = jsonRW,
-        hashable = hashable,
-        execute = _ => throw new IllegalStateException(s"Task '$name' was not built")
-      )
-    )
+  private def make[T](name: String, kind: TaskSpec.Kind)(using JsonRW[T], Hashable[T]): TaskBuilder[T, EmptyTuple] =
+    new TaskBuilder(TaskSpec.initial[T](name, kind))
 }

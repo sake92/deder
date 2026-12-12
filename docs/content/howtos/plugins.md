@@ -68,7 +68,7 @@ In a task, `TaskContext` gives you the module, the results of the task's depende
 
 ## Building tasks
 
-Every option of `TaskBuilder` is a `withX` method:
+Every option of `TaskBuilder` is a `withX` method, and you finish with `build` or `buildCached`:
 
 | Method | Meaning |
 |--------|---------|
@@ -77,12 +77,13 @@ Every option of `TaskBuilder` is a `withX` method:
 | `withSupportedModuleTypes(Set(...))` | Module types the task exists for; empty (default) means all. |
 | `withEnabled(module => ...)` | Decide per module whether the task exists for it. |
 | `withSingleton(true)` | Run for one module per invocation, e.g. a task that starts a server. |
-| `withCached(true)` | Run again only when dependency results or args change. Needs at least one dependency. |
-| `withCacheVersion(n)` | Bump when a new plugin version makes old cached results unusable. |
+| `withCacheVersion(n)` | Bump when a new plugin version makes old cached results unusable (cached tasks only). |
+| `build(taskCtx => ...)` | A task that runs on every invocation. |
+| `buildCached(taskCtx => ...)` | A task that runs again only when dependency results or args change, otherwise its stored result is reused. Needs at least one `dependsOn`: without one it does not compile. |
 
 Besides regular tasks, `TaskBuilder` has three special kinds:
 
-- `TaskBuilder.sourceFiles(name)` lists files the plugin reads (e.g. `.proto` files). It runs on every build and, in watch mode, on every change.
+- `TaskBuilder.sourceFiles(name)` lists files the plugin reads (e.g. `.proto` files). It runs on every build and, in watch mode, on every change. It returns a `SourceFilesTaskBuilder`, which has no `dependsOn`: such a task cannot wait for other tasks.
 - `TaskBuilder.sourceGenerator(name)` returns a directory of generated sources; the module compiles them.
 - `TaskBuilder.resourceGenerator(name)` returns a directory of generated resources; they are added to the module's resources.
 

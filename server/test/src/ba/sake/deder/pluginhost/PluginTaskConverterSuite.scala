@@ -122,9 +122,8 @@ class PluginTaskConverterSuite extends munit.FunSuite {
       var executions = 0
       val input = api.TaskBuilder[String]("input").build(_ => "in")
       val task = api.TaskBuilder[String]("cached")
-        .withCached(true)
         .dependsOn(input)
-        .build { ctx =>
+        .buildCached { ctx =>
           executions += 1
           ctx.depResults.head + executions
         }
@@ -137,12 +136,24 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     }
   }
 
-  test("invalid task options are rejected when building") {
-    intercept[IllegalArgumentException](api.TaskBuilder[String]("lonely").withCached(true).build(_ => ""))
+  test("a blank task name is rejected when building") {
     intercept[IllegalArgumentException](api.TaskBuilder[String](" ").build(_ => ""))
-    intercept[IllegalArgumentException](
-      api.TaskBuilder.sourceFiles("files").dependsOn(api.TaskBuilder[String]("x").build(_ => "")).build(_ => Seq.empty)
+  }
+
+  test("a cached task without dependencies does not compile") {
+    val errors = compileErrors("""api.TaskBuilder[String]("lonely").buildCached(_ => "")""")
+    assert(errors.contains("A cached task needs at least one dependency: call dependsOn before buildCached"), errors)
+    val withDep = compileErrors(
+      """api.TaskBuilder[String]("ok").dependsOn(api.TaskBuilder[String]("x").build(_ => "")).buildCached(_ => "")"""
     )
+    assertEquals(withDep, "")
+  }
+
+  test("a source files task with dependencies does not compile") {
+    val errors = compileErrors(
+      """api.TaskBuilder.sourceFiles("files").dependsOn(api.TaskBuilder[String]("x").build(_ => ""))"""
+    )
+    assert(errors.contains("dependsOn is not a member of"), errors)
   }
 
   test("depending on a task that is neither built-in nor built by a plugin is rejected") {
