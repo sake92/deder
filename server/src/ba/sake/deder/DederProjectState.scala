@@ -151,9 +151,7 @@ class DederProjectState(
             val pluginServices = PluginHostServices(
               coreTasks = CoreTasksBridge(coreTasks, publishTasks),
               scalaJsTasks = ScalaJsTasksBridge(scalaJsTasks),
-              scalaNativeTasks = ScalaNativeTasksBridge(scalaNativeTasks),
-              // server introspection for dashboards: no compatibility guarantees
-              extensions = Map(classOf[DederProjectInternals] -> internals)
+              scalaNativeTasks = ScalaNativeTasksBridge(scalaNativeTasks)
             )
             // Build a single mutable registry, starting from base tasks.
             // The adapter wraps this same registry — plugins query it during init(),

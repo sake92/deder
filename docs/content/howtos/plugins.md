@@ -130,8 +130,6 @@ The built-in tasks are a deliberately small, curated set, with results in plain 
 - `DederPlugin`, which plugins implement, only gets new methods with a default implementation
 - everything under `ba.sake.deder.plugin.internal` is internal and may change in any release
 
-`ctx.extension(classOf[T])` looks up optional server services outside of this API, such as `DederProjectInternals` for dashboards. Those come with no compatibility guarantees.
-
 ## Typed plugin config
 
 ### 1. Define the Pkl schema (bundled in the plugin JAR)

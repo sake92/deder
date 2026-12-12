@@ -36,11 +36,6 @@ trait PluginContext {
 
   /** Logs to the server log. */
   def log: Logger
-
-  /** Optional server services outside of this API, looked up by type, e.g. server introspection for dashboards.
-    * Such services come with no compatibility guarantees.
-    */
-  def extension[T](clazz: Class[T]): Option[T]
 }
 
 /** Implemented by Deder, not by plugins: Deder may add methods to it in any release. */

@@ -67,12 +67,11 @@ class ScalaNativeTasksBridge(scalaNativeTasks: ScalaNativeTasks) extends api.Sca
   val fullNativeLink: api.TaskRef[os.Path] = CoreTaskRef(scalaNativeTasks.fullNativeLinkTask, _.absPath)
 }
 
-/** The built-in tasks plugins can depend on, and the server services they can look up. */
+/** The built-in tasks plugins can depend on. */
 final class PluginHostServices(
     val coreTasks: api.CoreTasks,
     val scalaJsTasks: api.ScalaJsTasks,
-    val scalaNativeTasks: api.ScalaNativeTasks,
-    val extensions: Map[Class[?], AnyRef]
+    val scalaNativeTasks: api.ScalaNativeTasks
 )
 
 /** Logs to the server log, prefixed with the plugin id. Used during plugin init, when there is no client. */
@@ -106,8 +105,6 @@ final class PluginContextImpl(
   def scalaJsTasks: api.ScalaJsTasks = services.scalaJsTasks
   def scalaNativeTasks: api.ScalaNativeTasks = services.scalaNativeTasks
   val log: api.Logger = ServerLogLogger(s"plugin $pluginId")
-  def extension[T](clazz: Class[T]): Option[T] =
-    services.extensions.get(clazz).map(clazz.cast)
 }
 
 final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tuple) extends api.TaskContext[Deps] {
