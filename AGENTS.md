@@ -140,6 +140,18 @@ Run minimal affected integration tests, rarely all of them.
 
 Never run `deder` directly inside `integration/test/resources/sample-projects/**`. Those directories are shared fixtures, and Deder creates runtime artifacts in `.deder/` (including Unix sockets) that can pollute later tests. Always copy the fixture to `tmp/` first via `withTestProject` / `stageTestProject` or an equivalent temp staging helper, and when copying fixtures ignore any existing top-level `.deder/` directory instead of propagating it.
 
+## Plugin API (`plugin-api/`, published as `deder-plugin-api`)
+
+Plugins are compiled against `deder-plugin-api` and run on newer servers, so this module is kept small and binary compatible (see https://docs.scala-lang.org/overviews/core/binary-compatibility-for-library-authors.html):
+
+- It contains only the `ba.sake.deder.plugin` package and depends only on `config`, tupson and os-lib. The task engine, `ServerNotification` etc. live in the server; `server/src/ba/sake/deder/pluginhost/PluginApiBridge.scala` adapts plugin tasks to internal tasks.
+- No case classes and no default arguments in public API. Data types are `final class`es with a private constructor, `apply` with the required fields, `withX` methods and hand-written `equals`/`hashCode`/`toString`. Builder options are `withX` methods.
+- Traits Deder implements (`PluginContext`, `TaskContext`, `CoreTasks`, `Logger`, ...) may get new methods. `DederPlugin`, which plugins implement, only gets new methods with a default body.
+- Name every `given` (anonymous givens get compiler-generated names that change with the type).
+- Expose plain types (`os.Path`, `String`, API classes), never internal ones (`DederPath`, `CompileResult`, coursier, zinc, Pkl).
+- Anything a plugin must not use but the server needs goes in `ba.sake.deder.plugin.internal`.
+- Add a built-in task to `CoreTasks` only when a plugin needs it: each one is a compatibility promise.
+
 ## Tool Workers (Scala.js / Scala Native)
 
 Linkers and test adapters are loaded per module version by `IsolatedWorkerLoader` (`ScalaJsWorkerLoader`, `ScalaNativeWorkerLoader`). The worker classes ship in the server JAR, compiled against `baselineVersion` (= `versions.scalaJs` / `versions.scalaNative` in `deder.pkl`), but run against whatever tools version the module needs.

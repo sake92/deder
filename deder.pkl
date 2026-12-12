@@ -128,7 +128,9 @@ local const pluginApi = new ScalaModule {
   id = "plugin-api"
   root = "plugin-api"
   scalaVersion = scalaVer
-  moduleDeps { config; dederCommonModules.main }
+  // Keep this module small and binary compatible: only the `ba.sake.deder.plugin` package, and no dependencies
+  // beyond these. Plugins see these libraries at the server's versions.
+  moduleDeps { config }
   pomSettings = pom("deder-plugin-api", "Deder plugin API")
   publish = true
   publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
@@ -136,11 +138,6 @@ local const pluginApi = new ScalaModule {
   deps {
     "ba.sake::tupson:\(versions.tupson)"
     "com.lihaoyi::os-lib:\(versions.osLib)"
-    "com.typesafe.scala-logging::scala-logging:\(versions.scalaLogging)"
-    "ch.qos.logback:logback-classic:\(versions.logback)"
-    "io.get-coursier::dependency:\(versions.coursierDependency)"
-    "io.get-coursier::dependency-interface:\(versions.coursierDependency)"
-    "io.opentelemetry:opentelemetry-api:\(versions.openTelemetry)"
   }
 }
 
@@ -170,6 +167,9 @@ local const serverModules =
         "io.get-coursier::dependency-interface:\(versions.coursierDependency)"
         "io.get-coursier:interface:\(versions.coursierInterface)"
         "com.lihaoyi::mainargs:\(versions.mainargs)"
+        "com.typesafe.scala-logging::scala-logging:\(versions.scalaLogging)"
+        "ch.qos.logback:logback-classic:\(versions.logback)"
+        "io.opentelemetry:opentelemetry-api:\(versions.openTelemetry)"
         "io.github.classgraph:classgraph:\(versions.classgraph)"
         "ch.epfl.scala:bsp4j:\(versions.bsp4j)"
         "com.github.blemale::scaffeine:\(versions.scaffeine)"

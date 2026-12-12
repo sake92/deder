@@ -5,7 +5,7 @@ title: Plugins
 
 # Plugins
 
-> **Plugin support is still evolving.** The API surface and configuration schema may change between releases.
+> **Plugin support is still evolving.** The plugin API is designed for binary compatibility (see [Compatibility](#compatibility)), but the configuration schema may still change between releases.
 > Watch release notes for breaking changes.
 
 Plugins let you add custom tasks to Deder modules.
@@ -19,13 +19,13 @@ Check out some official plugins in [deder-plugins repo](https://github.com/sake9
 
 | Component | Role |
 |-----------|------|
-| `plugin-api/` | The public API your plugin depends on. Exposes `DederPluginApi`, `TaskBuilder`, `AbstractTask`, `CoreTasksApi`, `ScalaJsTasksApi`, `ScalaNativeTasksApi`, and `PluginConfigEvaluators`. |
+| `deder-plugin-api` | The API your plugin depends on: the `ba.sake.deder.plugin` package (`DederPlugin`, `PluginContext`, `TaskBuilder`, `TaskContext`, `CoreTasks`, ...). It depends only on `deder-config`, tupson and os-lib. |
 | `config/DederProject.pkl` | The base Pkl schema. If your plugin needs typed config, extend `DederPlugin` in your own `.pkl` file. |
 | Generated config bindings | Java classes generated from your plugin's Pkl schema via `pkl-codegen-java`. Regenerate after any schema change. |
 
 ## Trying unreleased plugin API (snapshots)
 
-Every green build on Deder's `main` publishes `deder-plugin-api` (with `deder-config` and `deder-common`) as a
+Every green build on Deder's `main` publishes `deder-plugin-api` (with `deder-config`) as a
 `-SNAPSHOT` to Sonatype Central Snapshots, together with the [early-access release](https://github.com/sake92/deder/releases/tag/early-access).
 To build a plugin against it, add the snapshots repository to your plugin's `deder.pkl`:
 
@@ -40,89 +40,97 @@ For the next patch version after the latest release, check the
 [snapshots repository](https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml).
 Run the consumer project on the early-access server, so it matches the API your plugin was built against.
 
-## Implementing `DederPluginApi`
+## Implementing `DederPlugin`
 
 ```scala
-import ba.sake.deder.*
+import ba.sake.deder.plugin.*
 
-class MyPluginImpl extends DederPluginApi:
+class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
   // Called on every (re)load. Return tasks to register, or Seq.empty for no tasks.
-  def init(params: PluginInitParams): Either[String, Seq[AbstractTask[?]]] =
-    val myTask = TaskBuilder
-      .make[String]("myTask") // T must have JsonRW and Hashable instances
-      .build { ctx =>
-        // do something, return a result
+  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] =
+    val myTask = TaskBuilder[String]("myTask") // the result type needs a JsonRW
+      .withDescription("Does something")
+      .build { taskCtx =>
+        taskCtx.log.info(s"Running for ${taskCtx.module.id}")
         "done"
       }
     Right(Seq(myTask))
 ```
 
-Register the implementation via `META-INF/services/ba.sake.deder.DederPluginApi` (standard ServiceLoader).
+Register the implementation via `META-INF/services/ba.sake.deder.plugin.DederPlugin` (standard ServiceLoader).
 
 If your plugin owns resources (thread pools, connections, etc.), override `close()` to release them when the plugin is being reloaded/unloaded and when server shuts down.
 
-`PluginInitParams` provides everything you need in one place: plugin config, core task APIs, server internals, and the full `DederProject`.
+`PluginContext` gives you the plugin config, the built-in tasks you can depend on, the full `DederProject` and the project root.
+In a task, `TaskContext` gives you the module, the results of the task's dependencies, its output directory (`out`), a logger, and helpers to fetch dependencies or run a process in the client.
+
+## Building tasks
+
+Every option of `TaskBuilder` is a `withX` method:
+
+| Method | Meaning |
+|--------|---------|
+| `dependsOn(task)` | Run after `task` (for the same module) and receive its result in `taskCtx.depResults`, in `dependsOn` order. |
+| `withDescription`, `withCategory` | Shown in `deder tasks`. |
+| `withSupportedModuleTypes(Set(...))` | Module types the task exists for; empty (default) means all. |
+| `withEnabled(module => ...)` | Decide per module whether the task exists for it. |
+| `withSingleton(true)` | Run for one module per invocation, e.g. a task that starts a server. |
+| `withCached(true)` | Run again only when dependency results or args change. Needs at least one dependency. |
+| `withCacheVersion(n)` | Bump when a new plugin version makes old cached results unusable. |
+
+Besides regular tasks, `TaskBuilder` has three special kinds:
+
+- `TaskBuilder.sourceFiles(name)` lists files the plugin reads (e.g. `.proto` files). It runs on every build and, in watch mode, on every change.
+- `TaskBuilder.sourceGenerator(name)` returns a directory of generated sources; the module compiles them.
+- `TaskBuilder.resourceGenerator(name)` returns a directory of generated resources; they are added to the module's resources.
+
+Task results are cached as JSON and hashed to detect changes. By default the JSON is hashed, which for a path is only its name.
+If your result holds paths, give it a `Hashable` that hashes their contents, e.g. `given Hashable[Report] = Hashable.by(r => (r.files, r.summary))`.
+For paths in JSON, import `ba.sake.deder.plugin.given`.
 
 ## Depending on built-in tasks from a plugin
 
-Use `params.coreTasks`, `params.sjsTasks`, and `params.snTasks` directly from `PluginInitParams`:
+Use `ctx.coreTasks`, `ctx.scalaJsTasks` and `ctx.scalaNativeTasks`:
 
 ```scala
-import ba.sake.deder.*
+import ba.sake.deder.plugin.*
 import ba.sake.deder.config.DederProject.ModuleType
 
-class MyPluginImpl extends DederPluginApi:
+class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
-  def init(params: PluginInitParams): Either[String, Seq[AbstractTask[?]]] =
-    val afterCompile = TaskBuilder
-      .make[String]("afterCompile")
-      .dependsOn(params.coreTasks.compileTask)
-      .build(_ => "compiled")
+  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] =
+    val afterCompile = TaskBuilder[String]("afterCompile")
+      .dependsOn(ctx.coreTasks.compile)
+      .build { taskCtx =>
+        val Tuple1(classesDir) = taskCtx.depResults
+        s"compiled into $classesDir"
+      }
 
-    val afterScalaJsLink = TaskBuilder
-      .make[String](
-        name = "afterScalaJsLink",
-        supportedModuleTypes = Set(ModuleType.SCALA_JS, ModuleType.SCALA_JS_TEST)
-      )
-      .dependsOn(params.sjsTasks.linkJsTask)
+    val afterScalaJsLink = TaskBuilder[String]("afterScalaJsLink")
+      .withSupportedModuleTypes(Set(ModuleType.SCALA_JS, ModuleType.SCALA_JS_TEST))
+      .dependsOn(ctx.scalaJsTasks.fastLinkJs)
       .build(_ => "scala.js linked")
 
-    val afterScalaNativeLink = TaskBuilder
-      .make[String](
-        name = "afterScalaNativeLink",
-        supportedModuleTypes = Set(ModuleType.SCALA_NATIVE, ModuleType.SCALA_NATIVE_TEST)
-      )
-      .dependsOn(params.snTasks.nativeLinkTask)
-      .build(_ => "scala-native linked")
-
-    Right(Seq(afterCompile, afterScalaJsLink, afterScalaNativeLink))
+    Right(Seq(afterCompile, afterScalaJsLink))
 ```
 
-The snippet above shows the available dependency points in one place. When you depend on `sjsTasks` or `snTasks`, make sure the plugin task is gated to matching module types, otherwise the dependency will not exist for plain JVM modules.
+When you depend on `scalaJsTasks` or `scalaNativeTasks`, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.
 
-## Public task surface vs internal tasks
+The built-in tasks are a deliberately small, curated set, with results in plain types (`os.Path`, `String`, `Dependency`, ...). Deder's internal tasks are not part of the plugin API. If you need a built-in task that is not exposed, open an issue.
 
-`PluginInitParams` intentionally exposes a **curated** built-in task surface through stable wrapper traits:
+## Compatibility
 
-- `CoreTasksApi`
-- `ScalaJsTasksApi`
-- `ScalaNativeTasksApi`
+`deder-plugin-api` is designed so that a plugin compiled against one version keeps working with newer Deder servers:
 
-Plugin authors should depend only on these public wrappers. Deder's internal task classes are intentionally **not** part of the plugin contract, so they are not exposed directly to plugins.
+- data types are final classes without public constructors or `copy`, and builders use `withX` methods, so fields and options can be added
+- traits that Deder implements (`PluginContext`, `TaskContext`, `CoreTasks`, `Logger`, ...) may get new methods: do not implement them in plugins, except as test doubles
+- `DederPlugin`, which plugins implement, only gets new methods with a default implementation
+- everything under `ba.sake.deder.plugin.internal` is internal and may change in any release
 
-This boundary is deliberate:
-
-- stable public wrappers are safe for plugins to depend on
-- internal tasks may change without plugin API guarantees
-- actual execution entrypoint tasks are intentionally **not** exposed (`run`, `runMain`, `runMvnApp`, `fix`, `fixCheck`, `testClasses`, `test`, `testInMemory`, `repl`)
-- stable dependency/configuration tasks that plugins may build on remain exposed, including classpath, main-class, JVM-option, and REPL-jar style tasks
-
-If you need a built-in task dependency, first check whether it is available through one of the public wrapper traits. If it is not exposed there, treat it as internal/unsupported for plugin use.
-
-> **Migration note:** The plugin API changed in v0.x: the old `tasks(PluginTasksParams)` is now a single `init(PluginInitParams)` method that receives full context (plugin config, core task APIs, server internals, and the full `DederProject`) and returns tasks directly. `onClose()` is renamed to `close()`.
+`ctx.extension(classOf[T])` looks up optional server services outside of this API, such as `DederProjectInternals` for dashboards. Those come with no compatibility guarantees.
 
 ## Typed plugin config
 
@@ -170,24 +178,18 @@ This reads `my-plugin/resources/*.pkl`, writes generated Java sources into `my-p
 ### 3. Read config in `init` function
 
 ```scala
-import ba.sake.deder.*
+import ba.sake.deder.plugin.*
 
-class MyPluginImpl extends DederPluginApi:
+class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
-  def init(params: PluginInitParams): Either[String, Seq[AbstractTask[?]]] =
-    val pluginModule = PluginConfigEvaluators.evaluate(
-      getClass.getClassLoader,
-      modulePath = "MyPluginModule.pkl",
-      configText = params.configText,
-      clazz = classOf[MyPluginModule]
-    )
+  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] =
+    val pluginModule = ctx.evaluateConfig("MyPluginModule.pkl", classOf[MyPluginModule])
     val greeting = pluginModule.config.greeting
 
-    val myTask = TaskBuilder
-      .make[String]("myTask")
-      .build { ctx =>
-        ctx.notifications.add(ServerNotification.logInfo(greeting))
+    val myTask = TaskBuilder[String]("myTask")
+      .build { taskCtx =>
+        taskCtx.log.info(greeting)
         greeting
       }
     Right(Seq(myTask))
