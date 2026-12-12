@@ -1,7 +1,6 @@
 package ba.sake.deder.plugin
 
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.plugin.internal.DependencyJson
 
 /** A dependency declaration in Coursier syntax, e.g. `"org.example::lib:1.0"` or
   * `"org.example:lib:1.0,exclude=org.other%other"`, with the Scala version and platform used to expand `::`.
@@ -33,6 +32,10 @@ object Dependency {
   /** A JVM dependency. */
   def apply(declaration: String, scalaVersion: String): Dependency =
     new Dependency(declaration, scalaVersion, None)
+
+  // JSON shape of a Dependency (stored in task results). Private, so it is not part of the binary API.
+  private final case class DependencyJson(declaration: String, scalaVersion: String, platform: Option[String])
+      derives JsonRW
 
   given dependencyJsonRW: JsonRW[Dependency] =
     JsonRW[DependencyJson].bimap(json => Dependency(json.declaration, json.scalaVersion).withPlatform(json.platform))(

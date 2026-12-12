@@ -5,7 +5,7 @@ import ba.sake.deder.config.DederProject.{DederModule, ModuleType}
 import ba.sake.deder.plugin.{Hashable, TaskContext, TaskRef}
 
 /** Everything Deder needs to run a plugin task. Internal: may change in any release, do not use it in plugins. */
-final case class TaskSpec[T](
+private[deder] final case class TaskSpec[T](
     name: String,
     kind: TaskSpec.Kind,
     deps: Vector[TaskRef[?]],
@@ -21,7 +21,7 @@ final case class TaskSpec[T](
     execute: TaskContext[Tuple] => T
 )
 
-object TaskSpec {
+private[deder] object TaskSpec {
   enum Kind {
     case Standard, SourceFiles, SourceGenerator, ResourceGenerator
   }

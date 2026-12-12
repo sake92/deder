@@ -10,7 +10,7 @@ import org.apache.commons.codec.binary.Hex
   * The one hashing implementation of Deder: the server and the plugin API both use it, so cache keys of core tasks and
   * plugin tasks are computed the same way. Changing it invalidates every cache.
   */
-object HashUtils {
+private[deder] object HashUtils {
 
   def hash(bytes: Array[Byte]): Array[Byte] = {
     val hasher = Blake3.initHash()

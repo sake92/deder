@@ -152,7 +152,8 @@ Plugins are compiled against `deder-plugin-api` and run on newer servers, so thi
 - Traits Deder implements (`PluginContext`, `TaskContext`, `CoreTasks`, `Logger`, ...) may get new methods. `DederPlugin`, which plugins implement, only gets new methods with a default body.
 - Name every `given` (anonymous givens get compiler-generated names that change with the type).
 - Expose plain types (`os.Path`, `String`, API classes), never internal ones (`DederPath`, `CompileResult`, coursier, zinc, Pkl).
-- Anything a plugin must not use but the server needs goes in `ba.sake.deder.plugin.internal`.
+- Anything a plugin must not use but the server needs goes in `ba.sake.deder.plugin.internal`, marked `private[deder]` (the narrowest qualifier the server can still see; it stays public in bytecode, so MiMa filters `internal.**`). Case classes are fine there: only plugin-api itself and the server link against them, and both come from the same server version at runtime. Helpers used by one API class stay `private` in its companion (e.g. `Dependency.DependencyJson`).
+- No `inline` methods in the public API that touch internals: an inline body is copied into the plugin's bytecode, which turns internals into binary API.
 - Add a built-in task to `CoreTasks` only when a plugin needs it: each one is a compatibility promise.
 
 ## Tool Workers (Scala.js / Scala Native)
