@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.internal.HashUtils
+
 import scala.util.control.Breaks.{break, breakable}
 import scala.Tuple.:*
 import java.time.Duration

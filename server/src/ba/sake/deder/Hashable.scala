@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.internal.HashUtils
+
 import java.nio.ByteBuffer
 import scala.util.Using
 import ba.sake.tupson.{JsonRW, toJson, given}
@@ -41,23 +43,7 @@ object Hashable extends HashableLowPriority {
   }
 
   given Hashable[os.Path] with {
-    def hashStr(value: os.Path): String = {
-      if !os.exists(value) then ""
-      else if os.isFile(value) then
-        Using.resource(os.read.inputStream(value)) { inputStream =>
-          HashUtils.hashStr(inputStream)
-        }
-      else if os.isDir(value) then {
-        // Bind each child's leaf name to its recursive hash so renames that
-        // preserve sibling sort order still change the directory hash.
-        val childrenHashes = os.list(value, sort = true).map { child =>
-          s"${child.last}=${Hashable[os.Path].hashStr(child)}"
-        }
-        HashUtils.hashStr(childrenHashes.mkString("-"))
-      } else {
-        throw DederException(s"Cannot hash path: ${value}")
-      }
-    }
+    def hashStr(value: os.Path): String = HashUtils.hashPath(value)
   }
 
   given [T](using h: Hashable[T]): Hashable[Option[T]] with {

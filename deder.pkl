@@ -87,22 +87,18 @@ local const config = new JavaModule {
   publishTo = publishRepo
 }
 
+// Only what the server and the forked test JVMs (test-runner) share. Not published: plugins use plugin-api.
 local const dederCommonModules =
   new CreateScalaModules {
     root = "deder-common"
     template = new {
       scalaVersion = scalaVer
-      publish = true
-      publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
-      publishTo = publishRepo
-      pomSettings = pom("deder-common", "Deder common")
+      publish = false
       deps {
         "ba.sake::tupson:\(versions.tupson)"
         "com.lihaoyi::os-lib:\(versions.osLib)"
-        "com.softwaremill.ox::core:\(versions.ox)"
         "org.scala-sbt:test-interface:\(versions.testInterface)"
         "com.lihaoyi::fansi:\(versions.fansi)"
-        "commons-codec:commons-codec:\(versions.commonsCodec)"
       }
     }
     testTemplate = (template.asTest()) {
@@ -138,6 +134,7 @@ local const pluginApi = new ScalaModule {
   deps {
     "ba.sake::tupson:\(versions.tupson)"
     "com.lihaoyi::os-lib:\(versions.osLib)"
+    "commons-codec:commons-codec:\(versions.commonsCodec)"
   }
 }
 

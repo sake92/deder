@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.internal.HashUtils
+
 import ba.sake.tupson.JsonRW
 import scala.util.control.NonFatal
 

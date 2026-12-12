@@ -35,6 +35,9 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 - **`client/`** — Pure Java CLI client. Sends JSON messages over Unix socket, receives streamed responses. GraalVM native-image compatible.
 - **`server/`** — Scala 3 server (`ba.sake.deder`). Long-running daemon with file watching, concurrent task execution, Zinc compilation, and BSP support.
 - **`config/`** — Java module with Pkl-generated data classes from `config/DederProject.pkl`. Regenerate with `./scripts/gen-config-bindings.sh`.
+- **`plugin-api/`** — the stable plugin API, published as `deder-plugin-api` (see "Plugin API" below). Also holds `internal.HashUtils`, the one hashing implementation used by the server and plugins.
+- **`deder-common/`** — only what the server and the forked test JVMs (`test-runner/`) share: the forked-test protocol and runner, `WildcardUtils` and a few small utilities. Not published; anything server-only belongs in `server/`.
+- **`test-runner/`** — shaded JAR that runs tests in forked JVMs, inside users' test classpaths, so keep its dependencies minimal.
 - **`integration/`** — Integration tests that build server+client JARs and exercise real projects in `integration/test/resources/sample-projects/`.
 
 ## Build System
@@ -144,7 +147,7 @@ Never run `deder` directly inside `integration/test/resources/sample-projects/**
 
 Plugins are compiled against `deder-plugin-api` and run on newer servers, so this module is kept small and binary compatible (see https://docs.scala-lang.org/overviews/core/binary-compatibility-for-library-authors.html):
 
-- It contains only the `ba.sake.deder.plugin` package and depends only on `config`, tupson and os-lib. The task engine, `ServerNotification` etc. live in the server; `server/src/ba/sake/deder/pluginhost/PluginApiBridge.scala` adapts plugin tasks to internal tasks.
+- It contains only the `ba.sake.deder.plugin` package and depends only on `config`, tupson, os-lib and commons-codec (for BLAKE3 hashing). The task engine, `ServerNotification` etc. live in the server; `server/src/ba/sake/deder/pluginhost/PluginApiBridge.scala` adapts plugin tasks to internal tasks.
 - No case classes and no default arguments in public API. Data types are `final class`es with a private constructor, `apply` with the required fields, `withX` methods and hand-written `equals`/`hashCode`/`toString`. Builder options are `withX` methods.
 - Traits Deder implements (`PluginContext`, `TaskContext`, `CoreTasks`, `Logger`, ...) may get new methods. `DederPlugin`, which plugins implement, only gets new methods with a default body.
 - Name every `given` (anonymous givens get compiler-generated names that change with the type).

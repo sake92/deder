@@ -1,8 +1,7 @@
 package ba.sake.deder.plugin
 
-import scala.util.Using
 import ba.sake.tupson.{JsonRW, toJson}
-import ba.sake.deder.plugin.internal.Hashing
+import ba.sake.deder.plugin.internal.HashUtils
 
 /** Hashes task results. Deder compares the hash of a task's result with the previous one to decide whether
   * dependent cached tasks must run again.
@@ -22,39 +21,39 @@ object Hashable extends HashableLowPriority {
   def by[T, U](f: T => U)(using hashable: Hashable[U]): Hashable[T] =
     value => hashable.hash(f(value))
 
-  given stringHashable: Hashable[String] = Hashing.hashString(_)
+  given stringHashable: Hashable[String] = HashUtils.hashStr(_)
 
-  given intHashable: Hashable[Int] = value => Hashing.hashString(value.toString)
+  given intHashable: Hashable[Int] = value => HashUtils.hashStr(value.toString)
 
-  given longHashable: Hashable[Long] = value => Hashing.hashString(value.toString)
+  given longHashable: Hashable[Long] = value => HashUtils.hashStr(value.toString)
 
-  given booleanHashable: Hashable[Boolean] = value => Hashing.hashString(value.toString)
+  given booleanHashable: Hashable[Boolean] = value => HashUtils.hashStr(value.toString)
 
-  /** Hashes the path together with the contents of the file or directory, recursively. Missing paths hash to "". */
-  given osPathHashable: Hashable[os.Path] = path => Hashing.hashPath(path)
+  /** Hashes the contents of the file or directory, recursively, but not the path itself. Missing paths hash to "". */
+  given osPathHashable: Hashable[os.Path] = path => HashUtils.hashPath(path)
 
   given optionHashable[T](using hashable: Hashable[T]): Hashable[Option[T]] =
     value => value.fold("")(hashable.hash)
 
   given seqHashable[T](using hashable: Hashable[T]): Hashable[Seq[T]] =
-    values => Hashing.hashString(values.map(hashable.hash).mkString("-"))
+    values => HashUtils.hashStr(values.map(hashable.hash).mkString("-"))
 
   given mapHashable[K, V](using keys: Hashable[K], values: Hashable[V]): Hashable[Map[K, V]] =
     map =>
-      Hashing.hashString(
+      HashUtils.hashStr(
         map.toSeq.map((k, v) => s"${keys.hash(k)}=${values.hash(v)}").sorted.mkString("-")
       )
 
   given tuple2Hashable[A, B](using a: Hashable[A], b: Hashable[B]): Hashable[(A, B)] =
-    value => Hashing.hashString(s"${a.hash(value._1)}-${b.hash(value._2)}")
+    value => HashUtils.hashStr(s"${a.hash(value._1)}-${b.hash(value._2)}")
 
   given tuple3Hashable[A, B, C](using a: Hashable[A], b: Hashable[B], c: Hashable[C]): Hashable[(A, B, C)] =
-    value => Hashing.hashString(s"${a.hash(value._1)}-${b.hash(value._2)}-${c.hash(value._3)}")
+    value => HashUtils.hashStr(s"${a.hash(value._1)}-${b.hash(value._2)}-${c.hash(value._3)}")
 }
 
 sealed trait HashableLowPriority {
 
   /** Fallback: hashes the canonical JSON of the value. */
   given jsonHashable[T](using jsonRW: JsonRW[T]): Hashable[T] =
-    value => Hashing.hashString(value.toJson(spaces = 0, sort = true))
+    value => HashUtils.hashStr(value.toJson(spaces = 0, sort = true))
 }
