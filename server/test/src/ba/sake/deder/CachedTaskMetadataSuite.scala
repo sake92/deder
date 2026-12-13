@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.internal.HashUtils
+
 import java.nio.file.FileSystemException
 import java.time.Instant
 import ba.sake.tupson.{*, given}

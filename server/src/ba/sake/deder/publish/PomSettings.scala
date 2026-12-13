@@ -1,6 +1,7 @@
 package ba.sake.deder.publish
 
-import ba.sake.deder.Hashable
+import ba.sake.deder.plugin.Hashable
+
 import ba.sake.deder.hashStr
 import ba.sake.tupson.JsonRW
 
@@ -13,7 +14,7 @@ case class PomSettings(
 object PomSettings {
 
   given Hashable[PomSettings] with {
-    override def hashStr(value: PomSettings): String =
+    override def hash(value: PomSettings): String =
       Seq[String](value.groupId, value.artifactId, value.version).hashStr
   }
 }

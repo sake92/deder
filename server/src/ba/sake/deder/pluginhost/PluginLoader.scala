@@ -1,4 +1,4 @@
-package ba.sake.deder.plugin
+package ba.sake.deder.pluginhost
 
 import java.net.URLClassLoader
 import scala.jdk.CollectionConverters.*
@@ -11,18 +11,15 @@ import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.config.DederPlugins.DederPlugin
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
-val DederPluginApiClass = classOf[DederPluginApi]
+val DederPluginClass = classOf[ba.sake.deder.plugin.DederPlugin]
 
 trait PluginLoaderApi {
   def load(loadedPlugins: Seq[LoadedPlugin], pklFile: os.Path, dederProject: DederProject): PluginsLoadResult
 }
 
 class PluginLoader(
-    coreTasksApi: CoreTasksApi,
-    scalaJsTasksApi: ScalaJsTasksApi,
-    scalaNativeTasksApi: ScalaNativeTasksApi,
+    services: PluginHostServices,
     dependencyResolver: DependencyResolverApi,
-    internals: DederProjectInternals,
     tasksRegistryApi: TasksRegistryApi
 ) extends PluginLoaderApi,
       StrictLogging {
@@ -164,18 +161,24 @@ class PluginLoader(
       dederProject: DederProject
   ): Either[String, LoadedPlugin] = {
     val pluginUrls = pluginJarPaths.map(_.toIO.toURI.toURL).toArray
-    val pluginClassLoader = new URLClassLoader(pluginUrls, getClass.getClassLoader)
+    val pluginClassLoader = new URLClassLoader(pluginUrls, PluginParentClassLoader.create())
 
     try {
-      val serviceLoader = java.util.ServiceLoader.load(DederPluginApiClass, pluginClassLoader)
+      val serviceLoader = java.util.ServiceLoader.load(DederPluginClass, pluginClassLoader)
       val impls = serviceLoader.iterator().asScala.toSeq
       val matchingImpl = impls.find(_.id == pluginId)
       matchingImpl match {
         case Some(plugin) =>
           logger.debug(s"Loaded plugin '$pluginId'")
           logger.debug(s"Plugin config Pkl text: $configText")
-          val params = PluginInitParams(configText, coreTasksApi, scalaJsTasksApi, scalaNativeTasksApi, internals, internals.asInstanceOf[TaskInvokerApi], tasksRegistryApi, dederProject)
-          plugin.init(params) match {
+          val ctx = PluginContextImpl(
+            pluginId,
+            configText,
+            dederProject,
+            DederGlobals.projectRootDir,
+            services
+          )
+          plugin.init(ctx).flatMap(convertTasks(pluginId, _)) match {
             case Left(err) =>
               Try(plugin.close())
               closeClassLoaderQuietly(pluginClassLoader)
@@ -187,7 +190,7 @@ class PluginLoader(
         case None =>
           closeClassLoaderQuietly(pluginClassLoader)
           val available = if impls.isEmpty then "none" else impls.map(_.id).mkString(", ")
-          Left(s"no DederPluginApi implementation with this id in the plugin deps (available: $available)")
+          Left(s"no ba.sake.deder.plugin.DederPlugin implementation with this id in the plugin deps (available: $available)")
       }
     } catch {
       // NonFatal(_) doesnt cover these class loading errors:
@@ -197,6 +200,18 @@ class PluginLoader(
         Left(s"failed to load plugin classes: ${firstLine(e)}")
     }
   }
+
+  /** Converts the plugin's tasks to internal tasks; an invalid task (e.g. a dependency that is not a Deder task)
+    * rejects the plugin.
+    */
+  private def convertTasks(
+      pluginId: String,
+      tasks: Seq[ba.sake.deder.plugin.PluginTask[?]]
+  ): Either[String, Seq[AbstractTask[?]]] =
+    try {
+      val converter = PluginTaskConverter(pluginId)
+      Right(tasks.map(converter.convert))
+    } catch case e: IllegalArgumentException => Left(e.getMessage)
 
   private def resolvePluginJars(pluginId: String, rawDeps: Seq[String]): Either[String, Seq[os.Path]] =
     try Right(dependencyResolver.fetchFiles(rawDeps.map(depStr => Dependency.make(depStr, scalaVer)), None))
@@ -214,7 +229,7 @@ class PluginLoader(
 case class PluginError(pluginId: String, error: String)
 
 case class LoadedPlugin(
-    plugin: DederPluginApi,
+    plugin: ba.sake.deder.plugin.DederPlugin,
     configText: String,
     deps: Seq[String],
     tasks: Seq[AbstractTask[?]],

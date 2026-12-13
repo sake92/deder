@@ -79,8 +79,8 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
     rewrite(pluginPath / "resources/HelloPluginModule.pkl", "deder-hello-plugin:", "deder-hello-plugin-clash:")
     rewrite(
       pluginPath / "src/ba/sake/deder/hello/HelloPluginImpl.scala",
-      "make[String](name = \"hello\")",
-      "make[String](name = \"compile\")"
+      "TaskBuilder[String](\"hello\")",
+      "TaskBuilder[String](\"compile\")"
     )
 
     try {

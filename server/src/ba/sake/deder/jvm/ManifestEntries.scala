@@ -1,7 +1,9 @@
 package ba.sake.deder.jvm
 
+import ba.sake.deder.plugin.Hashable
+
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.{Hashable, hashStr}
+import ba.sake.deder.hashStr
 
 case class ManifestEntries(
     mainAttributes: Map[String, String],
@@ -12,7 +14,7 @@ object ManifestEntries {
   val Empty: ManifestEntries = ManifestEntries(Map.empty, Map.empty)
 
   given Hashable[ManifestEntries] with {
-    override def hashStr(value: ManifestEntries): String =
+    override def hash(value: ManifestEntries): String =
       Seq(value.mainAttributes.hashStr, value.groups.hashStr).hashStr
   }
 }

@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.plugin.Hashable
+
 import java.io.File
 import scala.jdk.CollectionConverters.*
 import scala.util.Using

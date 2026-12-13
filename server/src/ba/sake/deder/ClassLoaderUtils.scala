@@ -65,10 +65,16 @@ object ClassLoaderUtils {
         }
       }
 
+      private val pathPrefixes = sharedPrefixes.map(_.replace('.', '/'))
+
       override def getResource(name: String): java.net.URL = {
-        val pathPrefixes = sharedPrefixes.map(_.replace('.', '/'))
         if (pathPrefixes.exists(name.startsWith)) appClassLoader.getResource(name)
         else super.getResource(name)
+      }
+
+      override def getResources(name: String): java.util.Enumeration[java.net.URL] = {
+        if (pathPrefixes.exists(name.startsWith)) appClassLoader.getResources(name)
+        else super.getResources(name)
       }
     }
   }

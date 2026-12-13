@@ -91,7 +91,7 @@ assembly (CachedTask) ──────────────► skips if com
 
 ### `Hashable[T]` derivation
 
-Explicit instances live in `server/src/ba/sake/deder/Hashable.scala`: `Int`, `String`, `Boolean`, `os.Path`, `Option[T]`, `Seq[T]`, `Map[K,V]`. A low-priority given derives `Hashable[T]` from `JsonRW[T]` by hashing the JSON string, so any config type is automatically hashable. Explicit instances take priority — `os.Path` hashes file/directory contents (recursively, with leaf names bound to child hashes) rather than the path string.
+`Hashable` is the plugin API's type class (`plugin-api/src/ba/sake/deder/plugin/Hashable.scala`), shared by core and plugin tasks; the server's own types (`DederPath`, `CompileResult`, ...) define instances in their companions. Standard instances: `Int`, `Long`, `String`, `Boolean`, `os.Path`, `Option[T]`, `Seq[T]`, `Map[K,V]`, tuples. Their encodings are part of every cache key and pinned by `PluginHashableSuite`. A low-priority given derives `Hashable[T]` from `JsonRW[T]` by hashing the JSON string, so any config type is automatically hashable. Explicit instances take priority — `os.Path` hashes file/directory contents (recursively, with leaf names bound to child hashes) rather than the path string.
 
 ### Anti-pattern: never content-hash a task's own outputs
 

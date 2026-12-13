@@ -15,7 +15,15 @@ import scala.jdk.CollectionConverters.*
 import ba.sake.deder.config.{ConfigParser, DederProject}
 import ba.sake.deder.cli.TabCompleter
 import ba.sake.deder.deps.{DependencyResolver, DependencyResolverApi}
-import ba.sake.deder.plugin.{LoadedPlugin, PluginLoader, PluginLoaderApi}
+import ba.sake.deder.pluginhost.{
+  CoreTasksBridge,
+  LoadedPlugin,
+  PluginHostServices,
+  PluginLoader,
+  PluginLoaderApi,
+  ScalaJsTasksBridge,
+  ScalaNativeTasksBridge
+}
 import ba.sake.deder.toPrettyString
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.scalajs.ScalaJsTasks
@@ -140,23 +148,18 @@ class DederProjectState(
 
             // Load plugin tasks before TasksResolver so they are included in the execution graph.
             // Plugin tasks are kept separately and the effective registry is rebuilt per reload.
-            val coreTasksApi = CoreTasksApiAdapter(coreTasks, runTasks, publishTasks, graalvmNativeImageTasks)
-            val scalaJsTasksApi = ScalaJsTasksApiAdapter(scalaJsTasks)
-            val scalaNativeTasksApi = ScalaNativeTasksApiAdapter(scalaNativeTasks)
+            val pluginServices = PluginHostServices(
+              coreTasks = CoreTasksBridge(coreTasks, publishTasks),
+              scalaJsTasks = ScalaJsTasksBridge(scalaJsTasks),
+              scalaNativeTasks = ScalaNativeTasksBridge(scalaNativeTasks)
+            )
             // Build a single mutable registry, starting from base tasks.
             // The adapter wraps this same registry — plugins query it during init(),
             // and after load we add plugin tasks to it so TasksResolver sees them too.
             val effectiveRegistry = TasksRegistry(baseTasks)
             val tasksRegistryApi = TasksRegistryApiAdapter(effectiveRegistry)
             val pluginLoader =
-              PluginLoader(
-                coreTasksApi,
-                scalaJsTasksApi,
-                scalaNativeTasksApi,
-                dependencyResolver,
-                internals,
-                tasksRegistryApi
-              )
+              PluginLoader(pluginServices, dependencyResolver, tasksRegistryApi)
             val loadResult = pluginLoader.load(loadedPlugins, configFile, newConfig)
             loadedPlugins = loadResult.loadedPlugins
 

@@ -35,6 +35,9 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 - **`client/`** — Pure Java CLI client. Sends JSON messages over Unix socket, receives streamed responses. GraalVM native-image compatible.
 - **`server/`** — Scala 3 server (`ba.sake.deder`). Long-running daemon with file watching, concurrent task execution, Zinc compilation, and BSP support.
 - **`config/`** — Java module with Pkl-generated data classes from `config/DederProject.pkl`. Regenerate with `./scripts/gen-config-bindings.sh`.
+- **`plugin-api/`** — the stable plugin API, published as `deder-plugin-api` (see "Plugin API" below). Also holds `internal.HashUtils`, the one hashing implementation used by the server and plugins.
+- **`deder-common/`** — only what the server and the forked test JVMs (`test-runner/`) share: the forked-test protocol and runner, `WildcardUtils` and a few small utilities. Not published; anything server-only belongs in `server/`.
+- **`test-runner/`** — shaded JAR that runs tests in forked JVMs, inside users' test classpaths, so keep its dependencies minimal.
 - **`integration/`** — Integration tests that build server+client JARs and exercise real projects in `integration/test/resources/sample-projects/`.
 
 ## Build System
@@ -139,6 +142,19 @@ Keep integration test classes rather small, because then it is easier to run the
 Run minimal affected integration tests, rarely all of them.
 
 Never run `deder` directly inside `integration/test/resources/sample-projects/**`. Those directories are shared fixtures, and Deder creates runtime artifacts in `.deder/` (including Unix sockets) that can pollute later tests. Always copy the fixture to `tmp/` first via `withTestProject` / `stageTestProject` or an equivalent temp staging helper, and when copying fixtures ignore any existing top-level `.deder/` directory instead of propagating it.
+
+## Plugin API (`plugin-api/`, published as `deder-plugin-api`)
+
+Plugins are compiled against `deder-plugin-api` and run on newer servers, so this module is kept small and binary compatible (see https://docs.scala-lang.org/overviews/core/binary-compatibility-for-library-authors.html):
+
+- It contains only the `ba.sake.deder.plugin` package and depends only on `config`, tupson, os-lib and commons-codec (for BLAKE3 hashing). The task engine, `ServerNotification` etc. live in the server; `server/src/ba/sake/deder/pluginhost/PluginApiBridge.scala` adapts plugin tasks to internal tasks.
+- No case classes and no default arguments in public API. Data types are `final class`es with a private constructor, `apply` with the required fields, `withX` methods and hand-written `equals`/`hashCode`/`toString`. Builder options are `withX` methods.
+- Traits Deder implements (`PluginContext`, `TaskContext`, `CoreTasks`, `Logger`, ...) may get new methods. `DederPlugin`, which plugins implement, only gets new methods with a default body.
+- Name every `given` (anonymous givens get compiler-generated names that change with the type).
+- Expose plain types (`os.Path`, `String`, API classes), never internal ones (`DederPath`, `CompileResult`, coursier, zinc, Pkl).
+- Anything a plugin must not use but the server needs goes in `ba.sake.deder.plugin.internal`, marked `private[deder]` (the narrowest qualifier the server can still see; it stays public in bytecode, so MiMa filters `internal.**`). Case classes are fine there: only plugin-api itself and the server link against them, and both come from the same server version at runtime. Helpers used by one API class stay `private` in its companion (e.g. `Dependency.DependencyJson`).
+- No `inline` methods in the public API that touch internals: an inline body is copied into the plugin's bytecode, which turns internals into binary API.
+- Add a built-in task to `CoreTasks` only when a plugin needs it: each one is a compatibility promise.
 
 ## Tool Workers (Scala.js / Scala Native)
 
