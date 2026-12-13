@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Finished.json",
+  "title": "Finished",
+  "description": "How a request finished.",
+  "type": "object",
+  "required": [
+    "durationMillis",
+    "success",
+    "error",
+    "outcomes",
+    "summary"
+  ],
+  "properties": {
+    "durationMillis": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "success": {
+      "type": "boolean"
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "outcomes": {
+      "type": "array",
+      "items": {
+        "$ref": "Outcome.json"
+      },
+      "description": "Per-module results; empty when the server did not record them."
+    },
+    "summary": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Plain-text summary, like the CLI prints."
+    }
+  }
+}

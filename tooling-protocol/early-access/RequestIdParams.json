@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RequestIdParams.json",
+  "title": "RequestIdParams",
+  "description": "Params of requests/get and requests/cancel.",
+  "type": "object",
+  "required": [
+    "requestId"
+  ],
+  "properties": {
+    "requestId": {
+      "type": "string"
+    }
+  }
+}

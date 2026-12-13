@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "StageProgress.json",
+  "title": "StageProgress",
+  "description": "Progress of executing a request's stages.",
+  "type": "object",
+  "required": [
+    "currentStage",
+    "totalStages",
+    "completed",
+    "failed",
+    "skipped",
+    "running",
+    "pending"
+  ],
+  "properties": {
+    "currentStage": {
+      "type": "integer",
+      "format": "int32"
+    },
+    "totalStages": {
+      "type": "integer",
+      "format": "int32"
+    },
+    "completed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "failed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "skipped": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "running": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "pending": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "DurationStats.json",
+  "title": "DurationStats",
+  "description": "Durations in milliseconds.",
+  "type": "object",
+  "required": [
+    "min",
+    "max",
+    "mean",
+    "p50",
+    "p95",
+    "p99"
+  ],
+  "properties": {
+    "min": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "max": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "mean": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "p50": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "p95": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "p99": {
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}
