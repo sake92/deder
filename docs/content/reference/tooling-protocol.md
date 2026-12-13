@@ -77,7 +77,7 @@ The protocol is versioned by `protocolVersion` in [`server/info`](#serverinfo), 
 So that this works in both directions:
 
 - **clients ignore** fields, values and output entry kinds they do not know, and treat a missing optional field and
-  `null` the same (the server writes absent values as `null`);
+  `null` the same;
 - the server ignores unknown params, and treats a missing optional param as its default.
 
 Enumerations are plain strings, never a closed set a client must match exhaustively. The wire types are written for the
@@ -85,6 +85,23 @@ protocol, not reused from server internals (e.g. compile diagnostics have their 
 so the server can change internally without changing the protocol.
 
 There is no handshake: a client that cares about versions calls `server/info` first.
+
+The server writes **every field**, `null` when it has no value. Arrays and maps are never `null`: they are empty
+instead.
+
+## JSON Schemas
+
+The [JSON Schemas](https://json-schema.org/) of all params, results and output entries define the protocol; the
+server's wire types are tested against them. Each type is its own file, referring to others by relative `$ref`;
+`tooling-protocol.json` indexes all of them:
+
+- `https://sake92.github.io/deder/tooling-protocol/early-access/tooling-protocol.json` (latest, from `main`)
+- `https://sake92.github.io/deder/tooling-protocol/<version>/tooling-protocol.json` (a release, e.g. `v0.25.0`)
+
+Every property is required, so a generated model has all fields; optional ones are nullable. Generate models from them
+for your client, e.g. Scala ones with [OpenAPI4s](https://sake92.github.io/deder-plugins/plugins/openapi4s.html) (it
+reads JSON Schema too). Enumerations and output entry kinds are open: give them a fallback for values a newer server
+adds.
 
 ## Methods
 
@@ -165,7 +182,7 @@ Starts a task and returns immediately. Follow it with `requests/get` and `reques
 `moduleIds` work as in `tasks/plan`. An unknown task or module is rejected with `-32602` before anything starts.
 Watch mode is not available over DTP yet.
 
-Tasks that run a process in the client (e.g. `run`) add a [`runSubprocess`](#output-entries) entry to the output, as
+Tasks that run a process in the client (e.g. `run`) add a [`RunSubprocess`](#output-entries) entry to the output, as
 for every other caller. The client decides what to do with it: run it, show the command, or ignore it.
 
 ### `requests/list`
@@ -231,10 +248,10 @@ Output and events of a request, by position, so polling picks up where it left o
 // result
 {
   "entries": [
-    {"kind": "log", "seq": 0, "time": "2027-01-10T09:59:58Z", "level": "INFO", "moduleId": "app", "message": "Compiling 3 files"},
-    {"kind": "compileDiagnostic", "seq": 1, "time": "2027-01-10T10:00:01Z", "moduleId": "app", "severity": "ERROR",
+    {"kind": "Log", "seq": 0, "time": "2027-01-10T09:59:58Z", "level": "INFO", "moduleId": "app", "message": "Compiling 3 files"},
+    {"kind": "CompileDiagnostic", "seq": 1, "time": "2027-01-10T10:00:01Z", "moduleId": "app", "severity": "ERROR",
      "path": "app/src/Main.scala", "line": 10, "column": 3, "message": "Not found: foo"},
-    {"kind": "compileFinished", "seq": 2, "time": "2027-01-10T10:00:03Z", "moduleId": "app", "errors": 1, "warnings": 0}
+    {"kind": "CompileFinished", "seq": 2, "time": "2027-01-10T10:00:03Z", "moduleId": "app", "errors": 1, "warnings": 0}
   ],
   "next": 3,
   "finished": true,
@@ -248,18 +265,18 @@ Output and events of a request, by position, so polling picks up where it left o
 
 #### Output entries
 
-Every entry has `seq`, `time` and `kind`. Clients skip kinds they do not know.
+Every entry has `seq`, `time` and `kind`, the name of its schema. Clients skip kinds they do not know.
 
 | `kind` | Fields |
 |---|---|
-| `output` | `text`: plain output, e.g. what `deder exec` prints |
-| `log` | `level` (`ERROR`, `WARNING`, `INFO`, `DEBUG`, `TRACE`), `moduleId?`, `message` |
-| `taskProgress` | `moduleId`, `task`, `progress`, `total` |
-| `compileStarted` | `moduleId`, `files` |
-| `compileDiagnostic` | `moduleId`, `severity`, `path?`, `line?`, `column?`, `message` |
-| `compileFinished` | `moduleId`, `errors`, `warnings` |
-| `runSubprocess` | `command`, `env`, `watch`: the task asks its caller to run this process |
-| `requestFinished` | `success`: the last entry of a CLI request |
+| `Output` | `text`: plain output, e.g. what `deder exec` prints |
+| `Log` | `level` (`ERROR`, `WARNING`, `INFO`, `DEBUG`, `TRACE`), `moduleId?`, `message` |
+| `TaskProgress` | `moduleId`, `task`, `progress`, `total` |
+| `CompileStarted` | `moduleId`, `files` |
+| `CompileDiagnostic` | `moduleId`, `severity`, `path?`, `line?`, `column?`, `message` |
+| `CompileFinished` | `moduleId`, `errors`, `warnings` |
+| `RunSubprocess` | `command`, `env`, `watch`: the task asks its caller to run this process |
+| `RequestFinished` | `success`: the last entry of a CLI request |
 
 Logs of every level are kept, including `DEBUG`: filter by `level` in the client.
 
@@ -344,10 +361,11 @@ Everything the web dashboard and the TUI do today maps onto DTP:
 
 ## Implementation notes
 
-- A `ToolingServer` next to the CLI and BSP servers, with its own socket and a small hand-written JSON-RPC layer on
-  tupson (one handler per method).
+- A `ToolingServer` next to the CLI and BSP servers, with its own socket. The JSON-RPC layer is derived with tupson:
+  every method is a case of `ToolingCall`.
 - Wire types live in their own package (`ba.sake.deder.tooling`), mapped from `DederProjectInternals`, the task registry
-  and the project state. Changing internals must not change them.
+  and the project state. Changing internals must not change them. `ToolingSchemaSuite` checks them against the JSON
+  Schemas in `tooling-protocol/`.
 - An output buffer per request, fed from the same notifications the CLI and BSP clients receive, bounded by the
   retention properties.
 - Requests started over DTP get the caller `tooling`.
@@ -355,8 +373,8 @@ Everything the web dashboard and the TUI do today maps onto DTP:
 
 ## Later
 
-- Test results per suite and test case (today visible through `log` and `output` entries).
+- Test results per suite and test case (today visible through `Log` and `Output` entries).
 - Server push (JSON-RPC notifications) for clients that do not want to poll; additive, as JSON-RPC defines
   notifications.
-- A JSON Schema of the wire types, generated from the tupson case classes.
+- An [OpenRPC](https://open-rpc.org/) document listing the methods, with their params and results from the schemas.
 - Persisted task logs (see the TODO above).

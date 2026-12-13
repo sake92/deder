@@ -87,8 +87,8 @@ class ToolingProtocolSuite extends BaseIntegrationSuite {
       val output = result(api(projectPath, request(2, "requests/output", s"""{"requestId":"$requestId"}"""))("2"))
       assertEquals(field(output, "finished"), Json.Bool(true))
       val kinds = arr(field(output, "entries")).map(e => str(field(e, "kind"))).toSet
-      assert(kinds.contains("compileFinished"), kinds)
-      assert(kinds.contains("requestFinished"), kinds)
+      assert(kinds.contains("CompileFinished"), kinds)
+      assert(kinds.contains("RequestFinished"), kinds)
     }
   }
 
