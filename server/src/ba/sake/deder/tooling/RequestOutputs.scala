@@ -5,7 +5,6 @@ import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import scala.collection.immutable.VectorMap
 import scala.collection.mutable
 import scala.jdk.OptionConverters.*
-import ba.sake.tupson.Json
 import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 
 /** Output and events of recent requests, from every caller, for `requests/output` of the Deder Tooling Protocol.
@@ -16,7 +15,7 @@ import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogge
 final class RequestOutputs(maxFinishedRequests: Int, maxEntries: Int) {
 
   private final class Buffer {
-    val entries = mutable.ArrayDeque.empty[Json]
+    val entries = mutable.ArrayDeque.empty[OutputEntry]
     var nextSeq = 0L
     var finished = false
   }
@@ -75,88 +74,45 @@ final class RequestOutputs(maxFinishedRequests: Int, maxEntries: Int) {
 
 object RequestOutputs {
 
-  final case class Page(entries: Seq[Json], next: Long, finished: Boolean, truncated: Boolean)
+  final case class Page(entries: Seq[OutputEntry], next: Long, finished: Boolean, truncated: Boolean)
 
-  private def str(s: String): Json = Json.Str(s)
-  private def num(n: Long): Json = Json.Num(n.toString)
-
-  /** The output entry for a notification. Optional fields are left out instead of written as null. */
-  private[tooling] def toEntry(notification: ServerNotification, seq: Long): Option[Json] = {
+  /** The output entry for a notification. */
+  private[tooling] def toEntry(notification: ServerNotification, seq: Long): Option[OutputEntry] = {
     import ServerNotification.*
-    def entry(kind: String, time: Instant, fields: (String, Option[Json])*): Json =
-      Json.Obj(
-        VectorMap("seq" -> num(seq), "time" -> str(time.toString), "kind" -> str(kind)) ++
-          fields.collect { case (k, Some(v)) => k -> v }
-      )
-    val now = Instant.now()
+    val now = Instant.now().toString
     notification match {
-      case Output(text) => Some(entry("output", now, "text" -> Some(str(text))))
+      case Output(text) => Some(OutputEntry.output(seq, now, text))
       case Log(level, timestamp, message, moduleId, _) =>
-        Some(
-          entry(
-            "log",
-            timestamp,
-            "level" -> Some(str(level.toString)),
-            "moduleId" -> moduleId.map(str),
-            "message" -> Some(str(message))
-          )
-        )
+        Some(OutputEntry.log(seq, timestamp.toString, level.toString, moduleId, message))
       case TaskProgress(moduleId, taskName, progress, total) =>
-        Some(
-          entry(
-            "taskProgress",
-            now,
-            "moduleId" -> Some(str(moduleId)),
-            "task" -> Some(str(taskName)),
-            "progress" -> Some(num(progress)),
-            "total" -> Some(num(total))
-          )
-        )
+        Some(OutputEntry.taskProgress(seq, now, moduleId, taskName, progress, total))
       case CompileStarted(moduleId, files) =>
-        Some(
-          entry(
-            "compileStarted",
-            now,
-            "moduleId" -> Some(str(moduleId)),
-            "files" -> Some(Json.Arr(files.map(f => str(relativize(f))).toVector))
-          )
-        )
+        Some(OutputEntry.compileStarted(seq, now, moduleId, files.map(relativize)))
       case CompileDiagnostic(moduleId, problem) =>
         val pos = problem.position()
+        val severity = problem.severity().toString.toUpperCase match {
+          case "WARN" => "WARNING"
+          case other  => other
+        }
         Some(
-          entry(
-            "compileDiagnostic",
+          OutputEntry.compileDiagnostic(
+            seq,
             now,
-            "moduleId" -> Some(str(moduleId)),
-            "severity" -> Some(str(problem.severity().toString.toUpperCase match {
-              case "WARN" => "WARNING"
-              case other  => other
-            })),
-            "path" -> pos.sourcePath().toScala.map(p => str(relativize(os.Path(p)))),
-            "line" -> pos.line().toScala.map(l => num(l.longValue)),
-            "column" -> pos.pointer().toScala.map(c => num(c.longValue + 1)),
-            "message" -> Some(str(problem.message()))
+            moduleId,
+            severity,
+            path = pos.sourcePath().toScala.map(p => relativize(os.Path(p))),
+            line = pos.line().toScala.map(_.longValue),
+            column = pos.pointer().toScala.map(_.longValue + 1),
+            message = problem.message()
           )
         )
       case CompileFinished(moduleId, errors, warnings) =>
-        Some(
-          entry("compileFinished", now, "moduleId" -> Some(str(moduleId)), "errors" -> Some(num(errors)), "warnings" -> Some(num(warnings)))
-        )
+        Some(OutputEntry.compileFinished(seq, now, moduleId, errors, warnings))
       case CompileFailed(moduleId, errors, warnings) =>
-        Some(
-          entry("compileFinished", now, "moduleId" -> Some(str(moduleId)), "errors" -> Some(num(errors)), "warnings" -> Some(num(warnings)))
-        )
+        Some(OutputEntry.compileFinished(seq, now, moduleId, errors, warnings))
       case RunSubprocess(cmd, envVars, watch) =>
-        Some(
-          entry(
-            "runSubprocess",
-            now,
-            "command" -> Some(Json.Arr(cmd.map(str).toVector)),
-            "env" -> Some(Json.Obj(VectorMap.from(envVars.toSeq.sortBy(_._1).map((k, v) => k -> str(v))))),
-            "watch" -> Some(Json.Bool(watch))
-          )
-        )
-      case RequestFinished(success) => Some(entry("requestFinished", now, "success" -> Some(Json.Bool(success))))
+        Some(OutputEntry.runSubprocess(seq, now, cmd, VectorMap.from(envVars.toSeq.sortBy(_._1)), watch))
+      case RequestFinished(success) => Some(OutputEntry.requestFinished(seq, now, success))
     }
   }
 

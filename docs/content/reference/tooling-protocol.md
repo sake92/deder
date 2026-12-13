@@ -77,7 +77,7 @@ The protocol is versioned by `protocolVersion` in [`server/info`](#serverinfo), 
 So that this works in both directions:
 
 - **clients ignore** fields, values and output entry kinds they do not know, and treat a missing optional field and
-  `null` the same (results write absent values as `null`, output entries leave them out);
+  `null` the same (the server writes absent values as `null`);
 - the server ignores unknown params, and treats a missing optional param as its default.
 
 Enumerations are plain strings, never a closed set a client must match exhaustively. The wire types are written for the
@@ -231,10 +231,10 @@ Output and events of a request, by position, so polling picks up where it left o
 // result
 {
   "entries": [
-    {"seq": 0, "time": "2027-01-10T09:59:58Z", "kind": "log", "level": "INFO", "moduleId": "app", "message": "Compiling 3 files"},
-    {"seq": 1, "time": "2027-01-10T10:00:01Z", "kind": "compileDiagnostic", "moduleId": "app", "severity": "ERROR",
+    {"kind": "log", "seq": 0, "time": "2027-01-10T09:59:58Z", "level": "INFO", "moduleId": "app", "message": "Compiling 3 files"},
+    {"kind": "compileDiagnostic", "seq": 1, "time": "2027-01-10T10:00:01Z", "moduleId": "app", "severity": "ERROR",
      "path": "app/src/Main.scala", "line": 10, "column": 3, "message": "Not found: foo"},
-    {"seq": 2, "time": "2027-01-10T10:00:03Z", "kind": "compileFinished", "moduleId": "app", "errors": 1, "warnings": 0}
+    {"kind": "compileFinished", "seq": 2, "time": "2027-01-10T10:00:03Z", "moduleId": "app", "errors": 1, "warnings": 0}
   ],
   "next": 3,
   "finished": true,

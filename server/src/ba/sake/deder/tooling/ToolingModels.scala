@@ -1,6 +1,6 @@
 package ba.sake.deder.tooling
 
-import ba.sake.tupson.{Json, JsonRW}
+import ba.sake.tupson.{Json, JsonRW, discriminator}
 
 /* Wire types of the Deder Tooling Protocol, see docs/content/reference/tooling-protocol.md.
  *
@@ -103,7 +103,7 @@ case class RequestDto(
     finished: Option[FinishedDto]
 ) derives JsonRW
 
-case class OutputPageDto(entries: Seq[Json], next: Long, finished: Boolean, truncated: Boolean) derives JsonRW
+case class OutputPageDto(entries: Seq[OutputEntry], next: Long, finished: Boolean, truncated: Boolean) derives JsonRW
 
 case class CancelResultDto(cancelled: Boolean) derives JsonRW
 
@@ -130,3 +130,27 @@ case class CacheDto(
 case class PurgeResultDto(cachesCleared: Int, historyEntriesRemoved: Int) derives JsonRW
 
 case class PluginDto(id: String, loaded: Boolean, error: Option[String], tasks: Seq[String]) derives JsonRW
+
+/** One entry of a request's output (`requests/output`). The case names are the wire `kind`s, hence lowercase.
+  * `seq` is the entry's position in the request's output; `time` is when it happened (ISO-8601).
+  */
+@discriminator("kind")
+enum OutputEntry derives JsonRW {
+  case output(seq: Long, time: String, text: String)
+  case log(seq: Long, time: String, level: String, moduleId: Option[String], message: String)
+  case taskProgress(seq: Long, time: String, moduleId: String, task: String, progress: Long, total: Long)
+  case compileStarted(seq: Long, time: String, moduleId: String, files: Seq[String])
+  case compileDiagnostic(
+      seq: Long,
+      time: String,
+      moduleId: String,
+      severity: String,
+      path: Option[String],
+      line: Option[Long],
+      column: Option[Long],
+      message: String
+  )
+  case compileFinished(seq: Long, time: String, moduleId: String, errors: Long, warnings: Long)
+  case runSubprocess(seq: Long, time: String, command: Seq[String], env: Map[String, String], watch: Boolean)
+  case requestFinished(seq: Long, time: String, success: Boolean)
+}

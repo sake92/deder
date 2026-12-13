@@ -6,11 +6,9 @@ import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
 class RequestOutputsSuite extends munit.FunSuite {
 
   private def texts(page: RequestOutputs.Page): Seq[String] =
-    page.entries.map(_.toJson()).map { json =>
-      json.parseJson[Json] match {
-        case Json.Obj(fields) => fields.get("text").collect { case Json.Str(t) => t }.getOrElse(json)
-        case other            => other.toJson()
-      }
+    page.entries.map {
+      case OutputEntry.output(_, _, text) => text
+      case other                          => other.toString
     }
 
   test("entries are read by offset") {
@@ -75,12 +73,12 @@ class RequestOutputsSuite extends munit.FunSuite {
     assert(outputs.capture("r2", rerun) eq rerun)
   }
 
-  test("entries leave out absent fields") {
-    val entry = RequestOutputs.toEntry(ServerNotification.logInfo("hello"), seq = 7).get.toJson()
-    assert(entry.contains(""""seq":7"""), entry)
-    assert(entry.contains(""""kind":"log""""), entry)
+  test("entries are written with their kind first, absent fields as null") {
+    val value = RequestOutputs.toEntry(ServerNotification.logInfo("hello"), seq = 7).get
+    val entry = value.toJson()
+    assert(entry.startsWith("""{"kind":"log","seq":7,"""), entry)
     assert(entry.contains(""""level":"INFO""""), entry)
-    assert(!entry.contains("moduleId"), entry)
-    assert(!entry.contains("null"), entry)
+    assert(entry.contains(""""moduleId":null"""), entry)
+    assertEquals(entry.parseJson[OutputEntry], value)
   }
 }
