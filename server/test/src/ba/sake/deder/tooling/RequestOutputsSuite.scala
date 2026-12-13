@@ -1,6 +1,7 @@
 package ba.sake.deder.tooling
 
 import ba.sake.tupson.{*, given}
+import java.util.Optional
 import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
 
 class RequestOutputsSuite extends munit.FunSuite {
@@ -80,5 +81,37 @@ class RequestOutputsSuite extends munit.FunSuite {
     assert(entry.contains(""""level":"INFO""""), entry)
     assert(entry.contains(""""moduleId":null"""), entry)
     assertEquals(entry.parseJson[OutputEntry], value)
+  }
+
+  test("diagnostics with a relocatable Zinc path keep a relative path, and never break the build") {
+    // Zinc can report `${PROJECT_ROOT}/...` as the source path, with no source file
+    val zincPosition = new xsbti.Position {
+      override def line(): Optional[Integer] = Optional.of(3)
+      override def lineContent(): String = ""
+      override def offset(): Optional[Integer] = Optional.empty()
+      override def pointer(): Optional[Integer] = Optional.of(4)
+      override def pointerSpace(): Optional[String] = Optional.empty()
+      override def sourcePath(): Optional[String] = Optional.of("${PROJECT_ROOT}/src/A.java")
+      override def sourceFile(): Optional[java.io.File] = Optional.empty()
+    }
+    val warning = new xsbti.Problem {
+      override def category(): String = ""
+      override def severity(): xsbti.Severity = xsbti.Severity.Warn
+      override def message(): String = "deprecated"
+      override def position(): xsbti.Position = zincPosition
+    }
+    val outputs = RequestOutputs(maxFinishedRequests = 5, maxEntries = 100)
+    var forwarded = 0
+    val logger = outputs.capture("r1", ServerNotificationsLogger(_ => forwarded += 1))
+    logger.add(ServerNotification.CompileDiagnostic("m", warning))
+
+    assertEquals(forwarded, 1)
+    outputs.read("r1", 0).get.entries match {
+      case Seq(d: OutputEntry.compileDiagnostic) =>
+        assertEquals(d.path, Some("src/A.java"))
+        assertEquals(d.severity, "WARNING")
+        assertEquals((d.line, d.column), (Some(3L), Some(5L)))
+      case other => fail(s"expected one diagnostic, got $other")
+    }
   }
 }

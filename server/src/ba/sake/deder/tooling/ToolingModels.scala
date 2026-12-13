@@ -1,6 +1,6 @@
 package ba.sake.deder.tooling
 
-import ba.sake.tupson.{Json, JsonRW, discriminator}
+import ba.sake.tupson.{Json, JsonRW, discriminator, fallback}
 
 /* Wire types of the Deder Tooling Protocol, see docs/content/reference/tooling-protocol.md.
  *
@@ -11,11 +11,35 @@ import ba.sake.tupson.{Json, JsonRW, discriminator}
 
 // ---- params ----
 
-case class TasksListParams(moduleId: Option[String]) derives JsonRW
+case class TasksListParams(moduleId: Option[String] = None) derives JsonRW
+/** A method call of the Deder Tooling Protocol: the request's `method` and its `params`. Case names are the method
+  * names. Methods without params ignore any sent; params whose fields are all optional may be left out.
+  */
+@discriminator("method")
+enum ToolingCall derives JsonRW {
+  case `server/info`
+  case `modules/list`
+  case `tasks/list`(params: TasksListParams = TasksListParams())
+  case `tasks/plan`(params: TasksPlanParams)
+  case `tasks/run`(params: TasksRunParams)
+  case `requests/list`
+  case `requests/get`(params: RequestIdParams)
+  case `requests/history`(params: RequestsHistoryParams = RequestsHistoryParams())
+  case `requests/output`(params: RequestsOutputParams)
+  case `requests/cancel`(params: RequestIdParams)
+  case `stats/tasks`
+  case `caches/list`
+  case `caches/purge`
+  case `plugins/list`
+
+  /** Any other method: answered with "method not found". */
+  @fallback case Unknown(method: String)
+}
+
 case class TasksPlanParams(task: String, moduleIds: Option[Seq[String]]) derives JsonRW
 case class TasksRunParams(task: String, moduleIds: Option[Seq[String]], args: Option[Seq[String]]) derives JsonRW
 case class RequestIdParams(requestId: String) derives JsonRW
-case class RequestsHistoryParams(limit: Option[Int]) derives JsonRW
+case class RequestsHistoryParams(limit: Option[Int] = None) derives JsonRW
 case class RequestsOutputParams(requestId: String, from: Option[Long]) derives JsonRW
 
 // ---- results ----

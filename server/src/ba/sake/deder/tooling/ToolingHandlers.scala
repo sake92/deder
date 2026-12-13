@@ -8,9 +8,9 @@ import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
 import ba.sake.deder.*
-import ba.sake.deder.tooling.JsonRpc.{Codes, Error}
+import ba.sake.deder.tooling.JsonRpc.{Codes, Error, Reply}
 
-/** Implements the methods of the Deder Tooling Protocol. Each returns the JSON of its result, or an error. */
+/** Implements the methods of the Deder Tooling Protocol. Each returns its result, or an error. */
 class ToolingHandlers(projectState: DederProjectState, internals: DederProjectInternalsImpl) extends StrictLogging {
 
   private case class PendingRun(task: String, moduleIds: Seq[String], startTime: Instant)
@@ -18,35 +18,33 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
   // tasks/run requests started but not yet registered by the server, so requests/get finds them right away
   private val pendingRuns = new ConcurrentHashMap[String, PendingRun]()
 
-  def handle(method: String, params: Json): Either[Error, String] =
+  def handle(call: ToolingCall): Either[Error, Reply] =
     try {
-      method match {
-        case "server/info"      => Right(serverInfo.toJson())
-        case "modules/list"     => withState(state => Right(modules(state).toJson()))
-        case "tasks/list"       => JsonRpc.decodeParams[TasksListParams](params).flatMap(tasks).map(_.toJson())
-        case "tasks/plan"       => JsonRpc.decodeParams[TasksPlanParams](params).flatMap(plan).map(_.toJson())
-        case "tasks/run"        => JsonRpc.decodeParams[TasksRunParams](params).flatMap(run).map(_.toJson())
-        case "requests/list"    => Right(requestsList.toJson())
-        case "requests/get"     => JsonRpc.decodeParams[RequestIdParams](params).flatMap(requestGet).map(_.toJson())
-        case "requests/history" =>
-          JsonRpc.decodeParams[RequestsHistoryParams](params).map(p => history(p.limit).toJson())
-        case "requests/output" => JsonRpc.decodeParams[RequestsOutputParams](params).flatMap(output).map(_.toJson())
-        case "requests/cancel" =>
-          JsonRpc
-            .decodeParams[RequestIdParams](params)
-            .map(p => CancelResultDto(internals.cancelRequest(p.requestId)).toJson())
-        case "stats/tasks"  => Right(taskStats.toJson())
-        case "caches/list"  => Right(caches.toJson())
-        case "caches/purge" =>
+      import ToolingCall.*
+      call match {
+        case `server/info`              => Right(Reply(serverInfo))
+        case `modules/list`             => withState(state => Right(modules(state))).map(Reply(_))
+        case `tasks/list`(params)       => tasks(params).map(Reply(_))
+        case `tasks/plan`(params)       => plan(params).map(Reply(_))
+        case `tasks/run`(params)        => run(params).map(Reply(_))
+        case `requests/list`            => Right(Reply(requestsList))
+        case `requests/get`(params)     => requestGet(params).map(Reply(_))
+        case `requests/history`(params) => Right(Reply(history(params.limit)))
+        case `requests/output`(params)  => output(params).map(Reply(_))
+        case `requests/cancel`(params)  => Right(Reply(CancelResultDto(internals.cancelRequest(params.requestId))))
+        case `stats/tasks`              => Right(Reply(taskStats))
+        case `caches/list`              => Right(Reply(caches))
+        case `caches/purge` =>
           val res = internals.purgeInMemoryCaches()
-          Right(PurgeResultDto(res.cachesCleared, res.historyEntriesRemoved).toJson())
-        case "plugins/list" => Right(plugins.toJson())
-        case other          => Left(Error(Codes.MethodNotFound, s"Method not found: $other"))
+          Right(Reply(PurgeResultDto(res.cachesCleared, res.historyEntriesRemoved)))
+        case `plugins/list`  => Right(Reply(plugins))
+        case Unknown(method) => Left(Error(Codes.MethodNotFound, s"Method not found: $method"))
       }
     } catch {
       case NonFatal(e) =>
-        logger.warn(s"Tooling method '$method' failed", e)
-        Left(Error(Codes.InternalError, s"Internal error: ${Option(e.getMessage).getOrElse(e.toString)}"))
+        logger.warn(s"Tooling call $call failed", e)
+        val reason = Option(e.getMessage).getOrElse(e.toString)
+        Left(Error(Codes.InternalError, s"Internal error: $reason"))
     }
 
   private def withState[T](f: DederProjectStateData => Either[Error, T]): Either[Error, T] =

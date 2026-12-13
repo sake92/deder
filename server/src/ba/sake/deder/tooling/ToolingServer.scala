@@ -87,12 +87,12 @@ class ToolingServer(handlers: ToolingHandlers) extends StrictLogging {
     JsonRpc.parseRequest(line) match {
       case Left((id, error)) => send(JsonRpc.errorLine(id, error))
       case Right(request) =>
-        val response = handlers.handle(request.method, request.params)
+        val response = handlers.handle(request.call)
         // a request without id is a notification: it gets no response
         request.id.foreach { id =>
           response match {
-            case Right(resultJson) => send(JsonRpc.resultLine(id, resultJson))
-            case Left(error)       => send(JsonRpc.errorLine(Some(id), error))
+            case Right(reply) => send(reply.line(id))
+            case Left(error)  => send(JsonRpc.errorLine(Some(id), error))
           }
         }
     }

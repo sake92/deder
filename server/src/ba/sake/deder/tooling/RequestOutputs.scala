@@ -5,6 +5,8 @@ import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
 import scala.collection.immutable.VectorMap
 import scala.collection.mutable
 import scala.jdk.OptionConverters.*
+import scala.util.control.NonFatal
+import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 
 /** Output and events of recent requests, from every caller, for `requests/output` of the Deder Tooling Protocol.
@@ -100,7 +102,7 @@ object RequestOutputs {
             now,
             moduleId,
             severity,
-            path = pos.sourcePath().toScala.map(p => relativize(os.Path(p))),
+            path = diagnosticPath(pos),
             line = pos.line().toScala.map(_.longValue),
             column = pos.pointer().toScala.map(_.longValue + 1),
             message = problem.message()
@@ -116,6 +118,14 @@ object RequestOutputs {
     }
   }
 
+  /** Like the CLI: the source file, which is absolute. `sourcePath` can be a relocatable Zinc path like
+    * `${PROJECT_ROOT}/src/A.scala`, which is not.
+    */
+  private def diagnosticPath(pos: xsbti.Position): Option[String] =
+    pos.sourceFile().toScala.map(f => relativize(os.Path(f.toPath.toAbsolutePath))).orElse {
+      pos.sourcePath().toScala.map(_.stripPrefix("${PROJECT_ROOT}/"))
+    }
+
   private def relativize(path: os.Path): String =
     if path.startsWith(DederGlobals.projectRootDir) then path.relativeTo(DederGlobals.projectRootDir).toString
     else path.toString
@@ -126,9 +136,14 @@ final class CapturingNotificationsLogger(
     val requestId: String,
     outputs: RequestOutputs,
     val delegate: ServerNotificationsLogger
-) extends ServerNotificationsLogger(_ => ()) {
+) extends ServerNotificationsLogger(_ => ())
+    with StrictLogging {
   override def add(serverNotification: ServerNotification): Unit = {
-    outputs.append(requestId, serverNotification)
+    // keeping output for tools must never break the build that produces it
+    try outputs.append(requestId, serverNotification)
+    catch {
+      case NonFatal(e) => logger.warn(s"Could not keep output of request $requestId for the Tooling Protocol", e)
+    }
     delegate.add(serverNotification)
   }
 }

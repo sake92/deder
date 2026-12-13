@@ -10,10 +10,30 @@ object JsonRpc {
   /** A request id: a string or an integer, echoed back unchanged. */
   type RequestId = Long | String
 
-  /** `id` is None for a notification, which gets no response. */
-  final case class Request(id: Option[RequestId], method: String, params: Json)
+  /** The envelope of a request. The method and its params are read separately, as a [[ToolingCall]]. */
+  final case class Envelope(jsonrpc: "2.0", id: Option[RequestId]) derives JsonRW
 
-  final case class Error(code: Int, message: String, data: Option[Json] = None)
+  /** Only the id, to echo it back when the rest of the envelope is invalid. */
+  private final case class IdOnly(id: Option[RequestId]) derives JsonRW
+
+  final case class Error(code: Int, message: String, data: Option[Json] = None) derives JsonRW
+
+  final case class Response[R](jsonrpc: "2.0", id: RequestId, result: R) derives JsonRW
+
+  /** `id` is None (null) when the request's id could not be read. */
+  final case class ErrorResponse(jsonrpc: "2.0", id: Option[RequestId], error: Error) derives JsonRW
+
+  /** `id` is None for a notification, which gets no response. */
+  final case class Request(id: Option[RequestId], call: ToolingCall)
+
+  /** A method's result, ready to be written as the response to any request id. */
+  final class Reply private (write: RequestId => String) {
+    def line(id: RequestId): String = write(id)
+  }
+
+  object Reply {
+    def apply[R: JsonRW](result: R): Reply = new Reply(id => Response("2.0", id, result).toJson())
+  }
 
   object Codes {
     val ParseError = -32700
@@ -37,55 +57,37 @@ object JsonRpc {
 
   /** Parses one line into a request, or the error response to send back (with its id, if one could be read). */
   def parseRequest(line: String): Either[(Option[RequestId], Error), Request] = {
+    def failure(id: Option[RequestId], code: Int, message: String) = Left((id, Error(code, message)))
     val json =
       try line.parseJson[Json]
-      catch { case NonFatal(e) => return Left((None, Error(Codes.ParseError, s"Parse error: ${e.getMessage}"))) }
+      catch { case NonFatal(e) => return failure(None, Codes.ParseError, s"Parse error: ${e.getMessage}") }
     json match {
       case Json.Obj(fields) =>
-        val parsedId: Either[String, Option[RequestId]] = fields.get("id") match {
-          case None                => Right(None)
-          case Some(Json.Str(s))   => Right(Some(s))
-          case Some(Json.Num(raw)) => raw.toLongOption.map(Some(_)).toRight(s"id must be a string or an integer, got $raw")
-          case Some(other)         => Left(s"id must be a string or an integer, got ${other.toJson()}")
+        val readableId =
+          try line.parseJson[IdOnly].id
+          catch { case NonFatal(_) => None }
+        val envelope =
+          try Right(line.parseJson[Envelope])
+          catch { case NonFatal(e) => Left(e.getMessage) }
+        envelope match {
+          case Left(message) => failure(readableId, Codes.InvalidRequest, s"Invalid request: $message")
+          case Right(env) =>
+            fields.get("method") match {
+              case Some(Json.Str(_)) =>
+                try {
+                  line.parseJson[ToolingCall] match {
+                    case ToolingCall.Unknown(method) => failure(env.id, Codes.MethodNotFound, s"Method not found: $method")
+                    case call                        => Right(Request(env.id, call))
+                  }
+                } catch { case NonFatal(e) => failure(env.id, Codes.InvalidParams, s"Invalid params: ${e.getMessage}") }
+              case _ => failure(env.id, Codes.InvalidRequest, "Invalid request: method must be a string")
+            }
         }
-        val id = parsedId.getOrElse(None)
-        def invalid(msg: String) = Left((id, Error(Codes.InvalidRequest, s"Invalid request: $msg")))
-        if parsedId.isLeft then invalid(parsedId.left.toOption.get)
-        else if !fields.get("jsonrpc").contains(Json.Str("2.0")) then invalid("""jsonrpc must be "2.0"""")
-        else
-          fields.get("method") match {
-            case Some(Json.Str(method)) =>
-              fields.get("params") match {
-                case None                 => Right(Request(id, method, Json.Obj(VectorMap.empty)))
-                case Some(p: Json.Obj)    => Right(Request(id, method, p))
-                case Some(Json.Null)      => Right(Request(id, method, Json.Obj(VectorMap.empty)))
-                case Some(_)              => invalid("params must be an object")
-              }
-            case _ => invalid("method must be a string")
-          }
-      case _: Json.Arr => Left((None, Error(Codes.InvalidRequest, "Invalid request: batches are not supported")))
-      case _           => Left((None, Error(Codes.InvalidRequest, "Invalid request: not an object")))
+      case _: Json.Arr => failure(None, Codes.InvalidRequest, "Invalid request: batches are not supported")
+      case _           => failure(None, Codes.InvalidRequest, "Invalid request: not an object")
     }
   }
 
-  /** Decodes params; tupson ignores unknown fields and decodes missing Options as None. */
-  def decodeParams[P: JsonRW](params: Json): Either[Error, P] =
-    try Right(params.toJson().parseJson[P])
-    catch { case NonFatal(e) => Left(Error(Codes.InvalidParams, s"Invalid params: ${e.getMessage}")) }
-
-  private def idJson(id: Option[RequestId]): String = id match {
-    case Some(n: Long)   => n.toString
-    case Some(s: String) => (Json.Str(s): Json).toJson()
-    case None            => "null"
-  }
-
-  def resultLine(id: RequestId, resultJson: String): String =
-    s"""{"jsonrpc":"2.0","id":${idJson(Some(id))},"result":$resultJson}"""
-
-  /** `id` is None when the request's id could not be read; it is sent as null. */
-  def errorLine(id: Option[RequestId], error: Error): String = {
-    val fields = VectorMap[String, Json]("code" -> Json.Num(error.code.toString), "message" -> Json.Str(error.message)) ++
-      error.data.map("data" -> _)
-    s"""{"jsonrpc":"2.0","id":${idJson(id)},"error":${(Json.Obj(fields): Json).toJson()}}"""
-  }
+  def errorLine(id: Option[RequestId], error: Error): String =
+    ErrorResponse("2.0", id, error).toJson()
 }
