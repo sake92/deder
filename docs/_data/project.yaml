@@ -36,6 +36,8 @@ references:
     url: "/reference/tasks.html"
   - label: "Testing"
     url: "/reference/testing.html"
+  - label: "Tooling Protocol"
+    url: "/reference/tooling-protocol.html"
 
 howtos:
   - label: "Adding dependencies"

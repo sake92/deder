@@ -110,13 +110,18 @@ object ServerMain extends StrictLogging {
       // Export is handled externally (OTEL Java agent, env vars, etc.).
       val metricsMeter = GlobalOpenTelemetry.get().getMeter("deder-server")
       val cacheStatsRegistry = CacheStatsRegistry()
-      val internals = DederProjectInternalsImpl(metricsMeter, cacheStatsRegistry)
+      val internals = DederProjectInternalsImpl(
+        metricsMeter,
+        cacheStatsRegistry,
+        tooling.RequestOutputs(cfg.toolingOutputRequests, cfg.toolingOutputMaxEntries)
+      )
 
 
 
       // Must be declared before onShutdown to avoid forward reference error (var, not val)
       var cliServer: DederCliServer | Null = null
       var bspProxyServer: DederBspProxyServer | Null = null
+      var toolingServer: tooling.ToolingServer | Null = null
 
       val onShutdown: () => Unit = () => {
         logger.info("Deder server is shutting down...")
@@ -128,6 +133,7 @@ object ServerMain extends StrictLogging {
         // Close sockets so new connections go to the new server process
         if (cliServer != null) cliServer.nn.stop()
         if bspProxyServer != null then bspProxyServer.stop()
+        if toolingServer != null then toolingServer.nn.stop()
 
         logger.info("Server shutdown complete.")
         sys.exit(0)
@@ -223,6 +229,9 @@ object ServerMain extends StrictLogging {
       // this scope would inherit the virtual fork's daemon status and not keep the
       // server process alive after the startup body returns.
       forkUserDiscard { cliServer.nn.start() }
+
+      toolingServer = tooling.ToolingServer(tooling.ToolingHandlers(projectState, internals))
+      forkUserDiscard { toolingServer.nn.start() }
 
       if bspEnabled then {
         bspProxyServer = DederBspProxyServer(coreTasks, runTasks, scalaJsTasks, scalaNativeTasks, projectState)

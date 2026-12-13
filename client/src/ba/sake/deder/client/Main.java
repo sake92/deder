@@ -65,7 +65,7 @@ public class Main {
 
         // before creating .deder/ or starting a server, which would otherwise happen in the wrong directory
         // fail fast on typos, without starting/connecting to the server or creating .deder/
-        if (args.length > 0 && !(args.length == 1 && args[0].equals("bsp"))) {
+        if (args.length > 0 && !(args.length == 1 && (args[0].equals("bsp") || args[0].equals("api")))) {
             var unknownCommandError = DederCliClient.unknownCommandError(args[0]);
             if (unknownCommandError != null) {
                 System.err.println(unknownCommandError);
@@ -94,7 +94,8 @@ public class Main {
         var thisProcess = ProcessHandle.current();
         var parentProcess = thisProcess.parent();
         var isBspClient = args.length == 1 && args[0].equals("bsp");
-        var logFileName = isBspClient ? "bsp-client" : "cli-client";
+        var isApiClient = args.length == 1 && args[0].equals("api");
+        var logFileName = isBspClient ? "bsp-client" : isApiClient ? "api-client" : "cli-client";
         var timestamp = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString().replaceAll("[^0-9]", "-");
         logFile = Path.of(".deder/logs/client/" + logFileName + "_" + timestamp + "_" + thisProcess.pid() + ".log");
         Files.createDirectories(logFile.getParent());
@@ -108,7 +109,7 @@ public class Main {
         }
 
         log("Deder client starting...");
-        log("Deder client type: " + (isBspClient ? "BSP" : "CLI"));
+        log("Deder client type: " + (isBspClient ? "BSP" : isApiClient ? "API" : "CLI"));
         log("Arguments: " + String.join(" ", args));
         log("PID: " + thisProcess.pid());
         parentProcess.ifPresentOrElse(pp -> {
@@ -138,6 +139,7 @@ public class Main {
         }
 
         client = isBspClient ? new DederBspProxyClient(logFile)
+                : isApiClient ? new ba.sake.deder.client.api.DederApiProxyClient(logFile)
                 : new DederCliClient(this::log, args, doctorClientChecksFailed);
         var maxConnectDuration = java.time.Duration.ofSeconds(
                 Integer.parseInt(serverProps.getProperty("maxConnectSeconds", "30")));
@@ -194,6 +196,7 @@ public class Main {
               clean [options]         Clean modules
               bsp install             Generate BSP configuration for this project
               bsp                     Start BSP server for this project
+              api                     Connect stdin/stdout to the Deder Tooling Protocol (JSON-RPC, one message per line)
               import [options]        Import from other build tool
               complete [options]      Generate shell completion script
               tool [options]          Launch a server-level tool

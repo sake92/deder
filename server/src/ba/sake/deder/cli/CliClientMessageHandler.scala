@@ -66,6 +66,7 @@ class CliClientMessageHandler(
           |  clean [options]         Clean modules
           |  bsp install             Generate BSP configuration for this project
           |  bsp                     Start BSP server for this project
+          |  api                     Connect stdin/stdout to the Deder Tooling Protocol (JSON-RPC, one message per line)
           |  import [options]        Import from other build tool
           |  complete [options]      Generate shell completion script
           |  tool [options]          Launch a server-level tool

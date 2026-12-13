@@ -50,6 +50,18 @@ deder plan -m app -t assembly --format densejson         # what a task would run
 With `-m`, `modules` lists only the selected modules.
 `--depth-down N` adds their dependencies and `--depth-up N` the modules that depend on them, up to `N` hops.
 
+## See what the server is doing
+
+`deder api` speaks the [Deder Tooling Protocol](/reference/tooling-protocol.html): JSON-RPC, one message per line on
+stdin/stdout. It sees every request the server runs, also those started from a terminal or an IDE, with their progress
+and output:
+
+```shell
+echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api      # what is running now
+echo '{"jsonrpc":"2.0","id":2,"method":"requests/history","params":{"limit":5}}' | deder api
+echo '{"jsonrpc":"2.0","id":3,"method":"requests/output","params":{"requestId":"<id>"}}' | deder api
+```
+
 ## Diagnose problems
 
 When the server won't start, the build behaves strangely, or the IDE won't connect, run:

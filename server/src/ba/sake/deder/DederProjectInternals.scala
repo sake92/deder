@@ -4,7 +4,7 @@ import java.time.{Duration, Instant}
 import ba.sake.tupson.JsonRW
 
 enum CallerType:
-  case Cli, Bsp, Plugin
+  case Cli, Bsp, Plugin, Tooling
 
 case class LiveRequest(
     requestId: String,
@@ -22,7 +22,8 @@ case class CompletedRequest(
     startTime: Instant,
     duration: Duration,
     success: Boolean,
-    error: Option[String]
+    error: Option[String],
+    outcomes: Seq[TaskInvokeOutcome] = Seq.empty // one per module the task ran for, when known
 )
 
 case class DurationDistribution(
@@ -140,6 +141,30 @@ case class TaskInvokeOutcome(
     error: Option[String],
     fromCache: Boolean
 ) derives JsonRW
+
+object TaskInvokeOutcome {
+  def fromResults(results: Seq[TaskExecResult]): Seq[TaskInvokeOutcome] = results.map {
+    case TaskExecResult.Success(ti, value, _, fromCache) =>
+      val ok = ti.task.isResultSuccessfulUnsafe(value)
+      TaskInvokeOutcome(
+        ti.moduleId,
+        success = ok,
+        Option.when(!ok)(TaskExecResult.unsuccessfulResultError(value)),
+        fromCache
+      )
+    case TaskExecResult.Failure(ti, error, _, _) =>
+      TaskInvokeOutcome(ti.moduleId, success = false, Some(error), fromCache = false)
+    case TaskExecResult.Skipped(ti, because) =>
+      TaskInvokeOutcome(
+        ti.moduleId,
+        success = false,
+        Some(s"skipped — ${because.taskInstance.id} failed: ${because.error}"),
+        fromCache = false
+      )
+    case TaskExecResult.Cancelled(ti, message) =>
+      TaskInvokeOutcome(ti.moduleId, success = false, Some(message), fromCache = false)
+  }
+}
 
 /** Aggregated result of a dynamic task invocation, including per-module outcomes
   * and a plaintext cross-module summary (same as CLI output).

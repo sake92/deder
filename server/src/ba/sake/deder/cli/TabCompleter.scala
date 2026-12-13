@@ -16,6 +16,7 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
     "shutdown",
     "import",
     "bsp",
+    "api",
     "complete",
     "help",
     "tool",
