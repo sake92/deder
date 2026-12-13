@@ -92,7 +92,7 @@ class ToolingServer(handlers: ToolingHandlers) extends StrictLogging {
         request.id.foreach { id =>
           response match {
             case Right(resultJson) => send(JsonRpc.resultLine(id, resultJson))
-            case Left(error)       => send(JsonRpc.errorLine(id, error))
+            case Left(error)       => send(JsonRpc.errorLine(Some(id), error))
           }
         }
     }

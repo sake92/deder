@@ -7,7 +7,11 @@ import ba.sake.tupson.{*, given}
 /** Minimal JSON-RPC 2.0 (https://www.jsonrpc.org/specification), one message per line. No batches. */
 object JsonRpc {
 
-  final case class Request(id: Option[Json], method: String, params: Json)
+  /** A request id: a string or an integer, echoed back unchanged. */
+  type RequestId = Long | String
+
+  /** `id` is None for a notification, which gets no response. */
+  final case class Request(id: Option[RequestId], method: String, params: Json)
 
   final case class Error(code: Int, message: String, data: Option[Json] = None)
 
@@ -32,16 +36,22 @@ object JsonRpc {
     )
 
   /** Parses one line into a request, or the error response to send back (with its id, if one could be read). */
-  def parseRequest(line: String): Either[(Json, Error), Request] = {
+  def parseRequest(line: String): Either[(Option[RequestId], Error), Request] = {
     val json =
       try line.parseJson[Json]
-      catch { case NonFatal(e) => return Left((Json.Null, Error(Codes.ParseError, s"Parse error: ${e.getMessage}"))) }
+      catch { case NonFatal(e) => return Left((None, Error(Codes.ParseError, s"Parse error: ${e.getMessage}"))) }
     json match {
       case Json.Obj(fields) =>
-        val id = fields.get("id")
-        val idOrNull = id.getOrElse(Json.Null)
-        def invalid(msg: String) = Left((idOrNull, Error(Codes.InvalidRequest, s"Invalid request: $msg")))
-        if !fields.get("jsonrpc").contains(Json.Str("2.0")) then invalid("""jsonrpc must be "2.0"""")
+        val parsedId: Either[String, Option[RequestId]] = fields.get("id") match {
+          case None                => Right(None)
+          case Some(Json.Str(s))   => Right(Some(s))
+          case Some(Json.Num(raw)) => raw.toLongOption.map(Some(_)).toRight(s"id must be a string or an integer, got $raw")
+          case Some(other)         => Left(s"id must be a string or an integer, got ${other.toJson()}")
+        }
+        val id = parsedId.getOrElse(None)
+        def invalid(msg: String) = Left((id, Error(Codes.InvalidRequest, s"Invalid request: $msg")))
+        if parsedId.isLeft then invalid(parsedId.left.toOption.get)
+        else if !fields.get("jsonrpc").contains(Json.Str("2.0")) then invalid("""jsonrpc must be "2.0"""")
         else
           fields.get("method") match {
             case Some(Json.Str(method)) =>
@@ -53,8 +63,8 @@ object JsonRpc {
               }
             case _ => invalid("method must be a string")
           }
-      case _: Json.Arr => Left((Json.Null, Error(Codes.InvalidRequest, "Invalid request: batches are not supported")))
-      case _           => Left((Json.Null, Error(Codes.InvalidRequest, "Invalid request: not an object")))
+      case _: Json.Arr => Left((None, Error(Codes.InvalidRequest, "Invalid request: batches are not supported")))
+      case _           => Left((None, Error(Codes.InvalidRequest, "Invalid request: not an object")))
     }
   }
 
@@ -63,12 +73,19 @@ object JsonRpc {
     try Right(params.toJson().parseJson[P])
     catch { case NonFatal(e) => Left(Error(Codes.InvalidParams, s"Invalid params: ${e.getMessage}")) }
 
-  def resultLine(id: Json, resultJson: String): String =
-    s"""{"jsonrpc":"2.0","id":${id.toJson()},"result":$resultJson}"""
+  private def idJson(id: Option[RequestId]): String = id match {
+    case Some(n: Long)   => n.toString
+    case Some(s: String) => (Json.Str(s): Json).toJson()
+    case None            => "null"
+  }
 
-  def errorLine(id: Json, error: Error): String = {
+  def resultLine(id: RequestId, resultJson: String): String =
+    s"""{"jsonrpc":"2.0","id":${idJson(Some(id))},"result":$resultJson}"""
+
+  /** `id` is None when the request's id could not be read; it is sent as null. */
+  def errorLine(id: Option[RequestId], error: Error): String = {
     val fields = VectorMap[String, Json]("code" -> Json.Num(error.code.toString), "message" -> Json.Str(error.message)) ++
       error.data.map("data" -> _)
-    s"""{"jsonrpc":"2.0","id":${id.toJson()},"error":${(Json.Obj(fields): Json).toJson()}}"""
+    s"""{"jsonrpc":"2.0","id":${idJson(id)},"error":${(Json.Obj(fields): Json).toJson()}}"""
   }
 }

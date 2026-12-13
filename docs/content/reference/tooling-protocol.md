@@ -51,6 +51,8 @@ Every message is a [JSON-RPC 2.0](https://www.jsonrpc.org/specification) object.
 ```
 
 `params` is always an object, and may be omitted when a method has no required parameters.
+`id` is a string or an integer, and the response carries it back unchanged. A request without an `id` is a
+notification and gets no response; any other `id` (null, a fraction, an object…) is an invalid request.
 
 ### Errors
 
