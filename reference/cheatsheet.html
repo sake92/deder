@@ -159,10 +159,14 @@ NO_COLOR=1 deder exec -t compile
 <span class="hljs-meta prompt_"># </span><span class="language-bash">write BSP config file</span>
 deder bsp install
 <span class="hljs-meta prompt_">
+# </span><span class="language-bash">talk to the server over the Deder Tooling Protocol (JSON-RPC, one message per line)</span>
+<span class="hljs-meta prompt_"># </span><span class="language-bash">see https://sake92.github.io/deder/reference/tooling-protocol.html</span>
+echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api
+<span class="hljs-meta prompt_">
 # </span><span class="language-bash">launch a server-level tool</span>
 deder tool                  # list available tools
 deder tool tui              # launch the TUI dashboard
-deder tool tui -- --port 8080  # pass args to the tool
+deder tool web -- --port 8080  # launch the web dashboard, passing args to the tool
 <span class="hljs-meta prompt_">
 # </span><span class="language-bash">fix with scalafix</span>
 deder exec -t fix

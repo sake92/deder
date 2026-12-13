@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Design of the Deder Tooling Protocol, the server API for dashboards, scripts and agents">
+  <title> Deder Tooling Protocol | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#deder-tooling-protocol">Deder Tooling Protocol</a>
+         <ul>
+          <li><a href="#goals">Goals</a></li>
+          <li><a href="#transport">Transport</a></li>
+          <li><a href="#messages-json-rpc-20">Messages: JSON-RPC 2.0</a>
+           <ul>
+            <li><a href="#errors">Errors</a></li>
+           </ul></li>
+          <li><a href="#compatibility">Compatibility</a></li>
+          <li><a href="#methods">Methods</a>
+           <ul>
+            <li><a href="#serverinfo">server/info</a></li>
+            <li><a href="#moduleslist">modules/list</a></li>
+            <li><a href="#taskslist">tasks/list</a></li>
+            <li><a href="#tasksplan">tasks/plan</a></li>
+            <li><a href="#tasksrun">tasks/run</a></li>
+            <li><a href="#requestslist">requests/list</a></li>
+            <li><a href="#requestsget">requests/get</a></li>
+            <li><a href="#requestshistory">requests/history</a></li>
+            <li><a href="#requestsoutput">requests/output</a></li>
+            <li><a href="#requestscancel">requests/cancel</a></li>
+            <li><a href="#statstasks">stats/tasks</a></li>
+            <li><a href="#cacheslist-and-cachespurge">caches/list and caches/purge</a></li>
+            <li><a href="#pluginslist">plugins/list</a></li>
+           </ul></li>
+          <li><a href="#output-retention">Output retention</a></li>
+          <li><a href="#clients">Clients</a></li>
+          <li><a href="#coverage-of-the-current-dashboards">Coverage of the current dashboards</a></li>
+          <li><a href="#implementation-notes">Implementation notes</a></li>
+          <li><a href="#later">Later</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="deder-tooling-protocol">Deder Tooling Protocol<a href="#deder-tooling-protocol" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <blockquote>
+    <p><strong>Status: new.</strong> Method names and shapes may still change until the first release that ships it.</p>
+   </blockquote>
+   <p>The Deder Tooling Protocol (DTP) lets tools see and control <strong>everything the Deder server is doing</strong>: every request in flight, whether it came from a CLI, an IDE (BSP) or another tool, their progress and output, task statistics, caches and plugins. Its clients are the TUI and web dashboards, scripts, and AI agents.</p>
+   <p>It sits next to the two existing protocols, and replaces neither:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Protocol</th>
+      <th>Socket</th>
+      <th>Purpose</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>CLI protocol</td>
+      <td><code>.deder/server-cli.sock</code></td>
+      <td>private to the <code>deder</code> client: one client, its own request</td>
+     </tr>
+     <tr>
+      <td>BSP</td>
+      <td><code>.deder/server-bsp.sock</code></td>
+      <td>standard IDE protocol</td>
+     </tr>
+     <tr>
+      <td><strong>Tooling Protocol</strong></td>
+      <td><code>.deder/server-tooling.sock</code></td>
+      <td>public: the whole server, for tools</td>
+     </tr>
+    </tbody>
+   </table>
+   <h2 id="goals">Goals<a href="#goals" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li><strong>Insight into everything</strong>: all requests, from any caller, not only the ones the tool started.</li>
+    <li><strong>Simple to use from anywhere</strong>: newline-delimited JSON, usable with <code>nc -U</code> and <code>jq</code>, or through <code>deder api</code> from any language.</li>
+    <li><strong>Stable</strong>: tools built against one Deder version keep working with newer ones (see <a href="#compatibility">Compatibility</a>).</li>
+    <li><strong>No server-side state per client</strong>: request/response only. Clients poll, as the dashboards do today.</li>
+   </ul>
+   <p>Non-goals for now: server push, subscriptions, a published client library, replacing the CLI protocol or BSP.</p>
+   <h2 id="transport">Transport<a href="#transport" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li>A Unix domain socket at <code>.deder/server-tooling.sock</code>, opened by the server next to the CLI and BSP sockets. Access control is the socket file's permissions, like the other sockets: only the user running the server can connect.</li>
+    <li><strong>Framing</strong>: UTF-8, one JSON message per line, terminated by <code>\n</code>. JSON escapes newlines inside strings, so a message never spans lines.</li>
+    <li>A connection carries any number of requests. A client may send several requests without waiting; responses can arrive in any order and are matched by <code>id</code>.</li>
+    <li><strong><code>deder api</code></strong> connects to the socket and pipes stdin/stdout to it, so any language or agent can use the protocol without Unix socket support.</li>
+   </ul>
+   <h2 id="messages-json-rpc-20">Messages: JSON-RPC 2.0<a href="#messages-json-rpc-20" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Every message is a <a href="https://www.jsonrpc.org/specification">JSON-RPC 2.0</a> object. Batches are not supported.</p>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-punctuation">{</span><span class="hljs-attr">"jsonrpc"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"2.0"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span><span class="hljs-number">1</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"method"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"requests/list"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"params"</span><span class="hljs-punctuation">:</span><span class="hljs-punctuation">{</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"jsonrpc"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"2.0"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span><span class="hljs-number">1</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"result"</span><span class="hljs-punctuation">:</span><span class="hljs-punctuation">[</span>...<span class="hljs-punctuation">]</span><span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"jsonrpc"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"2.0"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span><span class="hljs-number">2</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"error"</span><span class="hljs-punctuation">:</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"code"</span><span class="hljs-punctuation">:</span><span class="hljs-number">-32601</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"message"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"Method not found: requests/lst"</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">}</span>
+</code></pre>
+   <p><code>params</code> is always an object, and may be omitted when a method has no required parameters. <code>id</code> is a string or an integer, and the response carries it back unchanged. A request without an <code>id</code> is a notification and gets no response; any other <code>id</code> (null, a fraction, an object…) is an invalid request.</p>
+   <h3 id="errors">Errors<a href="#errors" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <table>
+    <thead>
+     <tr>
+      <th>Code</th>
+      <th>Meaning</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>-32700</td>
+      <td>Parse error: the line is not valid JSON</td>
+     </tr>
+     <tr>
+      <td>-32600</td>
+      <td>Invalid request: not a JSON-RPC 2.0 request object</td>
+     </tr>
+     <tr>
+      <td>-32601</td>
+      <td>Method not found</td>
+     </tr>
+     <tr>
+      <td>-32602</td>
+      <td>Invalid params</td>
+     </tr>
+     <tr>
+      <td>-32603</td>
+      <td>Internal error</td>
+     </tr>
+     <tr>
+      <td>-32000</td>
+      <td>Project not loaded: <code>deder.pkl</code> is invalid (<code>data.configError</code> has the message)</td>
+     </tr>
+     <tr>
+      <td>-32001</td>
+      <td>Not found: unknown request id, module or task (<code>data.kind</code> says which)</td>
+     </tr>
+    </tbody>
+   </table>
+   <h2 id="compatibility">Compatibility<a href="#compatibility" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The protocol is versioned by <code>protocolVersion</code> in <a href="#serverinfo"><code>server/info</code></a>, e.g. <code>"1.0"</code>. Within a major version:</p>
+   <ul>
+    <li>the server only <strong>adds</strong>: new methods, new optional fields in results, new optional params, new values in string-valued fields (e.g. a new <code>caller</code> or output entry <code>kind</code>);</li>
+    <li>nothing is removed or renamed, and a field's type never changes.</li>
+   </ul>
+   <p>So that this works in both directions:</p>
+   <ul>
+    <li><strong>clients ignore</strong> fields, values and output entry kinds they do not know, and treat a missing optional field and <code>null</code> the same (the server writes absent values as <code>null</code>);</li>
+    <li>the server ignores unknown params, and treats a missing optional param as its default.</li>
+   </ul>
+   <p>Enumerations are plain strings, never a closed set a client must match exhaustively. The wire types are written for the protocol, not reused from server internals (e.g. compile diagnostics have their own shape, not zinc's <code>xsbti.Problem</code>), so the server can change internally without changing the protocol.</p>
+   <p>There is no handshake: a client that cares about versions calls <code>server/info</code> first.</p>
+   <h2 id="methods">Methods<a href="#methods" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Times are ISO-8601 strings in UTC, durations are milliseconds.</p>
+   <h3 id="serverinfo"><code>server/info</code><a href="#serverinfo" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">"serverVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"1.0.0"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"protocolVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"1.0"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"projectRoot"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"/home/me/myproject"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"pid"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">12345</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"startTime"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"2027-01-10T09:00:00Z"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"uptimeMillis"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">3600000</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"requestsServed"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">120</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"requestErrors"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">3</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"projectLoaded"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"configError"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"jvm"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">"javaVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"21.0.5"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"javaVendor"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"Eclipse Adoptium"</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"osName"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"Linux"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"osArch"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"amd64"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"processors"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">16</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"heapUsedBytes"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">512000000</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"heapMaxBytes"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">4294967296</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span>
+</code></pre>
+   <p>Always works, also when <code>deder.pkl</code> is invalid (<code>projectLoaded: false</code>, <code>configError</code> set).</p>
+   <h3 id="moduleslist"><code>modules/list</code><a href="#moduleslist" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"common"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"type"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"scala"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"root"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"common"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"moduleDeps"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"scalaVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"3.9.0"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"scalaJsVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"scalaNativeVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+ <span class="hljs-punctuation">{</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"type"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"scala-js"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"root"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"moduleDeps"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"common"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"scalaVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"3.9.0"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"scalaJsVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"1.22.0"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"scalaNativeVersion"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span>
+</code></pre>
+   <h3 id="taskslist"><code>tasks/list</code><a href="#taskslist" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// params (optional): only the tasks available for this module</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"moduleId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app"</span><span class="hljs-punctuation">}</span>
+<span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"name"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compile"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"description"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"Compiles the module"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"category"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"build"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"kind"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"standard"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"supportedModuleTypes"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"java"</span><span class="hljs-punctuation">,</span> <span class="hljs-string">"scala"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"singleton"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"plugin"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span>
+</code></pre>
+   <p>Without <code>moduleId</code>, all public tasks. <code>kind</code> is <code>standard</code>, <code>sourceGenerator</code> or <code>resourceGenerator</code>. <code>supportedModuleTypes</code> empty means all module types. <code>plugin</code> is the id of the plugin that added the task, or null for built-in tasks.</p>
+   <h3 id="tasksplan"><code>tasks/plan</code><a href="#tasksplan" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// params</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"task"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compile"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"moduleIds"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"app"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">}</span>
+<span class="hljs-comment">// result: stages run in order, task instances within a stage run in parallel</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"stages"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">[</span><span class="hljs-string">"common.compile"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"app.compile"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">}</span>
+</code></pre>
+   <p><code>moduleIds</code> are module selectors like <code>deder exec -m</code> takes (<code>%</code> wildcards, <code>~</code> exclusions); empty or missing means all modules that have the task.</p>
+   <h3 id="tasksrun"><code>tasks/run</code><a href="#tasksrun" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>Starts a task and returns immediately. Follow it with <code>requests/get</code> and <code>requests/output</code>.</p>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// params</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"task"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"test"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"moduleIds"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"app-test"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"args"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">}</span>
+<span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"requestId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"r-42"</span><span class="hljs-punctuation">}</span>
+</code></pre>
+   <p><code>moduleIds</code> work as in <code>tasks/plan</code>. An unknown task or module is rejected with <code>-32602</code> before anything starts. Watch mode is not available over DTP yet.</p>
+   <p>Tasks that run a process in the client (e.g. <code>run</code>) add a <a href="#output-entries"><code>runSubprocess</code></a> entry to the output, as for every other caller. The client decides what to do with it: run it, show the command, or ignore it.</p>
+   <h3 id="requestslist"><code>requests/list</code><a href="#requestslist" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>The requests in flight, from every caller.</p>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">"requestId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"r-41"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"caller"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"cli"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"task"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compile"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"moduleIds"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"app"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"startTime"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"2027-01-10T09:59:58Z"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"state"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"EXECUTING"</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"lockProgress"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"stageProgress"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+    <span class="hljs-attr">"currentStage"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"totalStages"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"completed"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"common.compile"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"failed"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"skipped"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-attr">"running"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"app.compile"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"pending"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">]</span>
+  <span class="hljs-punctuation">}</span>
+<span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span>
+</code></pre>
+   <ul>
+    <li><code>caller</code>: <code>cli</code>, <code>bsp</code>, <code>tooling</code>, ... (string, may get new values).</li>
+    <li><code>state</code>: <code>QUEUED</code>, <code>ACQUIRING_LOCKS</code>, <code>EXECUTING</code>, <code>COMPLETED</code>.</li>
+    <li><code>lockProgress</code> (while <code>ACQUIRING_LOCKS</code>): <code>{"acquired": 1, "total": 3, "blockingOn": "common.compile", "heldBy": "r-40"}</code>.</li>
+   </ul>
+   <h3 id="requestsget"><code>requests/get</code><a href="#requestsget" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// params</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"requestId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"r-41"</span><span class="hljs-punctuation">}</span>
+<span class="hljs-comment">// result: the request as in requests/list, plus `finished` once it is done</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"requestId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"r-41"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"state"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"COMPLETED"</span><span class="hljs-punctuation">,</span> ...<span class="hljs-punctuation">,</span>
+ <span class="hljs-attr">"finished"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span>
+   <span class="hljs-attr">"durationMillis"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">5300</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"success"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"error"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compilation failed with 2 errors"</span><span class="hljs-punctuation">,</span>
+   <span class="hljs-attr">"outcomes"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"moduleId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"common"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"success"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"error"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"fromCache"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+                <span class="hljs-punctuation">{</span><span class="hljs-attr">"moduleId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"success"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"error"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compilation failed with 2 errors"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"fromCache"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+   <span class="hljs-attr">"summary"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"..."</span>
+ <span class="hljs-punctuation">}</span><span class="hljs-punctuation">}</span>
+</code></pre>
+   <p><code>outcomes</code> has one entry per module the task ran for. <code>summary</code> is the plain-text summary the CLI prints at the end of a run. Both are set when the server has them, otherwise missing.</p>
+   <h3 id="requestshistory"><code>requests/history</code><a href="#requestshistory" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// params (optional)</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"limit"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">50</span><span class="hljs-punctuation">}</span>
+<span class="hljs-comment">// result: finished requests, newest first, same shape as requests/get</span>
+</code></pre>
+   <h3 id="requestsoutput"><code>requests/output</code><a href="#requestsoutput" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>Output and events of a request, by position, so polling picks up where it left off.</p>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// params</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"requestId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"r-41"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"from"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">0</span><span class="hljs-punctuation">}</span>
+<span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">{</span>
+  <span class="hljs-attr">"entries"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span>
+    <span class="hljs-punctuation">{</span><span class="hljs-attr">"kind"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"log"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"seq"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">0</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"time"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"2027-01-10T09:59:58Z"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"level"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"INFO"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"moduleId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"message"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"Compiling 3 files"</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-punctuation">{</span><span class="hljs-attr">"kind"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compileDiagnostic"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"seq"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"time"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"2027-01-10T10:00:01Z"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"moduleId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"severity"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"ERROR"</span><span class="hljs-punctuation">,</span>
+     <span class="hljs-attr">"path"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app/src/Main.scala"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"line"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">10</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"column"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">3</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"message"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"Not found: foo"</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
+    <span class="hljs-punctuation">{</span><span class="hljs-attr">"kind"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compileFinished"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"seq"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"time"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"2027-01-10T10:00:03Z"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"moduleId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"app"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"errors"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"warnings"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">0</span><span class="hljs-punctuation">}</span>
+  <span class="hljs-punctuation">]</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"next"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">3</span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"finished"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"truncated"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">false</span></span>
+<span class="hljs-punctuation">}</span>
+</code></pre>
+   <ul>
+    <li>Ask again with <code>from: next</code> to get only new entries.</li>
+    <li><code>truncated: true</code>: entries before the oldest returned one were dropped (see <a href="#output-retention">Retention</a>).</li>
+    <li><code>finished: true</code>: the request is done and no more entries will come.</li>
+   </ul>
+   <h4 id="output-entries">Output entries<a href="#output-entries" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h4>
+   <p>Every entry has <code>seq</code>, <code>time</code> and <code>kind</code>. Clients skip kinds they do not know.</p>
+   <table>
+    <thead>
+     <tr>
+      <th><code>kind</code></th>
+      <th>Fields</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>output</code></td>
+      <td><code>text</code>: plain output, e.g. what <code>deder exec</code> prints</td>
+     </tr>
+     <tr>
+      <td><code>log</code></td>
+      <td><code>level</code> (<code>ERROR</code>, <code>WARNING</code>, <code>INFO</code>, <code>DEBUG</code>, <code>TRACE</code>), <code>moduleId?</code>, <code>message</code></td>
+     </tr>
+     <tr>
+      <td><code>taskProgress</code></td>
+      <td><code>moduleId</code>, <code>task</code>, <code>progress</code>, <code>total</code></td>
+     </tr>
+     <tr>
+      <td><code>compileStarted</code></td>
+      <td><code>moduleId</code>, <code>files</code></td>
+     </tr>
+     <tr>
+      <td><code>compileDiagnostic</code></td>
+      <td><code>moduleId</code>, <code>severity</code>, <code>path?</code>, <code>line?</code>, <code>column?</code>, <code>message</code></td>
+     </tr>
+     <tr>
+      <td><code>compileFinished</code></td>
+      <td><code>moduleId</code>, <code>errors</code>, <code>warnings</code></td>
+     </tr>
+     <tr>
+      <td><code>runSubprocess</code></td>
+      <td><code>command</code>, <code>env</code>, <code>watch</code>: the task asks its caller to run this process</td>
+     </tr>
+     <tr>
+      <td><code>requestFinished</code></td>
+      <td><code>success</code>: the last entry of a CLI request</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Logs of every level are kept, including <code>DEBUG</code>: filter by <code>level</code> in the client.</p>
+   <h3 id="requestscancel"><code>requests/cancel</code><a href="#requestscancel" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// params</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"requestId"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"r-41"</span><span class="hljs-punctuation">}</span>
+<span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"cancelled"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">}</span>
+</code></pre>
+   <h3 id="statstasks"><code>stats/tasks</code><a href="#statstasks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// result: per task name</span>
+<span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"task"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"compile"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"executions"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">40</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"cacheHits"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">31</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"errors"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">2</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"lastError"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span>
+  <span class="hljs-attr">"durationMillis"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">{</span><span class="hljs-attr">"min"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">120</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"max"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">9100</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"mean"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1400</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"p50"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">900</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"p95"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">6000</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"p99"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">8800</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span>
+</code></pre>
+   <h3 id="cacheslist-and-cachespurge"><code>caches/list</code> and <code>caches/purge</code><a href="#cacheslist-and-cachespurge" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// caches/list result: in-memory caches of the server</span>
+<span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"name"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"dependencyResolution"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"estimatedSize"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">52</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"hits"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">1200</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"misses"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">60</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"hitRate"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">0.95</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"evictions"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">0</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span>
+<span class="hljs-comment">// caches/purge result</span>
+<span class="hljs-punctuation">{</span><span class="hljs-attr">"cachesCleared"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">4</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"historyEntriesRemoved"</span><span class="hljs-punctuation">:</span> <span class="hljs-number">20</span><span class="hljs-punctuation">}</span>
+</code></pre>
+   <h3 id="pluginslist"><code>plugins/list</code><a href="#pluginslist" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-comment">// result</span>
+<span class="hljs-punctuation">[</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span> <span class="hljs-string">"protobuf"</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"loaded"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">true</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"error"</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span><span class="hljs-punctuation">,</span> <span class="hljs-attr">"tasks"</span><span class="hljs-punctuation">:</span> <span class="hljs-punctuation">[</span><span class="hljs-string">"protobufGenerate"</span><span class="hljs-punctuation">,</span> <span class="hljs-string">"protobufSourceFiles"</span><span class="hljs-punctuation">]</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">]</span>
+</code></pre>
+   <h2 id="output-retention">Output retention<a href="#output-retention" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The server keeps the output of requests in memory, so <code>requests/output</code> works for requests started by any caller, including a <code>deder exec</code> running in a terminal:</p>
+   <ul>
+    <li>output of requests in flight is always kept, up to the per-request limit;</li>
+    <li>of finished requests, only the most recent ones keep their output.</li>
+   </ul>
+   <p>Both limits are <a href="https://sake92.github.io/deder/reference/server-properties.html">server properties</a>:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Property</th>
+      <th>Default</th>
+      <th>Meaning</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>toolingOutputRequests</code></td>
+      <td><code>10</code></td>
+      <td>finished requests whose output is kept</td>
+     </tr>
+     <tr>
+      <td><code>toolingOutputMaxEntries</code></td>
+      <td><code>5000</code></td>
+      <td>entries kept per request; older ones are dropped (<code>truncated</code>)</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Long-running watch requests keep only their latest entries. For complete traces, use <a href="https://sake92.github.io/deder/howtos/otel.html">OpenTelemetry</a>.</p>
+   <p>TODO: persist each task's log under <code>.deder/out/&lt;module&gt;/&lt;task&gt;/</code>, so the output of past runs survives the in-memory limits and server restarts.</p>
+   <h2 id="clients">Clients<a href="#clients" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li><strong><code>deder api</code></strong>: stdio bridge to the socket, for scripts and agents. Example: <code>echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api</code>.</li>
+    <li><strong>TUI</strong> (<code>deder tool tui</code>): connects to the socket directly. It no longer needs the web dashboard.</li>
+    <li><strong>Web dashboard</strong> (<code>deder tool web</code>): a tool, not a plugin. It connects to the socket and serves the HTML/HTTP UI to the browser, so the server needs no HTTP stack and opens no port.</li>
+   </ul>
+   <h2 id="coverage-of-the-current-dashboards">Coverage of the current dashboards<a href="#coverage-of-the-current-dashboards" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Everything the web dashboard and the TUI do today maps onto DTP:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Dashboard feature (current HTTP API)</th>
+      <th>DTP</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>Modules table and dependency graph (<code>/api/modules</code>)</td>
+      <td><code>modules/list</code></td>
+     </tr>
+     <tr>
+      <td>Task list (<code>/api/tasks</code>)</td>
+      <td><code>tasks/list</code></td>
+     </tr>
+     <tr>
+      <td>Run a task and show its log (<code>/api/tasks/exec</code>, <code>.../logs</code>)</td>
+      <td><code>tasks/run</code>, <code>requests/get</code>, <code>requests/output</code></td>
+     </tr>
+     <tr>
+      <td>Cancel (<code>/api/cancel</code>, <code>/api/tasks/cancel</code>)</td>
+      <td><code>requests/cancel</code></td>
+     </tr>
+     <tr>
+      <td>Live requests with lock and stage progress (<code>/api/stats/request-statuses</code>)</td>
+      <td><code>requests/list</code></td>
+     </tr>
+     <tr>
+      <td>History with filter, sort and paging (<code>/api/stats/history</code>)</td>
+      <td><code>requests/history</code>, filtered by the client</td>
+     </tr>
+     <tr>
+      <td>Task and module aggregates, module breakdown, error summary</td>
+      <td>computed by the client from <code>requests/history</code>, as today</td>
+     </tr>
+     <tr>
+      <td>Overview and server card (<code>/api/stats/overview</code>, <code>/api/server</code>)</td>
+      <td><code>server/info</code></td>
+     </tr>
+     <tr>
+      <td>Cache stats and purge, plugins</td>
+      <td><code>caches/list</code>, <code>caches/purge</code>, <code>plugins/list</code></td>
+     </tr>
+     <tr>
+      <td>List of runs the dashboard started</td>
+      <td>client-side state</td>
+     </tr>
+    </tbody>
+   </table>
+   <h2 id="implementation-notes">Implementation notes<a href="#implementation-notes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li>A <code>ToolingServer</code> next to the CLI and BSP servers, with its own socket and a small hand-written JSON-RPC layer on tupson (one handler per method).</li>
+    <li>Wire types live in their own package (<code>ba.sake.deder.tooling</code>), mapped from <code>DederProjectInternals</code>, the task registry and the project state. Changing internals must not change them.</li>
+    <li>An output buffer per request, fed from the same notifications the CLI and BSP clients receive, bounded by the retention properties.</li>
+    <li>Requests started over DTP get the caller <code>tooling</code>.</li>
+    <li>Each method gets a unit test for its JSON shape, and an integration test drives the socket the way <code>deder api</code> does.</li>
+   </ul>
+   <h2 id="later">Later<a href="#later" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li>Test results per suite and test case (today visible through <code>log</code> and <code>output</code> entries).</li>
+    <li>Server push (JSON-RPC notifications) for clients that do not want to poll; additive, as JSON-RPC defines notifications.</li>
+    <li>A JSON Schema of the wire types, generated from the tupson case classes.</li>
+    <li>Persisted task logs (see the TODO above).</li>
+   </ul>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

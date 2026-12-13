@@ -48,6 +48,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#quiet-plain-output">Quiet, plain output</a></li>
           <li><a href="#scope-the-work">Scope the work</a></li>
           <li><a href="#explore-the-build-with-structured-output">Explore the build with structured output</a></li>
+          <li><a href="#see-what-the-server-is-doing">See what the server is doing</a></li>
           <li><a href="#diagnose-problems">Diagnose problems</a></li>
           <li><a href="#give-your-agent-up-to-date-deder-docs-with-context7">Give your agent up-to-date Deder docs with Context7</a></li>
           <li><a href="#tell-your-agent-about-it">Tell your agent about it</a></li>
@@ -87,6 +88,12 @@ deder tasks -m common --format densejson                 # tasks available on a 
 deder plan -m app -t assembly --format densejson         # what a task would run
 </code></pre>
    <p>With <code>-m</code>, <code>modules</code> lists only the selected modules. <code>--depth-down N</code> adds their dependencies and <code>--depth-up N</code> the modules that depend on them, up to <code>N</code> hops.</p>
+   <h2 id="see-what-the-server-is-doing">See what the server is doing<a href="#see-what-the-server-is-doing" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><code>deder api</code> speaks the <a href="https://sake92.github.io/deder/reference/tooling-protocol.html">Deder Tooling Protocol</a>: JSON-RPC, one message per line on stdin/stdout. It sees every request the server runs, also those started from a terminal or an IDE, with their progress and output:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api      # what is running now
+echo '{"jsonrpc":"2.0","id":2,"method":"requests/history","params":{"limit":5}}' | deder api
+echo '{"jsonrpc":"2.0","id":3,"method":"requests/output","params":{"requestId":"&lt;id&gt;"}}' | deder api
+</code></pre>
    <h2 id="diagnose-problems">Diagnose problems<a href="#diagnose-problems" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>When the server won't start, the build behaves strangely, or the IDE won't connect, run:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder doctor
