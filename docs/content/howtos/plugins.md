@@ -48,18 +48,21 @@ import ba.sake.deder.plugin.*
 class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
-  // Called on every (re)load. Return tasks to register, or Seq.empty for no tasks.
-  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] =
+  // Called on every (re)load. Return what the plugin adds to the build, or Left(error) to skip the plugin.
+  override def init(ctx: PluginContext): Either[String, PluginSetup] =
     val myTask = TaskBuilder[String]("myTask") // the result type needs a JsonRW
       .withDescription("Does something")
       .build { taskCtx =>
         taskCtx.log.info(s"Running for ${taskCtx.module.id}")
         "done"
       }
-    Right(Seq(myTask))
+    Right(PluginSetup(Seq(myTask)))
 ```
 
 Register the implementation via `META-INF/services/ba.sake.deder.plugin.DederPlugin` (standard ServiceLoader).
+
+`PluginSetup` holds everything the plugin contributes; today that is its tasks (`PluginSetup.empty` for none).
+To ship a standalone CLI or app with your plugin, users declare it under `tools` in `deder.pkl` and run it with `deder tool <name>`: tools are separate processes and need no plugin API.
 
 If your plugin owns resources (thread pools, connections, etc.), override `close()` to release them when the plugin is being reloaded/unloaded and when server shuts down.
 
@@ -102,7 +105,7 @@ import ba.sake.deder.config.DederProject.ModuleType
 class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
-  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] =
+  override def init(ctx: PluginContext): Either[String, PluginSetup] =
     val afterCompile = TaskBuilder[String]("afterCompile")
       .dependsOn(ctx.coreTasks.compile)
       .build { taskCtx =>
@@ -115,7 +118,7 @@ class MyPluginImpl extends DederPlugin:
       .dependsOn(ctx.scalaJsTasks.fastLinkJs)
       .build(_ => "scala.js linked")
 
-    Right(Seq(afterCompile, afterScalaJsLink))
+    Right(PluginSetup(Seq(afterCompile, afterScalaJsLink)))
 ```
 
 When you depend on `scalaJsTasks` or `scalaNativeTasks`, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.
@@ -186,7 +189,7 @@ import ba.sake.deder.plugin.*
 class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
-  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] =
+  override def init(ctx: PluginContext): Either[String, PluginSetup] =
     val pluginModule = ctx.evaluateConfig("MyPluginModule.pkl", classOf[MyPluginModule])
     val greeting = pluginModule.config.greeting
 
@@ -195,7 +198,7 @@ class MyPluginImpl extends DederPlugin:
         taskCtx.log.info(greeting)
         greeting
       }
-    Right(Seq(myTask))
+    Right(PluginSetup(Seq(myTask)))
 ```
 
 In tests, `PluginConfigEvaluator.evaluate("MyPluginModule.pkl", "config { greeting = \"Hi\" }", classOf[MyPluginModule])` evaluates config text the same way, without a server.

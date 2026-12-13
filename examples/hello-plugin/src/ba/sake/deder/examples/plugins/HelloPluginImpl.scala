@@ -5,7 +5,7 @@ import ba.sake.deder.plugin.*
 class HelloPluginImpl extends DederPlugin {
   def id: String = "hello"
 
-  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] = {
+  override def init(ctx: PluginContext): Either[String, PluginSetup] = {
     // test if classpath isolation works,
     // os.BasicStatInfo exists in os-lib 0.3.0, removed in later versions
     println(os.BasicStatInfo)
@@ -20,6 +20,6 @@ class HelloPluginImpl extends DederPlugin {
         "done"
       }
 
-    Right(Seq(helloTask))
+    Right(PluginSetup(Seq(helloTask)))
   }
 }

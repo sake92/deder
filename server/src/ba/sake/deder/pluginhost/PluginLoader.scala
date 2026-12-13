@@ -178,7 +178,7 @@ class PluginLoader(
             DederGlobals.projectRootDir,
             services
           )
-          plugin.init(ctx).flatMap(convertTasks(pluginId, _)) match {
+          plugin.init(ctx).flatMap(setup => convertTasks(pluginId, setup.tasks)) match {
             case Left(err) =>
               Try(plugin.close())
               closeClassLoaderQuietly(pluginClassLoader)
