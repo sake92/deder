@@ -118,7 +118,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
   }
 
   private def plan(params: TasksPlanParams): Either[Error, PlanDto] = withState { state =>
-    internals.resolveInvocation(params.task, params.moduleIds.getOrElse(Seq.empty)) match {
+    internals.resolveInvocation(params.task, params.moduleIds) match {
       case Left(msg) => Left(Error(Codes.InvalidParams, msg))
       case Right(moduleIds) =>
         val stages = state.executionPlanner.getExecStages(moduleIds, params.task)
@@ -128,7 +128,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
 
   private def run(params: TasksRunParams): Either[Error, RunResultDto] =
     withState(_ => Right(())).flatMap { _ =>
-      internals.resolveInvocation(params.task, params.moduleIds.getOrElse(Seq.empty)) match {
+      internals.resolveInvocation(params.task, params.moduleIds) match {
         case Left(msg) => Left(Error(Codes.InvalidParams, msg))
         case Right(moduleIds) =>
           val requestId = UUID.randomUUID().toString
@@ -143,7 +143,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
                   CallerType.Tooling,
                   params.task,
                   moduleIds,
-                  params.args.getOrElse(Seq.empty),
+                  params.args,
                   _ => () // the output is kept by RequestOutputs, read with requests/output
                 )
                 result.error.foreach(err => logger.warn(s"Tooling run $requestId failed: $err"))
@@ -255,9 +255,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
           durationMillis = cr.duration.toMillis,
           success = cr.success,
           error = cr.error,
-          outcomes = Option.when(cr.outcomes.nonEmpty)(
-            cr.outcomes.map(o => OutcomeDto(o.moduleId, o.success, o.error, o.fromCache))
-          ),
+          outcomes = cr.outcomes.map(o => OutcomeDto(o.moduleId, o.success, o.error, o.fromCache)),
           summary = internals.summary(cr.requestId)
         )
       )

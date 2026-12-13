@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CompileStarted.json",
+  "title": "CompileStarted",
+  "description": "A module started compiling. An OutputEntry with kind \"CompileStarted\".",
+  "type": "object",
+  "required": [
+    "seq",
+    "time",
+    "moduleId",
+    "files"
+  ],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Position in the request's output."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened."
+    },
+    "moduleId": {
+      "type": "string"
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Sources to compile, relative to the project root."
+    }
+  }
+}

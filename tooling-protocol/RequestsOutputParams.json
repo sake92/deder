@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RequestsOutputParams.json",
+  "title": "RequestsOutputParams",
+  "description": "Params of requests/output.",
+  "type": "object",
+  "required": [
+    "requestId",
+    "from"
+  ],
+  "properties": {
+    "requestId": {
+      "type": "string"
+    },
+    "from": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int64",
+      "description": "First entry to return: the `next` of the previous page; 0 or null for the start."
+    }
+  }
+}

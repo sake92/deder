@@ -18,6 +18,7 @@ out/
 _site/
 .flatmark-cache
 docs/static/**/*.pkl
+docs/static/tooling-protocol/
 docs/superpowers/
 
 .deder/

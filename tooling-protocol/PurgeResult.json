@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "PurgeResult.json",
+  "title": "PurgeResult",
+  "description": "Result of caches/purge.",
+  "type": "object",
+  "required": [
+    "cachesCleared",
+    "historyEntriesRemoved"
+  ],
+  "properties": {
+    "cachesCleared": {
+      "type": "integer",
+      "format": "int32"
+    },
+    "historyEntriesRemoved": {
+      "type": "integer",
+      "format": "int32"
+    }
+  }
+}

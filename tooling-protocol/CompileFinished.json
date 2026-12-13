@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "CompileFinished.json",
+  "title": "CompileFinished",
+  "description": "A module finished compiling. An OutputEntry with kind \"CompileFinished\".",
+  "type": "object",
+  "required": [
+    "seq",
+    "time",
+    "moduleId",
+    "errors",
+    "warnings"
+  ],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Position in the request's output."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened."
+    },
+    "moduleId": {
+      "type": "string"
+    },
+    "errors": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "warnings": {
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

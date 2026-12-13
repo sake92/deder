@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RequestsHistoryParams.json",
+  "title": "RequestsHistoryParams",
+  "description": "Params of requests/history.",
+  "type": "object",
+  "required": [
+    "limit"
+  ],
+  "properties": {
+    "limit": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "int32",
+      "description": "Most recent requests to return."
+    }
+  }
+}

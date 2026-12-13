@@ -4,9 +4,10 @@ import ba.sake.tupson.{Json, JsonRW, discriminator, fallback}
 
 /* Wire types of the Deder Tooling Protocol, see docs/content/reference/tooling-protocol.md.
  *
+ * The JSON Schemas in tooling-protocol/ define the protocol; these types must match them (ToolingSchemaSuite checks).
  * They are written for the protocol, not reused from server internals, so internals can change freely.
  * Compatibility: only add fields, as Option (old clients ignore them, missing ones decode as None). Never remove or
- * rename a field, or change its type.
+ * rename a field, or change its type. Every field is written, null when absent; collections are never null.
  */
 
 // ---- params ----
@@ -36,8 +37,9 @@ enum ToolingCall derives JsonRW {
   @fallback case Unknown(method: String)
 }
 
-case class TasksPlanParams(task: String, moduleIds: Option[Seq[String]]) derives JsonRW
-case class TasksRunParams(task: String, moduleIds: Option[Seq[String]], args: Option[Seq[String]]) derives JsonRW
+case class TasksPlanParams(task: String, moduleIds: Seq[String] = Seq.empty) derives JsonRW
+case class TasksRunParams(task: String, moduleIds: Seq[String] = Seq.empty, args: Seq[String] = Seq.empty)
+    derives JsonRW
 case class RequestIdParams(requestId: String) derives JsonRW
 case class RequestsHistoryParams(limit: Option[Int] = None) derives JsonRW
 case class RequestsOutputParams(requestId: String, from: Option[Long]) derives JsonRW
@@ -111,7 +113,7 @@ case class FinishedDto(
     durationMillis: Long,
     success: Boolean,
     error: Option[String],
-    outcomes: Option[Seq[OutcomeDto]],
+    outcomes: Seq[OutcomeDto],
     summary: Option[String]
 ) derives JsonRW
 
@@ -155,16 +157,16 @@ case class PurgeResultDto(cachesCleared: Int, historyEntriesRemoved: Int) derive
 
 case class PluginDto(id: String, loaded: Boolean, error: Option[String], tasks: Seq[String]) derives JsonRW
 
-/** One entry of a request's output (`requests/output`). The case names are the wire `kind`s, hence lowercase.
-  * `seq` is the entry's position in the request's output; `time` is when it happened (ISO-8601).
+/** One entry of a request's output (`requests/output`). The case names are the wire `kind`s, and the names of their
+  * schemas. `seq` is the entry's position in the request's output; `time` is when it happened (ISO-8601).
   */
 @discriminator("kind")
 enum OutputEntry derives JsonRW {
-  case output(seq: Long, time: String, text: String)
-  case log(seq: Long, time: String, level: String, moduleId: Option[String], message: String)
-  case taskProgress(seq: Long, time: String, moduleId: String, task: String, progress: Long, total: Long)
-  case compileStarted(seq: Long, time: String, moduleId: String, files: Seq[String])
-  case compileDiagnostic(
+  case Output(seq: Long, time: String, text: String)
+  case Log(seq: Long, time: String, level: String, moduleId: Option[String], message: String)
+  case TaskProgress(seq: Long, time: String, moduleId: String, task: String, progress: Long, total: Long)
+  case CompileStarted(seq: Long, time: String, moduleId: String, files: Seq[String])
+  case CompileDiagnostic(
       seq: Long,
       time: String,
       moduleId: String,
@@ -174,7 +176,7 @@ enum OutputEntry derives JsonRW {
       column: Option[Long],
       message: String
   )
-  case compileFinished(seq: Long, time: String, moduleId: String, errors: Long, warnings: Long)
-  case runSubprocess(seq: Long, time: String, command: Seq[String], env: Map[String, String], watch: Boolean)
-  case requestFinished(seq: Long, time: String, success: Boolean)
+  case CompileFinished(seq: Long, time: String, moduleId: String, errors: Long, warnings: Long)
+  case RunSubprocess(seq: Long, time: String, command: Seq[String], env: Map[String, String], watch: Boolean)
+  case RequestFinished(seq: Long, time: String, success: Boolean)
 }

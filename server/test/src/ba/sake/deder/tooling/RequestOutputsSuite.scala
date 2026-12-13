@@ -8,7 +8,7 @@ class RequestOutputsSuite extends munit.FunSuite {
 
   private def texts(page: RequestOutputs.Page): Seq[String] =
     page.entries.map {
-      case OutputEntry.output(_, _, text) => text
+      case OutputEntry.Output(_, _, text) => text
       case other                          => other.toString
     }
 
@@ -77,7 +77,7 @@ class RequestOutputsSuite extends munit.FunSuite {
   test("entries are written with their kind first, absent fields as null") {
     val value = RequestOutputs.toEntry(ServerNotification.logInfo("hello"), seq = 7).get
     val entry = value.toJson()
-    assert(entry.startsWith("""{"kind":"log","seq":7,"""), entry)
+    assert(entry.startsWith("""{"kind":"Log","seq":7,"""), entry)
     assert(entry.contains(""""level":"INFO""""), entry)
     assert(entry.contains(""""moduleId":null"""), entry)
     assertEquals(entry.parseJson[OutputEntry], value)
@@ -107,7 +107,7 @@ class RequestOutputsSuite extends munit.FunSuite {
 
     assertEquals(forwarded, 1)
     outputs.read("r1", 0).get.entries match {
-      case Seq(d: OutputEntry.compileDiagnostic) =>
+      case Seq(d: OutputEntry.CompileDiagnostic) =>
         assertEquals(d.path, Some("src/A.java"))
         assertEquals(d.severity, "WARNING")
         assertEquals((d.line, d.column), (Some(3L), Some(5L)))

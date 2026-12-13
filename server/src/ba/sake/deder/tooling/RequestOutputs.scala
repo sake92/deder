@@ -83,13 +83,13 @@ object RequestOutputs {
     import ServerNotification.*
     val now = Instant.now().toString
     notification match {
-      case Output(text) => Some(OutputEntry.output(seq, now, text))
+      case Output(text) => Some(OutputEntry.Output(seq, now, text))
       case Log(level, timestamp, message, moduleId, _) =>
-        Some(OutputEntry.log(seq, timestamp.toString, level.toString, moduleId, message))
+        Some(OutputEntry.Log(seq, timestamp.toString, level.toString, moduleId, message))
       case TaskProgress(moduleId, taskName, progress, total) =>
-        Some(OutputEntry.taskProgress(seq, now, moduleId, taskName, progress, total))
+        Some(OutputEntry.TaskProgress(seq, now, moduleId, taskName, progress, total))
       case CompileStarted(moduleId, files) =>
-        Some(OutputEntry.compileStarted(seq, now, moduleId, files.map(relativize)))
+        Some(OutputEntry.CompileStarted(seq, now, moduleId, files.map(relativize)))
       case CompileDiagnostic(moduleId, problem) =>
         val pos = problem.position()
         val severity = problem.severity().toString.toUpperCase match {
@@ -97,7 +97,7 @@ object RequestOutputs {
           case other  => other
         }
         Some(
-          OutputEntry.compileDiagnostic(
+          OutputEntry.CompileDiagnostic(
             seq,
             now,
             moduleId,
@@ -109,12 +109,12 @@ object RequestOutputs {
           )
         )
       case CompileFinished(moduleId, errors, warnings) =>
-        Some(OutputEntry.compileFinished(seq, now, moduleId, errors, warnings))
+        Some(OutputEntry.CompileFinished(seq, now, moduleId, errors, warnings))
       case CompileFailed(moduleId, errors, warnings) =>
-        Some(OutputEntry.compileFinished(seq, now, moduleId, errors, warnings))
+        Some(OutputEntry.CompileFinished(seq, now, moduleId, errors, warnings))
       case RunSubprocess(cmd, envVars, watch) =>
-        Some(OutputEntry.runSubprocess(seq, now, cmd, VectorMap.from(envVars.toSeq.sortBy(_._1)), watch))
-      case RequestFinished(success) => Some(OutputEntry.requestFinished(seq, now, success))
+        Some(OutputEntry.RunSubprocess(seq, now, cmd, VectorMap.from(envVars.toSeq.sortBy(_._1)), watch))
+      case RequestFinished(success) => Some(OutputEntry.RequestFinished(seq, now, success))
     }
   }
 

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Plan.json",
+  "title": "Plan",
+  "description": "Result of tasks/plan: stages run in order, the tasks of a stage in parallel.",
+  "type": "object",
+  "required": [
+    "stages"
+  ],
+  "properties": {
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "description": "Task instances (module.task) per stage."
+    }
+  }
+}

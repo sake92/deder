@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "OutputPage.json",
+  "title": "OutputPage",
+  "description": "Result of requests/output.",
+  "type": "object",
+  "required": [
+    "entries",
+    "next",
+    "finished",
+    "truncated"
+  ],
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "OutputEntry.json"
+      }
+    },
+    "next": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Pass as `from` to read on."
+    },
+    "finished": {
+      "type": "boolean",
+      "description": "No more entries will come."
+    },
+    "truncated": {
+      "type": "boolean",
+      "description": "Entries before `from` were dropped."
+    }
+  }
+}

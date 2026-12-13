@@ -1,0 +1,73 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "Request.json",
+  "title": "Request",
+  "description": "A request to the server, from any caller (requests/list, requests/get, requests/history).",
+  "type": "object",
+  "required": [
+    "requestId",
+    "caller",
+    "task",
+    "moduleIds",
+    "startTime",
+    "state",
+    "lockProgress",
+    "stageProgress",
+    "finished"
+  ],
+  "properties": {
+    "requestId": {
+      "type": "string"
+    },
+    "caller": {
+      "type": "string",
+      "description": "cli, bsp, tooling or plugin; new callers may appear."
+    },
+    "task": {
+      "type": "string"
+    },
+    "moduleIds": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "startTime": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "state": {
+      "$ref": "RequestState.json"
+    },
+    "lockProgress": {
+      "anyOf": [
+        {
+          "$ref": "LockProgress.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "stageProgress": {
+      "anyOf": [
+        {
+          "$ref": "StageProgress.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "finished": {
+      "anyOf": [
+        {
+          "$ref": "Finished.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  }
+}

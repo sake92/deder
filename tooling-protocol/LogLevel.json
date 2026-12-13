@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "LogLevel.json",
+  "title": "LogLevel",
+  "description": "Level of a log entry. New levels may appear.",
+  "type": "string",
+  "enum": [
+    "ERROR",
+    "WARNING",
+    "INFO",
+    "DEBUG",
+    "TRACE"
+  ]
+}

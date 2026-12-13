@@ -10,7 +10,7 @@ class JsonRpcSuite extends munit.FunSuite {
 
   test("parses a request into its typed call") {
     val req = parse("""{"jsonrpc":"2.0","id":1,"method":"tasks/run","params":{"task":"compile","extra":true}}""")
-    assertEquals(req, Right(JsonRpc.Request(Some(1L), ToolingCall.`tasks/run`(TasksRunParams("compile", None, None)))))
+    assertEquals(req, Right(JsonRpc.Request(Some(1L), ToolingCall.`tasks/run`(TasksRunParams("compile")))))
   }
 
   test("params may be left out when the method takes none, or all its params are optional") {
