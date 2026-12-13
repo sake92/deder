@@ -60,6 +60,14 @@ class ToolingSchemaSuite extends munit.FunSuite {
         assert(!isNullableArray, s"$name.$prop: arrays are never null")
   }
 
+  test("the index lists every schema") {
+    val indexed = field(schema("tooling-protocol"), "$defs") match {
+      case Some(Json.Obj(defs)) => defs.keySet.toSet
+      case _                    => fail("tooling-protocol.json has no $defs")
+    }
+    assertEquals(indexed, schemas.keySet - "tooling-protocol")
+  }
+
   test("every $ref points to a schema") {
     val refPattern = """"\$ref"\s*:\s*"([^"]+)\.json"""".r
     for (name, s) <- schemas do

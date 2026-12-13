@@ -92,7 +92,8 @@ instead.
 ## JSON Schemas
 
 The [JSON Schemas](https://json-schema.org/) of all params, results and output entries define the protocol; the
-server's wire types are tested against them. One file per type, plus all of them bundled in `tooling-protocol.json`:
+server's wire types are tested against them. Each type is its own file, referring to others by relative `$ref`;
+`tooling-protocol.json` indexes all of them:
 
 - `https://sake92.github.io/deder/tooling-protocol/early-access/tooling-protocol.json` (latest, from `main`)
 - `https://sake92.github.io/deder/tooling-protocol/<version>/tooling-protocol.json` (a release, e.g. `v0.25.0`)

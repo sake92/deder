@@ -24,20 +24,13 @@ done
 # copy stable config api
 cp config-api/DederPlugins.pkl docs/static/config-api/
 
-# Deder Tooling Protocol JSON Schemas: one file per type, and all of them bundled in tooling-protocol.json
-publish_tooling_protocol() { # <schema dir> <version>
-  local target=docs/static/tooling-protocol/$2
-  mkdir -p "$target"
-  cp "$1"/*.json "$target"/
-  python3 scripts/bundle-tooling-protocol.py "$1" "$target/tooling-protocol.json"
-}
-publish_tooling_protocol tooling-protocol early-access
+# Deder Tooling Protocol JSON Schemas: one file per type, indexed by tooling-protocol.json
+mkdir -p docs/static/tooling-protocol/early-access
+cp tooling-protocol/*.json docs/static/tooling-protocol/early-access/
 for tag in $(git tag --sort=-creatordate | grep -v 'early-access'); do
   if git cat-file -e "$tag:tooling-protocol" 2>/dev/null; then
-    tmp=$(mktemp -d)
-    git archive "$tag" tooling-protocol | tar -x -C "$tmp"
-    publish_tooling_protocol "$tmp/tooling-protocol" "$tag"
-    rm -rf "$tmp"
+    mkdir -p docs/static/tooling-protocol/$tag
+    git archive "$tag" tooling-protocol | tar -x --strip-components=1 -C docs/static/tooling-protocol/$tag
   fi
 done
 
