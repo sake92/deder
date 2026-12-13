@@ -211,6 +211,9 @@ class DederProjectState(
       }
   }
 
+  // CLI requests whose output buffer executeCLI finishes (after the summary), not executeTasks
+  private val cliOwnedRequests = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
+
   def executeCLI(
       moduleSelectors: Seq[String],
       taskName: String,
@@ -220,6 +223,35 @@ class DederProjectState(
       startWatch: Boolean = false,
       exitOnEnd: Boolean = true,
       watch: Boolean = false
+  ): Unit = {
+    val requestId = RequestContext.current.get().requestId
+    cliOwnedRequests.add(requestId)
+    try
+      executeCLIImpl(
+        moduleSelectors,
+        taskName,
+        args,
+        internals.outputs.capture(requestId, serverNotificationsLogger),
+        useLastGood,
+        startWatch,
+        exitOnEnd,
+        watch
+      )
+    finally {
+      cliOwnedRequests.remove(requestId)
+      internals.outputs.finish(requestId)
+    }
+  }
+
+  private def executeCLIImpl(
+      moduleSelectors: Seq[String],
+      taskName: String,
+      args: Seq[String],
+      serverNotificationsLogger: ServerNotificationsLogger,
+      useLastGood: Boolean,
+      startWatch: Boolean,
+      exitOnEnd: Boolean,
+      watch: Boolean
   ): Unit = try {
     val ctx = RequestContext.current.get()
     val state = readState(useLastGood) match
@@ -355,6 +387,10 @@ class DederProjectState(
             given DotWritable[Any] = task.summarizable.dotW.asInstanceOf[DotWritable[Any]]
             val rendered = OutputFormat.render[Any](summary, ctx.outputFormat)
             serverNotificationsLogger.add(ServerNotification.Output(rendered))
+            val plainText =
+              if ctx.outputFormat == OutputFormat.PlainText then rendered
+              else OutputFormat.render[Any](summary, OutputFormat.PlainText)
+            internals.recordSummary(ctx.requestId, plainText)
           }
         }
         if startWatch then {
@@ -461,6 +497,29 @@ class DederProjectState(
       requestId: String,
       callerType: CallerType,
       moduleIds: Seq[String], // nonempty please :')
+      taskName: String,
+      args: Seq[String],
+      watch: Boolean,
+      serverNotificationsLogger: ServerNotificationsLogger,
+      useLastGood: Boolean
+  ): Seq[TaskExecResult] =
+    try
+      executeTasksImpl(
+        requestId,
+        callerType,
+        moduleIds,
+        taskName,
+        args,
+        watch,
+        internals.outputs.capture(requestId, serverNotificationsLogger),
+        useLastGood
+      )
+    finally if !cliOwnedRequests.contains(requestId) then internals.outputs.finish(requestId)
+
+  private def executeTasksImpl(
+      requestId: String,
+      callerType: CallerType,
+      moduleIds: Seq[String],
       taskName: String,
       args: Seq[String],
       watch: Boolean,
@@ -575,7 +634,8 @@ class DederProjectState(
           success = !cancelled && !hasFailures,
           duration,
           callerType,
-          error = if errors.nonEmpty then Some(errors.mkString(" | ")) else None
+          error = if errors.nonEmpty then Some(errors.mkString(" | ")) else None,
+          outcomes = TaskInvokeOutcome.fromResults(results)
         )
         results
       } finally {

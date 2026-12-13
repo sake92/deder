@@ -1,0 +1,132 @@
+package ba.sake.deder.tooling
+
+import ba.sake.tupson.{Json, JsonRW}
+
+/* Wire types of the Deder Tooling Protocol, see docs/content/reference/tooling-protocol.md.
+ *
+ * They are written for the protocol, not reused from server internals, so internals can change freely.
+ * Compatibility: only add fields, as Option (old clients ignore them, missing ones decode as None). Never remove or
+ * rename a field, or change its type.
+ */
+
+// ---- params ----
+
+case class TasksListParams(moduleId: Option[String]) derives JsonRW
+case class TasksPlanParams(task: String, moduleIds: Option[Seq[String]]) derives JsonRW
+case class TasksRunParams(task: String, moduleIds: Option[Seq[String]], args: Option[Seq[String]]) derives JsonRW
+case class RequestIdParams(requestId: String) derives JsonRW
+case class RequestsHistoryParams(limit: Option[Int]) derives JsonRW
+case class RequestsOutputParams(requestId: String, from: Option[Long]) derives JsonRW
+
+// ---- results ----
+
+case class JvmInfoDto(
+    javaVersion: String,
+    javaVendor: String,
+    osName: String,
+    osArch: String,
+    processors: Int,
+    heapUsedBytes: Long,
+    heapMaxBytes: Long
+) derives JsonRW
+
+case class ServerInfoDto(
+    serverVersion: String,
+    protocolVersion: String,
+    projectRoot: String,
+    pid: Long,
+    startTime: String,
+    uptimeMillis: Long,
+    requestsServed: Long,
+    requestErrors: Long,
+    projectLoaded: Boolean,
+    configError: Option[String],
+    jvm: JvmInfoDto
+) derives JsonRW
+
+case class ModuleDto(
+    id: String,
+    `type`: String,
+    root: String,
+    moduleDeps: Seq[String],
+    scalaVersion: Option[String],
+    scalaJsVersion: Option[String],
+    scalaNativeVersion: Option[String]
+) derives JsonRW
+
+case class TaskDto(
+    name: String,
+    description: String,
+    category: String,
+    kind: String,
+    supportedModuleTypes: Seq[String],
+    singleton: Boolean,
+    plugin: Option[String]
+) derives JsonRW
+
+case class PlanDto(stages: Seq[Seq[String]]) derives JsonRW
+
+case class RunResultDto(requestId: String) derives JsonRW
+
+case class LockProgressDto(acquired: Int, total: Int, blockingOn: Option[String], heldBy: Option[String])
+    derives JsonRW
+
+case class StageProgressDto(
+    currentStage: Int,
+    totalStages: Int,
+    completed: Seq[String],
+    failed: Seq[String],
+    skipped: Seq[String],
+    running: Seq[String],
+    pending: Seq[String]
+) derives JsonRW
+
+case class OutcomeDto(moduleId: String, success: Boolean, error: Option[String], fromCache: Boolean) derives JsonRW
+
+case class FinishedDto(
+    durationMillis: Long,
+    success: Boolean,
+    error: Option[String],
+    outcomes: Option[Seq[OutcomeDto]],
+    summary: Option[String]
+) derives JsonRW
+
+case class RequestDto(
+    requestId: String,
+    caller: String,
+    task: String,
+    moduleIds: Seq[String],
+    startTime: String,
+    state: String,
+    lockProgress: Option[LockProgressDto],
+    stageProgress: Option[StageProgressDto],
+    finished: Option[FinishedDto]
+) derives JsonRW
+
+case class OutputPageDto(entries: Seq[Json], next: Long, finished: Boolean, truncated: Boolean) derives JsonRW
+
+case class CancelResultDto(cancelled: Boolean) derives JsonRW
+
+case class DurationStatsDto(min: Long, max: Long, mean: Long, p50: Long, p95: Long, p99: Long) derives JsonRW
+
+case class TaskStatsDto(
+    task: String,
+    executions: Long,
+    cacheHits: Long,
+    errors: Long,
+    lastError: Option[String],
+    durationMillis: DurationStatsDto
+) derives JsonRW
+
+case class CacheDto(
+    name: String,
+    estimatedSize: Long,
+    hits: Long,
+    misses: Long,
+    hitRate: Double,
+    evictions: Long
+) derives JsonRW
+
+case class PurgeResultDto(cachesCleared: Int, historyEntriesRemoved: Int) derives JsonRW
+
+case class PluginDto(id: String, loaded: Boolean, error: Option[String], tasks: Seq[String]) derives JsonRW

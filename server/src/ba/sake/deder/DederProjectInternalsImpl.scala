@@ -12,6 +12,7 @@ import io.opentelemetry.api.common.{Attributes, AttributeKey}
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.tooling.RequestOutputs
 
 class DederProjectInternalsImpl private (
     private val startTime: Instant,
@@ -22,8 +23,19 @@ class DederProjectInternalsImpl private (
     private val totalServed: AtomicLong,
     private val totalErrCount: AtomicLong,
     private val meter: Meter,
-    private val cacheStatsRegistry: CacheStatsRegistry
+    private val cacheStatsRegistry: CacheStatsRegistry,
+    private[deder] val outputs: RequestOutputs
 ) extends DederProjectInternals, TaskInvokerApi, StrictLogging:
+
+  /** Plain-text summaries of finished requests (the same text the CLI prints), by request id. */
+  private val summaries: ConcurrentHashMap[String, String] = new ConcurrentHashMap()
+
+  private[deder] def recordSummary(requestId: String, summary: String): Unit =
+    summaries.put(requestId, summary)
+
+  def summary(requestId: String): Option[String] = Option(summaries.get(requestId))
+
+  def serverStartTime: Instant = startTime
 
   logger.info(s"DederProjectInternals initialized")
 
@@ -113,15 +125,24 @@ class DederProjectInternalsImpl private (
       moduleIds: Seq[String],
       args: Seq[String],
       onNotification: ServerNotification => Unit
-  ): TaskInvokeResult = {
+  ): TaskInvokeResult =
+    resolveInvocation(taskName, moduleIds) match {
+      case Left(error) => TaskInvokeResult(Nil, None, Some(error))
+      case Right(resolvedModuleIds) =>
+        runInvocation(UUID.randomUUID().toString, CallerType.Plugin, taskName, resolvedModuleIds, args, onNotification)
+    }
+
+  /** Validates an invocation like `deder exec` does: the modules that run `taskName` for the module selectors (empty
+    * means all modules), or an error message.
+    */
+  private[deder] def resolveInvocation(taskName: String, moduleIds: Seq[String]): Either[String, Seq[String]] = {
     val state = projectState.getOrElse(
       throw new IllegalStateException("Server not initialized — projectState reference not wired yet"))
-    val logger = ServerNotificationsLogger(onNotification)
 
     // ── 1. Read project state ──
     val projectStateData = state.readState(useLastGood = false) match {
       case Left(err) =>
-        return TaskInvokeResult(Nil, None, Some(s"Project state is not available: $err"))
+        return Left(s"Project state is not available: $err")
       case Right(s) => s
     }
 
@@ -134,7 +155,7 @@ class DederProjectInternalsImpl private (
           s"No modules found for selectors: ${moduleIds.mkString(", ")}"
         else
           s"No modules found for selectors: ${moduleIds.mkString(", ")} — did you mean: ${recommended.mkString(", ")}?"
-        return TaskInvokeResult(Nil, None, Some(msg))
+        return Left(msg)
       case Right(ids) => ids
     }
 
@@ -145,36 +166,43 @@ class DederProjectInternalsImpl private (
           s"No '$taskName' tasks found"
         else
           s"No '$taskName' tasks found — did you mean: ${recommended.mkString(", ")}?"
-        return TaskInvokeResult(Nil, None, Some(msg))
+        return Left(msg)
       case Right(values) => values
     }
 
     // ── 4. Singleton check (mirrors executeCLI) ──
     if relevantTasks.exists(_._2.task.singleton) && relevantTasks.length > 1 then
-      return TaskInvokeResult(Nil, None,
-        Some(s"Task '$taskName' is singleton — cannot execute on ${relevantTasks.length} modules at once"))
+      return Left(s"Task '$taskName' is singleton — cannot execute on ${relevantTasks.length} modules at once")
 
-    val resolvedModuleIds = relevantTasks.map(_._1)
+    Right(relevantTasks.map(_._1))
+  }
+
+  /** Runs a validated invocation (see [[resolveInvocation]]) as request `requestId`. Blocking. */
+  private[deder] def runInvocation(
+      requestId: String,
+      caller: CallerType,
+      taskName: String,
+      resolvedModuleIds: Seq[String],
+      args: Seq[String],
+      onNotification: ServerNotification => Unit
+  ): TaskInvokeResult = {
+    val state = projectState.getOrElse(
+      throw new IllegalStateException("Server not initialized — projectState reference not wired yet"))
+    val logger = ServerNotificationsLogger(onNotification)
 
     // ── 5. Execute ──
-    val requestId = UUID.randomUUID().toString
     val execStartNanos = System.nanoTime()
-    val results = state.executeTasks(
-      requestId, CallerType.Plugin, resolvedModuleIds, taskName, args,
-      watch = false, logger, useLastGood = false)
+    val results =
+      try
+        state.executeTasks(
+          requestId, caller, resolvedModuleIds, taskName, args,
+          watch = false, logger, useLastGood = false)
+      catch {
+        case NonFatal(e) => return TaskInvokeResult(Nil, None, Some(Option(e.getMessage).getOrElse(e.toString)))
+      }
 
     // ── 6. Map results → outcomes ──
-    val outcomes = results.map {
-      case TaskExecResult.Success(ti, _, _, fromCache) =>
-        TaskInvokeOutcome(ti.moduleId, success = true, None, fromCache)
-      case TaskExecResult.Failure(ti, error, _, _) =>
-        TaskInvokeOutcome(ti.moduleId, success = false, Some(error), fromCache = false)
-      case TaskExecResult.Skipped(ti, because) =>
-        TaskInvokeOutcome(ti.moduleId, success = false,
-          Some(s"skipped — ${because.taskInstance.id} failed: ${because.error}"), fromCache = false)
-      case TaskExecResult.Cancelled(ti, message) =>
-        TaskInvokeOutcome(ti.moduleId, success = false, Some(message), fromCache = false)
-    }
+    val outcomes = TaskInvokeOutcome.fromResults(results)
 
     // ── 7. Render cross-module plaintext summary (same as CLI output) ──
     val totalDuration = java.time.Duration.ofNanos(System.nanoTime() - execStartNanos)
@@ -207,12 +235,14 @@ class DederProjectInternalsImpl private (
       }
     } else None
 
+    renderedSummary.foreach(recordSummary(requestId, _))
     TaskInvokeResult(outcomes, renderedSummary, error = None)
   }
 
   private[deder] def clearHistory(): Int = {
     val size = history.size()
     history.clear()
+    summaries.clear()
     size
   }
 
@@ -237,14 +267,17 @@ class DederProjectInternalsImpl private (
       success: Boolean,
       duration: Duration,
       caller: CallerType,
-      error: Option[String] = None
+      error: Option[String] = None,
+      outcomes: Seq[TaskInvokeOutcome] = Seq.empty
   ): Unit =
     val liveReq = currentReqs.remove(requestId)
     val moduleIds = Option(liveReq).map(_.moduleIds).getOrElse(Seq.empty)
     val startTime = Option(liveReq).map(_.startTime).getOrElse(Instant.now())
-    val completed = CompletedRequest(requestId, caller, taskName, moduleIds, startTime, duration, success, error)
+    val completed =
+      CompletedRequest(requestId, caller, taskName, moduleIds, startTime, duration, success, error, outcomes)
     history.addFirst(completed)
-    while history.size() > maxHistory do history.pollLast()
+    while history.size() > maxHistory do
+      Option(history.pollLast()).foreach(old => summaries.remove(old.requestId))
     totalServed.incrementAndGet()
     if !success then totalErrCount.incrementAndGet()
     // OTEL
@@ -327,7 +360,11 @@ class DederProjectInternalsImpl private (
     lockHolders.remove(taskInstanceId, requestId)
 
 object DederProjectInternalsImpl:
-  def apply(meter: Meter, cacheStatsRegistry: CacheStatsRegistry): DederProjectInternalsImpl =
+  def apply(
+      meter: Meter,
+      cacheStatsRegistry: CacheStatsRegistry,
+      outputs: RequestOutputs = RequestOutputs(maxFinishedRequests = 10, maxEntries = 5000)
+  ): DederProjectInternalsImpl =
     new DederProjectInternalsImpl(
       startTime = Instant.now(),
       currentReqs = new ConcurrentHashMap[String, LiveRequest](),
@@ -337,7 +374,8 @@ object DederProjectInternalsImpl:
       totalServed = new AtomicLong(0),
       totalErrCount = new AtomicLong(0),
       meter = meter,
-      cacheStatsRegistry = cacheStatsRegistry
+      cacheStatsRegistry = cacheStatsRegistry,
+      outputs = outputs
     )
 
 private class TaskStatsAccumulator(sampleCapacity: Int):

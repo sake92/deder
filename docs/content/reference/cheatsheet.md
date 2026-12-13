@@ -107,10 +107,14 @@ NO_COLOR=1 deder exec -t compile
 # write BSP config file
 deder bsp install
 
+# talk to the server over the Deder Tooling Protocol (JSON-RPC, one message per line)
+# see https://sake92.github.io/deder/reference/tooling-protocol.html
+echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api
+
 # launch a server-level tool
 deder tool                  # list available tools
 deder tool tui              # launch the TUI dashboard
-deder tool tui -- --port 8080  # pass args to the tool
+deder tool web -- --port 8080  # launch the web dashboard, passing args to the tool
 
 # fix with scalafix
 deder exec -t fix

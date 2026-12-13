@@ -43,7 +43,7 @@ public class DederCliClient implements DederClient {
     // keep in sync with the switch in start()
     static final java.util.List<String> COMMANDS = java.util.List.of(
             "version", "clean", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "tool", "doctor",
-            "import", "complete", "help", "bsp");
+            "import", "complete", "help", "bsp", "api");
 
     /** Error message for an unknown command (with a suggestion when one is close), or null if the command is known. */
     public static String unknownCommandError(String command) {

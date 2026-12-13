@@ -1,16 +1,5 @@
 amends "https://sake92.github.io/deder/config/v0.24.0/DederProject.pkl"
 
-import "https://sake92.github.io/deder-plugins/config/deder-web-dashboard/v0.4.0/WebDashboardPlugin.pkl" as WD
-
-plugins {
-  new WD.WebDashboardPlugin {
-    version = "0.6.0"
-    config {
-      enabled = false
-    }
-  }
-}
-
 // Keep Scala on the LTS line; do not upgrade to a non-LTS release.
 local const scalaVer = "3.9.0"
 
