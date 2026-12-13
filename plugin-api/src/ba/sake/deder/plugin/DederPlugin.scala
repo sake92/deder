@@ -16,10 +16,10 @@ trait DederPlugin {
   /** Called on every (re)load of the project.
     *
     * @return
-    *   `Left(error)` to skip the plugin (the error is reported, other plugins still load), or `Right(tasks)` with the
-    *   tasks to add to the build. Sidecar plugins (e.g. dashboards) return no tasks.
+    *   `Left(error)` to skip the plugin (the error is reported, other plugins still load), or `Right(setup)` with what
+    *   the plugin adds to the build, e.g. `Right(PluginSetup(tasks))`.
     */
-  def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] = Right(Seq.empty)
+  def init(ctx: PluginContext): Either[String, PluginSetup] = Right(PluginSetup.empty)
 
   /** Called when the plugin is unloaded, on config reload or server shutdown. */
   def close(): Unit = ()

@@ -5,7 +5,7 @@ import ba.sake.deder.plugin.*
 class HelloPluginImpl extends DederPlugin {
   def id: String = "hello"
 
-  override def init(ctx: PluginContext): Either[String, Seq[PluginTask[?]]] = {
+  override def init(ctx: PluginContext): Either[String, PluginSetup] = {
     val pluginModule = ctx.evaluateConfig("HelloPluginModule.pkl", classOf[HelloPluginModule])
     val greeting = pluginModule.config.greeting
 
@@ -24,6 +24,6 @@ class HelloPluginImpl extends DederPlugin {
         taskCtx.out
       }
 
-    Right(Seq(helloTask, generatedResourceTask))
+    Right(PluginSetup(Seq(helloTask, generatedResourceTask)))
   }
 }
