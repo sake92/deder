@@ -1,37 +1,29 @@
 package ba.sake.deder.hello
 
-import ba.sake.deder.*
+import ba.sake.deder.plugin.*
 
-class HelloPluginImpl extends DederPluginApi {
+class HelloPluginImpl extends DederPlugin {
   def id: String = "hello"
 
-  override def init(params: PluginInitParams): Either[String, Seq[AbstractTask[?]]] = {
-    val pluginModule =
-      PluginConfigEvaluators.evaluate(
-        getClass.getClassLoader,
-        modulePath = "HelloPluginModule.pkl",
-        configText = params.configText,
-        clazz = classOf[HelloPluginModule]
-      )
-
+  override def init(ctx: PluginContext): Either[String, PluginSetup] = {
+    val pluginModule = ctx.evaluateConfig("HelloPluginModule.pkl", classOf[HelloPluginModule])
     val greeting = pluginModule.config.greeting
 
-    val helloTask = TaskBuilder
-      .make[String](name = "hello")
-      .build { ctx =>
-        ctx.notifications.add(ServerNotification.logInfo(greeting))
+    val helloTask = TaskBuilder[String]("hello")
+      .build { taskCtx =>
+        taskCtx.log.info(greeting)
         greeting
       }
 
     val generatedResourceTask = TaskBuilder
-      .make[DederPath](name = "generatedResource", kind = TaskKind.ResourceGenerator)
-      .build { ctx =>
-        val content = os.read(DederGlobals.projectRootDir / "generated-resource.txt")
-        val output = ctx.out / "plugin-generated-resource.txt"
+      .resourceGenerator("generatedResource")
+      .build { taskCtx =>
+        val content = os.read(taskCtx.projectRoot / "generated-resource.txt")
+        val output = taskCtx.out / "plugin-generated-resource.txt"
         os.write.over(output, content, createFolders = true)
-        DederPath(ctx.out)
+        taskCtx.out
       }
 
-    Right(Seq(helloTask, generatedResourceTask))
+    Right(PluginSetup(Seq(helloTask, generatedResourceTask)))
   }
 }

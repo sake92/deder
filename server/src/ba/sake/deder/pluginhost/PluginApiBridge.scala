@@ -1,0 +1,261 @@
+package ba.sake.deder.pluginhost
+
+import java.util.IdentityHashMap
+import com.typesafe.scalalogging.StrictLogging
+import ba.sake.tupson.JsonRW
+import ba.sake.deder.*
+import ba.sake.deder.config.DederProject
+import ba.sake.deder.config.DederProject.{DederModule, ModuleType}
+import ba.sake.deder.deps.Dependency
+import ba.sake.deder.plugin as api
+import ba.sake.deder.plugin.internal.TaskSpec
+import ba.sake.deder.publish.{PomSettings, PublishTasks}
+import ba.sake.deder.scalajs.ScalaJsTasks
+import ba.sake.deder.scalanative.ScalaNativeTasks
+
+/** A built-in task exposed to plugins, with its result converted to the plugin API type. */
+final class CoreTaskRef[I, T](val task: AbstractTask[I], val toApi: I => T) extends api.TaskRef[T] {
+  def name: String = task.name
+  override def toString: String = s"CoreTaskRef($name)"
+}
+
+object CoreTaskRef {
+  def same[T](task: AbstractTask[T]): CoreTaskRef[T, T] = CoreTaskRef(task, identity)
+}
+
+/** Conversions between internal types and plugin API types. */
+object PluginApiConversions {
+  def toApi(dependency: Dependency): api.Dependency =
+    api.Dependency(dependency.coursierDep.toString, dependency.scalaParameters.scalaVersion)
+      .withPlatform(dependency.scalaParameters.platform)
+
+  def fromApi(dependency: api.Dependency): Dependency =
+    Dependency.make(dependency.declaration, dependency.scalaVersion, dependency.platform)
+
+  def toApi(pom: PomSettings): api.ArtifactCoordinates =
+    api.ArtifactCoordinates(pom.groupId, pom.artifactId, pom.version)
+
+  def paths(paths: Seq[DederPath]): Seq[os.Path] = paths.map(_.absPath)
+}
+
+class CoreTasksBridge(coreTasks: CoreTasks, publishTasks: PublishTasks) extends api.CoreTasks {
+  import PluginApiConversions.*
+
+  val scalaVersion: api.TaskRef[String] = CoreTaskRef.same(coreTasks.scalaVersionTask)
+  val javaHome: api.TaskRef[Option[os.Path]] = CoreTaskRef.same(coreTasks.javaHomeTask)
+  val sources: api.TaskRef[Seq[os.Path]] = CoreTaskRef(coreTasks.sourcesTask, paths)
+  val sourceFiles: api.TaskRef[Seq[os.Path]] = CoreTaskRef(coreTasks.sourceFilesTask, paths)
+  val resources: api.TaskRef[Seq[os.Path]] = CoreTaskRef(coreTasks.resourcesTask, paths)
+  val allDependencies: api.TaskRef[Seq[api.Dependency]] =
+    CoreTaskRef(coreTasks.allDependenciesTask, _.map(d => toApi(d)))
+  val compile: api.TaskRef[os.Path] = CoreTaskRef(coreTasks.compileTask, _.classesDir.absPath)
+  val compileClasspath: api.TaskRef[Seq[os.Path]] = CoreTaskRef.same(coreTasks.compileClasspathTask)
+  val runClasspath: api.TaskRef[Seq[os.Path]] = CoreTaskRef.same(coreTasks.runClasspathTask)
+  val mainClass: api.TaskRef[Option[String]] = CoreTaskRef.same(coreTasks.finalMainClassTask)
+  val jar: api.TaskRef[os.Path] = CoreTaskRef(publishTasks.jarTask, _.absPath)
+  val publishCoordinates: api.TaskRef[Option[api.ArtifactCoordinates]] =
+    CoreTaskRef(publishTasks.pomSettingsTask, _.map(p => toApi(p)))
+}
+
+class ScalaJsTasksBridge(scalaJsTasks: ScalaJsTasks) extends api.ScalaJsTasks {
+  val fastLinkJs: api.TaskRef[os.Path] = CoreTaskRef(scalaJsTasks.fastLinkJsTask, _.absPath)
+  val fullLinkJs: api.TaskRef[os.Path] = CoreTaskRef(scalaJsTasks.fullLinkJsTask, _.absPath)
+}
+
+class ScalaNativeTasksBridge(scalaNativeTasks: ScalaNativeTasks) extends api.ScalaNativeTasks {
+  val fastNativeLink: api.TaskRef[os.Path] = CoreTaskRef(scalaNativeTasks.fastNativeLinkTask, _.absPath)
+  val fullNativeLink: api.TaskRef[os.Path] = CoreTaskRef(scalaNativeTasks.fullNativeLinkTask, _.absPath)
+}
+
+/** The built-in tasks plugins can depend on. */
+final class PluginHostServices(
+    val coreTasks: api.CoreTasks,
+    val scalaJsTasks: api.ScalaJsTasks,
+    val scalaNativeTasks: api.ScalaNativeTasks
+)
+
+/** Logs to the server log, prefixed with the plugin id. Used during plugin init, when there is no client. */
+final class ServerLogLogger(prefix: String) extends api.Logger with StrictLogging {
+  def error(message: String): Unit = logger.error(s"[$prefix] $message")
+  def warn(message: String): Unit = logger.warn(s"[$prefix] $message")
+  def info(message: String): Unit = logger.info(s"[$prefix] $message")
+  def debug(message: String): Unit = logger.debug(s"[$prefix] $message")
+}
+
+/** Logs to the client (and the server log), attributed to a module. */
+final class NotificationsLogger(notifications: ServerNotificationsLogger, moduleId: String) extends api.Logger {
+  def error(message: String): Unit = notifications.add(ServerNotification.logError(message, Some(moduleId)))
+  def warn(message: String): Unit = notifications.add(ServerNotification.logWarning(message, Some(moduleId)))
+  def info(message: String): Unit = notifications.add(ServerNotification.logInfo(message, Some(moduleId)))
+  def debug(message: String): Unit = notifications.add(ServerNotification.logDebug(message, Some(moduleId)))
+}
+
+final class PluginContextImpl(
+    pluginId: String,
+    val configText: String,
+    val project: DederProject,
+    val projectRoot: os.Path,
+    services: PluginHostServices
+) extends api.PluginContext {
+  def evaluateConfig[T](modulePath: String, clazz: Class[T]): T =
+    api.PluginConfigEvaluator.evaluate(modulePath, configText, clazz)
+  def dederVersion: String = Option(DederGlobals.version).getOrElse("unknown")
+  def coreTasks: api.CoreTasks = services.coreTasks
+  def scalaJsTasks: api.ScalaJsTasks = services.scalaJsTasks
+  def scalaNativeTasks: api.ScalaNativeTasks = services.scalaNativeTasks
+  val log: api.Logger = ServerLogLogger(s"plugin $pluginId")
+}
+
+final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tuple) extends api.TaskContext[Deps] {
+  def module: DederModule = ctx.module
+  def project: DederProject = ctx.project
+  def projectRoot: os.Path = DederGlobals.projectRootDir
+  def depResults: api.TaskDepResults[Deps] = deps.asInstanceOf[api.TaskDepResults[Deps]]
+  def args: Seq[String] = ctx.args
+  def watch: Boolean = ctx.watch
+  def out: os.Path = ctx.out
+  val log: api.Logger = NotificationsLogger(ctx.notifications, ctx.module.id)
+  def output(text: String): Unit = ctx.notifications.add(ServerNotification.Output(text))
+  def runSubprocess(command: Seq[String], envVars: Map[String, String]): Unit =
+    ctx.notifications.add(ServerNotification.RunSubprocess(command, envVars, ctx.watch))
+  def fetchDependencies(dependencies: Seq[api.Dependency]): Seq[os.Path] =
+    ctx.dependencyResolver.fetchFiles(dependencies.map(PluginApiConversions.fromApi), Some(ctx.notifications))
+}
+
+/** Plain-text summary of plugin results, chosen at runtime since the result type is only known to the plugin. */
+private object PluginResultPlainText extends PlainTextWritable[Any] {
+  def write(value: Any): String = value match {
+    case s: String          => s
+    case p: os.Path         => p.toString
+    case n: (Int | Long)    => n.toString
+    case b: Boolean         => b.toString
+    case o: Option[?]       => o.map(write).getOrElse("")
+    case s: Seq[?]          => s.map(write).mkString("\n")
+    case _                  => ""
+  }
+}
+
+/** Turns the tasks of one plugin into internal tasks. Plugin tasks may depend on built-in tasks and on other tasks of
+  * the same plugin.
+  */
+final class PluginTaskConverter(pluginId: String) {
+
+  private case class Converted(task: Task[?, ?, ?], toApi: Any => Any)
+
+  private val converted = IdentityHashMap[api.PluginTask[?], Converted]()
+
+  def convert(task: api.PluginTask[?]): Task[?, ?, ?] = convertWithApi(task).task
+
+  private def convertWithApi(pluginTask: api.PluginTask[?]): Converted = {
+    val existing = converted.get(pluginTask)
+    if existing != null then existing
+    else {
+      val result = build(pluginTask.spec.asInstanceOf[TaskSpec[Any]])
+      converted.put(pluginTask, result)
+      result
+    }
+  }
+
+  private def depsOf(spec: TaskSpec[?]): Seq[(AbstractTask[?], Any => Any)] = spec.deps.map {
+    case ref: CoreTaskRef[?, ?] => (ref.task, ref.toApi.asInstanceOf[Any => Any])
+    case pt: api.PluginTask[?] =>
+      val c = convertWithApi(pt)
+      (c.task, c.toApi)
+    case other =>
+      throw IllegalArgumentException(
+        s"Task '${spec.name}' of plugin '$pluginId' depends on '${other.name}', which is not a Deder task"
+      )
+  }
+
+  private def build(spec: TaskSpec[Any]): Converted = {
+    val deps = depsOf(spec)
+    val taskDeps = Tuple.fromArray(deps.map(_._1).toArray[Object])
+    val toApiFns = deps.map(_._2)
+    val enabled: PartialFunction[DederModule, Boolean] = { case m => spec.enabled(m) }
+    def apiContext(ctx: TaskExecContext[?, ?]): api.TaskContext[Tuple] = {
+      val values = ctx.depResults.productIterator.toSeq.zip(toApiFns).map((v, f) => f(v))
+      TaskContextImpl[Tuple](ctx, Tuple.fromArray(values.toArray[Any]))
+    }
+    given taskDepsEv: (TaskDeps[Tuple] =:= true) = <:<.refl[true].asInstanceOf[TaskDeps[Tuple] =:= true]
+
+    spec.kind match {
+      case TaskSpec.Kind.SourceFiles =>
+        val task = SourceFilesTask(
+          name = spec.name,
+          execute = ctx => spec.execute(apiContext(ctx)).asInstanceOf[Seq[os.Path]].map(DederPath(_)),
+          supportedModuleTypes = spec.supportedModuleTypes,
+          enabled = enabled,
+          description = spec.description,
+          category = spec.category
+        )
+        Converted(task, v => PluginApiConversions.paths(v.asInstanceOf[Seq[DederPath]]))
+
+      case TaskSpec.Kind.SourceGenerator | TaskSpec.Kind.ResourceGenerator =>
+        val kind =
+          if spec.kind == TaskSpec.Kind.SourceGenerator then TaskKind.SourceGenerator else TaskKind.ResourceGenerator
+        val task = makeTask[DederPath](
+          spec,
+          taskDeps,
+          kind,
+          enabled,
+          ctx => DederPath(spec.execute(apiContext(ctx)).asInstanceOf[os.Path])
+        )
+        Converted(task, v => v.asInstanceOf[DederPath].absPath)
+
+      case TaskSpec.Kind.Standard =>
+        given JsonRW[Any] = spec.jsonRW
+        given api.Hashable[Any] = spec.hashable.asInstanceOf[api.Hashable[Any]]
+        val task = makeTask[Any](spec, taskDeps, TaskKind.Standard, enabled, ctx => spec.execute(apiContext(ctx)))(using
+          summon[JsonRW[Any]],
+          summon[api.Hashable[Any]],
+          summon[TaskDeps[Tuple] =:= true],
+          resultSummarizable(spec)
+        )
+        Converted(task, identity)
+    }
+  }
+
+  private def resultSummarizable(spec: TaskSpec[Any]): Summarizable[Any, MultiModuleResults[Any]] = {
+    given JsonRW[Any] = spec.jsonRW
+    given PlainTextWritable[Any] = PluginResultPlainText
+    summon[Summarizable[Any, MultiModuleResults[Any]]]
+  }
+
+  private def makeTask[T](
+      spec: TaskSpec[?],
+      taskDeps: Tuple,
+      kind: TaskKind,
+      enabled: PartialFunction[DederModule, Boolean],
+      execute: TaskExecContext[T, Tuple] => T
+  )(using
+      jsonRW: JsonRW[T],
+      hashable: api.Hashable[T],
+      ev: TaskDeps[Tuple] =:= true,
+      summarizable: Summarizable[T, MultiModuleResults[T]]
+  ): Task[T, Tuple, MultiModuleResults[T]] =
+    if spec.cached then
+      CachedTask[T, Tuple, MultiModuleResults[T]](
+        name = spec.name,
+        execute = execute,
+        taskDeps = taskDeps,
+        singleton = spec.singleton,
+        supportedModuleTypes = spec.supportedModuleTypes,
+        enabled = enabled,
+        description = spec.description,
+        category = spec.category,
+        kind = kind,
+        cacheVersion = spec.cacheVersion
+      )
+    else
+      TaskImpl[T, Tuple, MultiModuleResults[T]](
+        name = spec.name,
+        execute = execute,
+        taskDeps = taskDeps,
+        singleton = spec.singleton,
+        supportedModuleTypes = spec.supportedModuleTypes,
+        enabled = enabled,
+        description = spec.description,
+        category = spec.category,
+        kind = kind
+      )
+}

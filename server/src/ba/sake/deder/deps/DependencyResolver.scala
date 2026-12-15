@@ -1,7 +1,9 @@
 package ba.sake.deder.deps
 
 import java.net.URI
+import java.nio.file.NoSuchFileException
 import java.util.concurrent.{CompletableFuture, ConcurrentHashMap}
+import java.util.concurrent.locks.ReentrantLock
 import scala.annotation.tailrec
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
@@ -13,7 +15,7 @@ import coursierapi.FetchResult
 import coursierapi.Dependency as CoursierDependency
 import coursierapi.{MavenRepository as CsMavenRepository, Repository as CsRepository}
 import dependency.api.ops.*
-import ba.sake.deder.{OTEL, ServerNotificationsLogger, CacheStatsRegistry}
+import ba.sake.deder.{OTEL, ServerNotificationsLogger, CacheStatsRegistry, ErrorMessages}
 import ba.sake.deder.ServerNotification
 import ba.sake.deder.deps.{DepTree, DepNode, DepConflict}
 import com.typesafe.scalalogging.StrictLogging
@@ -37,9 +39,37 @@ class DependencyResolver(
 
   private val inFlightFetches = new ConcurrentHashMap[String, CompletableFuture[Unit]]()
 
+  // Serializes fetches that contain changing (SNAPSHOT) dependencies, see doFetch.
+  private val changingFetchLock = new ReentrantLock()
+
+  /** Fetches with coursier.
+    *
+    * Coursier re-downloads a changing artifact (SNAPSHOT) by deleting the cached file and moving the new one in. A
+    * concurrent fetch in this JVM can read the cached file in between and fail with a `NoSuchFileException`. So
+    * fetches with direct SNAPSHOT dependencies run one at a time, and a fetch that hits that race (e.g. through a
+    * transitive SNAPSHOT) is retried once.
+    */
   def doFetch(
       coursierDependencies: Seq[CoursierDependency],
       notifications: Option[ServerNotificationsLogger] = None
+  ): FetchResult = {
+    def attempt(): FetchResult =
+      if coursierDependencies.exists(DependencyResolver.isChanging) then {
+        changingFetchLock.lockInterruptibly()
+        try fetchOnce(coursierDependencies, notifications)
+        finally changingFetchLock.unlock()
+      } else fetchOnce(coursierDependencies, notifications)
+    try attempt()
+    catch {
+      case NonFatal(e) if DependencyResolver.isConcurrentCacheUpdate(e) =>
+        logger.warn(s"Retrying dependency fetch after a concurrent coursier cache update: ${ErrorMessages.describe(e)}")
+        attempt()
+    }
+  }
+
+  protected def fetchOnce(
+      coursierDependencies: Seq[CoursierDependency],
+      notifications: Option[ServerNotificationsLogger]
   ): FetchResult = {
     val cache = coursierapi.Cache
       .create()
@@ -335,6 +365,16 @@ object DependencyResolver {
       mainArtifact.map(f => s"$org:$name:$version" -> f)
     }.toMap
   }
+
+  /** A dependency whose artifacts coursier may re-download in place. */
+  private[deder] def isChanging(dependency: CoursierDependency): Boolean = {
+    val version = dependency.getVersion
+    version.endsWith("SNAPSHOT") || version.startsWith("latest.")
+  }
+
+  /** Whether a fetch failed because another fetch replaced a cached file it was reading. */
+  private[deder] def isConcurrentCacheUpdate(e: Throwable): Boolean =
+    Iterator.iterate(e)(_.getCause).takeWhile(_ != null).take(10).exists(_.isInstanceOf[NoSuchFileException])
 
   /** Package-visible for tests. */
   private[deder] def depsCacheKey(dependencies: Seq[CoursierDependency]): String =

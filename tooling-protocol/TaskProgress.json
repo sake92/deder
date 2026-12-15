@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TaskProgress.json",
+  "title": "TaskProgress",
+  "description": "Progress of a task. An OutputEntry with kind \"TaskProgress\".",
+  "type": "object",
+  "required": [
+    "seq",
+    "time",
+    "moduleId",
+    "task",
+    "progress",
+    "total"
+  ],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Position in the request's output."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened."
+    },
+    "moduleId": {
+      "type": "string"
+    },
+    "task": {
+      "type": "string"
+    },
+    "progress": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "total": {
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

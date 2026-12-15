@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "RequestFinished.json",
+  "title": "RequestFinished",
+  "description": "The request finished; the last entry. An OutputEntry with kind \"RequestFinished\".",
+  "type": "object",
+  "required": [
+    "seq",
+    "time",
+    "success"
+  ],
+  "properties": {
+    "seq": {
+      "type": "integer",
+      "format": "int64",
+      "description": "Position in the request's output."
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When it happened."
+    },
+    "success": {
+      "type": "boolean"
+    }
+  }
+}

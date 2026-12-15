@@ -24,4 +24,14 @@ done
 # copy stable config api
 cp config-api/DederPlugins.pkl docs/static/config-api/
 
+# Deder Tooling Protocol JSON Schemas: one file per type, indexed by tooling-protocol.json
+mkdir -p docs/static/tooling-protocol/early-access
+cp tooling-protocol/*.json docs/static/tooling-protocol/early-access/
+for tag in $(git tag --sort=-creatordate | grep -v 'early-access'); do
+  if git cat-file -e "$tag:tooling-protocol" 2>/dev/null; then
+    mkdir -p docs/static/tooling-protocol/$tag
+    git archive "$tag" tooling-protocol | tar -x --strip-components=1 -C docs/static/tooling-protocol/$tag
+  fi
+done
+
 flatmark build -i docs

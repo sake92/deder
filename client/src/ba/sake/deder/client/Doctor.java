@@ -38,7 +38,8 @@ public class Doctor {
             "version", "localPath", "testRunnerLocalPath", "JAVA_OPTS", "maxConnectSeconds",
             "logLevel", "maxInactiveSeconds", "taskLockTimeoutSeconds", "cancelGracePeriodMs",
             "forkTestFlushIntervalMs", "compileProgressIntervalMs", "watchDebounceMillis",
-            "logRolloverPattern", "logMaxHistory", "logTotalSizeCap");
+            "logRolloverPattern", "logMaxHistory", "logTotalSizeCap",
+            "toolingOutputRequests", "toolingOutputMaxEntries");
 
     // mirrors ServerProperties.scala requirements
     private static final Map<String, Long> INT_PROPERTIES_MIN = Map.of(
@@ -46,7 +47,9 @@ public class Doctor {
             "maxInactiveSeconds", Long.MIN_VALUE,
             "taskLockTimeoutSeconds", 1L,
             "watchDebounceMillis", Long.MIN_VALUE,
-            "logMaxHistory", 0L);
+            "logMaxHistory", 0L,
+            "toolingOutputRequests", 0L,
+            "toolingOutputMaxEntries", 1L);
     private static final Map<String, Long> LONG_PROPERTIES_MIN = Map.of(
             "cancelGracePeriodMs", 0L,
             "forkTestFlushIntervalMs", Long.MIN_VALUE,

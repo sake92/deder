@@ -12,12 +12,16 @@ final case class ServerProperties(
     watchDebounceMillis: Int,
     logRolloverPattern: String,
     logMaxHistory: Int,
-    logTotalSizeCap: String
+    logTotalSizeCap: String,
+    toolingOutputRequests: Int,
+    toolingOutputMaxEntries: Int
 ) {
   require(taskLockTimeoutSeconds > 0, "taskLockTimeoutSeconds must be > 0")
   require(cancelGracePeriodMs >= 0, "cancelGracePeriodMs must be >= 0")
   require(compileProgressIntervalMs >= 0, "compileProgressIntervalMs must be >= 0")
   require(logMaxHistory >= 0, "logMaxHistory must be >= 0")
+  require(toolingOutputRequests >= 0, "toolingOutputRequests must be >= 0")
+  require(toolingOutputMaxEntries >= 1, "toolingOutputMaxEntries must be >= 1")
 }
 
 object ServerProperties {
@@ -32,6 +36,8 @@ object ServerProperties {
     val logRolloverPattern = props.getProperty("logRolloverPattern", "%d{yyyy-MM-dd-HH}")
     val logMaxHistory = props.getProperty("logMaxHistory", "7").toInt
     val logTotalSizeCap = props.getProperty("logTotalSizeCap", "1GB")
+    val toolingOutputRequests = props.getProperty("toolingOutputRequests", "10").toInt
+    val toolingOutputMaxEntries = props.getProperty("toolingOutputMaxEntries", "5000").toInt
     ServerProperties(
       logLevel,
       maxInactiveSeconds,
@@ -42,7 +48,9 @@ object ServerProperties {
       watchDebounceMillis,
       logRolloverPattern,
       logMaxHistory,
-      logTotalSizeCap
+      logTotalSizeCap,
+      toolingOutputRequests,
+      toolingOutputMaxEntries
     )
   }
 }

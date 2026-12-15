@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "JvmInfo.json",
+  "title": "JvmInfo",
+  "description": "The JVM the Deder server runs on.",
+  "type": "object",
+  "required": [
+    "javaVersion",
+    "javaVendor",
+    "osName",
+    "osArch",
+    "processors",
+    "heapUsedBytes",
+    "heapMaxBytes"
+  ],
+  "properties": {
+    "javaVersion": {
+      "type": "string"
+    },
+    "javaVendor": {
+      "type": "string"
+    },
+    "osName": {
+      "type": "string"
+    },
+    "osArch": {
+      "type": "string"
+    },
+    "processors": {
+      "type": "integer",
+      "format": "int32"
+    },
+    "heapUsedBytes": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "heapMaxBytes": {
+      "type": "integer",
+      "format": "int64"
+    }
+  }
+}

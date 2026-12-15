@@ -15,7 +15,15 @@ import scala.jdk.CollectionConverters.*
 import ba.sake.deder.config.{ConfigParser, DederProject}
 import ba.sake.deder.cli.TabCompleter
 import ba.sake.deder.deps.{DependencyResolver, DependencyResolverApi}
-import ba.sake.deder.plugin.{LoadedPlugin, PluginLoader, PluginLoaderApi}
+import ba.sake.deder.pluginhost.{
+  CoreTasksBridge,
+  LoadedPlugin,
+  PluginHostServices,
+  PluginLoader,
+  PluginLoaderApi,
+  ScalaJsTasksBridge,
+  ScalaNativeTasksBridge
+}
 import ba.sake.deder.toPrettyString
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.scalajs.ScalaJsTasks
@@ -140,23 +148,18 @@ class DederProjectState(
 
             // Load plugin tasks before TasksResolver so they are included in the execution graph.
             // Plugin tasks are kept separately and the effective registry is rebuilt per reload.
-            val coreTasksApi = CoreTasksApiAdapter(coreTasks, runTasks, publishTasks, graalvmNativeImageTasks)
-            val scalaJsTasksApi = ScalaJsTasksApiAdapter(scalaJsTasks)
-            val scalaNativeTasksApi = ScalaNativeTasksApiAdapter(scalaNativeTasks)
+            val pluginServices = PluginHostServices(
+              coreTasks = CoreTasksBridge(coreTasks, publishTasks),
+              scalaJsTasks = ScalaJsTasksBridge(scalaJsTasks),
+              scalaNativeTasks = ScalaNativeTasksBridge(scalaNativeTasks)
+            )
             // Build a single mutable registry, starting from base tasks.
             // The adapter wraps this same registry — plugins query it during init(),
             // and after load we add plugin tasks to it so TasksResolver sees them too.
             val effectiveRegistry = TasksRegistry(baseTasks)
             val tasksRegistryApi = TasksRegistryApiAdapter(effectiveRegistry)
             val pluginLoader =
-              PluginLoader(
-                coreTasksApi,
-                scalaJsTasksApi,
-                scalaNativeTasksApi,
-                dependencyResolver,
-                internals,
-                tasksRegistryApi
-              )
+              PluginLoader(pluginServices, dependencyResolver, tasksRegistryApi)
             val loadResult = pluginLoader.load(loadedPlugins, configFile, newConfig)
             loadedPlugins = loadResult.loadedPlugins
 
@@ -208,6 +211,9 @@ class DederProjectState(
       }
   }
 
+  // CLI requests whose output buffer executeCLI finishes (after the summary), not executeTasks
+  private val cliOwnedRequests = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
+
   def executeCLI(
       moduleSelectors: Seq[String],
       taskName: String,
@@ -217,6 +223,35 @@ class DederProjectState(
       startWatch: Boolean = false,
       exitOnEnd: Boolean = true,
       watch: Boolean = false
+  ): Unit = {
+    val requestId = RequestContext.current.get().requestId
+    cliOwnedRequests.add(requestId)
+    try
+      executeCLIImpl(
+        moduleSelectors,
+        taskName,
+        args,
+        internals.outputs.capture(requestId, serverNotificationsLogger),
+        useLastGood,
+        startWatch,
+        exitOnEnd,
+        watch
+      )
+    finally {
+      cliOwnedRequests.remove(requestId)
+      internals.outputs.finish(requestId)
+    }
+  }
+
+  private def executeCLIImpl(
+      moduleSelectors: Seq[String],
+      taskName: String,
+      args: Seq[String],
+      serverNotificationsLogger: ServerNotificationsLogger,
+      useLastGood: Boolean,
+      startWatch: Boolean,
+      exitOnEnd: Boolean,
+      watch: Boolean
   ): Unit = try {
     val ctx = RequestContext.current.get()
     val state = readState(useLastGood) match
@@ -352,6 +387,10 @@ class DederProjectState(
             given DotWritable[Any] = task.summarizable.dotW.asInstanceOf[DotWritable[Any]]
             val rendered = OutputFormat.render[Any](summary, ctx.outputFormat)
             serverNotificationsLogger.add(ServerNotification.Output(rendered))
+            val plainText =
+              if ctx.outputFormat == OutputFormat.PlainText then rendered
+              else OutputFormat.render[Any](summary, OutputFormat.PlainText)
+            internals.recordSummary(ctx.requestId, plainText)
           }
         }
         if startWatch then {
@@ -458,6 +497,29 @@ class DederProjectState(
       requestId: String,
       callerType: CallerType,
       moduleIds: Seq[String], // nonempty please :')
+      taskName: String,
+      args: Seq[String],
+      watch: Boolean,
+      serverNotificationsLogger: ServerNotificationsLogger,
+      useLastGood: Boolean
+  ): Seq[TaskExecResult] =
+    try
+      executeTasksImpl(
+        requestId,
+        callerType,
+        moduleIds,
+        taskName,
+        args,
+        watch,
+        internals.outputs.capture(requestId, serverNotificationsLogger),
+        useLastGood
+      )
+    finally if !cliOwnedRequests.contains(requestId) then internals.outputs.finish(requestId)
+
+  private def executeTasksImpl(
+      requestId: String,
+      callerType: CallerType,
+      moduleIds: Seq[String],
       taskName: String,
       args: Seq[String],
       watch: Boolean,
@@ -572,7 +634,8 @@ class DederProjectState(
           success = !cancelled && !hasFailures,
           duration,
           callerType,
-          error = if errors.nonEmpty then Some(errors.mkString(" | ")) else None
+          error = if errors.nonEmpty then Some(errors.mkString(" | ")) else None,
+          outcomes = TaskInvokeOutcome.fromResults(results)
         )
         results
       } finally {
@@ -589,7 +652,7 @@ class DederProjectState(
     } catch {
       case NonFatal(e) =>
         val duration = Duration.ofNanos(System.nanoTime() - requestStartNanos)
-        val errMsg = Option(e.getMessage).getOrElse(e.getClass.getSimpleName)
+        val errMsg = ErrorMessages.describe(e)
         internals.recordRequestCompleted(
           requestId,
           taskName,
@@ -599,9 +662,9 @@ class DederProjectState(
           error = Some(errMsg)
         )
         // send notification about failure to client
-        serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server")))
+        serverNotificationsLogger.add(ServerNotification.logError(errMsg, source = Some("server")))
         if !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
-        throw TaskEvaluationException(s"Error during execution of task '${taskName}': ${e.getMessage}", e)
+        throw TaskEvaluationException(s"Error during execution of task '${taskName}': $errMsg", e)
     } finally {
       inFlightRequests.decrementAndGet()
       lastRequestEndedAt.set(Instant.now())

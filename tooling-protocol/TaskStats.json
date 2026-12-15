@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "TaskStats.json",
+  "title": "TaskStats",
+  "description": "Execution stats of a task (stats/tasks).",
+  "type": "object",
+  "required": [
+    "task",
+    "executions",
+    "cacheHits",
+    "errors",
+    "lastError",
+    "durationMillis"
+  ],
+  "properties": {
+    "task": {
+      "type": "string"
+    },
+    "executions": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "cacheHits": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "errors": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "lastError": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "durationMillis": {
+      "$ref": "DurationStats.json"
+    }
+  }
+}

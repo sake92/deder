@@ -87,4 +87,71 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
     assertEquals(jsoupConflict.get.requestedVersions.keySet, Set("1.21.1", "1.16.2", "1.1.2"))
     assertEquals(jsoupConflict.get.resolvedVersion, "1.21.1")
   }
+
+  private def stubResult(): FetchResult = {
+    val jar = os.pwd / "test-dependency.jar"
+    FetchResult.of(java.util.List.of(java.util.Map.entry(Artifact.of(jar.toNIO.toUri.toString), jar.toIO)))
+  }
+
+  test("doFetch retries once when a concurrent cache update removed a file") {
+    val attempts = new AtomicInteger()
+    val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
+      override protected def fetchOnce(
+          dependencies: Seq[CoursierDependency],
+          notifications: Option[ServerNotificationsLogger]
+      ): FetchResult =
+        if attempts.incrementAndGet() == 1 then
+          throw new RuntimeException("wrapped", new java.nio.file.NoSuchFileException("/cache/x.pom"))
+        else stubResult()
+    }
+    resolver.doFetch(Seq(CoursierDependency.of("example", "lib", "1.0-SNAPSHOT")))
+    assertEquals(attempts.get(), 2)
+  }
+
+  test("doFetch does not retry other failures") {
+    val attempts = new AtomicInteger()
+    val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
+      override protected def fetchOnce(
+          dependencies: Seq[CoursierDependency],
+          notifications: Option[ServerNotificationsLogger]
+      ): FetchResult = {
+        attempts.incrementAndGet()
+        throw new RuntimeException("not found")
+      }
+    }
+    intercept[RuntimeException](resolver.doFetch(Seq(CoursierDependency.of("example", "lib", "1.0"))))
+    assertEquals(attempts.get(), 1)
+  }
+
+  test("doFetch runs fetches with SNAPSHOT dependencies one at a time") {
+    val running = new AtomicInteger()
+    val maxRunning = new AtomicInteger()
+    val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
+      override protected def fetchOnce(
+          dependencies: Seq[CoursierDependency],
+          notifications: Option[ServerNotificationsLogger]
+      ): FetchResult = {
+        maxRunning.accumulateAndGet(running.incrementAndGet(), math.max)
+        Thread.sleep(50)
+        running.decrementAndGet()
+        stubResult()
+      }
+    }
+    // different dependency sets, so fetchFiles' per-key deduplication does not apply
+    val threads = (1 to 4).map { i =>
+      Thread.ofVirtual().start { () =>
+        resolver.doFetch(
+          Seq(CoursierDependency.of("example", "api", "1.0-SNAPSHOT"), CoursierDependency.of("example", s"m$i", "1.0"))
+        )
+      }
+    }
+    threads.foreach(t => assert(t.join(Duration.ofSeconds(10))))
+    assertEquals(maxRunning.get(), 1)
+  }
+
+  test("isChanging recognizes SNAPSHOT and latest versions") {
+    assert(DependencyResolver.isChanging(CoursierDependency.of("a", "b", "0.24.1-SNAPSHOT")))
+    assert(DependencyResolver.isChanging(CoursierDependency.of("a", "b", "latest.release")))
+    assert(!DependencyResolver.isChanging(CoursierDependency.of("a", "b", "0.24.1")))
+  }
 }
