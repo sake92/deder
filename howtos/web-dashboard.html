@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Web Dashboard | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#web-dashboard">Web Dashboard</a>
+         <ul>
+          <li><a href="#running">Running</a></li>
+          <li><a href="#screenshots">Screenshots</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="web-dashboard">Web Dashboard<a href="#web-dashboard" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>A web app that shows modules info, the modules graph, live requests, history and stats, and runs tasks. It is a Deder tool, not a plugin: it reads the server over the <a href="https://sake92.github.io/deder/reference/tooling-protocol.html">Deder Tooling Protocol</a>, so it sees every request, whether it came from the CLI, an IDE (BSP) or the dashboard itself.</p>
+   <h2 id="running">Running<a href="#running" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder predefines it as the <code>web</code> tool. Run it from your project root:</p>
+   <pre><code class="language-bash hljs" data-highlighted="yes">deder tool web
+deder tool web -- --port 8080
+</code></pre>
+   <p>By default it is available at <a href="http://127.0.0.1:9292">http://127.0.0.1:9292</a>.</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Flag</th>
+      <th>Default</th>
+      <th>Description</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>--host</code></td>
+      <td><code>127.0.0.1</code></td>
+      <td>Address to listen on</td>
+     </tr>
+     <tr>
+      <td><code>--port</code></td>
+      <td><code>9292</code></td>
+      <td>Port to listen on</td>
+     </tr>
+     <tr>
+      <td><code>--refresh-ms</code></td>
+      <td><code>1000</code></td>
+      <td>Auto-refresh interval of the pages</td>
+     </tr>
+     <tr>
+      <td><code>--tasks-max-concurrent</code></td>
+      <td><code>3</code></td>
+      <td>Tasks run from the dashboard at the same time</td>
+     </tr>
+     <tr>
+      <td><code>--tasks-max-history</code></td>
+      <td><code>200</code></td>
+      <td>Task runs kept in the Tasks page</td>
+     </tr>
+     <tr>
+      <td><code>--socket</code></td>
+      <td><code>.deder/server-tooling.sock</code></td>
+      <td>Tooling Protocol socket of the Deder server</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Tasks that run a process (like <code>run</code>) need a terminal, so the dashboard shows a warning for them instead.</p>
+   <h2 id="screenshots">Screenshots<a href="#screenshots" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <article>
+    <img src="https://sake92.github.io/deder/images/web-dashboard/home.png" alt="Server info">
+    <footer>Server info — Deder version, uptime, JVM stats, and plugins</footer>
+   </article>
+   <article>
+    <img src="https://sake92.github.io/deder/images/web-dashboard/modules_list.png" alt="Modules list">
+    <footer>Modules list — filterable table with type badges</footer>
+   </article>
+   <article>
+    <img src="https://sake92.github.io/deder/images/web-dashboard/modules_graph.png" alt="Modules graph">
+    <footer>Module dependency graph with type coloring</footer>
+   </article>
+   <article>
+    <img src="https://sake92.github.io/deder/images/web-dashboard/tasks_run.png" alt="Tasks run">
+    <footer>Tasks — trigger builds and view execution logs</footer>
+   </article>
+   <article>
+    <img src="https://sake92.github.io/deder/images/web-dashboard/stats_live.png" alt="Live stats">
+    <footer>Live stats — queued, executing, and acquiring requests</footer>
+   </article>
+   <article>
+    <img src="https://sake92.github.io/deder/images/web-dashboard/stats_history.png" alt="Stats history">
+    <footer>History — filterable, sortable build run history</footer>
+   </article>
+   <article>
+    <img src="https://sake92.github.io/deder/images/web-dashboard/stats_aggregate.png" alt="Stats aggregate">
+    <footer>Aggregates — per-task stats, heaviest modules, error summary</footer>
+   </article>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/otel.html">⬅️ OTEL tracing/logging/metrics</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/tui-dashboard.html">TUI dashboard ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>
