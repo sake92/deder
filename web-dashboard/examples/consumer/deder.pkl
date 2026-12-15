@@ -1,0 +1,30 @@
+amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
+
+// Run the dashboard from this directory with `deder tool web`.
+// To try a local build, point the tool at it:
+tools {
+  ["web"] {
+    deps {
+      "ba.sake::deder-web-dashboard:0.7.1-SNAPSHOT"
+    }
+  }
+}
+
+local const m1 = new ScalaModule {
+  id = "example"
+  root = "."
+  scalaVersion = "3.7.4"
+  mainClass = "example.main"
+}
+
+local const m2 = new ScalaModule {
+  id = "m2"
+  root = "m2"
+  scalaVersion = "3.7.4"
+  moduleDeps { m1 }
+}
+
+modules {
+  m1
+  m2
+}

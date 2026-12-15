@@ -1,0 +1,198 @@
+package ba.sake.deder.tuidashboard.model
+
+import java.nio.file.Path
+import java.util.concurrent.ConcurrentHashMap
+import scala.jdk.CollectionConverters.*
+import ba.sake.deder.tooling.client.DederToolingClient
+import ba.sake.deder.tooling.protocol.models.*
+
+/** Reads the Deder server over the Deder Tooling Protocol, see
+  * https://sake92.github.io/deder/reference/tooling-protocol.html
+  *
+  * Turns protocol results into the dashboard's view models.
+  */
+final class DederApi(socketPath: Path) {
+  import DederApi.*
+
+  private val client = DederToolingClient(socketPath)
+
+  // ---- view models ----
+
+  def modules(): Seq[ApiModule] =
+    client.modules().map(m => ApiModule(m.id, m.`type`, m.moduleDeps.size))
+
+  def taskNames(): Seq[String] =
+    client.tasks().map(_.name).distinct.sorted
+
+  def overview(): StatsOverview = {
+    val info = client.serverInfo()
+    StatsOverview(info.requestsServed, info.requestErrors, info.uptimeMillis / 1000)
+  }
+
+  def currentRequests(): Seq[ApiRequestStatus] =
+    client.requests().map { r =>
+      ApiRequestStatus(
+        requestId = r.requestId,
+        caller = r.caller.toUpperCase,
+        taskName = r.task,
+        moduleIds = r.moduleIds,
+        startTimeMs = r.startTime.toEpochMilli,
+        state = r.state match {
+          case RequestState.QUEUED          => ApiRequestState.Queued
+          case RequestState.ACQUIRING_LOCKS => ApiRequestState.AcquiringLocks
+          case RequestState.EXECUTING       => ApiRequestState.Executing
+          case _                            => ApiRequestState.Unknown
+        },
+        lockProgress = r.lockProgress.map(l => ApiLockProgress(l.acquired, l.total, l.blockingOn, l.heldBy)),
+        taskProgress = r.stageProgress.map(s =>
+          ApiTaskStageProgress(
+            s.currentStage,
+            s.totalStages,
+            s.completed.size,
+            s.failed.size,
+            s.skipped.size,
+            s.running.size,
+            s.pending.size
+          )
+        )
+      )
+    }
+
+  def history(): Seq[ApiHistoryEntry] =
+    historyRequests().map { r =>
+      ApiHistoryEntry(
+        requestId = r.requestId,
+        caller = r.caller.toUpperCase,
+        taskName = r.task,
+        moduleIds = r.moduleIds,
+        startTimeMs = r.startTime.toEpochMilli,
+        durationMs = r.finished.map(_.durationMillis).getOrElse(0L),
+        success = r.finished.exists(_.success)
+      )
+    }
+
+  /** Aggregates per task, computed from the recent history. */
+  def taskAggregates(): Seq[ApiTaskAggregate] =
+    historyRequests().groupBy(_.task).toSeq.map { (task, requests) =>
+      val durations = requests.map(_.finished.map(_.durationMillis).getOrElse(0L))
+      val longest = requests.maxBy(_.finished.map(_.durationMillis).getOrElse(0L))
+      ApiTaskAggregate(
+        taskName = task,
+        invocations = requests.size.toLong,
+        errors = requests.count(!_.finished.exists(_.success)).toLong,
+        totalTimeMs = durations.sum,
+        avgTimeMs = if durations.isEmpty then 0 else durations.sum / durations.size,
+        minTimeMs = if durations.isEmpty then 0 else durations.min,
+        maxTimeMs = if durations.isEmpty then 0 else durations.max,
+        longestModuleId = longest.moduleIds.headOption.getOrElse("")
+      )
+    }
+
+  /** Failed requests per task and modules, computed from the recent history. */
+  def errorSummary(): Seq[ApiErrorSummaryEntry] =
+    historyRequests()
+      .filterNot(_.finished.exists(_.success))
+      .groupBy(r => (r.task, r.moduleIds.sorted))
+      .toSeq
+      .map { case ((task, moduleIds), failures) => ApiErrorSummaryEntry(task, moduleIds, failures.size.toLong) }
+      .sortBy(-_.errorCount)
+
+  def serverInfo(): ApiServerInfo = {
+    val info = client.serverInfo()
+    val plugins = client.plugins()
+    val moduleCount = if info.projectLoaded then client.modules().size else 0
+    val mb = 1024L * 1024L
+    ApiServerInfo(
+      dederVersion = info.serverVersion,
+      jdkVersion = info.jvm.javaVersion,
+      jdkVendor = info.jvm.javaVendor,
+      osName = info.jvm.osName,
+      osArch = info.jvm.osArch,
+      processors = info.jvm.processors,
+      maxHeapMB = info.jvm.heapMaxBytes / mb,
+      usedHeapMB = info.jvm.heapUsedBytes / mb,
+      uptimeSecs = info.uptimeMillis / 1000,
+      moduleCount = moduleCount,
+      pluginCount = plugins.size,
+      projectRoot = info.projectRoot,
+      plugins = plugins.map(p => ApiPluginInfo(p.id, p.tasks.size, p.tasks))
+    )
+  }
+
+  private def historyRequests(): Seq[Request] =
+    client.history()
+
+  // ---- runs started from the dashboard ----
+
+  private final case class StartedRun(requestId: String, task: String, moduleIds: Seq[String], startTimeMs: Long)
+  private final class RunOutput {
+    val text = new StringBuilder
+    var next = 0L
+  }
+
+  private val startedRuns = new java.util.concurrent.ConcurrentLinkedDeque[StartedRun]()
+  private val runOutputs = new ConcurrentHashMap[String, RunOutput]()
+
+  /** Starts a task, returns its request id. */
+  def runTask(task: String, moduleIds: Seq[String]): String = {
+    val requestId = client.runTask(TasksRunParams(task, moduleIds)).requestId
+    startedRuns.addFirst(StartedRun(requestId, task, moduleIds, System.currentTimeMillis()))
+    requestId
+  }
+
+  def cancel(requestId: String): Boolean =
+    client.cancel(requestId).cancelled
+
+  /** The runs started from this dashboard, newest first, with their output so far. */
+  def runs(): Seq[ApiExecEntry] =
+    startedRuns.asScala.toSeq.map { run =>
+      val req = client.request(run.requestId)
+      val output = runOutputs.computeIfAbsent(run.requestId, _ => new RunOutput)
+      output.synchronized {
+        val page = client.output(run.requestId, output.next)
+        page.entries.flatMap(formatEntry).foreach(line => output.text.append(line).append('\n'))
+        output.next = page.next
+      }
+      val status = req.finished match {
+        case Some(f) if f.success => "SUCCESS"
+        case Some(f) if f.error.exists(_.contains("cancelled")) => "CANCELLED"
+        case Some(_)              => "FAILURE"
+        case None                 => if req.state == RequestState.QUEUED then "PENDING" else "RUNNING"
+      }
+      ApiExecEntry(
+        execId = run.requestId,
+        taskName = run.task,
+        moduleIds = run.moduleIds,
+        startTimeMs = run.startTimeMs,
+        endTimeMs = req.finished.map(f => req.startTime.toEpochMilli + f.durationMillis),
+        status = status,
+        output = output.synchronized(output.text.toString),
+        error = req.finished.flatMap(_.error),
+        requestId = Some(run.requestId),
+        renderedSummary = req.finished.flatMap(_.summary)
+      )
+    }
+}
+
+object DederApi {
+
+  /** A readable line for an output entry, e.g. `[INFO] [app] Compiling 3 files`. Noisy and unknown kinds are skipped. */
+  def formatEntry(entry: OutputEntry): Option[String] = entry match {
+    case e: Output => Some(e.text)
+    case e: Log =>
+      val module = moduleLabel(e.moduleId)
+      Some(s"[${e.level}] $module${e.message}")
+    case e: CompileDiagnostic =>
+      val module = moduleLabel(Some(e.moduleId))
+      val location = Seq(e.path, e.line.map(_.toString), e.column.map(_.toString)).flatten.mkString(":")
+      Some(s"[${e.severity}] $module$location ${e.message}")
+    case e: CompileFinished =>
+      val module = moduleLabel(Some(e.moduleId))
+      Some(s"[INFO] ${module}compiled: ${e.errors} errors, ${e.warnings} warnings")
+    case _: RunSubprocess => Some("[WARN] The task wants to run a process; run it from a terminal with `deder exec`")
+    case _                => None
+  }
+
+  private def moduleLabel(moduleId: Option[String]): String =
+    moduleId.map(m => s"[$m] ").getOrElse("")
+}
