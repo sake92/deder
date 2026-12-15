@@ -14,6 +14,7 @@ local const versions = new {
   fansi = "0.5.1"
   jarjarAbrams = "1.18.1"
   jgrapht = "1.5.3"
+  layoutz = "0.7.0"
   logback = "1.6.8"
   mainargs = "0.7.8"
   maven = "3.10.2"
@@ -28,9 +29,16 @@ local const versions = new {
   scalaJsNodejs = "1.6.0"
   scalaLogging = "3.9.6"
   scalaNative = "0.5.13"
+  sharaf = "0.25.1-SNAPSHOT"
+  sttpClient = "4.1.5"
   testInterface = "1.0"
   tupson = "0.36.0"
   zinc = "1.13.0"
+}
+
+// sharaf snapshots (web dashboard) are published to Sonatype Central Snapshots
+repositories {
+  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
 }
 
 // Snapshot versions (early-access CI) go to Sonatype Central Snapshots, releases to Sonatype Central.
@@ -263,6 +271,78 @@ local const bspIntegrationTest = new ScalaTestModule {
   }
 }
 
+// Deder Tooling Protocol client, shared by the dashboards
+local const toolingClientModules =
+  new CreateScalaModules {
+    root = "tooling-client"
+    template = new ScalaModule {
+      scalaVersion = scalaVer
+      deps {
+        "ba.sake::tupson:\(versions.tupson)"
+      }
+      pomSettings = pom("deder-tooling-client", "Deder Tooling Protocol client")
+      publish = true
+      publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
+      publishTo = publishRepo
+    }
+    testTemplate = (template.asTest()) {
+      deps {
+        "org.scalameta::munit:\(versions.munit)"
+      }
+    }
+  }.get
+
+// a tool (`deder tool web`), reading the server over the Deder Tooling Protocol
+local const webDashboardModules =
+  new CreateScalaModules {
+    root = "web-dashboard"
+    template = new ScalaModule {
+      scalaVersion = scalaVer
+      scalacOptions { "-Yretain-trees" }
+      moduleDeps { toolingClientModules.main }
+      deps {
+        "ba.sake::sharaf-potateh:\(versions.sharaf)"
+        "com.lihaoyi::mainargs:\(versions.mainargs)"
+      }
+      mainClass = "ba.sake.deder.webdashboard.WebDashboardMain"
+      pomSettings = pom("deder-web-dashboard", "Deder Web Dashboard")
+      publish = true
+      publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
+      publishTo = publishRepo
+    }
+    testTemplate = (template.asTest()) {
+      deps {
+        "org.scalameta::munit:\(versions.munit)"
+        // sharaf no longer brings in an HTTP client
+        "com.softwaremill.sttp.client4::core:\(versions.sttpClient)"
+      }
+    }
+  }.get
+
+// a tool (`deder tool tui`), reading the server over the Deder Tooling Protocol
+local const tuiDashboardModules =
+  new CreateScalaModules {
+    root = "tui-dashboard"
+    template = new ScalaModule {
+      scalaVersion = scalaVer
+      moduleDeps { toolingClientModules.main }
+      deps {
+        "xyz.matthieucourt::layoutz:\(versions.layoutz)"
+        "com.lihaoyi::mainargs:\(versions.mainargs)"
+      }
+      mainClass = "ba.sake.deder.tuidashboard.app.TuiDashboardMain"
+      pomSettings = pom("deder-tui-dashboard", "Deder TUI Dashboard")
+      publish = true
+      publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
+      publishTo = publishRepo
+    }
+    testTemplate = (template.asTest()) {
+      deps {
+        "org.scalameta::munit:\(versions.munit)"
+      }
+    }
+  }.get
+
 modules {
   config
   pluginApi
@@ -273,4 +353,7 @@ modules {
   integrationTestSupport
   integrationTest
   bspIntegrationTest
+  ...toolingClientModules.all
+  ...webDashboardModules.all
+  ...tuiDashboardModules.all
 }

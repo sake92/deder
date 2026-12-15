@@ -1,0 +1,197 @@
+:root {
+  --pico-font-size: 87.5%;
+  --pico-spacing: 0.5rem;
+}
+
+body {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0.5rem 0.75rem;
+}
+
+/* smaller inputs */
+input,
+select,
+textarea,
+button {
+  font-size: 0.88rem;
+  padding: 0.15rem 0.4rem;
+}
+
+/* Graph */
+#cy {
+  width: 100%;
+  height: 520px;
+  border: 1px solid var(--pico-muted-border-color);
+  border-radius: var(--pico-border-radius);
+}
+
+.highlighted {
+  border-width: 3px !important;
+  border-color: var(--pico-color-yellow-300) !important;
+}
+
+.dimmed {
+  opacity: 0.15;
+}
+
+.graph-controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.graph-search {
+  max-width: 200px;
+  margin-left: auto;
+}
+
+.graph-legend {
+  font-size: 0.72rem;
+  margin-top: 0.25rem;
+  color: var(--pico-muted-color);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.legend-icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+
+.legend-icon-test {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px dashed var(--pico-muted-border-color);
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+/* Nav */
+.sub-nav {
+  font-size: 0.85rem;
+}
+
+/* Tasks trigger form row */
+.task-trigger-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+  flex-wrap: nowrap;
+}
+
+.task-trigger-row>label {
+  flex: 2;
+  min-width: 0;
+}
+
+.task-trigger-row>input[type="submit"] {
+  flex: 1;
+  white-space: nowrap;
+}
+
+/* Layout helpers */
+.controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.flex-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.expand-pad {
+  padding: 0.3rem 0.6rem;
+}
+
+.no-pad {
+  padding: 0;
+}
+
+.load-more {
+  text-align: center;
+  margin-top: 0.5rem;
+}
+
+.stats-clickable {
+  cursor: pointer;
+}
+
+/* Tables */
+.col-modules {
+  width: 30%;
+}
+
+.module-id-col {
+  padding-left: 2rem;
+}
+
+.module-filter {
+  max-width: 300px;
+  margin-bottom: 0.5rem;
+}
+
+/* Search inputs */
+.search-box {
+  max-width: 200px;
+}
+
+.caller-box {
+  max-width: 150px;
+}
+
+/* Tasks */
+.log-output {
+  max-height: 200px;
+  overflow-y: auto;
+  background: var(--pico-code-background-color);
+  padding: 0.3rem;
+  font-family: monospace;
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+}
+
+/* Buttons */
+.cancel-btn {
+  color: var(--pico-color-red-400);
+  border-color: var(--pico-color-red-400);
+}
+
+.cancel-btn:hover {
+  background: var(--pico-color-red-400);
+  color: white;
+}
+
+
+/* sticky footer */
+footer {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  right: 0;
+  backdrop-filter: blur(2px);
+  text-align: center;
+}

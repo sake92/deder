@@ -39,6 +39,16 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 - **`deder-common/`** — only what the server and the forked test JVMs (`test-runner/`) share: the forked-test protocol and runner, `WildcardUtils` and a few small utilities. Not published; anything server-only belongs in `server/`.
 - **`test-runner/`** — shaded JAR that runs tests in forked JVMs, inside users' test classpaths, so keep its dependencies minimal.
 - **`integration/`** — Integration tests that build server+client JARs and exercise real projects in `integration/test/resources/sample-projects/`.
+- **`tooling-client/`** — Deder Tooling Protocol client and models (`ba.sake.deder.tooling`), shared by the dashboards.
+- **`tui-dashboard/`**, **`web-dashboard/`** — dashboards launched as tools (`deder tool tui`, `deder tool web`). They are separate processes that read the server over the Tooling Protocol, not server plugins. The web dashboard depends on a sharaf snapshot from Sonatype Central Snapshots.
+
+### Deder Tooling Protocol models
+
+The models in `tooling-client/src/ba/sake/deder/tooling/protocol/models/` are generated with openapi4s from the
+protocol's JSON Schemas: run `./scripts/gen-tooling-models.sh [schema-url]` after the protocol changes. Regenerating keeps
+manual edits in case classes and sealed traits (the `@fallback case class UnknownEntry` in `OutputEntry.scala`), but
+rewrites enums: re-add the `@fallback case UNKNOWN` lines in `RequestState`, `LogLevel` and `Severity` afterwards.
+`DederToolingClient` pairs each protocol method with its params and result types by hand.
 
 ## Build System
 
