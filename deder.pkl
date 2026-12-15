@@ -278,7 +278,7 @@ local const toolingClientModules =
     template = new ScalaModule {
       scalaVersion = scalaVer
       deps {
-        "ba.sake::tupson:\(versions.tupsonTooling)"
+        "ba.sake::tupson:\(versions.tupson)"
       }
       pomSettings = pom("deder-tooling-client", "Deder Tooling Protocol client")
       publish = true
