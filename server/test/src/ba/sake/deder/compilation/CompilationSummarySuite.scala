@@ -28,4 +28,22 @@ class CompilationSummarySuite extends munit.FunSuite {
     assert(out.contains("🔴 COMPILE FAILED  1 module"), out)
     assert(out.contains("🔴 FAILED app (boom)"), out)
   }
+
+  test("counts modules that failed without compile errors") {
+    val out = render(
+      Seq("ok" -> CompileResult(DederPath(os.SubPath("c")), errors = 0, warnings = 0, sourceCount = 1)),
+      Seq(
+        ModuleFailure("a", "NoSuchFileException: /cache/x.pom", None),
+        ModuleFailure("b", "NoSuchFileException: /cache/x.pom", None),
+        ModuleFailure("a-test", "a failed", Some("a"))
+      )
+    )
+    assert(out.contains("🔴 COMPILE FAILED  4 modules  │  Failed: 2  │  Errors: 0  │  Warnings: 0"), out)
+    assert(out.contains("🔴 FAILED a (NoSuchFileException: /cache/x.pom)"), out)
+  }
+
+  test("successful summary has no failed count") {
+    val out = render(Seq("ok" -> CompileResult(DederPath(os.SubPath("c")), 0, 0, 1)), Seq.empty)
+    assert(out.contains("✅ COMPILED  1 module  │  Errors: 0  │  Warnings: 0"), out)
+  }
 }

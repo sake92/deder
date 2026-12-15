@@ -589,7 +589,7 @@ class DederProjectState(
     } catch {
       case NonFatal(e) =>
         val duration = Duration.ofNanos(System.nanoTime() - requestStartNanos)
-        val errMsg = Option(e.getMessage).getOrElse(e.getClass.getSimpleName)
+        val errMsg = ErrorMessages.describe(e)
         internals.recordRequestCompleted(
           requestId,
           taskName,
@@ -599,9 +599,9 @@ class DederProjectState(
           error = Some(errMsg)
         )
         // send notification about failure to client
-        serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server")))
+        serverNotificationsLogger.add(ServerNotification.logError(errMsg, source = Some("server")))
         if !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
-        throw TaskEvaluationException(s"Error during execution of task '${taskName}': ${e.getMessage}", e)
+        throw TaskEvaluationException(s"Error during execution of task '${taskName}': $errMsg", e)
     } finally {
       inFlightRequests.decrementAndGet()
       lastRequestEndedAt.set(Instant.now())

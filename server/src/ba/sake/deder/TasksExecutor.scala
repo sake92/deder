@@ -226,7 +226,7 @@ class TasksExecutor(
         ExecutionOutcome(TaskExecResult.Cancelled(ti, e.getMessage), None)
       case NonFatal(e) =>
         val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
-        val errMsg = Option(e.getMessage).getOrElse(e.getClass.getSimpleName)
+        val errMsg = ErrorMessages.describe(e)
         internals.recordTaskExecution(ti.task.name, taskDuration, cacheHit = false, errorMessage = Some(errMsg))
         logger.error(s"Error during execution of task ${ti.id}", e)
         taskSpan.recordException(e)

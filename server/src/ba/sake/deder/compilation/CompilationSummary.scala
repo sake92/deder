@@ -34,15 +34,18 @@ object CompilationSummary {
     def write(summary: CompilationSummary): String = {
       val statusIcon = if summary.success then "✅ COMPILED" else "🔴 COMPILE FAILED"
       val moduleStr = if summary.totalModules == 1 then "1 module" else s"${summary.totalModules} modules"
-      val errorsStr = s"Errors: ${summary.totalErrors}"
-      val warningsStr = s"Warnings: ${summary.totalWarnings}"
-      val summaryLine = s"$statusIcon  $moduleStr  │  $errorsStr  │  $warningsStr"
-      val separator = "═" * summaryLine.length
-
       val sortedModules = summary.modules.toSeq.sortBy(_._1)
       val successfulModules = sortedModules.filter(_._2.success)
       val failedModules = sortedModules.filter(m => !m._2.success && m._2.skippedBecauseOf.isEmpty)
       val skippedModules = sortedModules.filter(_._2.skippedBecauseOf.isDefined)
+
+      // Errors counts compiler diagnostics only: a module that failed before compiling (e.g. dependency
+      // resolution) adds none, so the failed modules are counted separately.
+      val failedStr = if failedModules.nonEmpty then s"Failed: ${failedModules.size}  │  " else ""
+      val errorsStr = s"Errors: ${summary.totalErrors}"
+      val warningsStr = s"Warnings: ${summary.totalWarnings}"
+      val summaryLine = s"$statusIcon  $moduleStr  │  $failedStr$errorsStr  │  $warningsStr"
+      val separator = "═" * summaryLine.length
 
       val successfulSection = successfulModules.map { case (moduleId, info) =>
         val warningsStr = if info.warnings > 0 then s" (${plural(info.warnings, "warning")})" else ""
