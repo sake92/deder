@@ -64,6 +64,10 @@ howtos:
     url: "/howtos/alpine-containers.html"
   - label: "OTEL tracing/logging/metrics"
     url: "/howtos/otel.html"
+  - label: "Web dashboard"
+    url: "/howtos/web-dashboard.html"
+  - label: "TUI dashboard"
+    url: "/howtos/tui-dashboard.html"
 
 philosophies:
   - label: "Design Philosophy"
