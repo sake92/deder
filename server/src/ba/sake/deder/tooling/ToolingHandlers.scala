@@ -8,7 +8,7 @@ import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
 import ba.sake.deder.*
-import ba.sake.deder.tooling.JsonRpc.{Codes, Error, Reply}
+import ba.sake.ekser.{RpcError, RpcResult}
 
 /** Implements the methods of the Deder Tooling Protocol. Each returns its result, or an error. */
 class ToolingHandlers(projectState: DederProjectState, internals: DederProjectInternalsImpl) extends StrictLogging {
@@ -18,36 +18,36 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
   // tasks/run requests started but not yet registered by the server, so requests/get finds them right away
   private val pendingRuns = new ConcurrentHashMap[String, PendingRun]()
 
-  def handle(call: ToolingCall): Either[Error, Reply] =
+  def handle(call: ToolingCall): Either[RpcError, Json] =
     try {
       import ToolingCall.*
       call match {
-        case `server/info`              => Right(Reply(serverInfo))
-        case `modules/list`             => withState(state => Right(modules(state))).map(Reply(_))
-        case `tasks/list`(params)       => tasks(params).map(Reply(_))
-        case `tasks/plan`(params)       => plan(params).map(Reply(_))
-        case `tasks/run`(params)        => run(params).map(Reply(_))
-        case `requests/list`            => Right(Reply(requestsList))
-        case `requests/get`(params)     => requestGet(params).map(Reply(_))
-        case `requests/history`(params) => Right(Reply(history(params.limit)))
-        case `requests/output`(params)  => output(params).map(Reply(_))
-        case `requests/cancel`(params)  => Right(Reply(CancelResultDto(internals.cancelRequest(params.requestId))))
-        case `stats/tasks`              => Right(Reply(taskStats))
-        case `caches/list`              => Right(Reply(caches))
+        case `server/info`              => Right(RpcResult(serverInfo))
+        case `modules/list`             => withState(state => Right(modules(state))).map(RpcResult(_))
+        case `tasks/list`(params)       => tasks(params).map(RpcResult(_))
+        case `tasks/plan`(params)       => plan(params).map(RpcResult(_))
+        case `tasks/run`(params)        => run(params).map(RpcResult(_))
+        case `requests/list`            => Right(RpcResult(requestsList))
+        case `requests/get`(params)     => requestGet(params).map(RpcResult(_))
+        case `requests/history`(params) => Right(RpcResult(history(params.limit)))
+        case `requests/output`(params)  => output(params).map(RpcResult(_))
+        case `requests/cancel`(params)  => Right(RpcResult(CancelResultDto(internals.cancelRequest(params.requestId))))
+        case `stats/tasks`              => Right(RpcResult(taskStats))
+        case `caches/list`              => Right(RpcResult(caches))
         case `caches/purge` =>
           val res = internals.purgeInMemoryCaches()
-          Right(Reply(PurgeResultDto(res.cachesCleared, res.historyEntriesRemoved)))
-        case `plugins/list`  => Right(Reply(plugins))
-        case Unknown(method) => Left(Error(Codes.MethodNotFound, s"Method not found: $method"))
+          Right(RpcResult(PurgeResultDto(res.cachesCleared, res.historyEntriesRemoved)))
+        case `plugins/list`  => Right(RpcResult(plugins))
+        case Unknown(method) => Left(RpcError.methodNotFound(method))
       }
     } catch {
       case NonFatal(e) =>
         logger.warn(s"Tooling call $call failed", e)
         val reason = Option(e.getMessage).getOrElse(e.toString)
-        Left(Error(Codes.InternalError, s"Internal error: $reason"))
+        Left(RpcError.internalError(reason))
     }
 
-  private def withState[T](f: DederProjectStateData => Either[Error, T]): Either[Error, T] =
+  private def withState[T](f: DederProjectStateData => Either[RpcError, T]): Either[RpcError, T] =
     projectState.readState(useLastGood = false) match {
       case Left(err)    => Left(JsonRpc.projectNotLoaded(err))
       case Right(state) => f(state)
@@ -93,7 +93,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
       )
     }
 
-  private def tasks(params: TasksListParams): Either[Error, Seq[TaskDto]] = withState { state =>
+  private def tasks(params: TasksListParams): Either[RpcError, Seq[TaskDto]] = withState { state =>
     val pluginByTask =
       internals.loadedPlugins.flatMap(p => p.taskNames.map(_ -> p.id)).toMap
     def toDto(task: Task[?, ?, ?]) =
@@ -117,19 +117,19 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
     }
   }
 
-  private def plan(params: TasksPlanParams): Either[Error, PlanDto] = withState { state =>
+  private def plan(params: TasksPlanParams): Either[RpcError, PlanDto] = withState { state =>
     internals.resolveInvocation(params.task, params.moduleIds) match {
-      case Left(msg) => Left(Error(Codes.InvalidParams, msg))
+      case Left(msg) => Left(RpcError(RpcError.InvalidParamsCode, msg))
       case Right(moduleIds) =>
         val stages = state.executionPlanner.getExecStages(moduleIds, params.task)
         Right(PlanDto(stages.map(_.map(_.id).sorted)))
     }
   }
 
-  private def run(params: TasksRunParams): Either[Error, RunResultDto] =
+  private def run(params: TasksRunParams): Either[RpcError, RunResultDto] =
     withState(_ => Right(())).flatMap { _ =>
       internals.resolveInvocation(params.task, params.moduleIds) match {
-        case Left(msg) => Left(Error(Codes.InvalidParams, msg))
+        case Left(msg) => Left(RpcError(RpcError.InvalidParamsCode, msg))
         case Right(moduleIds) =>
           val requestId = UUID.randomUUID().toString
           pendingRuns.put(requestId, PendingRun(params.task, moduleIds, Instant.now()))
@@ -165,7 +165,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
     (live ++ pending).sortBy(_.startTime)
   }
 
-  private def requestGet(params: RequestIdParams): Either[Error, RequestDto] =
+  private def requestGet(params: RequestIdParams): Either[RpcError, RequestDto] =
     findRequest(params.requestId).toRight(JsonRpc.notFound("request", s"Request not found: ${params.requestId}"))
 
   private def findRequest(requestId: String): Option[RequestDto] =
@@ -182,7 +182,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
   private def history(limit: Option[Int]): Seq[RequestDto] =
     internals.recentHistory.take(limit.getOrElse(Int.MaxValue).max(0)).map(completedDto)
 
-  private def output(params: RequestsOutputParams): Either[Error, OutputPageDto] = {
+  private def output(params: RequestsOutputParams): Either[RpcError, OutputPageDto] = {
     val from = params.from.getOrElse(0L).max(0L)
     internals.outputs.read(params.requestId, from) match {
       case Some(page) => Right(OutputPageDto(page.entries, page.next, page.finished, page.truncated))

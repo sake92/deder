@@ -1,20 +1,17 @@
 package ba.sake.deder.tooling.client
 
-import java.io.{BufferedReader, InputStreamReader}
-import java.net.{StandardProtocolFamily, UnixDomainSocketAddress}
-import java.nio.channels.{Channels, SocketChannel}
-import java.nio.charset.StandardCharsets
 import java.nio.file.Path
-import java.util.concurrent.atomic.AtomicLong
 import scala.util.Using
+import scala.util.control.NonFatal
 import ba.sake.tupson.{*, given}
+import ba.sake.ekser.{Peer, RpcException, RpcParams, RpcResult, UnixSocket}
 import ba.sake.deder.tooling.protocol.models.*
 
 /** Client of the Deder Tooling Protocol: JSON-RPC 2.0 over the server's `.deder/server-tooling.sock`, see
   * https://sake92.github.io/deder/reference/tooling-protocol.html
   *
   * One method per protocol method, pairing its params and result types. The models are generated from the protocol's
-  * JSON Schemas, see `scripts/gen-tooling-models.sh`.
+  * JSON Schemas, see `scripts/gen-tooling-models.sh`. JSON-RPC itself is Ekser's (https://github.com/sake92/ekser).
   */
 final class DederToolingClient(socketPath: Path) {
   import DederToolingClient.*
@@ -45,26 +42,19 @@ final class DederToolingClient(socketPath: Path) {
   def onServerExit(onExit: () => Unit): Unit =
     watchProcess(serverInfo().pid, onExit)
 
-  private val ids = AtomicLong()
-
-  /** One connection per call: cheap on a Unix socket, and no connection state to manage. */
+  /** One connection per call: cheap on a Unix socket, and nothing to reconnect when the server restarts. */
   private def call[P: JsonRW, R: JsonRW](method: String, params: P): R = {
-    val request = RpcRequest("2.0", ids.incrementAndGet(), method, params)
-    val line = Using.resource(SocketChannel.open(StandardProtocolFamily.UNIX)) { channel =>
-      channel.connect(UnixDomainSocketAddress.of(socketPath))
-      val out = Channels.newOutputStream(channel)
-      out.write((request.toJson() + "\n").getBytes(StandardCharsets.UTF_8))
-      out.flush()
-      channel.shutdownOutput()
-      val reader = new BufferedReader(new InputStreamReader(Channels.newInputStream(channel), StandardCharsets.UTF_8))
-      Option(reader.readLine()).getOrElse(throw DederToolingException(0, s"$method: no response from the Deder server"))
-    }
-    val response = line.parseJson[RpcResponse[R]]
-    (response.result, response.error) match {
-      case (_, Some(error))   => throw DederToolingException(error.code, s"$method: ${error.message}")
-      case (Some(result), _)  => result
-      case (None, None)       => throw DederToolingException(0, s"$method: response has neither result nor error")
-    }
+    val result =
+      try Using.resource(Peer(UnixSocket.connect(socketPath), name = "deder-tooling-client")) { peer =>
+          peer.request(method, RpcParams.encode(params))
+        }
+      catch {
+        // also the server closing the connection without a response: -32603 "Internal error: connection closed"
+        case e: RpcException => throw DederToolingException(e.error.code, s"$method: ${e.error.message}")
+        case NonFatal(e) => throw DederToolingException(0, s"$method: cannot reach the Deder server: ${e.getMessage}")
+      }
+    try RpcResult.decode[R](result)
+    catch { case e: RpcException => throw DederToolingException(0, s"$method: ${e.error.message}") }
   }
 }
 
@@ -82,10 +72,9 @@ object DederToolingClient {
   }
 
   private case class NoParams() derives JsonRW
-  private case class RpcRequest[P](jsonrpc: String, id: Long, method: String, params: P) derives JsonRW
-  private case class RpcError(code: Int, message: String) derives JsonRW
-  private case class RpcResponse[R](result: Option[R] = None, error: Option[RpcError] = None) derives JsonRW
 }
 
-/** A JSON-RPC error from the server (`code` as in the protocol reference), or a broken connection (`code` 0). */
+/** A JSON-RPC error (`code` as in the protocol reference; -32603 also when the connection closed early), or a server
+  * that can't be reached or a result that can't be decoded (`code` 0).
+  */
 final class DederToolingException(val code: Int, message: String) extends RuntimeException(message)

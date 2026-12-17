@@ -13,7 +13,27 @@ import com.typesafe.scalalogging.StrictLogging
 
 object LoggingUtils extends StrictLogging {
 
+  /** Ekser (the Tooling Protocol's JSON-RPC library) logs with Scribe, which writes to stdout by default. Send its logs
+    * to SLF4J instead, so they end up in `server.log` with Deder's own, filtered by `logLevel`.
+    */
+  private def routeScribeToSlf4j(): Unit = {
+    val handler = scribe.handler.LogHandler(scribe.Level.Trace) { record =>
+      val log = LoggerFactory.getLogger(record.className)
+      val (throwables, texts) = record.messages.partition(_.value.isInstanceOf[Throwable])
+      val message = texts.map(_.logOutput.plainText).mkString(" ")
+      val throwable = throwables.headOption.map(_.value.asInstanceOf[Throwable]).orNull
+      val level = record.levelValue
+      if level >= scribe.Level.Error.value then log.error(message, throwable)
+      else if level >= scribe.Level.Warn.value then log.warn(message, throwable)
+      else if level >= scribe.Level.Info.value then log.info(message, throwable)
+      else if level >= scribe.Level.Debug.value then log.debug(message, throwable)
+      else log.trace(message, throwable)
+    }
+    scribe.Logger.root.clearHandlers().withHandler(handler).replace()
+  }
+
   def configureLogging(cfg: ServerProperties): Unit = {
+    routeScribeToSlf4j()
     val rootLogger = LoggerFactory.getLogger(org.slf4j.Logger.ROOT_LOGGER_NAME).asInstanceOf[Logger]
     rootLogger.setLevel(Level.toLevel(cfg.logLevel))
 

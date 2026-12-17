@@ -11,6 +11,7 @@ local const versions = new {
   commonsCodec = "1.23.0"
   coursierDependency = "0.3.4"
   coursierInterface = "1.0.31"
+  ekser = "0.1.0-SNAPSHOT"
   fansi = "0.5.1"
   jarjarAbrams = "1.18.1"
   jgrapht = "1.5.3"
@@ -36,7 +37,7 @@ local const versions = new {
   zinc = "1.13.0"
 }
 
-// sharaf snapshots (web dashboard) are published to Sonatype Central Snapshots
+// sharaf (web dashboard) and ekser (tooling protocol) snapshots are published to Sonatype Central Snapshots
 repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
 }
@@ -171,6 +172,7 @@ local const serverModules =
         "com.eed3si9n.jarjarabrams::jarjar-abrams-core:\(versions.jarjarAbrams)"
         "org.apache.maven:maven-model:\(versions.maven)"
         "com.github.mizosoft.methanol:methanol:\(versions.methanol)"
+        "ba.sake::ekser-core:\(versions.ekser)"
       }
       // Scala.js and Scala Native tools are loaded at runtime in an isolated classloader, at the version each
       // module needs (see ScalaJsWorkerLoader/ScalaNativeWorkerLoader). Keep versions.scalaJs, versions.scalaJsNodejs
@@ -280,6 +282,7 @@ local const toolingClientModules =
       scalaVersion = scalaVer
       deps {
         "ba.sake::tupson:\(versions.tupson)"
+        "ba.sake::ekser-core:\(versions.ekser)"
       }
       pomSettings = pom("deder-tooling-client", "Deder Tooling Protocol client")
       publish = true

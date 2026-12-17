@@ -37,12 +37,15 @@ Non-goals for now: server push, subscriptions, a published client library, repla
   never spans lines.
 - A connection carries any number of requests. A client may send several requests without waiting; responses can arrive
   in any order and are matched by `id`.
+- A client may stop sending (half-close its side, as `nc` and `deder api` do when their input ends): the server still
+  answers every request it has received, then closes the connection.
 - **`deder api`** connects to the socket and pipes stdin/stdout to it, so any language or agent can use the protocol
   without Unix socket support.
 
 ## Messages: JSON-RPC 2.0
 
-Every message is a [JSON-RPC 2.0](https://www.jsonrpc.org/specification) object. Batches are not supported.
+Every message is a [JSON-RPC 2.0](https://www.jsonrpc.org/specification) object, or a batch: an array of them, answered
+with one array of responses.
 
 ```json
 {"jsonrpc":"2.0","id":1,"method":"requests/list","params":{}}
@@ -52,7 +55,8 @@ Every message is a [JSON-RPC 2.0](https://www.jsonrpc.org/specification) object.
 
 `params` is always an object, and may be omitted when a method has no required parameters.
 `id` is a string or an integer, and the response carries it back unchanged. A request without an `id` is a
-notification and gets no response; any other `id` (null, a fraction, an objectâ€¦) is an invalid request.
+notification and gets no response. Other kinds of `id` (an object, an array, a boolean) make an invalid request;
+`null` and fractions are allowed by JSON-RPC but discouraged, so don't use them.
 
 ### Errors
 
@@ -63,6 +67,7 @@ notification and gets no response; any other `id` (null, a fraction, an objectâ€
 | -32601 | Method not found |
 | -32602 | Invalid params |
 | -32603 | Internal error |
+| -32800 | Call cancelled: the client sent `$/cancelRequest` with its `id`, as in LSP. This stops the call, not a build: use [`requests/cancel`](#requestscancel) for that |
 | -32000 | Project not loaded: `deder.pkl` is invalid (`data.configError` has the message) |
 | -32001 | Not found: unknown request id, module or task (`data.kind` says which) |
 
@@ -361,8 +366,9 @@ Everything the web dashboard and the TUI do today maps onto DTP:
 
 ## Implementation notes
 
-- A `ToolingServer` next to the CLI and BSP servers, with its own socket. The JSON-RPC layer is derived with tupson:
-  every method is a case of `ToolingCall`.
+- A `ToolingServer` next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches, notifications,
+  cancellation, standard errors) is [Ekser](https://github.com/sake92/ekser)'s; each call's method and params are decoded
+  with tupson into a case of `ToolingCall`.
 - Wire types live in their own package (`ba.sake.deder.tooling`), mapped from `DederProjectInternals`, the task registry
   and the project state. Changing internals must not change them. `ToolingSchemaSuite` checks them against the JSON
   Schemas in `tooling-protocol/`.
