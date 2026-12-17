@@ -388,4 +388,15 @@ class DashboardStateSuite extends FunSuite {
     val (s2, _) = app.update(End, s1)
     assertEquals(s2.modulesScrollOffset, 38)
   }
+
+  test("Poll quits once the server has stopped, polls otherwise") {
+    val api = DederApi(java.nio.file.Path.of("unused.sock"))
+    var stopped = false
+    val app = DashboardApp(api, "unused.sock", 1000, () => stopped)
+    val (_, running) = app.update(Poll, DashboardState())
+    assertNotEquals(running, layoutz.Cmd.exit)
+    stopped = true
+    val (_, quitting) = app.update(Poll, DashboardState())
+    assertEquals(quitting, layoutz.Cmd.exit)
+  }
 }

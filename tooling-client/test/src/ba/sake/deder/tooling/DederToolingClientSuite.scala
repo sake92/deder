@@ -75,4 +75,23 @@ class DederToolingClientSuite extends munit.FunSuite {
       "state":"PAUSED","moduleIds":[],"lockProgress":null,"stageProgress":null,"finished":null}""".parseJson[Request]
     assertEquals(req.state, RequestState.UNKNOWN)
   }
+
+  test("watchProcess runs the callback once the process exits") {
+    val javaBin = ProcessHandle.current().info().command().get()
+    val process = ProcessBuilder(javaBin, "-version").redirectErrorStream(true).start()
+    val exited = java.util.concurrent.CountDownLatch(1)
+    DederToolingClient.watchProcess(process.pid(), () => exited.countDown())
+    process.getInputStream.readAllBytes()
+    assert(exited.await(30, java.util.concurrent.TimeUnit.SECONDS), "callback not called after the process exited")
+  }
+
+  test("watchProcess runs the callback right away when the process is already gone") {
+    val javaBin = ProcessHandle.current().info().command().get()
+    val process = ProcessBuilder(javaBin, "-version").redirectErrorStream(true).start()
+    process.getInputStream.readAllBytes()
+    process.waitFor()
+    val exited = java.util.concurrent.CountDownLatch(1)
+    DederToolingClient.watchProcess(process.pid(), () => exited.countDown())
+    assert(exited.await(10, java.util.concurrent.TimeUnit.SECONDS), "callback not called for a dead process")
+  }
 }

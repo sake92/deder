@@ -38,6 +38,13 @@ final class DederToolingClient(socketPath: Path) {
   def purgeCaches(): PurgeResult = call[NoParams, PurgeResult]("caches/purge", NoParams())
   def plugins(): Seq[Plugin] = call[NoParams, Seq[Plugin]]("plugins/list", NoParams())
 
+  /** Runs `onExit` once, on another thread, when the Deder server process exits: `deder shutdown`, inactivity, a crash.
+    * Tools started with `deder tool` use it so they do not outlive the server they show. Watches the server's `pid`
+    * from `server/info`, so the server must be running when this is called.
+    */
+  def onServerExit(onExit: () => Unit): Unit =
+    watchProcess(serverInfo().pid, onExit)
+
   private val ids = AtomicLong()
 
   /** One connection per call: cheap on a Unix socket, and no connection state to manage. */
@@ -66,6 +73,13 @@ object DederToolingClient {
   /** The socket of the Deder server running in `projectRoot`. */
   def forProject(projectRoot: Path): DederToolingClient =
     DederToolingClient(projectRoot.resolve(".deder").resolve("server-tooling.sock"))
+
+  /** Runs `onExit` on another thread once process `pid` exits, right away if it is already gone. */
+  private[tooling] def watchProcess(pid: Long, onExit: () => Unit): Unit = {
+    val handle = ProcessHandle.of(pid)
+    if handle.isPresent then handle.get.onExit().thenRun(() => onExit())
+    else Thread.ofPlatform().name("deder-server-exit").start(() => onExit())
+  }
 
   private case class NoParams() derives JsonRW
   private case class RpcRequest[P](jsonrpc: String, id: Long, method: String, params: P) derives JsonRW

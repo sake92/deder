@@ -16,6 +16,9 @@ final class DederApi(socketPath: Path) {
 
   private val client = DederToolingClient(socketPath)
 
+  /** See [[DederToolingClient.onServerExit]]. */
+  def onServerExit(onExit: () => Unit): Unit = client.onServerExit(onExit)
+
   // ---- view models ----
 
   def modules(): Seq[ApiModule] =

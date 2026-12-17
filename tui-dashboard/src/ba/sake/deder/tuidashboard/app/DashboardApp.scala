@@ -92,7 +92,11 @@ case object Home extends Msg
 case object End extends Msg
 case object ToggleChartView extends Msg
 
-class DashboardApp(api: DederApi, socketPath: String, pollMs: Int) extends LayoutzApp[DashboardState, Msg] {
+/** @param serverStopped
+  *   true once the Deder server has exited: the next poll quits the dashboard
+  */
+class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped: () => Boolean = () => false)
+    extends LayoutzApp[DashboardState, Msg] {
 
   def init: (DashboardState, Cmd[Msg]) = (
     DashboardState(serverUrl = socketPath),
@@ -117,7 +121,7 @@ class DashboardApp(api: DederApi, socketPath: String, pollMs: Int) extends Layou
 
   def update(msg: Msg, state: DashboardState): (DashboardState, Cmd[Msg]) = msg match {
     case Poll =>
-      (state, pollAll)
+      if serverStopped() then (state, Cmd.exit) else (state, pollAll)
 
     case TaskNamesResp(Right(names)) =>
       state.copy(taskNames = names)

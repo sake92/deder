@@ -22,7 +22,7 @@ deder tool tui -- --poll-ms 2000
 | `--socket` | `.deder/server-tooling.sock` | Tooling Protocol socket of the Deder server |
 | `--poll-ms` | `1000` | Interval (ms) between data fetches |
 
-Press `q` or `Ctrl+C` to quit.
+Press `q` or `Ctrl+C` to quit. The dashboard also quits when the Deder server stops (`deder shutdown`, inactivity).
 
 ## What It Shows
 

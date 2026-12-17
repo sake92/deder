@@ -38,11 +38,16 @@ object TuiConfig {
   }))
 
   val api = DederApi(java.nio.file.Path.of(config.socket))
-  DashboardApp(api, config.socket, config.pollMs).run(
+  // the dashboard is useless without the server, and nobody would stop it otherwise.
+  // Quit through the app (not sys.exit) so the terminal is restored
+  val serverStopped = java.util.concurrent.atomic.AtomicBoolean(false)
+  api.onServerExit(() => serverStopped.set(true))
+  DashboardApp(api, config.socket, config.pollMs, () => serverStopped.get).run(
     tickIntervalMs = 100,
     renderIntervalMs = 50,
     clearOnStart = true,
     clearOnExit = true,
     quitKey = Key.Ctrl('c')
   )
+  if serverStopped.get then println("Deder server stopped, exiting the TUI dashboard.")
 }

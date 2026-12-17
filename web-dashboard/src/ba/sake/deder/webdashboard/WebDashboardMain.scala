@@ -39,7 +39,8 @@ object DashboardConfig {
   */
 @main def WebDashboardMain(args: String*): Unit = {
   val config = DashboardConfig.parseOrExit(args)
-  val server = SocketDederServer(DederToolingClient(Path.of(config.socket)))
+  val client = DederToolingClient(Path.of(config.socket))
+  val server = SocketDederServer(client)
   val projectRoot = server.serverInfo.projectRoot
   val dashboardService = DashboardService(server)
   val executionLog = TaskExecutionLog(config.tasksMaxHistory)
@@ -49,4 +50,10 @@ object DashboardConfig {
   val dashboard = DashboardServer(config, apiRoutes, htmlRoutes)
   println(s"Deder web dashboard: http://${config.host}:${config.port}")
   dashboard.start()
+  // the dashboard is useless without the server, and nobody would stop it otherwise
+  client.onServerExit { () =>
+    println("Deder server stopped, stopping the web dashboard.")
+    dashboard.stop()
+    sys.exit(0)
+  }
 }

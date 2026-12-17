@@ -20,6 +20,7 @@ deder tool web -- --port 8080
 ```
 
 By default it is available at http://127.0.0.1:9292.
+It stops when the Deder server stops (`deder shutdown`, inactivity).
 
 | Flag | Default | Description |
 |------|---------|-------------|
