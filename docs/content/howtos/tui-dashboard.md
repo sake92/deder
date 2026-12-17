@@ -10,7 +10,7 @@ It reads the server over the [Deder Tooling Protocol](https://sake92.github.io/d
 
 ## Running
 
-Deder predefines it as the `tui` tool. Run it from your project root:
+It ships in the Deder server as the built-in `tui` tool, so there is nothing to install. Run it from your project root:
 
 ```bash
 deder tool tui

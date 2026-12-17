@@ -1,14 +1,7 @@
 amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
 
-// Run the dashboard from this directory with `deder tool web`.
-// To try a local build, point the tool at it:
-tools {
-  ["web"] {
-    deps {
-      "ba.sake::deder-web-dashboard:0.7.1-SNAPSHOT"
-    }
-  }
-}
+// Run the dashboard from this directory with `deder tool web`. It ships in the server JAR: to try a local build,
+// set `localPath` in .deder/server.properties to the server assembly.
 
 local const m1 = new ScalaModule {
   id = "example"

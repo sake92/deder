@@ -40,7 +40,7 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 - **`test-runner/`** — shaded JAR that runs tests in forked JVMs, inside users' test classpaths, so keep its dependencies minimal.
 - **`integration/`** — Integration tests that build server+client JARs and exercise real projects in `integration/test/resources/sample-projects/`.
 - **`tooling-client/`** — Deder Tooling Protocol client and models (`ba.sake.deder.tooling`), shared by the dashboards.
-- **`tui-dashboard/`**, **`web-dashboard/`** — dashboards launched as tools (`deder tool tui`, `deder tool web`). They are separate processes that read the server over the Tooling Protocol, not server plugins. The web dashboard depends on a sharaf snapshot from Sonatype Central Snapshots.
+- **`tui-dashboard/`**, **`web-dashboard/`** — dashboards, built-in tools (`deder tool tui`, `deder tool web`, see `BuiltinTool`). They ship in the server JAR (not published separately) and run as separate processes on its classpath, reading the server over the Tooling Protocol; they are not server plugins. The web dashboard depends on a sharaf snapshot from Sonatype Central Snapshots.
 
 ### Deder Tooling Protocol models
 

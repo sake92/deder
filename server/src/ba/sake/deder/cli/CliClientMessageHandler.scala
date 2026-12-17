@@ -605,40 +605,41 @@ class CliClientMessageHandler(
             serverMessages.put(CliServerMessage.Log(s"Failed to load project config: $error", LogLevel.ERROR))
             serverMessages.put(CliServerMessage.Exit(1))
           case Right(state) =>
-            val projectConfig = state.projectConfig
-            val toolsMap = projectConfig.tools
+            val configuredTools = Option(state.projectConfig.tools).map(_.asScala.toMap).getOrElse(Map.empty)
+            val allTools = BuiltinTool.all(state.projectConfig.tools)
             toolName match {
               case None =>
-                if toolsMap.isEmpty then
-                  serverMessages.put(CliServerMessage.Output("No tools configured. Add a `tools` mapping in deder.pkl.\n"))
-                else
-                  val listing = toolsMap.asScala.map { case (name, tool) =>
-                    val desc = Option(tool.description).fold("")(d => s" — $d")
-                    s"  $name$desc"
-                  }.mkString("Available tools:\n", "\n", "\n")
-                  serverMessages.put(CliServerMessage.Output(listing))
+                val listing = allTools.map { case (name, desc) =>
+                  if desc.isEmpty then s"  $name" else s"  $name — $desc"
+                }.mkString("Available tools:\n", "\n", "\n")
+                serverMessages.put(CliServerMessage.Output(listing))
                 serverMessages.put(CliServerMessage.Exit(0))
               case Some(name) =>
-                val toolOpt = Option(toolsMap.get(name))
-                toolOpt match {
-                  case None =>
-                    val available = toolsMap.keySet().asScala.mkString(", ")
-                    serverMessages.put(CliServerMessage.Log(
-                      s"Tool '$name' not found. Available tools: $available", LogLevel.ERROR))
-                    serverMessages.put(CliServerMessage.Exit(1))
+                // a configured tool replaces the built-in one of the same name
+                val launch = configuredTools.get(name) match {
                   case Some(tool) =>
-                    val depStrs = tool.deps.asScala.toSeq
-                    val dependencies = depStrs.map(Dependency.make(_, "3.7.4"))
+                    val dependencies = tool.deps.asScala.toSeq.map(Dependency.make(_, "3.7.4"))
                     val jars = state.dependencyResolver.fetchFiles(dependencies)
-                    val toolArgsCfg = tool.args.asScala.toSeq
+                    Some(("java", jars, tool.mainClass, tool.args.asScala.toSeq))
+                  case None =>
+                    BuiltinTool.find(name).map { tool =>
+                      (BuiltinTool.serverJava, BuiltinTool.serverClasspath, tool.mainClass, Seq.empty)
+                    }
+                }
+                launch match {
+                  case None =>
+                    serverMessages.put(CliServerMessage.Log(
+                      s"Tool '$name' not found. Available tools: ${allTools.keys.mkString(", ")}", LogLevel.ERROR))
+                    serverMessages.put(CliServerMessage.Exit(1))
+                  case Some((java, classpath, mainClass, configuredArgs)) =>
                     // strip "--" separator if present
                     val extraArgs =
                       if toolArgs.headOption == Some("--") then toolArgs.tail
                       else toolArgs
                     val argfileDir = DederGlobals.projectRootDir / ".deder" / "out" / ".tool" / name
-                    val argfile = Argfile.write(argfileDir, name, Seq.empty, Classpath(jars),
-                      mainClass = tool.mainClass, args = toolArgsCfg)
-                    val cmd = Seq("java", s"@${argfile}") ++ extraArgs
+                    val argfile = Argfile.write(argfileDir, name, Seq.empty, Classpath(classpath),
+                      mainClass = mainClass, args = configuredArgs)
+                    val cmd = Seq(java, s"@${argfile}") ++ extraArgs
                     serverMessages.put(CliServerMessage.RunSubprocess(cmd, Map.empty, watch = false))
                     serverMessages.put(CliServerMessage.Exit(0))
                 }

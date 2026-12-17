@@ -12,7 +12,7 @@ whether it came from the CLI, an IDE (BSP) or the dashboard itself.
 
 ## Running
 
-Deder predefines it as the `web` tool. Run it from your project root:
+It ships in the Deder server as the built-in `web` tool, so there is nothing to install. Run it from your project root:
 
 ```bash
 deder tool web

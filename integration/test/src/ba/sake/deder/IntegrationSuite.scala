@@ -259,7 +259,15 @@ class IntegrationSuite extends BaseIntegrationSuite {
         val dederRes = executeDederCommand(projectPath, "tool", "nonexistent")
         val dederErr = dederRes.err.text()
         assert(dederErr.contains("not found"), s"Expected 'not found' error but got: $dederErr")
+        assert(dederErr.contains("tui, web"), s"Expected the built-in tools as available, got: $dederErr")
         assert(dederRes.exitCode != 0)
+      }
+      locally {
+        // the dashboards are built in: listed without any `tools` in deder.pkl
+        val dederRes = executeDederCommand(projectPath, "tool")
+        val dederOut = dederRes.out.text()
+        assert(dederRes.exitCode == 0, s"tool listing failed: $dederOut")
+        assert(dederOut.contains("tui — ") && dederOut.contains("web — "), s"Expected built-in tools, got: $dederOut")
       }
     }
   }

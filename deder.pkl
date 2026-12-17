@@ -141,7 +141,8 @@ local const serverModules =
     template = new ScalaModule {
       scalaVersion = scalaVer
       publish = false
-      moduleDeps { config; dederCommonModules.main; pluginApi }
+      // the dashboards ship in the server JAR, as built-in tools (`deder tool tui`, `deder tool web`)
+      moduleDeps { config; dederCommonModules.main; pluginApi; webDashboardModules.main; tuiDashboardModules.main }
       mainClass = "ba.sake.deder.ServerMain"
       manifest {
         mainAttributes {
@@ -292,7 +293,7 @@ local const toolingClientModules =
     }
   }.get
 
-// a tool (`deder tool web`), reading the server over the Deder Tooling Protocol
+// built-in tool (`deder tool web`), shipped in the server JAR, reading the server over the Deder Tooling Protocol
 local const webDashboardModules =
   new CreateScalaModules {
     root = "web-dashboard"
@@ -305,10 +306,6 @@ local const webDashboardModules =
         "com.lihaoyi::mainargs:\(versions.mainargs)"
       }
       mainClass = "ba.sake.deder.webdashboard.WebDashboardMain"
-      pomSettings = pom("deder-web-dashboard", "Deder Web Dashboard")
-      publish = true
-      publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
-      publishTo = publishRepo
     }
     testTemplate = (template.asTest()) {
       deps {
@@ -319,7 +316,7 @@ local const webDashboardModules =
     }
   }.get
 
-// a tool (`deder tool tui`), reading the server over the Deder Tooling Protocol
+// built-in tool (`deder tool tui`), shipped in the server JAR, reading the server over the Deder Tooling Protocol
 local const tuiDashboardModules =
   new CreateScalaModules {
     root = "tui-dashboard"
@@ -331,10 +328,6 @@ local const tuiDashboardModules =
         "com.lihaoyi::mainargs:\(versions.mainargs)"
       }
       mainClass = "ba.sake.deder.tuidashboard.app.TuiDashboardMain"
-      pomSettings = pom("deder-tui-dashboard", "Deder TUI Dashboard")
-      publish = true
-      publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
-      publishTo = publishRepo
     }
     testTemplate = (template.asTest()) {
       deps {

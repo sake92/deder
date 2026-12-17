@@ -103,6 +103,14 @@ class DashboardServerSuite extends FunSuite {
     assertEquals(res.code.code, 301)
   }
 
+  test("serves the JS and CSS the pages load") {
+    for path <- Seq("htmx.min.js", "dashboard.css") do
+      val res = quickRequest.get(uri"$baseUrl/$path").send()
+      assertEquals(res.code.code, 200, path)
+      assert(res.body.nonEmpty, path)
+    assertEquals(quickRequest.get(uri"$baseUrl/nope.js").send().code.code, 404)
+  }
+
   test("GET /modules returns HTML page") {
     val res = quickRequest.get(uri"$baseUrl/modules").send()
     assertEquals(res.code.code, 200)

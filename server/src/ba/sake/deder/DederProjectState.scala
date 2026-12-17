@@ -1048,10 +1048,10 @@ class DederProjectState(
       case Left(_) =>
         // State unavailable: use empty dynamic data so static completions (subcommands,
         // flags, shell types, etc.) still work
-        new TabCompleter(Seq.empty, Seq.empty, Seq.empty).complete(commandLine, cursorPos)
+        val toolNames = BuiltinTool.values.toSeq.map(_.toString)
+        new TabCompleter(Seq.empty, Seq.empty, toolNames).complete(commandLine, cursorPos)
       case Right(state) =>
-        val tools = state.projectConfig.tools
-        val toolNames = if tools != null then tools.keySet().asScala.toSeq else Seq.empty
+        val toolNames = BuiltinTool.all(state.projectConfig.tools).keys.toSeq
         TabCompleter(state.tasksResolver, toolNames).complete(commandLine, cursorPos)
     }
 
