@@ -772,17 +772,18 @@ private object TasksOutput:
       )
       val modulesWithTasks = sortedGroupIds.map { groupId =>
         val moduleTasks = value.groups(groupId).map(_.task)
+        // widths are shared by all categories of a module so its columns line up;
+        // each tag emoji is 2 columns wide, plus a separating space
+        val tagCount = moduleTasks.map(_.featureTags.size).maxOption.getOrElse(0)
+        val taskNameWidth = moduleTasks.map(_.name.length).maxOption.getOrElse(0)
         val grouped = moduleTasks.groupBy(t => if t.category.isEmpty then "Other" else t.category)
         val sortedCategories = categoryOrder.filter(grouped.contains) ++
           grouped.keys.filterNot(categoryOrder.contains).toSeq.sorted
         val categoryLines = sortedCategories.flatMap { cat =>
           val sortedTasks = grouped(cat).toSeq.sortBy(_.name)
-          val taskNameWidth = sortedTasks.map(_.name.length).maxOption.getOrElse(0)
-          val tagCount = sortedTasks.map(_.featureTags.size).maxOption.getOrElse(0)
           val taskNames = sortedTasks.map { task =>
-            val tags = task.featureTags.map(_.emoji).mkString(" ")
+            val tagPrefix = task.featureTags.map(ft => s"${ft.emoji} ").mkString
             val tagPadding = "   " * (tagCount - task.featureTags.size)
-            val tagPrefix = if tags.nonEmpty then s"$tags " else ""
             val description = task.description.trim
             val paddedName = if description.nonEmpty then task.name.padTo(taskNameWidth, ' ') else task.name
             val suffix = if description.nonEmpty then s"  $description" else ""

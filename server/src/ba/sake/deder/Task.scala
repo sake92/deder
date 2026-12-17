@@ -662,6 +662,6 @@ private case class CacheInputsHash(depOutputHashes: Seq[String], args: Seq[Strin
 
 enum FeatureTag(val emoji: String, val jsonKey: String, val description: String) derives JsonRW:
   case SourceAware extends FeatureTag("📁", "source-aware", "watches sources")
-  case ConfigAware extends FeatureTag("⚙", "config-aware", "watches config")
+  case ConfigAware extends FeatureTag("🔧", "config-aware", "watches config")
   case FanIn extends FeatureTag("🔀", "fan-in", "fan-in")
   case Cached extends FeatureTag("⚡", "cached", "cached")
