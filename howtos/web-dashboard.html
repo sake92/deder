@@ -58,11 +58,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h1 id="web-dashboard">Web Dashboard<a href="#web-dashboard" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
    <p>A web app that shows modules info, the modules graph, live requests, history and stats, and runs tasks. It is a Deder tool, not a plugin: it reads the server over the <a href="https://sake92.github.io/deder/reference/tooling-protocol.html">Deder Tooling Protocol</a>, so it sees every request, whether it came from the CLI, an IDE (BSP) or the dashboard itself.</p>
    <h2 id="running">Running<a href="#running" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Deder predefines it as the <code>web</code> tool. Run it from your project root:</p>
+   <p>It ships in the Deder server as the built-in <code>web</code> tool, so there is nothing to install. Run it from your project root:</p>
    <pre><code class="language-bash hljs" data-highlighted="yes">deder tool web
 deder tool web -- --port 8080
 </code></pre>
-   <p>By default it is available at <a href="http://127.0.0.1:9292">http://127.0.0.1:9292</a>.</p>
+   <p>By default it is available at <a href="http://127.0.0.1:9292">http://127.0.0.1:9292</a>. It stops when the Deder server stops (<code>deder shutdown</code>, inactivity).</p>
    <table>
     <thead>
      <tr>

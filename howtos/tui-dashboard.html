@@ -59,7 +59,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h1 id="tui-dashboard">TUI Dashboard<a href="#tui-dashboard" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
    <p>A terminal-based dashboard that displays modules, live requests, recent history and stats, and runs tasks. It reads the server over the <a href="https://sake92.github.io/deder/reference/tooling-protocol.html">Deder Tooling Protocol</a>.</p>
    <h2 id="running">Running<a href="#running" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Deder predefines it as the <code>tui</code> tool. Run it from your project root:</p>
+   <p>It ships in the Deder server as the built-in <code>tui</code> tool, so there is nothing to install. Run it from your project root:</p>
    <pre><code class="language-bash hljs" data-highlighted="yes">deder tool tui
 deder tool tui -- --poll-ms 2000
 </code></pre>
@@ -84,7 +84,7 @@ deder tool tui -- --poll-ms 2000
      </tr>
     </tbody>
    </table>
-   <p>Press <code>q</code> or <code>Ctrl+C</code> to quit.</p>
+   <p>Press <code>q</code> or <code>Ctrl+C</code> to quit. The dashboard also quits when the Deder server stops (<code>deder shutdown</code>, inactivity).</p>
    <h2 id="what-it-shows">What It Shows<a href="#what-it-shows" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
     <li><strong>Header</strong> — server socket and quit instructions</li>
