@@ -127,15 +127,16 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>A Unix domain socket at <code>.deder/server-tooling.sock</code>, opened by the server next to the CLI and BSP sockets. Access control is the socket file's permissions, like the other sockets: only the user running the server can connect.</li>
     <li><strong>Framing</strong>: UTF-8, one JSON message per line, terminated by <code>\n</code>. JSON escapes newlines inside strings, so a message never spans lines.</li>
     <li>A connection carries any number of requests. A client may send several requests without waiting; responses can arrive in any order and are matched by <code>id</code>.</li>
+    <li>A client may stop sending (half-close its side, as <code>nc</code> and <code>deder api</code> do when their input ends): the server still answers every request it has received, then closes the connection.</li>
     <li><strong><code>deder api</code></strong> connects to the socket and pipes stdin/stdout to it, so any language or agent can use the protocol without Unix socket support.</li>
    </ul>
    <h2 id="messages-json-rpc-20">Messages: JSON-RPC 2.0<a href="#messages-json-rpc-20" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Every message is a <a href="https://www.jsonrpc.org/specification">JSON-RPC 2.0</a> object. Batches are not supported.</p>
+   <p>Every message is a <a href="https://www.jsonrpc.org/specification">JSON-RPC 2.0</a> object, or a batch: an array of them, answered with one array of responses.</p>
    <pre><code class="language-json hljs" data-highlighted="yes"><span class="hljs-punctuation">{</span><span class="hljs-attr">"jsonrpc"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"2.0"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span><span class="hljs-number">1</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"method"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"requests/list"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"params"</span><span class="hljs-punctuation">:</span><span class="hljs-punctuation">{</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">}</span>
 <span class="hljs-punctuation">{</span><span class="hljs-attr">"jsonrpc"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"2.0"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span><span class="hljs-number">1</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"result"</span><span class="hljs-punctuation">:</span><span class="hljs-punctuation">[</span>...<span class="hljs-punctuation">]</span><span class="hljs-punctuation">}</span>
 <span class="hljs-punctuation">{</span><span class="hljs-attr">"jsonrpc"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"2.0"</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"id"</span><span class="hljs-punctuation">:</span><span class="hljs-number">2</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"error"</span><span class="hljs-punctuation">:</span><span class="hljs-punctuation">{</span><span class="hljs-attr">"code"</span><span class="hljs-punctuation">:</span><span class="hljs-number">-32601</span><span class="hljs-punctuation">,</span><span class="hljs-attr">"message"</span><span class="hljs-punctuation">:</span><span class="hljs-string">"Method not found: requests/lst"</span><span class="hljs-punctuation">}</span><span class="hljs-punctuation">}</span>
 </code></pre>
-   <p><code>params</code> is always an object, and may be omitted when a method has no required parameters. <code>id</code> is a string or an integer, and the response carries it back unchanged. A request without an <code>id</code> is a notification and gets no response; any other <code>id</code> (null, a fraction, an object…) is an invalid request.</p>
+   <p><code>params</code> is always an object, and may be omitted when a method has no required parameters. <code>id</code> is a string or an integer, and the response carries it back unchanged. A request without an <code>id</code> is a notification and gets no response. Other kinds of <code>id</code> (an object, an array, a boolean) make an invalid request; <code>null</code> and fractions are allowed by JSON-RPC but discouraged, so don't use them.</p>
    <h3 id="errors">Errors<a href="#errors" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <table>
     <thead>
@@ -164,6 +165,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td>-32603</td>
       <td>Internal error</td>
+     </tr>
+     <tr>
+      <td>-32800</td>
+      <td>Call cancelled: the client sent <code>$/cancelRequest</code> with its <code>id</code>, as in LSP. This stops the call, not a build: use <a href="#requestscancel"><code>requests/cancel</code></a> for that</td>
      </tr>
      <tr>
       <td>-32000</td>
@@ -469,7 +474,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </table>
    <h2 id="implementation-notes">Implementation notes<a href="#implementation-notes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
-    <li>A <code>ToolingServer</code> next to the CLI and BSP servers, with its own socket. The JSON-RPC layer is derived with tupson: every method is a case of <code>ToolingCall</code>.</li>
+    <li>A <code>ToolingServer</code> next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches, notifications, cancellation, standard errors) is <a href="https://github.com/sake92/ekser">Ekser</a>'s; each call's method and params are decoded with tupson into a case of <code>ToolingCall</code>.</li>
     <li>Wire types live in their own package (<code>ba.sake.deder.tooling</code>), mapped from <code>DederProjectInternals</code>, the task registry and the project state. Changing internals must not change them. <code>ToolingSchemaSuite</code> checks them against the JSON Schemas in <code>tooling-protocol/</code>.</li>
     <li>An output buffer per request, fed from the same notifications the CLI and BSP clients receive, bounded by the retention properties.</li>
     <li>Requests started over DTP get the caller <code>tooling</code>.</li>
