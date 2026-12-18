@@ -1,0 +1,1439 @@
+{
+  "openrpc": "1.3.2",
+  "info": {
+    "title": "Deder Tooling Protocol",
+    "version": "1.0",
+    "description": "JSON-RPC 2.0 API of the Deder server, over the Unix socket .deder/server-tooling.sock. See https://sake92.github.io/deder/reference/tooling-protocol.html"
+  },
+  "methods": [
+    {
+      "name": "server/info",
+      "summary": "Server and JVM info. Always works, also when deder.pkl is invalid.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/ServerInfo"
+        }
+      }
+    },
+    {
+      "name": "modules/list",
+      "summary": "The modules of the project.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Module"
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ProjectNotLoaded"
+        }
+      ]
+    },
+    {
+      "name": "tasks/list",
+      "summary": "The public tasks, or only those available for a module.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "moduleId",
+          "description": "Only tasks available for this module.",
+          "required": false,
+          "schema": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Task"
+          }
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ProjectNotLoaded"
+        },
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ]
+    },
+    {
+      "name": "tasks/plan",
+      "summary": "The execution plan of a task: stages run in order, the tasks of a stage in parallel.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "task",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "moduleIds",
+          "description": "Module ids or selectors (`%` wildcards, `~` excludes); empty means all modules.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Plan"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ProjectNotLoaded"
+        }
+      ]
+    },
+    {
+      "name": "tasks/run",
+      "summary": "Starts a task and returns immediately. Follow it with requests/get and requests/output.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "task",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "moduleIds",
+          "description": "Module ids or selectors (`%` wildcards, `~` excludes); empty means all modules.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "name": "args",
+          "description": "Arguments passed to the task.",
+          "required": false,
+          "schema": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/RunResult"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/ProjectNotLoaded"
+        }
+      ]
+    },
+    {
+      "name": "requests/list",
+      "summary": "The requests in flight, from every caller.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Request"
+          }
+        }
+      }
+    },
+    {
+      "name": "requests/get",
+      "summary": "A request, in flight or finished.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "requestId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/Request"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ]
+    },
+    {
+      "name": "requests/history",
+      "summary": "Finished requests, newest first.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "limit",
+          "description": "Most recent requests to return.",
+          "required": false,
+          "schema": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Request"
+          }
+        }
+      }
+    },
+    {
+      "name": "requests/output",
+      "summary": "Output and events of a request, by position, so polling picks up where it left off.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "requestId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        },
+        {
+          "name": "from",
+          "description": "First entry to return: the `next` of the previous page; 0 or null for the start.",
+          "required": false,
+          "schema": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/OutputPage"
+        }
+      },
+      "errors": [
+        {
+          "$ref": "#/components/errors/NotFound"
+        }
+      ]
+    },
+    {
+      "name": "requests/cancel",
+      "summary": "Cancels a request in flight; cancelled is false when it is not in flight.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [
+        {
+          "name": "requestId",
+          "required": true,
+          "schema": {
+            "type": "string"
+          }
+        }
+      ],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/CancelResult"
+        }
+      }
+    },
+    {
+      "name": "stats/tasks",
+      "summary": "Execution stats per task name.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/TaskStats"
+          }
+        }
+      }
+    },
+    {
+      "name": "caches/list",
+      "summary": "The in-memory caches of the server.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Cache"
+          }
+        }
+      }
+    },
+    {
+      "name": "caches/purge",
+      "summary": "Clears the in-memory caches and the request history.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "$ref": "#/components/schemas/PurgeResult"
+        }
+      }
+    },
+    {
+      "name": "plugins/list",
+      "summary": "The plugins of the project.",
+      "tags": [
+        {
+          "name": "Tooling"
+        }
+      ],
+      "paramStructure": "by-name",
+      "params": [],
+      "result": {
+        "name": "result",
+        "schema": {
+          "type": "array",
+          "items": {
+            "$ref": "#/components/schemas/Plugin"
+          }
+        }
+      }
+    }
+  ],
+  "components": {
+    "schemas": {
+      "Cache": {
+        "description": "An in-memory cache of the server (caches/list).",
+        "type": "object",
+        "required": [
+          "name",
+          "estimatedSize",
+          "hits",
+          "misses",
+          "hitRate",
+          "evictions"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "estimatedSize": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "misses": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "hitRate": {
+            "type": "number",
+            "format": "double"
+          },
+          "evictions": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CancelResult": {
+        "description": "Result of requests/cancel.",
+        "type": "object",
+        "required": [
+          "cancelled"
+        ],
+        "properties": {
+          "cancelled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CompileDiagnostic": {
+        "description": "A compiler error, warning or info. An OutputEntry with kind \"CompileDiagnostic\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "moduleId",
+          "severity",
+          "path",
+          "line",
+          "column",
+          "message"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "moduleId": {
+            "type": "string"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity"
+          },
+          "path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Relative to the project root."
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "column": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "CompileFinished": {
+        "description": "A module finished compiling. An OutputEntry with kind \"CompileFinished\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "moduleId",
+          "errors",
+          "warnings"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "moduleId": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "warnings": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "CompileStarted": {
+        "description": "A module started compiling. An OutputEntry with kind \"CompileStarted\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "moduleId",
+          "files"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "moduleId": {
+            "type": "string"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Sources to compile, relative to the project root."
+          }
+        }
+      },
+      "DurationStats": {
+        "description": "Durations in milliseconds.",
+        "type": "object",
+        "required": [
+          "min",
+          "max",
+          "mean",
+          "p50",
+          "p95",
+          "p99"
+        ],
+        "properties": {
+          "min": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "max": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "mean": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "p50": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "p95": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "p99": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Finished": {
+        "description": "How a request finished.",
+        "type": "object",
+        "required": [
+          "durationMillis",
+          "success",
+          "error",
+          "outcomes",
+          "summary"
+        ],
+        "properties": {
+          "durationMillis": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "outcomes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Outcome"
+            },
+            "description": "Per-module results; empty when the server did not record them."
+          },
+          "summary": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Plain-text summary, like the CLI prints."
+          }
+        }
+      },
+      "JvmInfo": {
+        "description": "The JVM the Deder server runs on.",
+        "type": "object",
+        "required": [
+          "javaVersion",
+          "javaVendor",
+          "osName",
+          "osArch",
+          "processors",
+          "heapUsedBytes",
+          "heapMaxBytes"
+        ],
+        "properties": {
+          "javaVersion": {
+            "type": "string"
+          },
+          "javaVendor": {
+            "type": "string"
+          },
+          "osName": {
+            "type": "string"
+          },
+          "osArch": {
+            "type": "string"
+          },
+          "processors": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "heapUsedBytes": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "heapMaxBytes": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "LockProgress": {
+        "description": "Progress of acquiring the task locks of a request.",
+        "type": "object",
+        "required": [
+          "acquired",
+          "total",
+          "blockingOn",
+          "heldBy"
+        ],
+        "properties": {
+          "acquired": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "blockingOn": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Task instance it waits for."
+          },
+          "heldBy": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Request holding that lock."
+          }
+        }
+      },
+      "Log": {
+        "description": "A log message. An OutputEntry with kind \"Log\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "level",
+          "moduleId",
+          "message"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "level": {
+            "$ref": "#/components/schemas/LogLevel"
+          },
+          "moduleId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "LogLevel": {
+        "description": "Level of a log entry. New levels may appear.",
+        "type": "string",
+        "enum": [
+          "ERROR",
+          "WARNING",
+          "INFO",
+          "DEBUG",
+          "TRACE"
+        ]
+      },
+      "Module": {
+        "description": "A module of the project (modules/list).",
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "root",
+          "moduleDeps",
+          "scalaVersion",
+          "scalaJsVersion",
+          "scalaNativeVersion"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "description": "Module type: java, java-test, scala, scala-test, scala-js, scala-js-test, scala-native, scala-native-test; new types may appear."
+          },
+          "root": {
+            "type": "string",
+            "description": "Root directory, relative to the project root."
+          },
+          "moduleDeps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Ids of the modules it depends on."
+          },
+          "scalaVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scalaJsVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scalaNativeVersion": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "Outcome": {
+        "description": "Result of a request on one module.",
+        "type": "object",
+        "required": [
+          "moduleId",
+          "success",
+          "error",
+          "fromCache"
+        ],
+        "properties": {
+          "moduleId": {
+            "type": "string"
+          },
+          "success": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fromCache": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Output": {
+        "description": "Text output, like the CLI prints. An OutputEntry with kind \"Output\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "text"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "OutputEntry": {
+        "description": "One entry of a request's output (requests/output), tagged by `kind`, the name of its schema. New kinds may appear: skip them.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/Output"
+          },
+          {
+            "$ref": "#/components/schemas/Log"
+          },
+          {
+            "$ref": "#/components/schemas/TaskProgress"
+          },
+          {
+            "$ref": "#/components/schemas/CompileStarted"
+          },
+          {
+            "$ref": "#/components/schemas/CompileDiagnostic"
+          },
+          {
+            "$ref": "#/components/schemas/CompileFinished"
+          },
+          {
+            "$ref": "#/components/schemas/RunSubprocess"
+          },
+          {
+            "$ref": "#/components/schemas/RequestFinished"
+          }
+        ],
+        "discriminator": {
+          "propertyName": "kind",
+          "mapping": {
+            "Output": "#/components/schemas/Output",
+            "Log": "#/components/schemas/Log",
+            "TaskProgress": "#/components/schemas/TaskProgress",
+            "CompileStarted": "#/components/schemas/CompileStarted",
+            "CompileDiagnostic": "#/components/schemas/CompileDiagnostic",
+            "CompileFinished": "#/components/schemas/CompileFinished",
+            "RunSubprocess": "#/components/schemas/RunSubprocess",
+            "RequestFinished": "#/components/schemas/RequestFinished"
+          }
+        }
+      },
+      "OutputPage": {
+        "description": "Result of requests/output.",
+        "type": "object",
+        "required": [
+          "entries",
+          "next",
+          "finished",
+          "truncated"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OutputEntry"
+            }
+          },
+          "next": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Pass as `from` to read on."
+          },
+          "finished": {
+            "type": "boolean",
+            "description": "No more entries will come."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "Entries before `from` were dropped."
+          }
+        }
+      },
+      "Plan": {
+        "description": "Result of tasks/plan: stages run in order, the tasks of a stage in parallel.",
+        "type": "object",
+        "required": [
+          "stages"
+        ],
+        "properties": {
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "description": "Task instances (module.task) per stage."
+          }
+        }
+      },
+      "Plugin": {
+        "description": "A plugin of the project (plugins/list).",
+        "type": "object",
+        "required": [
+          "id",
+          "loaded",
+          "error",
+          "tasks"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "loaded": {
+            "type": "boolean"
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "tasks": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PurgeResult": {
+        "description": "Result of caches/purge.",
+        "type": "object",
+        "required": [
+          "cachesCleared",
+          "historyEntriesRemoved"
+        ],
+        "properties": {
+          "cachesCleared": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "historyEntriesRemoved": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "Request": {
+        "description": "A request to the server, from any caller (requests/list, requests/get, requests/history).",
+        "type": "object",
+        "required": [
+          "requestId",
+          "caller",
+          "task",
+          "moduleIds",
+          "startTime",
+          "state",
+          "lockProgress",
+          "stageProgress",
+          "finished"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "caller": {
+            "type": "string",
+            "description": "cli, bsp, tooling or plugin; new callers may appear."
+          },
+          "task": {
+            "type": "string"
+          },
+          "moduleIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RequestState"
+          },
+          "lockProgress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LockProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stageProgress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StageProgress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "finished": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Finished"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "RequestFinished": {
+        "description": "The request finished; the last entry. An OutputEntry with kind \"RequestFinished\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "success"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "success": {
+            "type": "boolean"
+          }
+        }
+      },
+      "RequestState": {
+        "description": "State of a request. New states may appear: treat unknown ones as in progress.",
+        "type": "string",
+        "enum": [
+          "QUEUED",
+          "ACQUIRING_LOCKS",
+          "EXECUTING",
+          "COMPLETED"
+        ]
+      },
+      "RunResult": {
+        "description": "Result of tasks/run.",
+        "type": "object",
+        "required": [
+          "requestId"
+        ],
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "description": "Follow the run with requests/get and requests/output."
+          }
+        }
+      },
+      "RunSubprocess": {
+        "description": "The task wants the client to run a process (e.g. `run`); a client that cannot, ignores it. An OutputEntry with kind \"RunSubprocess\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "command",
+          "env",
+          "watch"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "command": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "env": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "watch": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ServerInfo": {
+        "description": "Result of server/info.",
+        "type": "object",
+        "required": [
+          "serverVersion",
+          "protocolVersion",
+          "projectRoot",
+          "pid",
+          "startTime",
+          "uptimeMillis",
+          "requestsServed",
+          "requestErrors",
+          "projectLoaded",
+          "configError",
+          "jvm"
+        ],
+        "properties": {
+          "serverVersion": {
+            "type": "string"
+          },
+          "protocolVersion": {
+            "type": "string",
+            "description": "Version of the Deder Tooling Protocol, e.g. 1.0."
+          },
+          "projectRoot": {
+            "type": "string"
+          },
+          "pid": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "startTime": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uptimeMillis": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requestsServed": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "requestErrors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "projectLoaded": {
+            "type": "boolean"
+          },
+          "configError": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the project could not be loaded."
+          },
+          "jvm": {
+            "$ref": "#/components/schemas/JvmInfo"
+          }
+        }
+      },
+      "Severity": {
+        "description": "Severity of a compile diagnostic. New severities may appear.",
+        "type": "string",
+        "enum": [
+          "ERROR",
+          "WARNING",
+          "INFO"
+        ]
+      },
+      "StageProgress": {
+        "description": "Progress of executing a request's stages.",
+        "type": "object",
+        "required": [
+          "currentStage",
+          "totalStages",
+          "completed",
+          "failed",
+          "skipped",
+          "running",
+          "pending"
+        ],
+        "properties": {
+          "currentStage": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalStages": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "completed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "running": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pending": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "Task": {
+        "description": "A task (tasks/list).",
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "category",
+          "kind",
+          "supportedModuleTypes",
+          "singleton",
+          "plugin"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "standard, sourceGenerator or resourceGenerator; new kinds may appear."
+          },
+          "supportedModuleTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Module types the task runs on; empty means all."
+          },
+          "singleton": {
+            "type": "boolean",
+            "description": "Runs on one module at a time."
+          },
+          "plugin": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Id of the plugin that added the task."
+          }
+        }
+      },
+      "TaskProgress": {
+        "description": "Progress of a task. An OutputEntry with kind \"TaskProgress\".",
+        "type": "object",
+        "required": [
+          "seq",
+          "time",
+          "moduleId",
+          "task",
+          "progress",
+          "total"
+        ],
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Position in the request's output."
+          },
+          "time": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened."
+          },
+          "moduleId": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          },
+          "progress": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "TaskStats": {
+        "description": "Execution stats of a task (stats/tasks).",
+        "type": "object",
+        "required": [
+          "task",
+          "executions",
+          "cacheHits",
+          "errors",
+          "lastError",
+          "durationMillis"
+        ],
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "executions": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "cacheHits": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "errors": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "durationMillis": {
+            "$ref": "#/components/schemas/DurationStats"
+          }
+        }
+      }
+    },
+    "errors": {
+      "ProjectNotLoaded": {
+        "code": -32000,
+        "message": "Project not loaded",
+        "data": "configError: why deder.pkl could not be loaded"
+      },
+      "NotFound": {
+        "code": -32001,
+        "message": "Not found",
+        "data": "kind: what was not found: request, module or task"
+      }
+    }
+  }
+}

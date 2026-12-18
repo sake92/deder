@@ -52,7 +52,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
             <li><a href="#errors">Errors</a></li>
            </ul></li>
           <li><a href="#compatibility">Compatibility</a></li>
-          <li><a href="#json-schemas">JSON Schemas</a></li>
+          <li><a href="#openrpc-document">OpenRPC document</a></li>
           <li><a href="#methods">Methods</a>
            <ul>
             <li><a href="#serverinfo">server/info</a></li>
@@ -194,13 +194,13 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>Enumerations are plain strings, never a closed set a client must match exhaustively. The wire types are written for the protocol, not reused from server internals (e.g. compile diagnostics have their own shape, not zinc's <code>xsbti.Problem</code>), so the server can change internally without changing the protocol.</p>
    <p>There is no handshake: a client that cares about versions calls <code>server/info</code> first.</p>
    <p>The server writes <strong>every field</strong>, <code>null</code> when it has no value. Arrays and maps are never <code>null</code>: they are empty instead.</p>
-   <h2 id="json-schemas">JSON Schemas<a href="#json-schemas" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>The <a href="https://json-schema.org/">JSON Schemas</a> of all params, results and output entries define the protocol; the server's wire types are tested against them. Each type is its own file, referring to others by relative <code>$ref</code>; <code>tooling-protocol.json</code> indexes all of them:</p>
+   <h2 id="openrpc-document">OpenRPC document<a href="#openrpc-document" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>An <a href="https://open-rpc.org/">OpenRPC</a> document defines the protocol: every method with its params, result and errors, and the <a href="https://json-schema.org/">JSON Schemas</a> of all types under <code>components.schemas</code>. The server's methods and wire types are tested against it.</p>
    <ul>
-    <li><code>https://sake92.github.io/deder/tooling-protocol/early-access/tooling-protocol.json</code> (latest, from <code>main</code>)</li>
-    <li><code>https://sake92.github.io/deder/tooling-protocol/&lt;version&gt;/tooling-protocol.json</code> (a release, e.g. <code>v0.25.0</code>)</li>
+    <li><code>https://sake92.github.io/deder/tooling-protocol/early-access/openrpc.json</code> (latest, from <code>main</code>)</li>
+    <li><code>https://sake92.github.io/deder/tooling-protocol/&lt;version&gt;/openrpc.json</code> (a release, e.g. <code>v0.25.0</code>)</li>
    </ul>
-   <p>Every property is required, so a generated model has all fields; optional ones are nullable. Generate models from them for your client, e.g. Scala ones with <a href="https://sake92.github.io/deder-plugins/plugins/openapi4s.html">OpenAPI4s</a> (it reads JSON Schema too). Enumerations and output entry kinds are open: give them a fallback for values a newer server adds.</p>
+   <p>Every property is required, so a generated model has all fields; optional ones are nullable. Generate a client from it, e.g. a Scala one with <a href="https://sake92.github.io/openapi4s/howtos/jsonrpc-ekser.html">OpenAPI4s</a> (models, plus an <a href="https://github.com/sake92/ekser">Ekser</a> client and server). Enumerations and output entry kinds are open: give them a fallback for values a newer server adds.</p>
    <h2 id="methods">Methods<a href="#methods" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Times are ISO-8601 strings in UTC, durations are milliseconds.</p>
    <h3 id="serverinfo"><code>server/info</code><a href="#serverinfo" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
@@ -474,8 +474,9 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </table>
    <h2 id="implementation-notes">Implementation notes<a href="#implementation-notes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
-    <li>A <code>ToolingServer</code> next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches, notifications, cancellation, standard errors) is <a href="https://github.com/sake92/ekser">Ekser</a>'s; each call's method and params are decoded with tupson into a case of <code>ToolingCall</code>.</li>
-    <li>Wire types live in their own package (<code>ba.sake.deder.tooling</code>), mapped from <code>DederProjectInternals</code>, the task registry and the project state. Changing internals must not change them. <code>ToolingSchemaSuite</code> checks them against the JSON Schemas in <code>tooling-protocol/</code>.</li>
+    <li><code>tooling-protocol/openrpc.json</code> defines the protocol. <a href="https://sake92.github.io/openapi4s/howtos/jsonrpc-ekser.html">OpenAPI4s</a> generates the models, the client (<code>ToolingClient</code>, in <code>deder-tooling-client</code>) and the server routes from it; <code>ToolingSchemaSuite</code> checks that the document is consistent and the generated routes are in step with it.</li>
+    <li>A <code>ToolingSocketServer</code> next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches, notifications, cancellation, params decoding, standard errors) is <a href="https://github.com/sake92/ekser">Ekser</a>'s.</li>
+    <li><code>ToolingHandlers</code> maps <code>DederProjectInternals</code>, the task registry and the project state to the generated models. Changing internals must not change them.</li>
     <li>An output buffer per request, fed from the same notifications the CLI and BSP clients receive, bounded by the retention properties.</li>
     <li>Requests started over DTP get the caller <code>tooling</code>.</li>
     <li>Each method gets a unit test for its JSON shape, and an integration test drives the socket the way <code>deder api</code> does.</li>
@@ -484,7 +485,6 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <ul>
     <li>Test results per suite and test case (today visible through <code>Log</code> and <code>Output</code> entries).</li>
     <li>Server push (JSON-RPC notifications) for clients that do not want to poll; additive, as JSON-RPC defines notifications.</li>
-    <li>An <a href="https://open-rpc.org/">OpenRPC</a> document listing the methods, with their params and results from the schemas.</li>
     <li>Persisted task logs (see the TODO above).</li>
    </ul>
   </main>
