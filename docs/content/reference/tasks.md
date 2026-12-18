@@ -58,11 +58,11 @@ Dependency tasks resolve and fetch Maven/Ivy coordinates declared in `deder.pkl`
 | `deps` | all | Returns the raw dependency declarations from `deder.pkl`. |
 | `compileOnlyDeps` | all | Returns compile-only dependency declarations (excluded from the runtime classpath). |
 | `repositories` | all | Returns the effective list of Maven repositories (user-configured + defaults). |
-| `compileClasspath` | all | Resolves and fetches all JARs needed for compilation. Cached. |
+| `compileClasspath` | all | Resolves and fetches all JARs needed for compilation. Not cached (resolution is memoized). |
 | `scalacPluginDeps` | Scala | Returns Scalac plugin dependency declarations from `deder.pkl`. |
-| `scalacPlugins` | Scala | Fetches the Scalac plugin JARs. Cached. |
+| `scalacPlugins` | Scala | Fetches the Scalac plugin JARs. Not cached, so a changed SNAPSHOT or local `.m2` JAR is picked up (resolution is memoized). |
 | `javacAnnotationProcessorDeps` | all | Returns annotation-processor dependency declarations from `deder.pkl`. |
-| `javacAnnotationProcessors` | all | Fetches the annotation-processor JARs. Cached. |
+| `javacAnnotationProcessors` | all | Fetches the annotation-processor JARs. Not cached, so a changed SNAPSHOT or local `.m2` JAR is picked up (resolution is memoized). |
 | `compilerDeps` | all | Returns the Scala compiler dependency coordinates for the configured `scalaVersion` (used by Scala-based tasks). Cached. |
 
 ---
@@ -152,7 +152,7 @@ deder exec -t publish --format json | jq -r '.results[] | select(. != null) | "\
 | Task | Module types | What it does |
 |---|---|---|
 | `replDeps` | all | Returns the Scala REPL/compiler dependency coordinates for the configured `scalaVersion`. Returns an empty list for non-Scala modules. Cached. |
-| `replJars` | all | Fetches the JAR files listed in `replDeps`. Cached. |
+| `replJars` | all | Fetches the JAR files listed in `replDeps`. Not cached, so a changed SNAPSHOT or local `.m2` JAR is picked up (resolution is memoized). |
 | `repl` | `JAVA`, `JAVA_TEST`, `SCALA`, `SCALA_TEST` | Starts an interactive REPL with the module's runtime classpath. Scala modules get a Scala REPL; Java modules get `jshell`. Always runs. |
 
 ```shell

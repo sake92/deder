@@ -16,7 +16,7 @@ import ba.sake.deder.config.DederProject.{
   ScalaTestModule
 }
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.deps.Dependency
+import ba.sake.deder.deps.{Dependency, DependencyJars}
 import ba.sake.deder.deps.{DepTree, given}
 
 class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
@@ -184,8 +184,9 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       }
     }
 
-  val replJarsTask = CachedTaskBuilder
-    .make[Seq[os.Path]](
+  // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
+  val replJarsTask = TaskBuilder
+    .make[DependencyJars](
       name = "replJars",
       category = "REPL"
     )
@@ -193,8 +194,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(replDepsTask)
     .build { ctx =>
       val replDeps = ctx.depResults._1
-      if replDeps.isEmpty then Seq.empty
-      else ctx.dependencyResolver.fetchFiles(replDeps)
+      DependencyJars(if replDeps.isEmpty then Seq.empty else ctx.dependencyResolver.fetchFiles(replDeps))
     }
 
   val replTask = TaskBuilder
@@ -227,7 +227,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
           val mainClass =
             if scalaVersion.startsWith("3.") then "dotty.tools.repl.Main"
             else "scala.tools.nsc.MainGenericRunner"
-          val argfile = Argfile.write(ctx.out, "repl", jvmOptions, Classpath(replJars),
+          val argfile = Argfile.write(ctx.out, "repl", jvmOptions, Classpath(replJars.files),
             mainClass = mainClass, args = Seq("-classpath", userClasspath))
           Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ ctx.args
         case _ =>

@@ -25,7 +25,7 @@ import ba.sake.deder.config.DederProject.{
   ScalaTestModule
 }
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.deps.Dependency
+import ba.sake.deder.deps.{Dependency, DependencyJars}
 import ba.sake.deder.deps.{DepTree, given}
 import ba.sake.deder.testing.*
 import ba.sake.deder.testing.forked.ForkedTestOrchestrator
@@ -318,6 +318,23 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       makeDependencies(compileOnlyDeps, scalaVersion, scalaJsVersion, scalaNativeVersion)
     }
 
+  // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
+  val compileOnlyJarsTask = TaskBuilder
+    .make[DependencyJars](
+      name = "compileOnlyJars",
+      category = "Dependencies",
+      internal = true
+    )
+    .withDescription("Resolved JARs of the module's compile-only dependencies")
+    .dependsOn(compileOnlyDependenciesTask)
+    .build { ctx =>
+      val compileOnlyDeps = ctx.depResults._1
+      DependencyJars(
+        if compileOnlyDeps.nonEmpty then ctx.dependencyResolver.fetchFiles(compileOnlyDeps, Some(ctx.notifications))
+        else Seq.empty
+      )
+    }
+
   // applied deps, with scala version resolved
   val dependenciesTask = CachedTaskBuilder
     .make[Seq[deps.Dependency]](
@@ -573,6 +590,24 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       case _ => Seq.empty
     }
 
+  // Uncached, so it resolves on every run: a SNAPSHOT that coursier re-downloads, or a version republished to the
+  // local `.m2`, changes the JARs but not the coordinates. Cached tasks that use the JARs depend on this task, not on
+  // the coordinates, and DependencyJars' Hashable makes them rerun when a JAR changes. Resolution is memoized in
+  // DependencyResolver.
+  val dependencyJarsTask = TaskBuilder
+    .make[DependencyJars](
+      name = "dependencyJars",
+      category = "Dependencies",
+      internal = true
+    )
+    .withDescription("Resolved JARs of the module's dependencies, transitive ones included")
+    .dependsOn(mandatoryDependenciesTask)
+    .dependsOn(allDependenciesTask)
+    .build { ctx =>
+      val (mandatoryDependencies, dependencies) = ctx.depResults
+      DependencyJars(ctx.dependencyResolver.fetchFiles(mandatoryDependencies ++ dependencies, Some(ctx.notifications)))
+    }
+
   // Derive absolute classpath entries from the current global root; never persist them across copies.
   val compileClasspathTask = TaskBuilder
     .make[Seq[os.Path]](
@@ -580,9 +615,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       category = "Dependencies"
     )
     .withDescription("Classpath used to compile the module")
-    .dependsOn(scalaVersionTask)
-    .dependsOn(mandatoryDependenciesTask)
-    .dependsOn(allDependenciesTask)
+    .dependsOn(dependencyJarsTask)
     .build { ctx =>
       // Class dirs (this module's + all transitive dependency modules', this module first) are
       // derived purely from the module graph via `dependentModulesTree` — no `classesTask`/
@@ -591,11 +624,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       // sources then depend on). Change-detection for class *contents* comes from each consumer's
       // own `compileTask` dependency, NOT from here — which is why this task must stay free of a
       // compileTask dep (so BSP can query the classpath without triggering a compile).
-      val (scalaVersion, mandatoryDependencies, dependencies) = ctx.depResults
+      val depsJars = ctx.depResults._1.files
       val classDirs =
         DederGlobals.allClassesDirs(ctx.module.id, ctx.dependentModulesTree.flatten.map(_.id))
-      val depsJars = ctx.dependencyResolver
-        .fetchFiles(mandatoryDependencies ++ dependencies, Some(ctx.notifications))
       (Classpath(classDirs) ++ Classpath(depsJars)).entries
     }
 
@@ -668,8 +699,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     category = "Dependencies"
   )
 
-  val javacAnnotationProcessorsTask = CachedTaskBuilder
-    .make[Seq[os.Path]](
+  // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
+  val javacAnnotationProcessorsTask = TaskBuilder
+    .make[DependencyJars](
       name = "javacAnnotationProcessors",
       category = "Dependencies"
     )
@@ -682,7 +714,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         javacAnnotationProcessorDeps.map(d => Dependency.make(d, scalaVersion)),
         Some(ctx.notifications)
       )
-      processorJars
+      DependencyJars(processorJars)
     }
 
   val scalacPluginDepsTask = ConfigValueTask[Seq[String]](
@@ -697,8 +729,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     category = "Dependencies"
   )
 
-  val scalacPluginsTask = CachedTaskBuilder
-    .make[Seq[os.Path]](
+  // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
+  val scalacPluginsTask = TaskBuilder
+    .make[DependencyJars](
       name = "scalacPlugins",
       category = "Dependencies"
     )
@@ -721,7 +754,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       // Only pass JARs that are actual compiler plugins,
       // contain scalac-plugin.xml (scala2) or plugin.properties (scala3)
       // Coursier resolves transitive deps regardless; this filters them out.
-      allJars.filter { jar =>
+      DependencyJars(allJars.filter { jar =>
         val zf = new java.util.zip.ZipFile(jar.toIO)
         val res =
           try zf.getEntry("scalac-plugin.xml") != null || zf.getEntry("plugin.properties") != null
@@ -737,7 +770,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             s"JAR file ${jar.toString} does not appear to be a scalac plugin (missing scalac-plugin.xml or plugin.properties), skipping"
           )
         res
-      }
+      })
     }
 
   val compilerDepsTask = CachedTaskBuilder
@@ -759,8 +792,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         )
     }
 
-  val compilerJarsTask = CachedTaskBuilder
-    .make[Seq[os.Path]](
+  // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
+  val compilerJarsTask = TaskBuilder
+    .make[DependencyJars](
       name = "compilerJars",
       category = "Dependencies",
       internal = true
@@ -768,7 +802,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(compilerDepsTask)
     .build { ctx =>
       val compilerDeps = ctx.depResults._1
-      ctx.dependencyResolver.fetchFiles(compilerDeps)
+      DependencyJars(ctx.dependencyResolver.fetchFiles(compilerDeps))
     }
 
   // returns classes dir
@@ -795,12 +829,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     // NOT compileClasspathTask: it includes this module's OWN classes dir (via allClassesDirs),
     // whose content-hash is self-referential — compile writes those classes, so depending on
     // their content makes compile's cache key change every build (it never hits). Instead we
-    // take the dependency coordinates (stable) and reconstruct the classpath at execute time
+    // take the dependency JARs and reconstruct the classpath at execute time
     // from upstream compile outputs + jars + our own (derived) classes dir.
     // See docs/content/reference/caching.md "never content-hash a task's own outputs".
-    .dependsOn(mandatoryDependenciesTask)
-    .dependsOn(allDependenciesTask)
-    .dependsOn(compileOnlyDependenciesTask)
+    .dependsOn(dependencyJarsTask)
+    .dependsOn(compileOnlyJarsTask)
     // NOT semanticdbDirTask either: compile writes the semanticdb dir, so hashing its content
     // is likewise self-referential. The path is derived at execute time.
     .dependsOn(scalacPluginsTask)
@@ -833,9 +866,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           scalacOptions,
           scalaVersion,
           compilerJars,
-          mandatoryDependencies,
-          dependencies,
-          compileOnlyDeps,
+          dependencyJars,
+          compileOnlyJars,
           scalacPlugins,
           javacAnnotationProcessors,
           javaSemanticdbVersion,
@@ -853,26 +885,41 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         // task). Their change-detection is via the transitive results' outputHashes, not by us
         // content-hashing the dirs. Own classes dir is added below for javac annotation processing.
         val upstreamClassesDirs = ctx.transitiveResults.flatten.map(_.classesDir.absPath)
-        val depsJars =
-          ctx.dependencyResolver.fetchFiles(mandatoryDependencies ++ dependencies, Some(ctx.notifications))
-        val compileOnlyJars =
-          if compileOnlyDeps.nonEmpty then ctx.dependencyResolver.fetchFiles(compileOnlyDeps, Some(ctx.notifications))
-          else Seq.empty
+        val depsJars = dependencyJars.files
         // Own classes dir on the classpath so javac-annotation-processor-generated sources are
         // visible to scalac within this same compile (the original reason for feeding own classes).
         // Classpath.++ dedups keeping the last occurrence (shadowing order); upstream dirs from
         // transitiveResults may repeat across depth levels — keep-last resolves them correctly.
         val fullCompileClasspath =
           (Classpath(Seq(classesDir)) ++ Classpath(upstreamClassesDirs) ++ Classpath(depsJars) ++ Classpath(
-            compileOnlyJars
+            compileOnlyJars.files
           )).entries
 
         JdkUtils.checkCompat(JdkUtils.getVersion(scala.util.Properties.javaSpecVersion), scalaVersion)
 
+        val zincCacheFile = ctx.out / "zinc" / "inc_compile.zip"
+
+        // Zinc tracks the classpath JARs, but of compiler plugins and annotation processors only their paths in the
+        // options. A changed SNAPSHOT or republished `.m2` JAR keeps its path, so drop Zinc's analysis and this task's
+        // outputs to recompile everything.
+        val compilerPluginsHash = Hashable[(DependencyJars, DependencyJars)].hash((scalacPlugins, javacAnnotationProcessors))
+        val compilerPluginsHashFile = ctx.out / "zinc" / "compiler-plugins.hash"
+        if os.exists(compilerPluginsHashFile) && os.read(compilerPluginsHashFile) != compilerPluginsHash then {
+          ctx.notifications.add(
+            ServerNotification.logInfo(
+              "Compiler plugins or annotation processors changed, recompiling all sources",
+              Some(ctx.module.id)
+            )
+          )
+          os.remove.all(zincCacheFile)
+          os.remove.all(classesDir)
+          os.remove.all(generatedSourcesDir.absPath)
+        }
+        os.write.over(compilerPluginsHashFile, compilerPluginsHash, createFolders = true)
+
         // annotation processors need generated sources dir to exist
         os.makeDir.all(generatedSourcesDir.absPath)
 
-        val zincCacheFile = ctx.out / "zinc" / "inc_compile.zip"
         val zincLogger = new DederZincLogger(ctx.notifications, ctx.module.id)
 
         // semanticdb javac annotation processor (when enabled)
@@ -882,7 +929,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
               Seq(Dependency.make(s"com.sourcegraph:semanticdb-javac:${javaSemanticdbVersion}", scalaVersion))
             )
           else Seq.empty
-        val allJavacAnnotationProcessors = javacAnnotationProcessors ++ semanticdbJavacJar
+        val allJavacAnnotationProcessors = javacAnnotationProcessors.files ++ semanticdbJavacJar
 
         val finalJavacOptions = javacOptions ++
           Option
@@ -909,7 +956,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
               Seq(Dependency.make(s"org.scalameta:::semanticdb-scalac:${scalaSemanticdbVersion}", scalaVersion))
             )
           else Seq.empty
-        val allScalacPlugins = scalacPlugins ++ semanticdbScalacJar
+        val allScalacPlugins = scalacPlugins.files ++ semanticdbScalacJar
 
         val semanticDbScalacOpts =
           if !semanticdbEnabled then Seq.empty
@@ -950,7 +997,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
               .compile(
                 javaHome = javaHome.map(_.toNIO),
                 scalaVersion = scalaVersion,
-                compilerJars = compilerJars,
+                compilerJars = compilerJars.files,
                 compileClasspath = fullCompileClasspath,
                 zincCacheFile = zincCacheFile,
                 sources = (sourceFiles ++ allGeneratedSourceFiles).distinct.map(_.absPath),
@@ -1310,9 +1357,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     repositoriesTask,
     compileOnlyDepsTask,
     compileOnlyDependenciesTask,
+    compileOnlyJarsTask,
     mandatoryDependenciesTask,
     dependenciesTask,
     allDependenciesTask,
+    dependencyJarsTask,
     depsTreeTask,
     depSourcesTask,
     compilerDepsTask,

@@ -30,6 +30,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           Set("common.deps", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
           Set("common.dependencies", "common.mandatoryDependencies"),
           Set("common.allDependencies"),
+          Set("common.dependencyJars"),
           Set("common.compileClasspath")
         ),
         "common compileClasspath stages mismatch"
@@ -71,7 +72,8 @@ class ExecutionPlannerSuite extends munit.FunSuite {
             "common.compileOnlyDependencies",
             "common.allGeneratedSourceFiles"
           ),
-          Set("common.allDependencies", "common.compilerJars"),
+          Set("common.allDependencies", "common.compileOnlyJars", "common.compilerJars"),
+          Set("common.dependencyJars"),
           Set("common.compile")
         ),
         "common compile stages mismatch"

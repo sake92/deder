@@ -16,7 +16,7 @@ import io.opentelemetry.api.trace.StatusCode as OtelStatusCode
 import ba.sake.deder.{CompileResult => _, _}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule
-import ba.sake.deder.deps.Dependency
+import ba.sake.deder.deps.{Dependency, DependencyJars}
 import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.scalajs.ScalaJsTasks
 import ba.sake.deder.scalanative.ScalaNativeTasks
@@ -622,7 +622,7 @@ class DederBspServer(
           val semanticdbDir = DederGlobals.semanticdbDir(moduleId)
           val javacOptions = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.javacOptionsTask)(Seq.empty)
           val javacAnnotationProcessors =
-            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.javacAnnotationProcessorsTask)(Seq.empty)
+            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.javacAnnotationProcessorsTask)(DependencyJars(Seq.empty)).files
           val finalJavacOptions = javacOptions ++
             Seq(
               "-processorpath",
@@ -713,7 +713,7 @@ class DederBspServer(
             tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.scalacOptionsTask)(Seq.empty)
           val semanticdbDir = DederGlobals.semanticdbDir(moduleId)
           val scalacPlugins =
-            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.scalacPluginsTask)(Seq.empty)
+            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.scalacPluginsTask)(DependencyJars(Seq.empty)).files
           val semanticdbOptions =
             if scalaVersion.startsWith("3.") then
               scalacPlugins.map(p => s"-Xplugin:${p.toString}") ++
