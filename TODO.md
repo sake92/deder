@@ -15,6 +15,7 @@
 
 
 ## Plugins
+- changing a plugin's `config` in `deder.pkl` does not reach the plugin until the server restarts (seen with openapi4s: a new `basePackage` was ignored); reload plugins when their config changes
 
 # Caching
 - harden the abstraction

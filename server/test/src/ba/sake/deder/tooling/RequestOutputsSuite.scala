@@ -3,12 +3,13 @@ package ba.sake.deder.tooling
 import ba.sake.tupson.{*, given}
 import java.util.Optional
 import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.tooling.generated.models as dtp
 
 class RequestOutputsSuite extends munit.FunSuite {
 
   private def texts(page: RequestOutputs.Page): Seq[String] =
     page.entries.map {
-      case OutputEntry.Output(_, _, text) => text
+      case dtp.Output(_, _, text) => text
       case other                          => other.toString
     }
 
@@ -80,7 +81,7 @@ class RequestOutputsSuite extends munit.FunSuite {
     assert(entry.startsWith("""{"kind":"Log","seq":7,"""), entry)
     assert(entry.contains(""""level":"INFO""""), entry)
     assert(entry.contains(""""moduleId":null"""), entry)
-    assertEquals(entry.parseJson[OutputEntry], value)
+    assertEquals(entry.parseJson[dtp.OutputEntry], value)
   }
 
   test("diagnostics with a relocatable Zinc path keep a relative path, and never break the build") {
@@ -107,9 +108,9 @@ class RequestOutputsSuite extends munit.FunSuite {
 
     assertEquals(forwarded, 1)
     outputs.read("r1", 0).get.entries match {
-      case Seq(d: OutputEntry.CompileDiagnostic) =>
+      case Seq(d: dtp.CompileDiagnostic) =>
         assertEquals(d.path, Some("src/A.java"))
-        assertEquals(d.severity, "WARNING")
+        assertEquals(d.severity, dtp.Severity.WARNING)
         assertEquals((d.line, d.column), (Some(3L), Some(5L)))
       case other => fail(s"expected one diagnostic, got $other")
     }

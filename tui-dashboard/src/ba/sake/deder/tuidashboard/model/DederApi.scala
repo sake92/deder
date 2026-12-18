@@ -22,10 +22,10 @@ final class DederApi(socketPath: Path) {
   // ---- view models ----
 
   def modules(): Seq[ApiModule] =
-    client.modules().map(m => ApiModule(m.id, m.`type`, m.moduleDeps.size))
+    client.modulesList().map(m => ApiModule(m.id, m.`type`, m.moduleDeps.size))
 
   def taskNames(): Seq[String] =
-    client.tasks().map(_.name).distinct.sorted
+    client.tasksList().map(_.name).distinct.sorted
 
   def overview(): StatsOverview = {
     val info = client.serverInfo()
@@ -33,7 +33,7 @@ final class DederApi(socketPath: Path) {
   }
 
   def currentRequests(): Seq[ApiRequestStatus] =
-    client.requests().map { r =>
+    client.requestsList().map { r =>
       ApiRequestStatus(
         requestId = r.requestId,
         caller = r.caller.toUpperCase,
@@ -102,8 +102,8 @@ final class DederApi(socketPath: Path) {
 
   def serverInfo(): ApiServerInfo = {
     val info = client.serverInfo()
-    val plugins = client.plugins()
-    val moduleCount = if info.projectLoaded then client.modules().size else 0
+    val plugins = client.pluginsList()
+    val moduleCount = if info.projectLoaded then client.modulesList().size else 0
     val mb = 1024L * 1024L
     ApiServerInfo(
       dederVersion = info.serverVersion,
@@ -123,7 +123,7 @@ final class DederApi(socketPath: Path) {
   }
 
   private def historyRequests(): Seq[Request] =
-    client.history()
+    client.requestsHistory()
 
   // ---- runs started from the dashboard ----
 
@@ -138,21 +138,21 @@ final class DederApi(socketPath: Path) {
 
   /** Starts a task, returns its request id. */
   def runTask(task: String, moduleIds: Seq[String]): String = {
-    val requestId = client.runTask(TasksRunParams(task, moduleIds)).requestId
+    val requestId = client.tasksRun(task, moduleIds).requestId
     startedRuns.addFirst(StartedRun(requestId, task, moduleIds, System.currentTimeMillis()))
     requestId
   }
 
   def cancel(requestId: String): Boolean =
-    client.cancel(requestId).cancelled
+    client.requestsCancel(requestId).cancelled
 
   /** The runs started from this dashboard, newest first, with their output so far. */
   def runs(): Seq[ApiExecEntry] =
     startedRuns.asScala.toSeq.map { run =>
-      val req = client.request(run.requestId)
+      val req = client.requestsGet(run.requestId)
       val output = runOutputs.computeIfAbsent(run.requestId, _ => new RunOutput)
       output.synchronized {
-        val page = client.output(run.requestId, output.next)
+        val page = client.requestsOutput(run.requestId, Some(output.next))
         page.entries.flatMap(formatEntry).foreach(line => output.text.append(line).append('\n'))
         output.next = page.next
       }

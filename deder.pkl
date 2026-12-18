@@ -1,5 +1,7 @@
 amends "https://sake92.github.io/deder/config/v0.24.0/DederProject.pkl"
 
+import "https://sake92.github.io/deder-plugins/config/deder-openapi4s/early-access/Openapi4sPlugin.pkl" as OpenApi4s
+
 // Keep Scala on the LTS line; do not upgrade to a non-LTS release.
 local const scalaVer = "3.9.0"
 
@@ -11,6 +13,7 @@ local const versions = new {
   commonsCodec = "1.23.0"
   coursierDependency = "0.3.4"
   coursierInterface = "1.0.31"
+  dederPlugins = "0.7.1-SNAPSHOT"
   ekser = "0.1.0-SNAPSHOT"
   fansi = "0.5.1"
   jarjarAbrams = "1.18.1"
@@ -21,6 +24,7 @@ local const versions = new {
   maven = "3.10.2"
   methanol = "1.9.0"
   munit = "1.3.6"
+  openapi4s = "0.10.1-SNAPSHOT"
   openTelemetry = "1.68.0"
   osLib = "0.11.10"
   ox = "1.1.2"
@@ -40,6 +44,36 @@ local const versions = new {
 // sharaf (web dashboard) and ekser (tooling protocol) snapshots are published to Sonatype Central Snapshots
 repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
+}
+
+// Deder Tooling Protocol code, from tooling-protocol/openrpc.json:
+// deder exec -t openapi4sGenerate -m tooling-client -m server
+// The client and the server each get their own copy of the models, in their own package.
+plugins {
+  new OpenApi4s.Openapi4sPlugin {
+    version = versions.dederPlugins
+    config {
+      defaults {
+        enabled = false
+        input = "../tooling-protocol/openrpc.json"
+        version = versions.openapi4s
+      }
+      modules {
+        ["tooling-client"] {
+          enabled = true
+          basePackage = "ba.sake.deder.tooling.protocol"
+          framework = "none"
+          client = "ekser"
+        }
+        ["server"] {
+          enabled = true
+          basePackage = "ba.sake.deder.tooling.generated"
+          framework = "ekser"
+          client = "none"
+        }
+      }
+    }
+  }
 }
 
 // Snapshot versions (early-access CI) go to Sonatype Central Snapshots, releases to Sonatype Central.

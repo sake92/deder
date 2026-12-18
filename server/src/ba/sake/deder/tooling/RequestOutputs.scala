@@ -8,6 +8,7 @@ import scala.jdk.OptionConverters.*
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.tooling.generated.models as dtp
 
 /** Output and events of recent requests, from every caller, for `requests/output` of the Deder Tooling Protocol.
   *
@@ -17,7 +18,7 @@ import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogge
 final class RequestOutputs(maxFinishedRequests: Int, maxEntries: Int) {
 
   private final class Buffer {
-    val entries = mutable.ArrayDeque.empty[OutputEntry]
+    val entries = mutable.ArrayDeque.empty[dtp.OutputEntry]
     var nextSeq = 0L
     var finished = false
   }
@@ -76,45 +77,46 @@ final class RequestOutputs(maxFinishedRequests: Int, maxEntries: Int) {
 
 object RequestOutputs {
 
-  final case class Page(entries: Seq[OutputEntry], next: Long, finished: Boolean, truncated: Boolean)
+  final case class Page(entries: Seq[dtp.OutputEntry], next: Long, finished: Boolean, truncated: Boolean)
 
   /** The output entry for a notification. */
-  private[tooling] def toEntry(notification: ServerNotification, seq: Long): Option[OutputEntry] = {
+  private[tooling] def toEntry(notification: ServerNotification, seq: Long): Option[dtp.OutputEntry] = {
     import ServerNotification.*
-    val now = Instant.now().toString
+    val now = Instant.now()
     notification match {
-      case Output(text) => Some(OutputEntry.Output(seq, now, text))
+      case Output(text) => Some(dtp.Output(seq, now, text))
       case Log(level, timestamp, message, moduleId, _) =>
-        Some(OutputEntry.Log(seq, timestamp.toString, level.toString, moduleId, message))
+        Some(dtp.Log(seq, timestamp, dtp.LogLevel.valueOf(level.toString), message, moduleId))
       case TaskProgress(moduleId, taskName, progress, total) =>
-        Some(OutputEntry.TaskProgress(seq, now, moduleId, taskName, progress, total))
+        Some(dtp.TaskProgress(seq, now, moduleId, taskName, progress, total))
       case CompileStarted(moduleId, files) =>
-        Some(OutputEntry.CompileStarted(seq, now, moduleId, files.map(relativize)))
+        Some(dtp.CompileStarted(seq, now, moduleId, files.map(relativize)))
       case CompileDiagnostic(moduleId, problem) =>
         val pos = problem.position()
-        val severity = problem.severity().toString.toUpperCase match {
-          case "WARN" => "WARNING"
-          case other  => other
+        val severity = problem.severity() match {
+          case xsbti.Severity.Error => dtp.Severity.ERROR
+          case xsbti.Severity.Warn  => dtp.Severity.WARNING
+          case xsbti.Severity.Info  => dtp.Severity.INFO
         }
         Some(
-          OutputEntry.CompileDiagnostic(
+          dtp.CompileDiagnostic(
             seq,
             now,
             moduleId,
             severity,
+            message = problem.message(),
             path = diagnosticPath(pos),
             line = pos.line().toScala.map(_.longValue),
-            column = pos.pointer().toScala.map(_.longValue + 1),
-            message = problem.message()
+            column = pos.pointer().toScala.map(_.longValue + 1)
           )
         )
       case CompileFinished(moduleId, errors, warnings) =>
-        Some(OutputEntry.CompileFinished(seq, now, moduleId, errors, warnings))
+        Some(dtp.CompileFinished(seq, now, moduleId, errors, warnings))
       case CompileFailed(moduleId, errors, warnings) =>
-        Some(OutputEntry.CompileFinished(seq, now, moduleId, errors, warnings))
+        Some(dtp.CompileFinished(seq, now, moduleId, errors, warnings))
       case RunSubprocess(cmd, envVars, watch) =>
-        Some(OutputEntry.RunSubprocess(seq, now, cmd, VectorMap.from(envVars.toSeq.sortBy(_._1)), watch))
-      case RequestFinished(success) => Some(OutputEntry.RequestFinished(seq, now, success))
+        Some(dtp.RunSubprocess(seq, now, watch, cmd, VectorMap.from(envVars.toSeq.sortBy(_._1))))
+      case RequestFinished(success) => Some(dtp.RequestFinished(seq, now, success))
     }
   }
 

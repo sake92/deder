@@ -42,13 +42,21 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 - **`tooling-client/`** — Deder Tooling Protocol client and models (`ba.sake.deder.tooling`), shared by the dashboards.
 - **`tui-dashboard/`**, **`web-dashboard/`** — dashboards, built-in tools (`deder tool tui`, `deder tool webui`, see `BuiltinTool`). They ship in the server JAR (not published separately) and run as separate processes on its classpath, reading the server over the Tooling Protocol; they are not server plugins. The web dashboard depends on a sharaf snapshot from Sonatype Central Snapshots.
 
-### Deder Tooling Protocol models
+### Deder Tooling Protocol code generation
 
-The models in `tooling-client/src/ba/sake/deder/tooling/protocol/models/` are generated with openapi4s from the
-protocol's JSON Schemas: run `./scripts/gen-tooling-models.sh [schema-url]` after the protocol changes. Regenerating keeps
-manual edits in case classes and sealed traits (the `@fallback case class UnknownEntry` in `OutputEntry.scala`), but
-rewrites enums: re-add the `@fallback case UNKNOWN` lines in `RequestState`, `LogLevel` and `Severity` afterwards.
-`DederToolingClient` pairs each protocol method with its params and result types by hand.
+`tooling-protocol/openrpc.json` defines the protocol. The [OpenAPI4s plugin](https://sake92.github.io/deder-plugins/plugins/openapi4s.html)
+(configured in `deder.pkl`) generates code from it, with `deder exec -t openapi4sGenerate -m tooling-client -m server`:
+
+- `tooling-client`: the models (`ba.sake.deder.tooling.protocol.models`) and the Ekser client
+  (`protocol.clients.ToolingClient`, which `DederToolingClient` extends)
+- `server`: its own copy of the models and the Ekser routes (`ba.sake.deder.tooling.generated`); the routes in
+  `generated/servers/ToolingServer.scala` are implemented by calling `ToolingHandlers`
+
+To change the protocol: edit `openrpc.json`, generate, then implement new routes in `ToolingServer` and `ToolingHandlers`.
+Regenerating keeps manual edits in case classes, sealed traits and route bodies (the `@fallback case class UnknownEntry`
+in `OutputEntry.scala`), but rewrites enums: re-add the `@fallback case UNKNOWN` lines in the client's `RequestState`,
+`LogLevel` and `Severity` afterwards. The plugin needs a server newer than v0.24.0: until the next release, generate with
+`version=early-access` in `.deder/server.properties`. Restart the server after changing the plugin's config in `deder.pkl`.
 
 ## Build System
 

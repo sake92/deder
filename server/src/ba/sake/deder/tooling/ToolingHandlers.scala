@@ -4,13 +4,15 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import scala.jdk.CollectionConverters.*
-import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
-import ba.sake.tupson.{*, given}
 import ba.sake.deder.*
-import ba.sake.ekser.{RpcError, RpcResult}
+import ba.sake.ekser.{RpcError, RpcException}
+import ba.sake.deder.tooling.generated.models as dtp
 
-/** Implements the methods of the Deder Tooling Protocol. Each returns its result, or an error. */
+/** Implements the methods of the Deder Tooling Protocol, for the generated routes
+  * ([[ba.sake.deder.tooling.generated.servers.ToolingServer]]). Each returns its result, or throws [[RpcException]].
+  * The results are the protocol's models, mapped from server internals: changing internals must not change them.
+  */
 class ToolingHandlers(projectState: DederProjectState, internals: DederProjectInternalsImpl) extends StrictLogging {
 
   private case class PendingRun(task: String, moduleIds: Seq[String], startTime: Instant)
@@ -18,56 +20,21 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
   // tasks/run requests started but not yet registered by the server, so requests/get finds them right away
   private val pendingRuns = new ConcurrentHashMap[String, PendingRun]()
 
-  def handle(call: ToolingCall): Either[RpcError, Json] =
-    try {
-      import ToolingCall.*
-      call match {
-        case `server/info`              => Right(RpcResult(serverInfo))
-        case `modules/list`             => withState(state => Right(modules(state))).map(RpcResult(_))
-        case `tasks/list`(params)       => tasks(params).map(RpcResult(_))
-        case `tasks/plan`(params)       => plan(params).map(RpcResult(_))
-        case `tasks/run`(params)        => run(params).map(RpcResult(_))
-        case `requests/list`            => Right(RpcResult(requestsList))
-        case `requests/get`(params)     => requestGet(params).map(RpcResult(_))
-        case `requests/history`(params) => Right(RpcResult(history(params.limit)))
-        case `requests/output`(params)  => output(params).map(RpcResult(_))
-        case `requests/cancel`(params)  => Right(RpcResult(CancelResultDto(internals.cancelRequest(params.requestId))))
-        case `stats/tasks`              => Right(RpcResult(taskStats))
-        case `caches/list`              => Right(RpcResult(caches))
-        case `caches/purge` =>
-          val res = internals.purgeInMemoryCaches()
-          Right(RpcResult(PurgeResultDto(res.cachesCleared, res.historyEntriesRemoved)))
-        case `plugins/list`  => Right(RpcResult(plugins))
-        case Unknown(method) => Left(RpcError.methodNotFound(method))
-      }
-    } catch {
-      case NonFatal(e) =>
-        logger.warn(s"Tooling call $call failed", e)
-        val reason = Option(e.getMessage).getOrElse(e.toString)
-        Left(RpcError.internalError(reason))
-    }
-
-  private def withState[T](f: DederProjectStateData => Either[RpcError, T]): Either[RpcError, T] =
-    projectState.readState(useLastGood = false) match {
-      case Left(err)    => Left(JsonRpc.projectNotLoaded(err))
-      case Right(state) => f(state)
-    }
-
-  private def serverInfo: ServerInfoDto = {
+  def serverInfo(): dtp.ServerInfo = {
     val runtime = Runtime.getRuntime
     val configError = projectState.readState(useLastGood = false).left.toOption
-    ServerInfoDto(
+    dtp.ServerInfo(
       serverVersion = Option(DederGlobals.version).getOrElse("unknown"),
       protocolVersion = ToolingHandlers.ProtocolVersion,
       projectRoot = DederGlobals.projectRootDir.toString,
       pid = ProcessHandle.current().pid(),
-      startTime = internals.serverStartTime.toString,
+      startTime = internals.serverStartTime,
       uptimeMillis = internals.serverUptime.toMillis,
       requestsServed = internals.totalRequestsServed,
       requestErrors = internals.totalErrors,
       projectLoaded = configError.isEmpty,
       configError = configError,
-      jvm = JvmInfoDto(
+      jvm = dtp.JvmInfo(
         javaVersion = System.getProperty("java.version"),
         javaVendor = System.getProperty("java.vendor"),
         osName = System.getProperty("os.name"),
@@ -79,10 +46,10 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
     )
   }
 
-  private def modules(state: DederProjectStateData): Seq[ModuleDto] =
+  def modules(): Seq[dtp.Module] = withState { state =>
     state.projectConfig.modules.asScala.toSeq.map { m =>
       import ba.sake.deder.config.DederProject.{ScalaJsModule, ScalaModule, ScalaNativeModule}
-      ModuleDto(
+      dtp.Module(
         id = m.id,
         `type` = m.`type`.toString,
         root = m.root,
@@ -92,12 +59,13 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
         scalaNativeVersion = m match { case s: ScalaNativeModule => Option(s.scalaNativeVersion); case _ => None }
       )
     }
+  }
 
-  private def tasks(params: TasksListParams): Either[RpcError, Seq[TaskDto]] = withState { state =>
+  def tasks(moduleId: Option[String]): Seq[dtp.Task] = withState { state =>
     val pluginByTask =
       internals.loadedPlugins.flatMap(p => p.taskNames.map(_ -> p.id)).toMap
-    def toDto(task: Task[?, ?, ?]) =
-      TaskDto(
+    def toModel(task: Task[?, ?, ?]) =
+      dtp.Task(
         name = task.name,
         description = task.description,
         category = task.category,
@@ -106,107 +74,92 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
         singleton = task.singleton,
         plugin = pluginByTask.get(task.name)
       )
-    params.moduleId match {
+    moduleId match {
       case Some(moduleId) =>
         state.tasksResolver.publicTaskInstancesPerModule.get(moduleId) match {
-          case Some(instances) => Right(instances.map(ti => toDto(ti.task)).sortBy(_.name))
-          case None            => Left(JsonRpc.notFound("module", s"Module not found: $moduleId"))
+          case Some(instances) => instances.map(ti => toModel(ti.task)).sortBy(_.name)
+          case None            => throw RpcException(JsonRpc.notFound("module", s"Module not found: $moduleId"))
         }
       case None =>
-        Right(state.tasksRegistry.all.filterNot(_.internal).map(toDto).distinctBy(_.name).sortBy(_.name))
+        state.tasksRegistry.all.filterNot(_.internal).map(toModel).distinctBy(_.name).sortBy(_.name)
     }
   }
 
-  private def plan(params: TasksPlanParams): Either[RpcError, PlanDto] = withState { state =>
-    internals.resolveInvocation(params.task, params.moduleIds) match {
-      case Left(msg) => Left(RpcError(RpcError.InvalidParamsCode, msg))
-      case Right(moduleIds) =>
-        val stages = state.executionPlanner.getExecStages(moduleIds, params.task)
-        Right(PlanDto(stages.map(_.map(_.id).sorted)))
-    }
+  def plan(task: String, moduleSelectors: Seq[String]): dtp.Plan = withState { state =>
+    val moduleIds = resolveInvocation(task, moduleSelectors)
+    val stages = state.executionPlanner.getExecStages(moduleIds, task)
+    dtp.Plan(stages.map(_.map(_.id).sorted))
   }
 
-  private def run(params: TasksRunParams): Either[RpcError, RunResultDto] =
-    withState(_ => Right(())).flatMap { _ =>
-      internals.resolveInvocation(params.task, params.moduleIds) match {
-        case Left(msg) => Left(RpcError(RpcError.InvalidParamsCode, msg))
-        case Right(moduleIds) =>
-          val requestId = UUID.randomUUID().toString
-          pendingRuns.put(requestId, PendingRun(params.task, moduleIds, Instant.now()))
-          Thread
-            .ofVirtual()
-            .name(s"tooling-run-$requestId")
-            .start(ProjectContext.runnable {
-              try {
-                val result = internals.runInvocation(
-                  requestId,
-                  CallerType.Tooling,
-                  params.task,
-                  moduleIds,
-                  params.args,
-                  _ => () // the output is kept by RequestOutputs, read with requests/output
-                )
-                result.error.foreach(err => logger.warn(s"Tooling run $requestId failed: $err"))
-              } finally {
-                pendingRuns.remove(requestId)
-                internals.outputs.finish(requestId)
-              }
-            })
-          Right(RunResultDto(requestId))
-      }
-    }
+  def run(task: String, moduleSelectors: Seq[String], args: Seq[String]): dtp.RunResult = withState { _ =>
+    val moduleIds = resolveInvocation(task, moduleSelectors)
+    val requestId = UUID.randomUUID().toString
+    pendingRuns.put(requestId, PendingRun(task, moduleIds, Instant.now()))
+    Thread
+      .ofVirtual()
+      .name(s"tooling-run-$requestId")
+      .start(ProjectContext.runnable {
+        try {
+          val result = internals.runInvocation(
+            requestId,
+            CallerType.Tooling,
+            task,
+            moduleIds,
+            args,
+            _ => () // the output is kept by RequestOutputs, read with requests/output
+          )
+          result.error.foreach(err => logger.warn(s"Tooling run $requestId failed: $err"))
+        } finally {
+          pendingRuns.remove(requestId)
+          internals.outputs.finish(requestId)
+        }
+      })
+    dtp.RunResult(requestId)
+  }
 
-  private def requestsList: Seq[RequestDto] = {
-    val live = internals.allRequestStatuses.filter(_.state != RequestState.COMPLETED).map(liveDto)
+  def requests(): Seq[dtp.Request] = {
+    val live = internals.allRequestStatuses.filter(_.state != RequestState.COMPLETED).map(liveModel)
     val liveIds = live.map(_.requestId).toSet
     val pending = pendingRuns.asScala.toSeq.collect {
-      case (id, p) if !liveIds.contains(id) && !isCompleted(id) => pendingDto(id, p)
+      case (id, p) if !liveIds.contains(id) && !isCompleted(id) => pendingModel(id, p)
     }
     (live ++ pending).sortBy(_.startTime)
   }
 
-  private def requestGet(params: RequestIdParams): Either[RpcError, RequestDto] =
-    findRequest(params.requestId).toRight(JsonRpc.notFound("request", s"Request not found: ${params.requestId}"))
+  def request(requestId: String): dtp.Request =
+    findRequest(requestId).getOrElse(throw requestNotFound(requestId))
 
-  private def findRequest(requestId: String): Option[RequestDto] =
-    internals
-      .requestStatus(requestId)
-      .filter(_.state != RequestState.COMPLETED)
-      .map(liveDto)
-      .orElse(internals.recentHistory.find(_.requestId == requestId).map(completedDto))
-      .orElse(Option(pendingRuns.get(requestId)).map(pendingDto(requestId, _)))
+  def history(limit: Option[Int]): Seq[dtp.Request] =
+    internals.recentHistory.take(limit.getOrElse(Int.MaxValue).max(0)).map(completedModel)
 
-  private def isCompleted(requestId: String): Boolean =
-    internals.recentHistory.exists(_.requestId == requestId)
-
-  private def history(limit: Option[Int]): Seq[RequestDto] =
-    internals.recentHistory.take(limit.getOrElse(Int.MaxValue).max(0)).map(completedDto)
-
-  private def output(params: RequestsOutputParams): Either[RpcError, OutputPageDto] = {
-    val from = params.from.getOrElse(0L).max(0L)
-    internals.outputs.read(params.requestId, from) match {
-      case Some(page) => Right(OutputPageDto(page.entries, page.next, page.finished, page.truncated))
+  def output(requestId: String, fromParam: Option[Long]): dtp.OutputPage = {
+    val from = fromParam.getOrElse(0L).max(0L)
+    internals.outputs.read(requestId, from) match {
+      case Some(page) => dtp.OutputPage(page.next, page.finished, page.truncated, page.entries)
       case None =>
-        findRequest(params.requestId) match {
+        findRequest(requestId) match {
           // known request without kept output: not started yet, or its output was evicted
           case Some(req) =>
             val done = req.finished.isDefined
-            Right(OutputPageDto(Seq.empty, from, finished = done, truncated = done && from == 0))
-          case None => Left(JsonRpc.notFound("request", s"Request not found: ${params.requestId}"))
+            dtp.OutputPage(from, finished = done, truncated = done && from == 0)
+          case None => throw requestNotFound(requestId)
         }
     }
   }
 
-  private def taskStats: Seq[TaskStatsDto] =
+  def cancel(requestId: String): dtp.CancelResult =
+    dtp.CancelResult(internals.cancelRequest(requestId))
+
+  def taskStats(): Seq[dtp.TaskStats] =
     internals.allTaskStats.map { (name, stats) =>
       val d = stats.duration
-      TaskStatsDto(
+      dtp.TaskStats(
         task = name,
         executions = stats.executions,
         cacheHits = stats.cacheHits,
         errors = stats.errors,
         lastError = stats.lastError,
-        durationMillis = DurationStatsDto(
+        durationMillis = dtp.DurationStats(
           d.min.toMillis,
           d.max.toMillis,
           d.mean.toMillis,
@@ -217,61 +170,87 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
       )
     }
 
-  private def caches: Seq[CacheDto] =
+  def caches(): Seq[dtp.Cache] =
     internals.inMemoryCachesStats.toSeq.sortBy(_._1).map { (name, s) =>
-      CacheDto(name, s.estimatedSize, s.hitCount, s.missCount, s.hitRate, s.evictionCount)
+      dtp.Cache(name, s.estimatedSize, s.hitCount, s.missCount, s.hitRate, s.evictionCount)
     }
 
-  private def plugins: Seq[PluginDto] =
-    internals.loadedPlugins.map(p => PluginDto(p.id, p.error.isEmpty, p.error, p.taskNames))
+  def purgeCaches(): dtp.PurgeResult = {
+    val res = internals.purgeInMemoryCaches()
+    dtp.PurgeResult(res.cachesCleared, res.historyEntriesRemoved)
+  }
 
-  private def liveDto(rs: RequestStatus): RequestDto =
-    RequestDto(
+  def plugins(): Seq[dtp.Plugin] =
+    internals.loadedPlugins.map(p => dtp.Plugin(p.id, p.error.isEmpty, p.error, p.taskNames))
+
+  private def withState[T](f: DederProjectStateData => T): T =
+    projectState.readState(useLastGood = false) match {
+      case Left(err)    => throw RpcException(JsonRpc.projectNotLoaded(err))
+      case Right(state) => f(state)
+    }
+
+  /** The module ids a task runs on; an unknown task or module is -32602. */
+  private def resolveInvocation(task: String, moduleSelectors: Seq[String]): Seq[String] =
+    internals.resolveInvocation(task, moduleSelectors) match {
+      case Left(msg)        => throw RpcException(RpcError(RpcError.InvalidParamsCode, msg))
+      case Right(moduleIds) => moduleIds
+    }
+
+  private def requestNotFound(requestId: String) =
+    RpcException(JsonRpc.notFound("request", s"Request not found: $requestId"))
+
+  private def findRequest(requestId: String): Option[dtp.Request] =
+    internals
+      .requestStatus(requestId)
+      .filter(_.state != RequestState.COMPLETED)
+      .map(liveModel)
+      .orElse(internals.recentHistory.find(_.requestId == requestId).map(completedModel))
+      .orElse(Option(pendingRuns.get(requestId)).map(pendingModel(requestId, _)))
+
+  private def isCompleted(requestId: String): Boolean =
+    internals.recentHistory.exists(_.requestId == requestId)
+
+  private def liveModel(rs: RequestStatus): dtp.Request =
+    dtp.Request(
       requestId = rs.requestId,
       caller = ToolingHandlers.callerName(rs.caller),
       task = rs.taskName,
+      startTime = rs.startTime,
+      state = ToolingHandlers.state(rs.state),
       moduleIds = rs.moduleIds,
-      startTime = rs.startTime.toString,
-      state = rs.state.toString,
-      lockProgress = rs.lockProgress.map(lp => LockProgressDto(lp.acquired, lp.total, lp.blockingOn, lp.heldBy)),
+      lockProgress = rs.lockProgress.map(lp => dtp.LockProgress(lp.acquired, lp.total, lp.blockingOn, lp.heldBy)),
       stageProgress = rs.taskProgress.map(tp =>
-        StageProgressDto(tp.currentStage, tp.totalStages, tp.completed, tp.failed, tp.skipped, tp.running, tp.pending)
-      ),
-      finished = None
+        dtp.StageProgress(tp.currentStage, tp.totalStages, tp.completed, tp.failed, tp.skipped, tp.running, tp.pending)
+      )
     )
 
-  private def completedDto(cr: CompletedRequest): RequestDto =
-    RequestDto(
+  private def completedModel(cr: CompletedRequest): dtp.Request =
+    dtp.Request(
       requestId = cr.requestId,
       caller = ToolingHandlers.callerName(cr.caller),
       task = cr.taskName,
+      startTime = cr.startTime,
+      state = dtp.RequestState.COMPLETED,
       moduleIds = cr.moduleIds,
-      startTime = cr.startTime.toString,
-      state = RequestState.COMPLETED.toString,
-      lockProgress = None,
-      stageProgress = None,
       finished = Some(
-        FinishedDto(
+        dtp.Finished(
           durationMillis = cr.duration.toMillis,
           success = cr.success,
           error = cr.error,
-          outcomes = cr.outcomes.map(o => OutcomeDto(o.moduleId, o.success, o.error, o.fromCache)),
+          outcomes = cr.outcomes.map(o => dtp.Outcome(o.moduleId, o.success, o.fromCache, o.error)),
           summary = internals.summary(cr.requestId)
         )
       )
     )
 
-  private def pendingDto(requestId: String, p: PendingRun): RequestDto =
-    RequestDto(
+  private def pendingModel(requestId: String, p: PendingRun): dtp.Request =
+    dtp.Request(
       requestId = requestId,
       caller = ToolingHandlers.callerName(CallerType.Tooling),
       task = p.task,
-      moduleIds = p.moduleIds,
-      startTime = p.startTime.toString,
-      state = RequestState.QUEUED.toString,
-      lockProgress = None,
-      stageProgress = None,
-      finished = None
+      startTime = p.startTime,
+      state = dtp.RequestState.QUEUED,
+      moduleIds = p.moduleIds
     )
 }
 
@@ -284,5 +263,12 @@ object ToolingHandlers {
     case TaskKind.Standard          => "standard"
     case TaskKind.SourceGenerator   => "sourceGenerator"
     case TaskKind.ResourceGenerator => "resourceGenerator"
+  }
+
+  def state(state: RequestState): dtp.RequestState = state match {
+    case RequestState.QUEUED          => dtp.RequestState.QUEUED
+    case RequestState.ACQUIRING_LOCKS => dtp.RequestState.ACQUIRING_LOCKS
+    case RequestState.EXECUTING       => dtp.RequestState.EXECUTING
+    case RequestState.COMPLETED       => dtp.RequestState.COMPLETED
   }
 }

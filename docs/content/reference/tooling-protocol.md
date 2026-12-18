@@ -94,19 +94,19 @@ There is no handshake: a client that cares about versions calls `server/info` fi
 The server writes **every field**, `null` when it has no value. Arrays and maps are never `null`: they are empty
 instead.
 
-## JSON Schemas
+## OpenRPC document
 
-The [JSON Schemas](https://json-schema.org/) of all params, results and output entries define the protocol; the
-server's wire types are tested against them. Each type is its own file, referring to others by relative `$ref`;
-`tooling-protocol.json` indexes all of them:
+An [OpenRPC](https://open-rpc.org/) document defines the protocol: every method with its params, result and errors, and
+the [JSON Schemas](https://json-schema.org/) of all types under `components.schemas`. The server's methods and wire types
+are tested against it.
 
-- `https://sake92.github.io/deder/tooling-protocol/early-access/tooling-protocol.json` (latest, from `main`)
-- `https://sake92.github.io/deder/tooling-protocol/<version>/tooling-protocol.json` (a release, e.g. `v0.25.0`)
+- `https://sake92.github.io/deder/tooling-protocol/early-access/openrpc.json` (latest, from `main`)
+- `https://sake92.github.io/deder/tooling-protocol/<version>/openrpc.json` (a release, e.g. `v0.25.0`)
 
-Every property is required, so a generated model has all fields; optional ones are nullable. Generate models from them
-for your client, e.g. Scala ones with [OpenAPI4s](https://sake92.github.io/deder-plugins/plugins/openapi4s.html) (it
-reads JSON Schema too). Enumerations and output entry kinds are open: give them a fallback for values a newer server
-adds.
+Every property is required, so a generated model has all fields; optional ones are nullable. Generate a client from
+it, e.g. a Scala one with [OpenAPI4s](https://sake92.github.io/openapi4s/howtos/jsonrpc-ekser.html) (models, plus an
+[Ekser](https://github.com/sake92/ekser) client and server). Enumerations and output entry kinds are open: give them a
+fallback for values a newer server adds.
 
 ## Methods
 
@@ -366,12 +366,13 @@ Everything the web dashboard and the TUI do today maps onto DTP:
 
 ## Implementation notes
 
-- A `ToolingServer` next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches, notifications,
-  cancellation, standard errors) is [Ekser](https://github.com/sake92/ekser)'s; each call's method and params are decoded
-  with tupson into a case of `ToolingCall`.
-- Wire types live in their own package (`ba.sake.deder.tooling`), mapped from `DederProjectInternals`, the task registry
-  and the project state. Changing internals must not change them. `ToolingSchemaSuite` checks them against the JSON
-  Schemas in `tooling-protocol/`.
+- `tooling-protocol/openrpc.json` defines the protocol. [OpenAPI4s](https://sake92.github.io/openapi4s/howtos/jsonrpc-ekser.html)
+  generates the models, the client (`ToolingClient`, in `deder-tooling-client`) and the server routes from it;
+  `ToolingSchemaSuite` checks that the document is consistent and the generated routes are in step with it.
+- A `ToolingSocketServer` next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches,
+  notifications, cancellation, params decoding, standard errors) is [Ekser](https://github.com/sake92/ekser)'s.
+- `ToolingHandlers` maps `DederProjectInternals`, the task registry and the project state to the generated models.
+  Changing internals must not change them.
 - An output buffer per request, fed from the same notifications the CLI and BSP clients receive, bounded by the
   retention properties.
 - Requests started over DTP get the caller `tooling`.
@@ -382,5 +383,4 @@ Everything the web dashboard and the TUI do today maps onto DTP:
 - Test results per suite and test case (today visible through `Log` and `Output` entries).
 - Server push (JSON-RPC notifications) for clients that do not want to poll; additive, as JSON-RPC defines
   notifications.
-- An [OpenRPC](https://open-rpc.org/) document listing the methods, with their params and results from the schemas.
 - Persisted task logs (see the TODO above).

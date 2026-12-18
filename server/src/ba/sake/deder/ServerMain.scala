@@ -121,7 +121,7 @@ object ServerMain extends StrictLogging {
       // Must be declared before onShutdown to avoid forward reference error (var, not val)
       var cliServer: DederCliServer | Null = null
       var bspProxyServer: DederBspProxyServer | Null = null
-      var toolingServer: tooling.ToolingServer | Null = null
+      var toolingServer: tooling.ToolingSocketServer | Null = null
 
       val onShutdown: () => Unit = () => {
         logger.info("Deder server is shutting down...")
@@ -230,7 +230,7 @@ object ServerMain extends StrictLogging {
       // server process alive after the startup body returns.
       forkUserDiscard { cliServer.nn.start() }
 
-      toolingServer = tooling.ToolingServer(tooling.ToolingHandlers(projectState, internals))
+      toolingServer = tooling.ToolingSocketServer(tooling.ToolingHandlers(projectState, internals))
       forkUserDiscard { toolingServer.nn.start() }
 
       if bspEnabled then {

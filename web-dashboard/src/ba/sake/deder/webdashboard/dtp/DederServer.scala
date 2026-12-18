@@ -82,7 +82,7 @@ final class SocketDederServer(client: DederToolingClient) extends DederServer {
   def serverInfo: ServerInfo = client.serverInfo()
 
   def allRequestStatuses: Seq[RequestStatus] =
-    client.requests().map { r =>
+    client.requestsList().map { r =>
       RequestStatus(
         r.requestId,
         r.caller,
@@ -96,7 +96,7 @@ final class SocketDederServer(client: DederToolingClient) extends DederServer {
     }
 
   def recentHistory: Seq[CompletedRequest] =
-    client.history().map { r =>
+    client.requestsHistory().map { r =>
       val f = r.finished
       CompletedRequest(
         r.requestId,
@@ -111,24 +111,24 @@ final class SocketDederServer(client: DederToolingClient) extends DederServer {
     }
 
   def loadedPlugins: Seq[LoadedPluginInfo] =
-    client.plugins().map(p => LoadedPluginInfo(p.id, p.tasks, p.error))
+    client.pluginsList().map(p => LoadedPluginInfo(p.id, p.tasks, p.error))
 
   def inMemoryCachesStats: Map[String, InMemCacheStats] =
     client
-      .caches()
+      .cachesList()
       .map(c => c.name -> InMemCacheStats(c.hits, c.misses, c.hitRate, c.estimatedSize, c.evictions))
       .toMap
 
   def cancelRequest(requestId: String): Boolean =
-    client.cancel(requestId).cancelled
+    client.requestsCancel(requestId).cancelled
 
   def purgeInMemoryCaches(): PurgeCachesResult = {
-    val res = client.purgeCaches()
+    val res = client.cachesPurge()
     PurgeCachesResult(res.cachesCleared, bspEntriesRemoved = 0, res.historyEntriesRemoved)
   }
 
   def project: ProjectView = {
-    val modules = client.modules().map { m =>
+    val modules = client.modulesList().map { m =>
       val typeName = m.`type`.toUpperCase.replace('-', '_')
       ModuleInfo(m.id, typeName, m.moduleDeps, m.scalaVersion, m.scalaJsVersion, m.scalaNativeVersion)
     }
@@ -136,16 +136,16 @@ final class SocketDederServer(client: DederToolingClient) extends DederServer {
   }
 
   def allTasks: Seq[TaskInfo] =
-    client.tasks().map(t => TaskInfo(t.name, t.description, t.category, t.singleton))
+    client.tasksList().map(t => TaskInfo(t.name, t.description, t.category, t.singleton))
 
   def runTask(taskName: String, moduleIds: Seq[String]): Either[String, String] =
-    try Right(client.runTask(TasksRunParams(taskName, moduleIds)).requestId)
+    try Right(client.tasksRun(taskName, moduleIds).requestId)
     catch { case e: DederToolingException => Left(e.getMessage) }
 
-  def request(requestId: String): Request = client.request(requestId)
+  def request(requestId: String): Request = client.requestsGet(requestId)
 
   def output(requestId: String, from: Long): OutputPage =
-    client.output(requestId, from)
+    client.requestsOutput(requestId, Some(from))
 }
 
 object DederServer {

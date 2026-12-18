@@ -6,25 +6,31 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import scala.util.Using
 import ba.sake.tupson.{*, given}
-import ba.sake.ekser.{RpcError, RpcResult, UnixSocket, Peer}
+import ba.sake.ekser.{Peer, RpcContext, RpcException, RpcResult, RpcRoutes, UnixSocket}
 import ba.sake.deder.ProjectContext
 
 /** The Tooling Protocol over a real Unix socket, the way `deder api` and `nc -U` talk to it: lines in, lines out. */
 class ToolingServerSuite extends munit.FunSuite {
 
-  private def handle(call: ToolingCall): Either[RpcError, Json] = call match {
-    case ToolingCall.`server/info` => Right(RpcResult("info"))
-    case ToolingCall.`requests/get`(params) =>
+  // stand-ins for the generated routes, whose params decoding ToolingRoutesSuite covers
+  private val routes = RpcRoutes {
+    case "server/info" => RpcResult("info")
+    case "requests/get" =>
+      case class Params(requestId: String) derives JsonRW
+      val params = RpcContext.current.paramsAs[Params]
       Thread.sleep(200) // still running when the client stops sending
-      Left(JsonRpc.notFound("request", s"Request not found: ${params.requestId}"))
-    case other => Right(RpcResult(other.toString))
+      throw RpcException(JsonRpc.notFound("request", s"Request not found: ${params.requestId}"))
+    case "tasks/run" =>
+      case class Params(task: String) derives JsonRW
+      RpcResult(RpcContext.current.paramsAs[Params].task)
+    case "caches/purge" => RpcResult("purged")
   }
 
   /** Sends the lines, then half-closes, like `deder api` when stdin ends. Returns every line the server sent back. */
   private def exchange(lines: String*): Seq[Json] = {
     val dir = Files.createTempDirectory("dtp")
     val socket = dir.resolve("t.sock")
-    val handler = ToolingServer.handler(handle, ProjectContext(os.Path(dir)))
+    val handler = ToolingSocketServer.handler(routes, ProjectContext(os.Path(dir)))
     Using.resource(UnixSocket.serve(socket)(conn => Peer(conn, handler))) { _ =>
       Using.resource(SocketChannel.open(StandardProtocolFamily.UNIX)) { channel =>
         channel.connect(UnixDomainSocketAddress.of(socket))

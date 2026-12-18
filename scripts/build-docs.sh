@@ -24,7 +24,7 @@ done
 # copy stable config api
 cp config-api/DederPlugins.pkl docs/static/config-api/
 
-# Deder Tooling Protocol JSON Schemas: one file per type, indexed by tooling-protocol.json
+# Deder Tooling Protocol: its OpenRPC document, for main and every release that has one
 mkdir -p docs/static/tooling-protocol/early-access
 cp tooling-protocol/*.json docs/static/tooling-protocol/early-access/
 for tag in $(git tag --sort=-creatordate | grep -v 'early-access'); do

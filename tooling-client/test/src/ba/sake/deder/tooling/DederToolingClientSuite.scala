@@ -40,7 +40,7 @@ class DederToolingClientSuite extends munit.FunSuite {
 
   test("sends a JSON-RPC request and reads the typed result") {
     val request = withServer("""{"jsonrpc":"2.0","id":1,"result":{"requestId":"r7"}}""") { client =>
-      assertEquals(client.runTask(TasksRunParams("compile", Seq("app"))).requestId, "r7")
+      assertEquals(client.tasksRun("compile", Seq("app")).requestId, "r7")
     }
     val json = request.parseJson[Json]
     val expected =
@@ -48,17 +48,17 @@ class DederToolingClientSuite extends munit.FunSuite {
     assertEquals(json, expected.parseJson[Json])
   }
 
-  test("methods without params send an empty params object") {
+  test("methods without params send no params") {
     val request = withServer("""{"jsonrpc":"2.0","id":1,"result":[]}""") { client =>
-      assertEquals(client.plugins(), Seq.empty)
+      assertEquals(client.pluginsList(), Seq.empty)
     }
-    assert(request.contains(""""params":{}"""), request)
+    assertEquals(request.parseJson[Json], """{"jsonrpc":"2.0","id":1,"method":"plugins/list"}""".parseJson[Json])
   }
 
   test("a JSON-RPC error becomes a DederToolingException with its code") {
     withServer("""{"jsonrpc":"2.0","id":1,"error":{"code":-32001,"message":"Request not found","data":null}}""") {
       client =>
-        val e = intercept[DederToolingException](client.request("nope"))
+        val e = intercept[DederToolingException](client.requestsGet("nope"))
         assertEquals(e.code, -32001)
         assertEquals(e.getMessage, "requests/get: Request not found")
     }
