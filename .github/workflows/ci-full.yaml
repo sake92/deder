@@ -12,6 +12,10 @@ concurrency:
 permissions:
   checks: write
 
+env:
+  # coursier/cache-action restores the coursier cache; re-check SNAPSHOT deps on every run
+  COURSIER_TTL: 0s
+
 jobs:
   integration-tests:
     runs-on: ubuntu-latest

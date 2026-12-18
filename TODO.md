@@ -21,6 +21,7 @@
 - harden the abstraction
 - polish the docs
 - `assemblyDeps` (`publish/PublishTasks.scala`) is cached by dependency coordinates only, so a changed SNAPSHOT (or republished local `.m2`) JAR keeps the old `deps.jar`: the assembly is stale while compile (uncached `compileClasspath`) sees the new JAR. Broke CI when `.deder/out` was restored from an older commit (server JAR without ekser's `RpcRoutes`); CI no longer reuses `.deder/out`. Fix: make it depend on the resolved JARs' contents (e.g. an uncached task returning the fetched paths, content-hashed), then consider restoring the CI output cache
+- SNAPSHOT deps use coursier's default 24h TTL, so a restored/old coursier cache serves stale SNAPSHOT JARs (CI sets `COURSIER_TTL=0s`); consider a short TTL for SNAPSHOTs in `DependencyResolver`
 
 ## Packaging, publishing
 - test if user/pass works for other rpos: nexus etc

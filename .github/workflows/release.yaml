@@ -13,6 +13,8 @@ permissions:
 env:
   JAVA_VERSION: '21'
   JAVA_DISTRO: 'zulu'
+  # coursier/cache-action restores the coursier cache; re-check SNAPSHOT deps on every run
+  COURSIER_TTL: 0s
   DEDER_SONATYPE_PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
   DEDER_SONATYPE_PGP_SECRET: ${{ secrets.PGP_SECRET }}
   DEDER_SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}

@@ -28,7 +28,7 @@ jobs:
         (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Releasing version') != true) ||
         (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
       )
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04  # flatmark's headless Chrome fails on 24.04
     steps:
       - uses: actions/checkout@v5
         with:
@@ -40,7 +40,7 @@ jobs:
         run: |
             FLATMARK_VERSION=0.4.0
             curl -fL https://github.com/sake92/flatmark/releases/download/v${FLATMARK_VERSION}/flatmark_${FLATMARK_VERSION}_amd64.deb -o flatmark.deb
-            sudo apt-get install -y ./flatmark.deb
+            sudo dpkg -i flatmark.deb
             ./scripts/build-docs.sh
       - name: Deploy
         uses: JamesIves/github-pages-deploy-action@v4
