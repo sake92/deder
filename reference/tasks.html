@@ -210,7 +210,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td><code>compileClasspath</code></td>
       <td>all</td>
-      <td>Resolves and fetches all JARs needed for compilation. Cached.</td>
+      <td>Resolves and fetches all JARs needed for compilation. Not cached (resolution is memoized).</td>
      </tr>
      <tr>
       <td><code>scalacPluginDeps</code></td>
@@ -220,7 +220,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td><code>scalacPlugins</code></td>
       <td>Scala</td>
-      <td>Fetches the Scalac plugin JARs. Cached.</td>
+      <td>Fetches the Scalac plugin JARs. Not cached, so a changed SNAPSHOT or local <code>.m2</code> JAR is picked up (resolution is memoized).</td>
      </tr>
      <tr>
       <td><code>javacAnnotationProcessorDeps</code></td>
@@ -230,7 +230,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td><code>javacAnnotationProcessors</code></td>
       <td>all</td>
-      <td>Fetches the annotation-processor JARs. Cached.</td>
+      <td>Fetches the annotation-processor JARs. Not cached, so a changed SNAPSHOT or local <code>.m2</code> JAR is picked up (resolution is memoized).</td>
      </tr>
      <tr>
       <td><code>compilerDeps</code></td>
@@ -443,7 +443,7 @@ deder exec -t publish --format json | jq -r '.results[] | select(. != null) | "\
      <tr>
       <td><code>replJars</code></td>
       <td>all</td>
-      <td>Fetches the JAR files listed in <code>replDeps</code>. Cached.</td>
+      <td>Fetches the JAR files listed in <code>replDeps</code>. Not cached, so a changed SNAPSHOT or local <code>.m2</code> JAR is picked up (resolution is memoized).</td>
      </tr>
      <tr>
       <td><code>repl</code></td>
