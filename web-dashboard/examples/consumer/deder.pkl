@@ -1,6 +1,6 @@
 amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
 
-// Run the dashboard from this directory with `deder tool web`. It ships in the server JAR: to try a local build,
+// Run the dashboard from this directory with `deder tool webui`. It ships in the server JAR: to try a local build,
 // set `localPath` in .deder/server.properties to the server assembly.
 
 local const m1 = new ScalaModule {

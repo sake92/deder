@@ -14,7 +14,7 @@ enum BuiltinTool(val mainClass: String, val description: String) {
         "ba.sake.deder.tuidashboard.app.TuiDashboardMain",
         "Terminal dashboard: live requests, history, stats, run tasks"
       )
-  case web
+  case webui
       extends BuiltinTool(
         "ba.sake.deder.webdashboard.WebDashboardMain",
         "Web dashboard on http://127.0.0.1:9292 (--port, --host to change)"

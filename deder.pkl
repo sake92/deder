@@ -142,7 +142,7 @@ local const serverModules =
     template = new ScalaModule {
       scalaVersion = scalaVer
       publish = false
-      // the dashboards ship in the server JAR, as built-in tools (`deder tool tui`, `deder tool web`)
+      // the dashboards ship in the server JAR, as built-in tools (`deder tool tui`, `deder tool webui`)
       moduleDeps { config; dederCommonModules.main; pluginApi; webDashboardModules.main; tuiDashboardModules.main }
       mainClass = "ba.sake.deder.ServerMain"
       manifest {
@@ -296,7 +296,7 @@ local const toolingClientModules =
     }
   }.get
 
-// built-in tool (`deder tool web`), shipped in the server JAR, reading the server over the Deder Tooling Protocol
+// built-in tool (`deder tool webui`), shipped in the server JAR, reading the server over the Deder Tooling Protocol
 local const webDashboardModules =
   new CreateScalaModules {
     root = "web-dashboard"

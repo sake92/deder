@@ -53,7 +53,7 @@ class TabCompleterSuite extends munit.FunSuite {
     "compileOnlyDeps",
     "compileOnlyDependencies"
   )
-  private val toolNames = Seq("tui", "web", "formatter")
+  private val toolNames = Seq("tui", "webui", "formatter")
 
   def cs(s: String): Int = s.length
 
@@ -373,12 +373,12 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder tool ", cs("deder tool ")).toSet,
-      Set("tui", "web", "formatter")
+      Set("tui", "webui", "formatter")
     )
 
     assertEquals(
       completer.complete("deder tool w", cs("deder tool w")).toSet,
-      Set("web")
+      Set("webui")
     )
   }
 

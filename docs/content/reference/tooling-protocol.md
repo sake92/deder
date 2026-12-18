@@ -344,7 +344,7 @@ limits and server restarts.
 - **`deder api`**: stdio bridge to the socket, for scripts and agents. Example:
   `echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api`.
 - **TUI** (`deder tool tui`): connects to the socket directly. It no longer needs the web dashboard.
-- **Web dashboard** (`deder tool web`): a tool, not a plugin. It connects to the socket and serves the HTML/HTTP UI to
+- **Web dashboard** (`deder tool webui`): a tool, not a plugin. It connects to the socket and serves the HTML/HTTP UI to
   the browser, so the server needs no HTTP stack and opens no port.
 
 ## Coverage of the current dashboards

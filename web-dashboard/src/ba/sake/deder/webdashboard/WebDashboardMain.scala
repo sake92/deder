@@ -6,7 +6,7 @@ import ba.sake.deder.webdashboard.dtp.SocketDederServer
 import ba.sake.deder.webdashboard.server.*
 
 /** Settings of the web dashboard, from its command line flags. */
-@mainargs.main(name = "deder tool web", doc = "Serves the Deder web dashboard")
+@mainargs.main(name = "deder tool webui", doc = "Serves the Deder web dashboard")
 case class DashboardConfig(
     @mainargs.arg(doc = "Interface to listen on")
     host: String = "127.0.0.1",
@@ -34,7 +34,7 @@ object DashboardConfig {
     parser.constructOrExit(args)
 }
 
-/** `deder tool web`: serves the web dashboard, reading the Deder server over the Deder Tooling Protocol. It runs in the
+/** `deder tool webui`: serves the web dashboard, reading the Deder server over the Deder Tooling Protocol. It runs in the
   * project root, where the server listens on `.deder/server-tooling.sock`.
   */
 @main def WebDashboardMain(args: String*): Unit = {

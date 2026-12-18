@@ -114,7 +114,7 @@ echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api
 # launch a server-level tool
 deder tool                  # list available tools
 deder tool tui              # launch the TUI dashboard
-deder tool web -- --port 8080  # launch the web dashboard, passing args to the tool
+deder tool webui -- --port 8080  # launch the web dashboard, passing args to the tool
 
 # fix with scalafix
 deder exec -t fix

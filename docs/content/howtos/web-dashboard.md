@@ -12,11 +12,11 @@ whether it came from the CLI, an IDE (BSP) or the dashboard itself.
 
 ## Running
 
-It ships in the Deder server as the built-in `web` tool, so there is nothing to install. Run it from your project root:
+It ships in the Deder server as the built-in `webui` tool, so there is nothing to install. Run it from your project root:
 
 ```bash
-deder tool web
-deder tool web -- --port 8080
+deder tool webui
+deder tool webui -- --port 8080
 ```
 
 By default it is available at http://127.0.0.1:9292.
