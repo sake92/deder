@@ -418,7 +418,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <ul>
     <li><strong><code>deder api</code></strong>: stdio bridge to the socket, for scripts and agents. Example: <code>echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api</code>.</li>
     <li><strong>TUI</strong> (<code>deder tool tui</code>): connects to the socket directly. It no longer needs the web dashboard.</li>
-    <li><strong>Web dashboard</strong> (<code>deder tool web</code>): a tool, not a plugin. It connects to the socket and serves the HTML/HTTP UI to the browser, so the server needs no HTTP stack and opens no port.</li>
+    <li><strong>Web dashboard</strong> (<code>deder tool webui</code>): a tool, not a plugin. It connects to the socket and serves the HTML/HTTP UI to the browser, so the server needs no HTTP stack and opens no port.</li>
    </ul>
    <h2 id="coverage-of-the-current-dashboards">Coverage of the current dashboards<a href="#coverage-of-the-current-dashboards" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Everything the web dashboard and the TUI do today maps onto DTP:</p>
