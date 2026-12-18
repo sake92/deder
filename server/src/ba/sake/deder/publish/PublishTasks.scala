@@ -166,22 +166,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       category = "Publishing"
     )
     .withDescription("Merge dependency JARs for an assembly")
-    .dependsOn(coreTasks.scalaVersionTask)
-    .dependsOn(coreTasks.mandatoryDependenciesTask)
-    .dependsOn(coreTasks.allDependenciesTask)
+    .dependsOn(coreTasks.dependencyJarsTask)
     .build { ctx =>
-      val (_, mandatoryDependencies, dependencies) = ctx.depResults
-      val depsJars = {
-        val t0 = System.currentTimeMillis()
-        val span = OTEL.TRACER.spanBuilder("assemblyDeps.fetchFiles").startSpan()
-        try {
-          val jars = ctx.dependencyResolver.fetchFiles(mandatoryDependencies ++ dependencies, Some(ctx.notifications))
-          logger.info(s"assemblyDeps.fetchFiles: ${jars.size} jars fetched in ${System.currentTimeMillis() - t0}ms")
-          jars
-        } finally {
-          span.end()
-        }
-      }
+      val depsJars = ctx.depResults._1.files
       os.makeDir.all(ctx.out)
       val depsJarPath = ctx.out / "deps.jar"
       JarUtils.mergeJars(depsJarPath, depsJars, JarManifest.Default, skipAssemblyEntry)

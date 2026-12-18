@@ -45,6 +45,7 @@ Cache reuse assumes all cached artifacts were copied or restored completely. Ded
 - Source **filename** change within a source directory
 - Config value change in `deder.pkl` that the task reads.
 - Any dependency task's `outputHash` changing (propagates up the chain).
+- A resolved dependency JAR changing while its coordinates stay the same: a SNAPSHOT that coursier re-downloads, or a version republished to the local `~/.m2`.
 - An explicit task implementation version change.
 
 ### Clearing the cache
@@ -110,6 +111,17 @@ Rules:
 4. Build outputs live under `.deder/out/<module>/<task>/`. A content-hashed cache input pointing inside that tree (for the same or a downstream module) is the smell to watch for — consider it a bug.
 
 > **Tracked offenders (2026-06-14):** `compileTask` depends on `semanticdbDirTask`, and (via `compileClasspathTask → allClassesDirsTask`) on its own `classesTask` — both directories `compile` writes. Until they're removed from `compile`'s cache key (derive the paths at execute time instead), `compile` re-runs Zinc and re-hashes its class tree on every no-op.
+
+### Dependency JARs
+
+Dependency coordinates don't identify a JAR: a SNAPSHOT that coursier re-downloads, or a version republished to the local `~/.m2`, changes the JAR but not its coordinates. So a cached task that uses dependency JARs must depend on a task that resolves them, never on the coordinates alone, and that task must be uncached: a cache hit reuses the stored `outputHash`, the hash of the JARs it first resolved.
+
+The uncached tasks `dependencyJars`, `compileOnlyJars`, `compilerJars`, `scalacPlugins`, `javacAnnotationProcessors` and `replJars` return `DependencyJars` (`server/src/ba/sake/deder/deps/DependencyJars.scala`). Resolution is memoized in `DependencyResolver`, and the `Hashable` reads only the JARs that can change:
+
+- a release JAR in the coursier cache is hashed by its path inside the cache: it never changes, and the hash is the same on every machine
+- a SNAPSHOT JAR, or a JAR outside the coursier cache (e.g. `~/.m2`), is hashed by its contents
+
+Zinc notices changed classpath JARs, but of compiler plugins and annotation processors it only compares the paths in the options. So `compile` keeps their hash in `zinc/compiler-plugins.hash` and recompiles all sources when it changes.
 
 ### Known limitations
 

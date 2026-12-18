@@ -111,7 +111,10 @@ class ConfigCacheIntegrationSuite extends BaseIntegrationSuite {
 
   test("Scala Native version changes refresh dependencies and compiler plugins") {
     withTestProject("sample-projects/scalanative") { project =>
-      def taskValue(task: String): String = os.read(project / ".deder/out/cli" / task / "metadata.json")
+      def taskValue(task: String): String =
+        if task == "scalacPlugins" then // not cached, so no metadata
+          command(project, "exec", "-m", "cli", "-t", task, "--format", "json").out.text()
+        else os.read(project / ".deder/out/cli" / task / "metadata.json")
       build(project, "cli", "nativeLink")
       assert(taskValue("mandatoryDependencies").contains("nativelib::0.5.10"))
       assert(taskValue("scalacPlugins").contains("0.5.10"))
