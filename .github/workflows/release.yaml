@@ -185,7 +185,7 @@ jobs:
       - name: Publish to Maven Central
         run: |
           ./scripts/gen-config-bindings.sh
-          deder exec -t publish -m config -m plugin-api -m tooling-client
+          deder exec -t publish -m config -m plugin-api
 
   release:
     needs: [ precheck, build-jars, build-client-native-image ]
