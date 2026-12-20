@@ -837,7 +837,8 @@
           "moduleId",
           "success",
           "error",
-          "fromCache"
+          "fromCache",
+          "durationMillis"
         ],
         "properties": {
           "moduleId": {
@@ -854,6 +855,14 @@
           },
           "fromCache": {
             "type": "boolean"
+          },
+          "durationMillis": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64",
+            "description": "How long the module's task took, without its dependencies; null when it did not run (e.g. skipped) or for an older server."
           }
         }
       },
