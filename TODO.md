@@ -28,3 +28,12 @@
 - publish for github packages etc
 
 ## Bugs
+Found smoke-testing early-access (19c151ae) on 2026-12-20:
+- a tool from an older schema's `tools` default replaces the built-in one: with `amends ".../v0.24.0/..."` and `version=early-access`, `deder tool tui` runs the old `deder-tui-dashboard:0.4.0`, which polls `http://localhost:9292` and shows only "HTTP poll failed: Nonzero exit value: 7". Gone once deder.pkl amends v0.25.0; maybe warn when a configured tool shadows a built-in
+- webui with its port taken: prints "Deder web dashboard: http://..." and then a raw `BindException` stack trace; bind first, then print the URL or a one-line error
+- webui after `deder shutdown`: answers HTTP 500 with `DederToolingException` stack traces for a few seconds before "Deder server stopped, stopping the web dashboard."; its log is colored even with `NO_COLOR=1`
+- a cancelled request's summary says "🔴 COMPILE FAILED" (the outcome error does say cancelled); `RequestState` has no cancelled state
+- TUI: Modules tab columns break on long ids (`integration-test-support`); tab bar is cut after `[3] 👁` (emoji/variation-selector width, check in a real terminal)
+- `depsTree` draws `└──` for every direct dependency instead of `├──` for all but the last; `clean` prints "Cleaned 1 tasks"
+- compiling `client` warns "Could not determine source for class ...JsonAdapter" six times, for avaje-jsonb generated classes
+- `PgpSignerSuite` without `gpg` installed: test is skipped correctly, but os-lib shutdown-hook threads print uncaught `IOException: Cannot run program "gpg"`
