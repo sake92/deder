@@ -31,54 +31,43 @@ class DashboardService(internals: DederServer) {
   }
 
   /** Per-module breakdown for a specific task. */
-  def moduleBreakdown(taskName: String): Seq[ApiModuleAggregate] = {
-    val requests = internals.recentHistory.filter(_.taskName == taskName)
-    val moduleTimes = moduleTotalTimes(requests)
-    moduleTimes.toSeq
-      .map { case (moduleId, totalTimeMs) =>
-        val moduleReqs = requests.filter(_.moduleIds.contains(moduleId))
-        val invocations = moduleReqs.size.toLong
-        val errors = moduleReqs.count(!_.success).toLong
-        val durations = moduleReqs.map(_.duration.toMillis)
-        val avgTimeMs = if invocations > 0 then totalTimeMs / invocations else 0L
-        val minTimeMs = if durations.nonEmpty then durations.min else 0L
-        val maxTimeMs = if durations.nonEmpty then durations.max else 0L
-        ApiModuleAggregate(moduleId, invocations, errors, totalTimeMs, avgTimeMs, minTimeMs, maxTimeMs)
-      }
-      .sortBy(_.moduleId)
-  }
-
-  private def moduleTotalTimes(requests: Seq[CompletedRequest]): Map[String, Long] = {
-    val pairs = for {
-      req <- requests
-      mod <- req.moduleIds
-    } yield (mod, req.duration.toMillis)
-    pairs.groupBy(_._1).view.mapValues(_.map(_._2).sum).toMap
-  }
+  def moduleBreakdown(taskName: String): Seq[ApiModuleAggregate] =
+    moduleStats(internals.recentHistory.filter(_.taskName == taskName)).sortBy(_.moduleId)
 
   /** Top N modules by total accumulated time across all tasks, descending. */
-  def moduleAggregates(n: Int): Seq[ApiModuleAggregate] = {
-    val grouped = internals.recentHistory
-      .flatMap { r =>
-        r.moduleIds.map(m => (m, r))
-      }
-      .groupBy(_._1)
+  def moduleAggregates(n: Int): Seq[ApiModuleAggregate] =
+    moduleStats(internals.recentHistory).sortBy(-_.totalTimeMs).take(n)
 
-    grouped.toSeq
-      .map { case (moduleId, pairs) =>
-        val requests = pairs.map(_._2)
-        val totalTimeMs = requests.map(_.duration.toMillis).sum
-        val invocations = requests.size.toLong
-        val errors = requests.count(!_.success).toLong
-        val durations = requests.map(_.duration.toMillis)
-        val avgTimeMs = if invocations > 0 then totalTimeMs / invocations else 0L
-        val minTimeMs = if durations.nonEmpty then durations.min else 0L
-        val maxTimeMs = if durations.nonEmpty then durations.max else 0L
-        ApiModuleAggregate(moduleId, invocations, errors, totalTimeMs, avgTimeMs, minTimeMs, maxTimeMs)
+  private def moduleStats(requests: Seq[CompletedRequest]): Seq[ApiModuleAggregate] =
+    requests
+      .flatMap(r => moduleTimes(r).map((moduleId, ms) => (moduleId, ms, r.success)))
+      .groupBy(_._1)
+      .toSeq
+      .map { case (moduleId, runs) =>
+        val durations = runs.map(_._2)
+        val invocations = runs.size.toLong
+        val totalTimeMs = durations.sum
+        ApiModuleAggregate(
+          moduleId,
+          invocations,
+          errors = runs.count(!_._3).toLong,
+          totalTimeMs,
+          avgTimeMs = totalTimeMs / invocations,
+          minTimeMs = durations.min,
+          maxTimeMs = durations.max
+        )
       }
-      .sortBy(-_.totalTimeMs)
-      .take(n)
-  }
+
+  private def moduleTotalTimes(requests: Seq[CompletedRequest]): Map[String, Long] =
+    requests.flatMap(moduleTimes).groupMapReduce(_._1)(_._2)(_ + _)
+
+  /** How long each module's task took in a request. A request's own duration also covers the tasks its targets depend
+    * on, and is shared by all its modules, so it only stands in for one module when the server did not report them.
+    */
+  private def moduleTimes(request: CompletedRequest): Map[String, Long] =
+    if request.moduleDurations.nonEmpty then request.moduleDurations.view.mapValues(_.toMillis).toMap
+    else if request.moduleIds.size == 1 then Map(request.moduleIds.head -> request.duration.toMillis)
+    else Map.empty
 
   /** Top N tasks by total accumulated time, descending. */
   def topOffenders(n: Int): Seq[ApiTaskAggregate] =

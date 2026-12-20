@@ -272,17 +272,14 @@ class DederProjectState(
         val msg =
           if recommendedModuleIds.isEmpty then s"No modules found for selectors: ${moduleSelectors.mkString(", ")}"
           else s"No modules found, did you mean: ${recommendedModuleIds.mkString(", ")} ?"
-        serverNotificationsLogger.add(ServerNotification.logError(msg, source = Some("server-cli")))
-        serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
+        throw InvalidSelectionException(msg)
       case Right(moduleIds) =>
         val relevantModuleAndTasks = state.executionPlanner.getTaskInstances(moduleIds, taskName) match {
           case Left(recommendations) =>
             val msg =
               if recommendations.isEmpty then s"No '${taskName}' tasks found"
               else s"No '${taskName}' tasks found, did you mean: ${recommendations.mkString(", ")} ?"
-            serverNotificationsLogger.add(ServerNotification.logError(msg, source = Some("server-cli")))
-            serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
-            Seq.empty
+            throw InvalidSelectionException(msg)
           case Right(values) =>
             val plural = if values.size > 1 then "s" else ""
             val modulesString =
@@ -432,6 +429,10 @@ class DederProjectState(
         }
     }
   } catch {
+    case e: InvalidSelectionException =>
+      // nothing was executed, so there is no request to record; also ends a --watch request
+      serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server-cli")))
+      serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
     case NonFatal(e) =>
       serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server-cli")))
       if !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
@@ -587,7 +588,7 @@ class DederProjectState(
         DederGlobals.cancellationTokens.put(requestId, new AtomicBoolean(false))
         val allTaskIds = tasksExecStages.flatten.map(_.id)
         internals.transitionToExecuting(requestId, tasksExecStages.size, allTaskIds)
-        val results = tasksExecutor.execute(
+        val TasksExecutor.Results(results, targetDurations) = tasksExecutor.execute(
           requestId,
           tasksExecStages,
           moduleIds,
@@ -635,7 +636,7 @@ class DederProjectState(
           duration,
           callerType,
           error = if errors.nonEmpty then Some(errors.mkString(" | ")) else None,
-          outcomes = TaskInvokeOutcome.fromResults(results)
+          outcomes = TaskInvokeOutcome.fromResults(results, targetDurations)
         )
         results
       } finally {
@@ -1131,3 +1132,6 @@ case class WatchedTaskData(
     affectingSourceFileTasks: Set[TaskInstance],
     affectingConfigValueTasks: Set[TaskInstance]
 )
+
+/** The modules or task selected by a CLI request match nothing. */
+private final class InvalidSelectionException(message: String) extends DederException(message)

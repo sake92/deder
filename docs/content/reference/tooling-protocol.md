@@ -226,13 +226,15 @@ The requests in flight, from every caller.
 {"requestId": "r-41", "state": "COMPLETED", ...,
  "finished": {
    "durationMillis": 5300, "success": false, "error": "compilation failed with 2 errors",
-   "outcomes": [{"moduleId": "common", "success": true, "error": null, "fromCache": true},
-                {"moduleId": "app", "success": false, "error": "compilation failed with 2 errors", "fromCache": false}],
+   "outcomes": [{"moduleId": "common", "success": true, "error": null, "fromCache": true, "durationMillis": 3},
+                {"moduleId": "app", "success": false, "error": "compilation failed with 2 errors", "fromCache": false, "durationMillis": 2140}],
    "summary": "..."
  }}
 ```
 
-`outcomes` has one entry per module the task ran for. `summary` is the plain-text summary the CLI prints at the end of
+`outcomes` has one entry per module the task ran for. Its `durationMillis` is how long that module's task took, without
+the tasks it depends on (e.g. `app.compile`, not `app.compileClasspath`); `null` when the task did not run, e.g. it was
+skipped. `summary` is the plain-text summary the CLI prints at the end of
 a run. Both are set when the server has them, otherwise missing.
 
 ### `requests/history`

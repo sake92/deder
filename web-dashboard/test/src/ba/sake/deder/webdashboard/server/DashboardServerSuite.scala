@@ -24,7 +24,9 @@ class DashboardServerSuite extends FunSuite {
       CompletedRequest("req-001", "bsp", "test", Seq("core-test"), now.minusSeconds(20), Duration.ofSeconds(12), false, Some("test failed")),
       CompletedRequest("req-002", "cli", "compile", Seq("core"), now.minusSeconds(30), Duration.ofSeconds(2), true, None),
       CompletedRequest("req-003", "cli", "compile", Seq("api"), now.minusSeconds(40), Duration.ofMillis(800), true, None),
-      CompletedRequest("req-004", "bsp", "compile", Seq("core", "api"), now.minusSeconds(50), Duration.ofSeconds(45), true, None),
+      // the request's 45s also covers dependencies (e.g. resolving the classpath): core's compile took 40s, api's 3s
+      CompletedRequest("req-004", "bsp", "compile", Seq("core", "api"), now.minusSeconds(50), Duration.ofSeconds(45), true, None,
+        moduleDurations = Map("core" -> Duration.ofSeconds(40), "api" -> Duration.ofSeconds(3))),
       CompletedRequest("req-005", "cli", "test", Seq("core-test"), now.minusSeconds(60), Duration.ofSeconds(1), false, Some("assertion error")),
     ),
     totalRequestsServed0 = 100L,
@@ -239,9 +241,9 @@ class DashboardServerSuite extends FunSuite {
   }
 
   test("GET /stats/module-aggregates returns heaviest modules HTML") {
-    val res = quickRequest.get(uri"$baseUrl/stats/module-aggregates?n=3").send()
+    val res = quickRequest.get(uri"$baseUrl/stats/module-aggregates?n=4").send()
     assertEquals(res.code.code, 200)
-    // core has 2+45=47s, api has 0.8+45=45.8s, core-test has 12+1=13s
+    // core has 2+40=42s, core-test has 12+1=13s, my-module has 5s, api has 0.8+3=3.8s
     assert(res.body.contains("#1"), s"should contain '#1' ranking, got: ${res.body}")
     assert(res.body.contains("core"), s"should contain 'core' as heaviest, got: ${res.body}")
     assert(res.body.contains("api"), s"should contain 'api', got: ${res.body}")
@@ -292,8 +294,10 @@ class DashboardServerSuite extends FunSuite {
     val res = quickRequest.get(uri"$baseUrl/api/stats/module-breakdown?task=compile").send()
     assertEquals(res.code.code, 200)
     val breakdown = res.body.parseJson[Seq[ApiModuleAggregate]]
-    assert(breakdown.nonEmpty, s"should be non-empty, got: ${res.body}")
-    assert(breakdown.head.moduleId.nonEmpty, s"should contain moduleId, got: ${res.body}")
+    assertEquals(
+      breakdown.map(b => (b.moduleId, b.invocations, b.totalTimeMs)),
+      Seq(("api", 2L, 3_800L), ("core", 2L, 42_000L), ("my-module", 1L, 5_000L))
+    )
   }
 
   test("GET /api/stats/error-summary returns JSON") {
@@ -304,13 +308,15 @@ class DashboardServerSuite extends FunSuite {
   }
 
   test("GET /api/stats/module-aggregates returns JSON with modules ranked by time") {
-    val res = quickRequest.get(uri"$baseUrl/api/stats/module-aggregates?n=3").send()
+    val res = quickRequest.get(uri"$baseUrl/api/stats/module-aggregates?n=4").send()
     assertEquals(res.code.code, 200)
     val aggregates = res.body.parseJson[Seq[ApiModuleAggregate]]
-    assert(aggregates.nonEmpty, s"should be non-empty, got: ${res.body}")
-    assert(aggregates.head.moduleId == "core", s"should contain core as heaviest, got: ${res.body}")
-    assert(aggregates.exists(_.moduleId == "api"), s"should contain api second, got: ${res.body}")
-    assert(aggregates.head.totalTimeMs > 0, s"should contain totalTimeMs, got: ${res.body}")
+    // each module gets its own time from a multi-module request, not the whole request's 45s
+    assertEquals(
+      aggregates.map(a => a.moduleId -> a.totalTimeMs),
+      Seq("core" -> 42_000L, "core-test" -> 13_000L, "my-module" -> 5_000L, "api" -> 3_800L)
+    )
+    assertEquals(aggregates.find(_.moduleId == "api").map(_.maxTimeMs), Some(3_000L))
   }
 
   test("GET /api/stats/request-statuses returns JSON with state field") {

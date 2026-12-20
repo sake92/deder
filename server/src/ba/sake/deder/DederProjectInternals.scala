@@ -134,35 +134,46 @@ case class PurgeCachesResult(
     gcSuggested: Boolean
 )
 
-/** Per-module outcome of a dynamic task invocation via [[DederProjectInternals.invoke]]. */
+/** Per-module outcome of a dynamic task invocation via [[DederProjectInternals.invoke]].
+  * @param durationMillis how long the module's task took, without its dependencies; None when it did not run
+  */
 case class TaskInvokeOutcome(
     moduleId: String,
     success: Boolean,
     error: Option[String],
-    fromCache: Boolean
+    fromCache: Boolean,
+    durationMillis: Option[Long] = None
 ) derives JsonRW
 
 object TaskInvokeOutcome {
-  def fromResults(results: Seq[TaskExecResult]): Seq[TaskInvokeOutcome] = results.map {
-    case TaskExecResult.Success(ti, value, _, fromCache) =>
-      val ok = ti.task.isResultSuccessfulUnsafe(value)
-      TaskInvokeOutcome(
-        ti.moduleId,
-        success = ok,
-        Option.when(!ok)(TaskExecResult.unsuccessfulResultError(value)),
-        fromCache
-      )
-    case TaskExecResult.Failure(ti, error, _, _) =>
-      TaskInvokeOutcome(ti.moduleId, success = false, Some(error), fromCache = false)
-    case TaskExecResult.Skipped(ti, because) =>
-      TaskInvokeOutcome(
-        ti.moduleId,
-        success = false,
-        Some(s"skipped — ${because.taskInstance.id} failed: ${because.error}"),
-        fromCache = false
-      )
-    case TaskExecResult.Cancelled(ti, message) =>
-      TaskInvokeOutcome(ti.moduleId, success = false, Some(message), fromCache = false)
+
+  /** @param durations by task instance id, see [[TasksExecutor.Results]] */
+  def fromResults(
+      results: Seq[TaskExecResult],
+      durations: Map[String, Duration] = Map.empty
+  ): Seq[TaskInvokeOutcome] = results.map { result =>
+    val outcome = result match {
+      case TaskExecResult.Success(ti, value, _, fromCache) =>
+        val ok = ti.task.isResultSuccessfulUnsafe(value)
+        TaskInvokeOutcome(
+          ti.moduleId,
+          success = ok,
+          Option.when(!ok)(TaskExecResult.unsuccessfulResultError(value)),
+          fromCache
+        )
+      case TaskExecResult.Failure(ti, error, _, _) =>
+        TaskInvokeOutcome(ti.moduleId, success = false, Some(error), fromCache = false)
+      case TaskExecResult.Skipped(ti, because) =>
+        TaskInvokeOutcome(
+          ti.moduleId,
+          success = false,
+          Some(s"skipped — ${because.taskInstance.id} failed: ${because.error}"),
+          fromCache = false
+        )
+      case TaskExecResult.Cancelled(ti, message) =>
+        TaskInvokeOutcome(ti.moduleId, success = false, Some(message), fromCache = false)
+    }
+    outcome.copy(durationMillis = durations.get(result.taskInstance.id).map(_.toMillis))
   }
 }
 

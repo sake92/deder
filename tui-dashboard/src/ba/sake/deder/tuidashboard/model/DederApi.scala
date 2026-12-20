@@ -78,7 +78,7 @@ final class DederApi(socketPath: Path) {
   def taskAggregates(): Seq[ApiTaskAggregate] =
     historyRequests().groupBy(_.task).toSeq.map { (task, requests) =>
       val durations = requests.map(_.finished.map(_.durationMillis).getOrElse(0L))
-      val longest = requests.maxBy(_.finished.map(_.durationMillis).getOrElse(0L))
+      val longestModuleId = requests.flatMap(moduleTimes).groupMapReduce(_._1)(_._2)(_ + _).maxByOption(_._2).map(_._1)
       ApiTaskAggregate(
         taskName = task,
         invocations = requests.size.toLong,
@@ -87,9 +87,20 @@ final class DederApi(socketPath: Path) {
         avgTimeMs = if durations.isEmpty then 0 else durations.sum / durations.size,
         minTimeMs = if durations.isEmpty then 0 else durations.min,
         maxTimeMs = if durations.isEmpty then 0 else durations.max,
-        longestModuleId = longest.moduleIds.headOption.getOrElse("")
+        longestModuleId = longestModuleId.getOrElse("")
       )
     }
+
+  /** How long each module's task took in a request. The request's own duration also covers the tasks its targets
+    * depend on, and is shared by all its modules, so it only stands in for one module when the server did not report
+    * them.
+    */
+  private def moduleTimes(request: Request): Map[String, Long] = {
+    val reported = request.finished.toSeq.flatMap(_.outcomes).flatMap(o => o.durationMillis.map(o.moduleId -> _)).toMap
+    if reported.nonEmpty then reported
+    else if request.moduleIds.size == 1 then Map(request.moduleIds.head -> request.finished.map(_.durationMillis).getOrElse(0L))
+    else Map.empty
+  }
 
   /** Failed requests per task and modules, computed from the recent history. */
   def errorSummary(): Seq[ApiErrorSummaryEntry] =

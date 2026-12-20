@@ -24,7 +24,7 @@ class TasksExecutor(
     internals: DederProjectInternalsImpl
 ) extends StrictLogging {
 
-  private case class ExecutionOutcome(result: TaskExecResult, taskResult: Option[TaskResult[?]])
+  private case class ExecutionOutcome(result: TaskExecResult, taskResult: Option[TaskResult[?]], duration: Duration)
 
   private def isTargetTask(ti: TaskInstance, taskName: String, moduleIds: Seq[String]): Boolean =
     ti.task.name == taskName && moduleIds.contains(ti.moduleId)
@@ -37,8 +37,9 @@ class TasksExecutor(
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger
-  ): Seq[TaskExecResult] = {
+  ): TasksExecutor.Results = {
     val taskResults = scala.collection.mutable.Map.empty[String, TaskResult[?]]
+    val targetDurations = scala.collection.mutable.Map.empty[String, Duration]
     val moduleFailures = scala.collection.mutable.Map.empty[String, TaskExecResult.Failure]
     val targetResults = Seq.newBuilder[TaskExecResult]
 
@@ -95,6 +96,8 @@ class TasksExecutor(
           }
 
           outcomes.foreach { oc =>
+            if isTargetTask(oc.result.taskInstance, taskName, moduleIds) then
+              targetDurations(oc.result.taskInstance.id) = oc.duration
             oc.result match {
               case s: TaskExecResult.Success =>
                 oc.taskResult.foreach(tr => taskResults += (s.taskInstance.id -> tr))
@@ -154,7 +157,7 @@ class TasksExecutor(
       } finally stageSpan.end()
     }
 
-    targetResults.result()
+    TasksExecutor.Results(targetResults.result(), targetDurations.toMap)
   }
 
   private def executeSingleTask(
@@ -199,7 +202,7 @@ class TasksExecutor(
         val isUnsuccessful = !ti.task.isResultSuccessfulUnsafe(taskRes.value)
         val errMsg = if isUnsuccessful then Some(TaskExecResult.UnsuccessfulResultError) else None
         internals.recordTaskExecution(ti.task.name, taskDuration, fromCache, errorMessage = errMsg)
-        ExecutionOutcome(TaskExecResult.Success(ti, taskRes.value, changed, fromCache), Some(taskRes))
+        ExecutionOutcome(TaskExecResult.Success(ti, taskRes.value, changed, fromCache), Some(taskRes), taskDuration)
       }
     } catch {
       case _: InterruptedException =>
@@ -211,19 +214,19 @@ class TasksExecutor(
           logger.info(msg)
           internals.recordTaskExecution(ti.task.name, taskDuration, cacheHit = false, errorMessage = Some(msg))
           taskSpan.setStatus(StatusCode.ERROR)
-          return ExecutionOutcome(TaskExecResult.Cancelled(ti, msg), None)
+          return ExecutionOutcome(TaskExecResult.Cancelled(ti, msg), None, taskDuration)
         }
         val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
         val msg = "Task thread was interrupted unexpectedly"
         internals.recordTaskExecution(ti.task.name, taskDuration, cacheHit = false, errorMessage = Some(msg))
         taskSpan.setStatus(StatusCode.ERROR)
-        ExecutionOutcome(TaskExecResult.Failure(ti, msg), None)
+        ExecutionOutcome(TaskExecResult.Failure(ti, msg), None, taskDuration)
       case e: TaskCancelledException =>
         val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
         logger.info(e.getMessage)
         internals.recordTaskExecution(ti.task.name, taskDuration, cacheHit = false, errorMessage = Some(e.getMessage))
         taskSpan.setStatus(StatusCode.ERROR)
-        ExecutionOutcome(TaskExecResult.Cancelled(ti, e.getMessage), None)
+        ExecutionOutcome(TaskExecResult.Cancelled(ti, e.getMessage), None, taskDuration)
       case NonFatal(e) =>
         val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
         val errMsg = ErrorMessages.describe(e)
@@ -231,7 +234,7 @@ class TasksExecutor(
         logger.error(s"Error during execution of task ${ti.id}", e)
         taskSpan.recordException(e)
         taskSpan.setStatus(StatusCode.ERROR)
-        ExecutionOutcome(TaskExecResult.Failure(ti, errMsg), None)
+        ExecutionOutcome(TaskExecResult.Failure(ti, errMsg), None, taskDuration)
     } finally {
       DederGlobals.runningTaskThreads.get(requestId) match
         case null => ()
@@ -303,6 +306,14 @@ class TasksExecutor(
         .filter(_.nonEmpty)
     }
   }
+}
+
+object TasksExecutor {
+
+  /** @param results one per target task instance
+    * @param durations how long each target task instance took (not its dependencies), by task instance id
+    */
+  case class Results(results: Seq[TaskExecResult], durations: Map[String, Duration])
 }
 
 enum TaskExecResult:

@@ -77,7 +77,7 @@ class TasksExecutorSuite extends munit.FunSuite {
         args = Seq.empty,
         watch = false,
         serverNotificationsLogger = ServerNotificationsLogger(_ => ())
-      )
+      ).results
     }
 
     val failure = results
@@ -110,7 +110,7 @@ class TasksExecutorSuite extends munit.FunSuite {
           args = Seq.empty,
           watch = false,
           serverNotificationsLogger = ServerNotificationsLogger(_ => ())
-        )
+        ).results
       }
     }
     assertEquals(error.getMessage, "stage failure")
@@ -131,7 +131,7 @@ class TasksExecutorSuite extends munit.FunSuite {
         args = Seq.empty,
         watch = false,
         serverNotificationsLogger = ServerNotificationsLogger(_ => ())
-      )
+      ).results
     }
 
     assertEquals(results.collect { case f: TaskExecResult.Failure => f }.map(_.error), Seq("ordinary failure"))
@@ -160,7 +160,7 @@ class TasksExecutorSuite extends munit.FunSuite {
         args = Seq.empty,
         watch = false,
         serverNotificationsLogger = ServerNotificationsLogger(_ => ())
-      )
+      ).results
     }
 
     assertEquals(results.collect { case f: TaskExecResult.Failure => f }.map(_.taskInstance.moduleId), Seq("core"))
@@ -186,7 +186,7 @@ class TasksExecutorSuite extends munit.FunSuite {
           args = Seq.empty,
           watch = false,
           serverNotificationsLogger = ServerNotificationsLogger(_ => ())
-        )
+        ).results
       }
 
       val cancelled = results
@@ -233,12 +233,47 @@ class TasksExecutorSuite extends munit.FunSuite {
         args = Seq.empty,
         watch = false,
         serverNotificationsLogger = ServerNotificationsLogger(_ => ())
-      )
+      ).results
     }
 
     val skipped = results.collect { case s: TaskExecResult.Skipped => s }
     assertEquals(skipped.map(_.taskInstance.id), Seq("app.target"))
     assertEquals(skipped.head.because.taskInstance.id, "core.rootFail")
     assertEquals(skipped.head.because.error, "boom details")
+  }
+
+  test("durations cover each target task, not the tasks it depends on") {
+    val slowDep = TaskBuilder
+      .make[String]("slowDep", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ =>
+        Thread.sleep(300)
+        "dep"
+      }
+    val target = TaskBuilder
+      .make[String]("timedTarget", supportedModuleTypes = Set(ModuleType.SCALA))
+      .dependsOn(slowDep)
+      .build { _ =>
+        Thread.sleep(20)
+        "target"
+      }
+    val extraTasks = Seq(slowDep, target)
+    val depTi = taskInstance(slowDep.name, extraTasks)
+    val targetTi = taskInstance(target.name, extraTasks)
+
+    val execution = inProjectContext {
+      newExecutor(extraTasks).execute(
+        requestId = "durations",
+        stages = Seq(Seq(depTi), Seq(targetTi)),
+        moduleIds = Seq("core"),
+        taskName = target.name,
+        args = Seq.empty,
+        watch = false,
+        serverNotificationsLogger = ServerNotificationsLogger(_ => ())
+      )
+    }
+
+    assertEquals(execution.durations.keySet, Set(targetTi.id))
+    val targetMillis = execution.durations(targetTi.id).toMillis
+    assert(targetMillis >= 20 && targetMillis < 300, s"target took ${targetMillis}ms, should exclude slowDep's 300ms")
   }
 }

@@ -19,7 +19,8 @@ case class CompletedRequest(
     startTime: Instant,
     duration: Duration,
     success: Boolean,
-    error: Option[String]
+    error: Option[String],
+    moduleDurations: Map[String, Duration] = Map.empty // how long each module's task took, without its dependencies
 )
 
 case class RequestStatus(
@@ -106,7 +107,8 @@ final class SocketDederServer(client: DederToolingClient) extends DederServer {
         r.startTime,
         Duration.ofMillis(f.map(_.durationMillis).getOrElse(0L)),
         f.exists(_.success),
-        f.flatMap(_.error)
+        f.flatMap(_.error),
+        f.toSeq.flatMap(_.outcomes).flatMap(o => o.durationMillis.map(ms => o.moduleId -> Duration.ofMillis(ms))).toMap
       )
     }
 
