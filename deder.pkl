@@ -14,7 +14,7 @@ local const versions = new {
   coursierDependency = "0.3.4"
   coursierInterface = "1.0.31"
   dederPlugins = "0.7.1-SNAPSHOT"
-  ekser = "0.1.0-SNAPSHOT"
+  ekser = "0.1.0"
   fansi = "0.5.1"
   jarjarAbrams = "1.18.1"
   jgrapht = "1.5.3"
@@ -41,7 +41,7 @@ local const versions = new {
   zinc = "1.13.0"
 }
 
-// ekser (tooling protocol) snapshots are published to Sonatype Central Snapshots
+// deder-plugins and openapi4s snapshots are published to Sonatype Central Snapshots
 repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
 }
