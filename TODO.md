@@ -29,7 +29,5 @@
 
 ## Bugs
 Found smoke-testing early-access (19c151ae) on 2026-12-20:
-- webui after `deder shutdown`: answers HTTP 500 with `DederToolingException` stack traces for a few seconds before "Deder server stopped, stopping the web dashboard."; its log is colored even with `NO_COLOR=1`
 - a cancelled request's summary says "🔴 COMPILE FAILED" (the outcome error does say cancelled); `RequestState` has no cancelled state
-- TUI: Modules tab columns break on long ids (`integration-test-support`)
 - compiling `client` warns "Could not determine source for class ...JsonAdapter" six times, for avaje-jsonb generated classes
