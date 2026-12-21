@@ -90,12 +90,12 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <td>The API your plugin depends on: the <code>ba.sake.deder.plugin</code> package (<code>DederPlugin</code>, <code>PluginContext</code>, <code>TaskBuilder</code>, <code>TaskContext</code>, <code>CoreTasks</code>, ...). It depends only on <code>deder-config</code>, tupson, os-lib and commons-codec.</td>
      </tr>
      <tr>
-      <td><code>config/DederProject.pkl</code></td>
-      <td>The base Pkl schema. If your plugin needs typed config, extend <code>DederPlugin</code> in your own <code>.pkl</code> file.</td>
+      <td><a href="https://sake92.github.io/deder/config-api/DederPlugins.pkl"><code>DederPlugins.pkl</code></a></td>
+      <td>The stable base Pkl schema for plugin configs, the same for every Deder version. If your plugin needs typed config, extend <code>DederPlugin</code> in your own <code>.pkl</code> file.</td>
      </tr>
      <tr>
       <td>Generated config bindings</td>
-      <td>Java classes generated from your plugin's Pkl schema via <code>pkl-codegen-java</code>. Regenerate after any schema change.</td>
+      <td>Java classes generated from your plugin's Pkl schema via <code>pkl-codegen-java</code>. The <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generates them at build time.</td>
      </tr>
     </tbody>
    </table>
@@ -217,7 +217,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// MyPluginModule.pkl</span>
 <span class="hljs-meta">module com.example.MyPluginModule</span>
 
-<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederProject.pkl"</span> <span class="hljs-keyword">as</span> P</span>
+<span class="hljs-comment">// the stable base class, at one URL for every Deder version</span>
+<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder/config-api/DederPlugins.pkl"</span> <span class="hljs-keyword">as</span> P</span>
 
 <span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MyPlugin</span> <span class="hljs-title">extends</span> <span class="hljs-title">P</span>.<span class="hljs-title">DederPlugin</span> </span>{
   <span class="hljs-property">id</span> = <span class="hljs-string">"my-plugin"</span>
@@ -233,16 +234,28 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 <span class="hljs-property">config</span>: <span class="hljs-type"><span class="hljs-type">MyPluginConfig</span> </span>= <span class="hljs-property">new</span> {}
 </code></pre>
    <h3 id="2-generate-java-bindings">2. Generate Java bindings<a href="#2-generate-java-bindings" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <p>After writing or modifying the <code>.pkl</code> file, regenerate the Java config classes using <code>pkl-codegen-java</code>:</p>
-   <pre><code class="language-shell hljs" data-highlighted="yes"><span class="hljs-meta prompt_"># </span><span class="language-bash">In your own plugin repository — use pkl-codegen-java directly:</span>
-pkl-codegen-java \
-  --output-dir my-plugin/src \
-  my-plugin/resources/MyPluginModule.pkl
+   <p>Let the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generate the Java config classes at build time, in your plugin's <code>deder.pkl</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl"</span> <span class="hljs-keyword">as</span> PklP</span>
+
+<span class="hljs-comment">// the Pkl plugin is published to Sonatype Central Snapshots</span>
+<span class="hljs-property">repositories</span> {
+  <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepository</span> { <span class="hljs-property">url</span> = <span class="hljs-string">"https://central.sonatype.com/repository/maven-snapshots/"</span> }
+}
+
+<span class="hljs-property">plugins</span> {
+  <span class="hljs-keyword">new</span> PklP.<span class="hljs-property">PklPlugin</span> {
+    <span class="hljs-property">config</span> {
+      <span class="hljs-property">defaults</span> {
+        <span class="hljs-property">enabled</span> = <span class="hljs-literal">true</span>
+        <span class="hljs-property">javaCodegen</span> {
+          <span class="hljs-property">sourceModules</span> { <span class="hljs-string">"resources/MyPluginModule.pkl"</span> }
+        }
+      }
+    }
+  }
+}
 </code></pre>
-   <p>If you are developing inside a Deder checkout, the convenience wrapper does the same thing:</p>
-   <pre><code class="language-shell hljs" data-highlighted="yes">./scripts/gen-plugin-bindings.sh my-plugin
-</code></pre>
-   <p>This reads <code>my-plugin/resources/*.pkl</code>, writes generated Java sources into <code>my-plugin/src/</code>, and refreshes any generated or bundled resources under <code>my-plugin/resources/</code>.</p>
+   <p>The classes are regenerated whenever the schema changes, so there is nothing to regenerate by hand or commit. See <a href="https://github.com/sake92/deder/tree/main/examples/hello-plugin"><code>examples/hello-plugin</code></a> for a complete plugin.</p>
    <h3 id="3-read-config-in-init-function">3. Read config in <code>init</code> function<a href="#3-read-config-in-init-function" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.plugin.*
 
@@ -277,10 +290,7 @@ pkl-codegen-java \
 </code></pre>
    <h2 id="local-development-workflow">Local development workflow<a href="#local-development-workflow" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ol>
-    <li><strong>If you changed the Pkl schema</strong> — regenerate Java config bindings. In your own plugin repository use <code>pkl-codegen-java</code> directly (see <a href="#2-generate-java-bindings">§ Generate Java bindings</a> above). Inside a Deder checkout the wrapper also works:
-     <pre><code class="language-shell hljs" data-highlighted="yes">./scripts/gen-plugin-bindings.sh my-plugin
-</code></pre></li>
-    <li><strong>Build your plugin</strong> and publish it to your local Maven repository.</li>
+    <li><strong>Build your plugin</strong> and publish it to your local Maven repository (<code>deder exec -t publishLocal</code>). With the <a href="#2-generate-java-bindings">Pkl plugin</a>, schema changes are picked up by the build.</li>
     <li><strong>Point your test project</strong> at the local version via <code>deps</code> in <code>MyPluginModule.pkl</code>.</li>
    </ol>
    <div role="group">
