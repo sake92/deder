@@ -54,6 +54,7 @@ plugins {
     config {
       // sourceModules is set in defaults, not in modules["config"]: Deder v0.25.0 passes plugin configs on as
       // PCF text, which turns `new Listing` on an override's nullable field into a Dynamic and fails the plugin.
+      // Fixed after v0.25.0: move it into modules["config"] once this file amends a newer version.
       defaults {
         // same generator version as the pkl-config-java runtime
         pklVersion = versions.pkl

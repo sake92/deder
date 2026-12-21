@@ -5,6 +5,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.Try
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
+import org.pkl.core.PObject
 import ba.sake.deder.*
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.ModuleType
@@ -48,16 +49,16 @@ class PluginLoader(
       errors += PluginError(pluginId, error)
     }
 
-    // Step 1: Serialize all plugin configs (keep config order, so task-name conflicts resolve deterministically)
-    val serialized: Seq[(String, (String, Seq[String]))] = pluginConfigs.flatMap { cfg =>
-      serializePluginConfig(pklFile, cfg.id) match {
-        case Left(err) =>
-          rejectPlugin(cfg.id, s"invalid plugin config: $err")
-          None
-        case Right(configText) =>
-          val rawDeps = cfg.deps.asScala.toSeq
-          Some(cfg.id -> (configText, rawDeps))
-      }
+    // Step 1: Read the plugin entries as Pkl evaluated them (keep config order, so task-name conflicts resolve
+    // deterministically)
+    val pluginObjects: Map[String, PObject] = readPluginObjects(pklFile) match {
+      case Left(err) =>
+        pluginConfigs.foreach(cfg => rejectPlugin(cfg.id, s"invalid plugin config: $err"))
+        Map.empty
+      case Right(objects) => objects
+    }
+    val configured: Seq[(String, (PObject, Seq[String]))] = pluginConfigs.flatMap { cfg =>
+      pluginObjects.get(cfg.id).map(obj => cfg.id -> (obj, cfg.deps.asScala.toSeq))
     }
 
     // Step 2: Close all existing plugins — reload everything so plugins see fresh DederProject
@@ -71,12 +72,12 @@ class PluginLoader(
     // or with a task of an earlier plugin is rejected (instead of failing the whole project load).
     val acceptedTasks = scala.collection.mutable.ArrayBuffer.empty[(String, Set[ModuleType], String)]
     acceptedTasks ++= tasksRegistryApi.allTasks.map(t => (t.name, t.supportedModuleTypes.toSet, "a built-in task"))
-    val toLoad = serialized.flatMap { case (pluginId, (configText, rawDeps)) =>
+    val toLoad = configured.flatMap { case (pluginId, (pluginObject, rawDeps)) =>
       val loaded = for {
         pluginJarPaths <- resolvePluginJars(pluginId, rawDeps)
         plugin <- loadPluginFromPaths(
           pluginId = pluginId,
-          configText = configText,
+          pluginObject = pluginObject,
           deps = rawDeps,
           pluginJarPaths = pluginJarPaths,
           dederProject = dederProject
@@ -124,38 +125,17 @@ class PluginLoader(
     (blank ++ withinPlugin ++ withExisting).distinct
   }
 
-  /** Serialize a single plugin config as JSON via Pkl's evaluator with OutputFormat.JSON. The plugin can re-evaluate
-    * this JSON via Pkl (since Pkl is a JSON superset) to get a typed config object.
-    */
-  private def serializePluginConfig(pklFile: os.Path, pluginId: String): Either[String, String] = try {
-    val snippet =
-      s"""
-         |import "${pklFile.toIO.toURI}" as cfg
-         |
-         |output {
-         |  value = cfg.plugins.toList()
-         |            .filter((it) -> it.id == "$pluginId")
-         |            .first
-         |            .toMap()
-         |  .filter((key, _) -> key == "config")
-         |  .toDynamic()
-         |}
-         |""".stripMargin
-    val evaluator = org.pkl.core.EvaluatorBuilder
-      .preconfigured()
-      .setOutputFormat(org.pkl.core.OutputFormat.PCF)
-      .build()
-    val res = evaluator.evaluateOutputText(org.pkl.core.ModuleSource.text(snippet))
-    Right(res)
+  private def readPluginObjects(pklFile: os.Path): Either[String, Map[String, PObject]] = try {
+    Right(PluginConfigs.read(pklFile))
   } catch {
     case e: Exception =>
-      logger.warn(s"Failed to serialize config of plugin '$pluginId'", e)
+      logger.warn("Failed to evaluate plugin configs", e)
       Left(firstLine(e))
   }
 
   private def loadPluginFromPaths(
       pluginId: String,
-      configText: String,
+      pluginObject: PObject,
       deps: Seq[String],
       pluginJarPaths: Seq[os.Path],
       dederProject: DederProject
@@ -170,10 +150,9 @@ class PluginLoader(
       matchingImpl match {
         case Some(plugin) =>
           logger.debug(s"Loaded plugin '$pluginId'")
-          logger.debug(s"Plugin config Pkl text: $configText")
           val ctx = PluginContextImpl(
             pluginId,
-            configText,
+            pluginObject,
             dederProject,
             DederGlobals.projectRootDir,
             services
@@ -185,7 +164,7 @@ class PluginLoader(
               Left(s"init failed: $err")
             case Right(tasks) =>
               logger.debug(s"Plugin '$pluginId' contributed ${tasks.size} tasks: ${tasks.map(_.name).mkString(", ")}")
-              Right(LoadedPlugin(plugin, configText, deps, tasks, pluginClassLoader))
+              Right(LoadedPlugin(plugin, deps, tasks, pluginClassLoader))
           }
         case None =>
           closeClassLoaderQuietly(pluginClassLoader)
@@ -230,7 +209,6 @@ case class PluginError(pluginId: String, error: String)
 
 case class LoadedPlugin(
     plugin: ba.sake.deder.plugin.DederPlugin,
-    configText: String,
     deps: Seq[String],
     tasks: Seq[AbstractTask[?]],
     classLoader: URLClassLoader
