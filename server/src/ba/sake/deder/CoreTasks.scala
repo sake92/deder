@@ -25,7 +25,7 @@ import ba.sake.deder.config.DederProject.{
   ScalaTestModule
 }
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.deps.{Dependency, DependencyJars}
+import ba.sake.deder.deps.{Dependency, DependencyJars, DepsUpdates}
 import ba.sake.deder.deps.{DepTree, given}
 import ba.sake.deder.testing.*
 import ba.sake.deder.testing.forked.ForkedTestOrchestrator
@@ -816,6 +816,40 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       })
     }
 
+  // Uncached: new versions get published while the build stays the same.
+  val depsUpdatesTask = TaskBuilder
+    .make[DepsUpdates](
+      name = "depsUpdates",
+      category = "Dependency Management"
+    )
+    .withDescription("Newer versions of the declared dependencies and of the Scala version")
+    .dependsOn(depsTask)
+    .dependsOn(compileOnlyDepsTask)
+    .dependsOn(javacAnnotationProcessorDepsTask)
+    .dependsOn(scalacPluginDepsTask)
+    .dependsOn(scalaVersionTask)
+    .dependsOn(scalaJsVersionTask)
+    .dependsOn(scalaNativeVersionTask)
+    .build { ctx =>
+      val (deps, compileOnlyDeps, processorDeps, pluginDeps, scalaVersion, scalaJsVersion, scalaNativeVersion) =
+        ctx.depResults
+      val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
+      val libraries = (deps ++ compileOnlyDeps).map(d => d -> Dependency.make(d, scalaVersion, platformSuffix))
+      val tools = (processorDeps ++ pluginDeps).map(d => d -> Dependency.make(d, scalaVersion))
+      val declared = (libraries ++ tools).collect {
+        case (declaration, dep) if DepsUpdates.isCheckable(declaration, dep.applied.version) =>
+          DepsUpdates.Declared(declaration, dep)
+      }
+      val scala = ctx.module match {
+        case _: ScalaModule => Seq(DepsUpdates.Declared.scala(scalaVersion))
+        case _              => Seq.empty
+      }
+      val (updates, warnings) =
+        DepsUpdates.find(ctx.module.id, scala ++ declared, ctx.dependencyResolver.availableVersions)
+      warnings.foreach(w => ctx.notifications.add(ServerNotification.logWarning(w, Some(ctx.module.id))))
+      updates
+    }
+
   val compilerDepsTask = CachedTaskBuilder
     .make[Seq[Dependency]](
       name = "compilerDeps",
@@ -1385,6 +1419,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     allDependenciesTask,
     dependencyJarsTask,
     depsTreeTask,
+    depsUpdatesTask,
     depSourcesTask,
     compilerDepsTask,
     compilerJarsTask,

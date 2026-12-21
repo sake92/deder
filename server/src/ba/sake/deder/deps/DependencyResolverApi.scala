@@ -22,6 +22,9 @@ trait DependencyResolverApi {
       notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
   ): Seq[(String, String, String)]
 
+  /** All versions of `org:name` in the configured repositories. Throws if no repository lists any. */
+  def availableVersions(org: String, name: String): Seq[String]
+
   def buildDepTree(
       dependencies: Seq[Dependency],
       notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
