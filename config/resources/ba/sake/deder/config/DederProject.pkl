@@ -269,6 +269,10 @@ open class JavaModule extends DederModule {
   /// Dependencies used only during compilation, excluded from the runtime classpath.
   /// Follows the same format as `deps` (Coursier dependency strings).
   compileOnlyDeps: Listing<String> = new Listing {}
+  /// Local JAR files, relative to the module root, e.g. `"lib/vendor.jar"`. They must be inside the project.
+  /// They go on the compile and runtime classpath (and into `assembly`) of this module and of the modules that depend on it.
+  /// Deder hashes their contents, so replacing a JAR triggers a recompile. They are not published: a published POM can't refer to them.
+  jars: Listing<String> = new Listing {}
   javacAnnotationProcessorDeps: Listing<String> = new Listing {}
   javaSemanticdbVersion: String = "0.11.1"
   /// Whether to generate SemanticDB during compilation (used by BSP/IDE features and scalafix).

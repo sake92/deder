@@ -1,0 +1,20 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+// common/lib/vendor.jar is built by LocalJarsIntegrationSuite from jarsrc/
+local const common: ScalaModule = new {
+  id = "common"
+  scalaVersion = "3.7.4"
+  jars { "lib/vendor.jar" }
+}
+
+local const app: ScalaModule = new {
+  id = "app"
+  scalaVersion = "3.7.4"
+  moduleDeps { common }
+  mainClass = "app.Main"
+}
+
+modules {
+  common
+  app
+}

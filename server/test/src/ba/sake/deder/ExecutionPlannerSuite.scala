@@ -27,8 +27,8 @@ class ExecutionPlannerSuite extends munit.FunSuite {
       assertEquals(
         stageTaskIds,
         Seq(
-          Set("common.deps", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
-          Set("common.dependencies", "common.mandatoryDependencies"),
+          Set("common.deps", "common.jars", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
+          Set("common.dependencies", "common.mandatoryDependencies", "common.allLocalJars"),
           Set("common.allDependencies"),
           Set("common.dependencyJars"),
           Set("common.compileClasspath")
@@ -45,6 +45,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           Set(
             "common.compileOnlyDeps",
             "common.deps",
+            "common.jars",
             "common.javaHome",
             "common.javaVersion",
             "common.compileOrder",
@@ -63,6 +64,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           ),
           Set(
             "common.mandatoryDependencies",
+            "common.allLocalJars",
             "common.compilerDeps",
             "common.dependencies",
             "common.javacAnnotationProcessors",
@@ -94,7 +96,17 @@ class ExecutionPlannerSuite extends munit.FunSuite {
       val taskIds = affectingSourceFileTasks.map(_.id).toSet
       assertEquals(
         taskIds,
-        Set("common.sources", "frontend.sources", "backend.sources", "uber.sources")
+        Set(
+          "common.sources",
+          "frontend.sources",
+          "backend.sources",
+          "uber.sources",
+          // local JARs are watched too
+          "common.jars",
+          "frontend.jars",
+          "backend.jars",
+          "uber.jars"
+        )
       )
     }
   }
