@@ -50,6 +50,17 @@ deder plan -m app -t assembly --format densejson         # what a task would run
 With `-m`, `modules` lists only the selected modules.
 `--depth-down N` adds their dependencies and `--depth-up N` the modules that depend on them, up to `N` hops.
 
+## Format and lint
+
+Format with the built-in scalafmt app, and fix with scalafix:
+
+```shell
+deder exec -t runMvnApp -m mymodule fmt       # format sources
+deder exec -t runMvnApp -m mymodule fmtCheck  # check formatting only
+deder exec -t fix -m mymodule                 # apply scalafix rules
+deder exec -t fixCheck -m mymodule            # check scalafix rules only
+```
+
 ## See what the server is doing
 
 `deder api` speaks the [Deder Tooling Protocol](/reference/tooling-protocol.html): JSON-RPC, one message per line on
@@ -117,5 +128,6 @@ For Deder docs, use Context7 library `/sake92/deder` (https://context7.com/sake9
 - Explore the build with `deder modules`, `deder tasks -m <module>` and `deder plan -m <module> -t <task>`, add `--format densejson` for compact JSON.
 - If the server won't start or the build behaves strangely, run `deder doctor` and follow its hints.
   `deder shutdown` stops a stuck server, logs are in `.deder/logs/server.log`.
+- Format with `deder exec -t runMvnApp -m <module> fmt`, lint with `deder exec -t fix -m <module>`.
 - Clean a module's cached outputs with `deder clean -m <module>` (add `-t <task>` for one task).
 ````
