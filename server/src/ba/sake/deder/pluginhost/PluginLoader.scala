@@ -61,11 +61,8 @@ class PluginLoader(
       pluginObjects.get(cfg.id).map(obj => cfg.id -> (obj, cfg.deps.asScala.toSeq))
     }
 
-    // Step 2: Close all existing plugins — reload everything so plugins see fresh DederProject
-    loadedPlugins.foreach { loadedPlugin =>
-      Try(loadedPlugin.plugin.close())
-      closeClassLoaderQuietly(loadedPlugin.classLoader)
-    }
+    // Step 2: Reload everything, so plugins see the fresh DederProject. The previous plugins are not closed here:
+    // requests still running on the previous project state may use them, so the caller closes them when it is idle.
 
     // Step 3: Load all configured plugins.
     // Task names must be unique per module type: a plugin whose task clashes with a built-in task
@@ -215,6 +212,12 @@ case class LoadedPlugin(
 ) {
   def closeClassLoader(): Unit =
     closeClassLoaderQuietly(classLoader)
+
+  /** Closes the plugin, then its classloader. */
+  def close(): Unit = {
+    Try(plugin.close())
+    closeClassLoader()
+  }
 }
 
 case class PluginsLoadResult(

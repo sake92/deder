@@ -13,7 +13,9 @@ class PluginParentClassLoaderSuite extends munit.FunSuite {
         "scala.Option",
         "os.Path",
         "geny.Writable",
-        "ba.sake.tupson.JsonRW"
+        "ba.sake.tupson.JsonRW",
+        // in the signatures of codecs that plugins derive with `derives JsonRW`
+        "com.github.plokhotnyuk.jsoniter_scala.core.JsonWriter"
       )
     do assertEquals(pluginLoader.loadClass(name), getClass.getClassLoader.loadClass(name), name)
   }
