@@ -277,78 +277,28 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         os.makeDir.all(ctx.out)
         val generatedDir = ctx.out / "generated"
         os.makeDir.all(generatedDir)
-        val sourceFiles = sources
-          .map(_.absPath)
-          .flatMap { sourceDir =>
-            if os.exists(sourceDir) then
-              os.walk(
-                sourceDir,
-                skip = p => {
-                  if os.isDir(p) then false
-                  else if os.isFile(p) then !(p.ext == "scala" || p.ext == "java")
-                  else true
-                }
-              )
-            else Seq.empty
-          }
-          .filter(os.isFile)
+        val sourceFiles = DocGenerator.filesIn(sources.map(_.absPath), Set("scala", "java"))
         ctx.module match {
-          case module: ScalaModule =>
+          case _: ScalaModule =>
             if scalaVersion.startsWith("3.") then {
-              val tastyFiles =
-                if os.exists(classesDir.absPath) then
-                  os.walk(
-                    classesDir.absPath ,
-                    skip = p => {
-                      if os.isDir(p) then false
-                      else if os.isFile(p) then !(p.ext == "tasty")
-                      else true
-                    }
-                  )
-                else Seq.empty
+              val tastyFiles = DocGenerator.filesIn(Seq(classesDir.absPath), Set("tasty"))
               if tastyFiles.isEmpty then
                 throw RuntimeException(s"No .tasty files found in ${classesDir} for generating scaladoc")
-              val deps = Seq(Dependency.make(s"org.scala-lang::scaladoc:${scalaVersion}", scalaVersion))
-              val depsJars = ctx.dependencyResolver.fetchFiles(deps, Some(ctx.notifications))
-              ClassLoaderUtils.withClassLoader(depsJars, parent = null) { classLoader =>
-                val scaladocClass = classLoader.loadClass("dotty.tools.scaladoc.Main")
-                val scaladocMethod = scaladocClass.getMethod("run", classOf[Array[String]])
-                val args = Array[String](
-                  "-d",
-                  generatedDir.toString,
-                  "-classpath",
-                  compileClasspath.mkString(File.pathSeparator),
-                  "--"
-                ) ++ tastyFiles.filter(os.isFile(_)).map(_.toString)
-                val scaladocObj = scaladocClass.getConstructor().newInstance()
-                scaladocMethod.invoke(scaladocObj, args)
-              }
+              DocGenerator.scaladoc3(
+                scalaVersion,
+                tastyFiles,
+                compileClasspath,
+                generatedDir,
+                extraArgs = Seq.empty,
+                ctx.dependencyResolver,
+                ctx.notifications
+              )
             } else {
-              val depsJars = ctx.dependencyResolver.fetchFiles(compilerDeps, Some(ctx.notifications))
-              ClassLoaderUtils.withClassLoader(depsJars, parent = null) { classLoader =>
-                val scaladocClass = classLoader.loadClass("scala.tools.nsc.ScalaDoc")
-                val scaladocMethod = scaladocClass.getMethod("process", classOf[Array[String]])
-                val args = Array[String](
-                  "-d",
-                  generatedDir.toString,
-                  "-classpath",
-                  compileClasspath.mkString(File.pathSeparator),
-                  "--"
-                ) ++ sourceFiles.filter(os.isFile(_)).map(_.toString)
-                val scaladocObj = scaladocClass.getConstructor().newInstance()
-                scaladocMethod.invoke(scaladocObj, args)
-              }
+              val compilerJars = ctx.dependencyResolver.fetchFiles(compilerDeps, Some(ctx.notifications))
+              DocGenerator.scaladoc2(compilerJars, sourceFiles, compileClasspath, generatedDir, extraArgs = Seq.empty)
             }
           case _ =>
-            val javadocTool = ToolProvider.getSystemDocumentationTool
-            val outStream = new java.io.ByteArrayOutputStream()
-            val args = Array(
-              "-classpath",
-              compileClasspath.mkString(File.pathSeparator),
-              "-d",
-              generatedDir.toString
-            ) ++ sourceFiles.filter(_.ext == "java").map(_.toString)
-            javadocTool.run(null, outStream, outStream, args*)
+            DocGenerator.javadoc(sourceFiles, compileClasspath, generatedDir, extraArgs = Seq.empty)
         }
 
         val resultJarPath = ctx.out / s"${pomSettings.artifactId}-javadoc.jar"
@@ -357,6 +307,92 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         DederPath(resultJarPath)
       }
     }
+
+  // Source dirs of the module and the modules it depends on. DederPath's Hashable hashes their contents, so editing
+  // only a doc comment (which changes no Scala 2 bytecode) still reruns docSite.
+  private val allSourcesTask = TaskBuilder
+    .make[Seq[DederPath]](
+      name = "allSources",
+      transitive = true,
+      category = "Documentation",
+      internal = true
+    )
+    .withDescription("Source folders of the module and of the modules it depends on")
+    .dependsOn(coreTasks.sourcesTask)
+    .build { ctx =>
+      (ctx.depResults._1 ++ ctx.transitiveResults.flatten.flatten).distinct
+    }
+
+  val docSiteTask = CachedTaskBuilder
+    .make[DederPath](name = "docSite", category = "Documentation")
+    .withDescription("HTML API docs of the module and of the modules it depends on, in one site")
+    // runClasspath: compiles them all first, and hashes their classes dirs by content
+    .dependsOn(coreTasks.runClasspathTask)
+    .dependsOn(allSourcesTask)
+    .build { ctx =>
+      val (runClasspath, allSources) = ctx.depResults
+      val modules = (ctx.module +: ctx.dependentModulesTree.flatten).distinctBy(_.id)
+      val scalaModules = modules.collect { case m: ScalaModule => m }
+      val siteDir = ctx.out / "site"
+      os.remove.all(siteDir)
+      os.makeDir.all(siteDir)
+      val sourceDirs = allSources.map(_.absPath)
+      if scalaModules.isEmpty then {
+        val output = DocGenerator.javadoc(
+          DocGenerator.filesIn(sourceDirs, Set("java")),
+          runClasspath,
+          siteDir,
+          extraArgs = Seq("-doctitle", ctx.module.id)
+        )
+        if !os.exists(siteDir / "index.html") then
+          throw DederException(s"javadoc generated no docs for `${ctx.module.id}`:\n${output.trim}")
+      } else {
+        val scalaLines = scalaModules.groupBy(m => scalaLine(m.scalaVersion))
+        if scalaLines.size > 1 then
+          throw DederException(
+            s"docSite needs one Scala version line, but `${ctx.module.id}` and its dependencies use " +
+              scalaLines.toSeq
+                .sortBy(_._1)
+                .map((line, ms) => s"Scala $line (${ms.map(_.id).mkString(", ")})")
+                .mkString(" and ")
+          )
+        // the newest version, which reads the .tasty files of older ones
+        val scalaVersion =
+          scalaModules.map(_.scalaVersion).sortWith((a, b) => coursierapi.Version.compare(a, b) < 0).last
+        if scalaVersion.startsWith("3.") then {
+          val tastyFiles = DocGenerator.filesIn(scalaModules.map(m => DederGlobals.classesDir(m.id)), Set("tasty"))
+          if tastyFiles.isEmpty then throw DederException(s"No .tasty files to document for `${ctx.module.id}`")
+          DocGenerator.scaladoc3(
+            scalaVersion,
+            tastyFiles,
+            runClasspath,
+            siteDir,
+            extraArgs = Seq("-project", ctx.module.id),
+            ctx.dependencyResolver,
+            ctx.notifications
+          )
+        } else {
+          val compilerJars = ctx.dependencyResolver.fetchFiles(
+            Seq(Dependency.make(s"org.scala-lang:scala-compiler:${scalaVersion}", scalaVersion)),
+            Some(ctx.notifications)
+          )
+          DocGenerator.scaladoc2(
+            compilerJars,
+            DocGenerator.filesIn(sourceDirs, Set("scala", "java")),
+            runClasspath,
+            siteDir,
+            extraArgs = Seq("-doc-title", ctx.module.id)
+          )
+        }
+        if !os.exists(siteDir / "index.html") then
+          throw DederException(s"Scaladoc generated no docs for `${ctx.module.id}`, see the errors above")
+      }
+      DederPath(siteDir / "index.html")
+    }
+
+  /** `3` for Scala 3, `2.13` / `2.12` for Scala 2. */
+  private def scalaLine(scalaVersion: String): String =
+    if scalaVersion.startsWith("3.") then "3" else scalaVersion.split('.').take(2).mkString(".")
 
   val publishArtifactsTask = CachedTaskBuilder
     .make[Option[PublishArtifactsRes]](
@@ -571,6 +607,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     moduleDepsPomSettingsTask,
     sourcesJarTask,
     javadocJarTask,
+    allSourcesTask,
+    docSiteTask,
     publishArtifactsTask,
     publishLocalTask,
     publishTask
