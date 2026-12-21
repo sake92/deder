@@ -107,15 +107,15 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
       val tweakedContent = dederPklContent
         .replaceFirst(
           """amends "https://sake92\.github\.io/deder/config/[^/]+/DederProject\.pkl"""",
-          """amends "../../config/DederProject.pkl""""
+          """amends "../../config/resources/ba/sake/deder/config/DederProject.pkl""""
         )
         .replaceAll(
           """import "https://sake92\.github\.io/deder/config/[^/]+/DederTypelevel\.pkl"""",
-          """import "../../config/DederTypelevel.pkl""""
+          """import "../../config/resources/ba/sake/deder/config/DederTypelevel.pkl""""
         )
         .replaceAll(
           """import "https://sake92\.github\.io/deder/config/[^/]+/DederTpolecat\.pkl"""",
-          """import "../../config/DederTpolecat.pkl""""
+          """import "../../config/resources/ba/sake/deder/config/DederTpolecat.pkl""""
         )
       os.write.over(tempDir / "deder.pkl", tweakedContent)
 
@@ -188,15 +188,15 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
       val tweakedContent = dederPklContent
         .replaceFirst(
           """amends "https://sake92\.github\.io/deder/config/[^/]+/DederProject\.pkl"""",
-          """amends "../../config/DederProject.pkl""""
+          """amends "../../config/resources/ba/sake/deder/config/DederProject.pkl""""
         )
         .replaceAll(
           """import "https://sake92\.github\.io/deder/config/[^/]+/DederTypelevel\.pkl"""",
-          """import "../../config/DederTypelevel.pkl""""
+          """import "../../config/resources/ba/sake/deder/config/DederTypelevel.pkl""""
         )
         .replaceAll(
           """import "https://sake92\.github\.io/deder/config/[^/]+/DederTpolecat\.pkl"""",
-          """import "../../config/DederTpolecat.pkl""""
+          """import "../../config/resources/ba/sake/deder/config/DederTpolecat.pkl""""
         )
       os.write.over(tempDir / "deder.pkl", tweakedContent)
 

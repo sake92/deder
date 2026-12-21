@@ -1,4 +1,4 @@
-amends "../../../../../config/DederProject.pkl"
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
 
 repositories {
   new MavenRepository { url = "__LOCAL_REPO_URL__" }

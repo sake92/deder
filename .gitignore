@@ -23,11 +23,6 @@ docs/superpowers/
 
 .deder/
 
-# PKL
-pkl-codegen-java
-config/resources
-config/src
-config/.out/
 
 # JS
 node_modules/

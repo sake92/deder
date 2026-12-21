@@ -200,7 +200,7 @@ class TasksExecutorSuite extends munit.FunSuite {
   }
 
   test("dependent modules are skipped with the root failure's task and error") {
-    val configPath = (os.pwd / "config/DederProject.pkl").toNIO.toUri.toString
+    val configPath = (os.pwd / "config/resources/ba/sake/deder/config/DederProject.pkl").toNIO.toUri.toString
     val dependentConfig = ConfigParser(writeJson = false)
       .parse(
         org.pkl.core.ModuleSource.text(

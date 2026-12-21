@@ -1,4 +1,4 @@
-amends "../../../../../config/DederProject.pkl"
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
 
 // Minimal fixture for testing explicit bspVisible=false.
 // "hidden-module" would be default-visible (no cross projection), but is explicitly hidden.

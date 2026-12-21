@@ -1,4 +1,4 @@
-amends ".../config/DederProject.pkl"
+amends ".../config/resources/ba/sake/deder/config/DederProject.pkl"
 
 // Shared local Maven repository (set by run-it-tests.sh via DEDER_TMP_M2_REPO env var)
 repositories {

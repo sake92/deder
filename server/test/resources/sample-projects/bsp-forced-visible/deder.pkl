@@ -1,4 +1,4 @@
-amends "../../../../../config/DederProject.pkl"
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
 
 // Minimal cross-platform fixture for testing explicit bspVisible=true.
 // "app-jvm-2.0.0" would normally be hidden (older version in a cross family),

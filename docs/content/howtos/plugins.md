@@ -20,8 +20,8 @@ Check out some official plugins in [deder-plugins repo](https://github.com/sake9
 | Component | Role |
 |-----------|------|
 | `deder-plugin-api` | The API your plugin depends on: the `ba.sake.deder.plugin` package (`DederPlugin`, `PluginContext`, `TaskBuilder`, `TaskContext`, `CoreTasks`, ...). It depends only on `deder-config`, tupson, os-lib and commons-codec. |
-| `config/DederProject.pkl` | The base Pkl schema. If your plugin needs typed config, extend `DederPlugin` in your own `.pkl` file. |
-| Generated config bindings | Java classes generated from your plugin's Pkl schema via `pkl-codegen-java`. Regenerate after any schema change. |
+| [`DederPlugins.pkl`](https://sake92.github.io/deder/config-api/DederPlugins.pkl) | The stable base Pkl schema for plugin configs, the same for every Deder version. If your plugin needs typed config, extend `DederPlugin` in your own `.pkl` file. |
+| Generated config bindings | Java classes generated from your plugin's Pkl schema via `pkl-codegen-java`. The [Pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html) generates them at build time. |
 
 ## Trying unreleased plugin API (snapshots)
 

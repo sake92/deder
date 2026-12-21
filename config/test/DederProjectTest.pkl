@@ -1,8 +1,8 @@
 amends "pkl:test"
 
 import "pkl:test" as test
-import "DederProject.pkl"
-import "DederInternals.pkl" as I
+import "../resources/ba/sake/deder/config/DederProject.pkl"
+import "../resources/ba/sake/deder/config/DederInternals.pkl" as I
 
 facts {
   // validScalaVersion tests

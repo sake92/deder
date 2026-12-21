@@ -1,4 +1,4 @@
-amends "../../config/DederProject.pkl"
+amends "../../config/resources/ba/sake/deder/config/DederProject.pkl"
 
 local const baseModule: ScalaModule = new {
   scalaVersion = "3.7.4"

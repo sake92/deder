@@ -1,6 +1,6 @@
 // amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
 
-amends ".../config/DederProject.pkl"
+amends ".../config/resources/ba/sake/deder/config/DederProject.pkl"
 import "../hello-plugin/resources/HelloPlugin.pkl" as HP
 import "../hello-plugin2/resources/HelloPlugin.pkl" as HP2
 

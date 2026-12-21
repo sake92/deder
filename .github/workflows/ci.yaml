@@ -39,13 +39,12 @@ jobs:
       - name: Unit + config tests
         shell: bash -eo pipefail {0}
         run: |
-          ./scripts/gen-config-bindings.sh
           # Bootstrap with the released server, then test with this branch's Scala runtime.
           deder exec -t assembly -m test-runner
           echo "testRunnerLocalPath=$(realpath .deder/out/test-runner/assembly/out.jar)" >> .deder/server.properties
           deder shutdown && sleep 1
           deder exec -t test -m server-test -m deder-common-test
-          pkl test config/DederProjectTest.pkl
+          pkl test config/test/DederProjectTest.pkl
       - name: Build Windows test artifacts
         run: deder exec --log-level warning --no-color -t assembly -m client -m server -m test-runner
       - name: Upload Windows test artifacts

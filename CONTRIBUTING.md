@@ -3,7 +3,6 @@
 
 Build the server and client:
 ```shell
-./scripts/gen-config-bindings.sh
 deder exec -t assembly -m server
 
 # client executable JAR
@@ -85,16 +84,12 @@ deder exec -t publishLocal -m config -m plugin-api
 
 This publishes the `config` and `plugin-api` modules locally.
 
-### Regenerating config bindings
+### Config schemas and bindings
 
-If you modify `config/DederProject.pkl` (e.g. to add or rename fields on `DederPlugin`),
-regenerate the Java config bindings:
-
-```shell
-./scripts/gen-config-bindings.sh
-```
-
-Commit the generated files together with the Pkl schema change.
+The Pkl schemas live in `config/resources/ba/sake/deder/config/` (and `config-api/` next to it), where the server
+reads them as classpath resources. The Java classes for them are generated at build time by the
+[deder-pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html), so there is nothing to regenerate
+or commit: edit the schema and build. Run the schema tests with `pkl test config/test/DederProjectTest.pkl`.
 
 ### Testing plugin integration
 
