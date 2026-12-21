@@ -57,6 +57,14 @@ final class TaskBuilder[T, Deps <: Tuple] private (spec: TaskSpec[T]) {
   def withSingleton(singleton: Boolean): TaskBuilder[T, Deps] =
     new TaskBuilder(spec.copy(singleton = singleton))
 
+  /** A transitive task also runs, first, for the modules this module depends on (`moduleDeps`), and gets their
+    * results in [[TaskContext.transitiveResults]]. Like the built-in `compile`, this is how a task uses results from
+    * other modules. A module dependency that does not have the task (e.g. an unsupported module type) is skipped,
+    * together with its own dependencies.
+    */
+  def withTransitive(transitive: Boolean): TaskBuilder[T, Deps] =
+    new TaskBuilder(spec.copy(transitive = transitive))
+
   /** Bump it when a new plugin version makes results cached by an older one unusable. Starts at 0. Only used by
     * [[buildCached]].
     */
@@ -64,13 +72,13 @@ final class TaskBuilder[T, Deps <: Tuple] private (spec: TaskSpec[T]) {
     new TaskBuilder(spec.copy(cacheVersion = version))
 
   /** Builds a task that runs on every invocation. */
-  def build(execute: TaskContext[Deps] => T): PluginTask[T] =
+  def build(execute: TaskContext[Deps] { type Result = T } => T): PluginTask[T] =
     PluginTask.of(spec, execute)
 
   /** Builds a cached task: it runs again only when the results of its dependencies or its args change, otherwise
     * Deder reuses the stored result. Needs at least one dependency, checked when compiling.
     */
-  def buildCached(execute: TaskContext[Deps] => T)(using
+  def buildCached(execute: TaskContext[Deps] { type Result = T } => T)(using
       @implicitNotFound("A cached task needs at least one dependency: call dependsOn before buildCached")
       hasDeps: Deps <:< NonEmptyTuple
   ): PluginTask[T] =

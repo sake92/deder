@@ -15,6 +15,9 @@ type TaskDepResults[Deps <: Tuple] <: Tuple = Deps match {
   */
 trait TaskContext[Deps <: Tuple] {
 
+  /** Result type of the task. */
+  type Result
+
   /** The module the task runs for. */
   def module: DederModule
 
@@ -26,6 +29,13 @@ trait TaskContext[Deps <: Tuple] {
 
   /** Results of the dependencies, e.g. `val (classpath, mainClass) = ctx.depResults`. */
   def depResults: TaskDepResults[Deps]
+
+  /** Results of this same task in the modules this module depends on, for a task built with
+    * [[TaskBuilder.withTransitive]] (empty otherwise). Grouped by depth, nearest modules first: the first group holds
+    * the direct module dependencies. A module reachable along several paths can appear more than once. Only modules
+    * reached through modules that have the task are included.
+    */
+  def transitiveResults: Seq[Seq[Result]]
 
   /** Arguments passed on the command line, e.g. `deder exec -t mytask -- a b`. */
   def args: Seq[String]
@@ -49,4 +59,22 @@ trait TaskContext[Deps <: Tuple] {
     * files.
     */
   def fetchDependencies(dependencies: Seq[Dependency]): Seq[os.Path]
+
+  /** Runs the module's tests in forked JVMs, like the `test` task, but with the given runtime classpath, e.g. one with
+    * instrumented classes. Uses the module's test settings (`forkEnv`, `testParallelism`, `maxTestForks`, JUnit XML
+    * reports) and its `jvmOptions` and `javaHome`. Only for JVM test modules.
+    *
+    * @param tests
+    *   the tests to run, from [[CoreTasks.testClasses]]
+    * @param args
+    *   test selectors and framework arguments, as for the `test` task (e.g. `ctx.args`)
+    * @param extraJvmOptions
+    *   added after the module's `jvmOptions`, e.g. a `-javaagent`
+    */
+  def runTests(
+      tests: DiscoveredTests,
+      runtimeClasspath: Seq[os.Path],
+      args: Seq[String],
+      extraJvmOptions: Seq[String]
+  ): TestResults
 }

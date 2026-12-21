@@ -17,7 +17,10 @@ final class PluginTask[T] private[plugin] (private[deder] val spec: TaskSpec[T])
 
 object PluginTask {
 
-  private[plugin] def of[T, Deps <: Tuple](spec: TaskSpec[T], execute: TaskContext[Deps] => T): PluginTask[T] = {
+  private[plugin] def of[T, Deps <: Tuple](
+      spec: TaskSpec[T],
+      execute: TaskContext[Deps] { type Result = T } => T
+  ): PluginTask[T] = {
     require(!spec.name.isBlank, "Task name must not be blank")
     new PluginTask(spec.copy(execute = execute.asInstanceOf[TaskContext[Tuple] => T]))
   }
