@@ -157,7 +157,7 @@ class ConfigCacheIntegrationSuite extends BaseIntegrationSuite {
 
   private def withJavaProject(body: os.Path => Unit): Unit =
     withTestProject("sample-projects/multi") { project =>
-      os.write.over(project / "deder.pkl", """amends "../../config/DederProject.pkl"
+      os.write.over(project / "deder.pkl", """amends "../../config/resources/ba/sake/deder/config/DederProject.pkl"
         |modules {
         |  new JavaModule {
         |    id = "app"

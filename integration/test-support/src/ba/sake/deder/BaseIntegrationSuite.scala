@@ -21,7 +21,7 @@ trait BaseIntegrationSuite extends munit.FunSuite {
       os.copy(entry, tempDir / entry.last, createFolders = true, replaceExisting = true)
     // override the path to the DederProject.pkl, so we dont have to point to the stale one in the github pages...
     val originalLines = os.read.lines(tempDir / "deder.pkl")
-    val tweakedLines = Seq(""" amends "../../config/DederProject.pkl" """) ++ originalLines.tail
+    val tweakedLines = Seq(""" amends "../../config/resources/ba/sake/deder/config/DederProject.pkl" """) ++ originalLines.tail
     os.write.over(tempDir / "deder.pkl", tweakedLines.mkString("\n"), createFolders = true)
   }
 

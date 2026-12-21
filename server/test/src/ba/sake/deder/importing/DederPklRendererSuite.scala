@@ -13,7 +13,7 @@ class DederPklRendererSuite extends FunSuite {
   /** Renders and evaluates Pkl, returning DederProject. Resolves schema from local files. */
   private def evaluateRender(build: DederBuild): DederProject = {
     val pklText = DederPklRenderer.render(build)
-    val configDir = os.pwd / "config"
+    val configDir = os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config"
     val rewritten = pklText
       .replaceAll(
         """"https://sake92\.github\.io/deder/config/[^/]+/DederProject\.pkl"""",

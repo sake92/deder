@@ -2,7 +2,7 @@ package ba.sake.deder.config
 
 class ConfigParserTrackingSuite extends munit.FunSuite {
 
-  private val schema = (os.pwd / "config" / "DederProject.pkl").toNIO.toUri
+  private val schema = (os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "DederProject.pkl").toNIO.toUri
 
   private def project(files: (String, String)*): os.Path = {
     val dir = os.temp.dir()

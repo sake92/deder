@@ -20,8 +20,8 @@ Check out some official plugins in [deder-plugins repo](https://github.com/sake9
 | Component | Role |
 |-----------|------|
 | `deder-plugin-api` | The API your plugin depends on: the `ba.sake.deder.plugin` package (`DederPlugin`, `PluginContext`, `TaskBuilder`, `TaskContext`, `CoreTasks`, ...). It depends only on `deder-config`, tupson, os-lib and commons-codec. |
-| `config/DederProject.pkl` | The base Pkl schema. If your plugin needs typed config, extend `DederPlugin` in your own `.pkl` file. |
-| Generated config bindings | Java classes generated from your plugin's Pkl schema via `pkl-codegen-java`. Regenerate after any schema change. |
+| [`DederPlugins.pkl`](https://sake92.github.io/deder/config-api/DederPlugins.pkl) | The stable base Pkl schema for plugin configs, the same for every Deder version. If your plugin needs typed config, extend `DederPlugin` in your own `.pkl` file. |
+| Generated config bindings | Java classes generated from your plugin's Pkl schema via `pkl-codegen-java`. The [Pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html) generates them at build time. |
 
 ## Trying unreleased plugin API (snapshots)
 
@@ -146,7 +146,8 @@ Because the Scala standard library is shared, build your plugin with a Scala ver
 // MyPluginModule.pkl
 module com.example.MyPluginModule
 
-import "https://sake92.github.io/deder/config/early-access/DederProject.pkl" as P
+// the stable base class, at one URL for every Deder version
+import "https://sake92.github.io/deder/config-api/DederPlugins.pkl" as P
 
 class MyPlugin extends P.DederPlugin {
   id = "my-plugin"
@@ -164,22 +165,33 @@ config: MyPluginConfig = new {}
 
 ### 2. Generate Java bindings
 
-After writing or modifying the `.pkl` file, regenerate the Java config classes using `pkl-codegen-java`:
+Let the [Pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html) generate the Java config classes at build time,
+in your plugin's `deder.pkl`:
 
-```shell
-# In your own plugin repository — use pkl-codegen-java directly:
-pkl-codegen-java \
-  --output-dir my-plugin/src \
-  my-plugin/resources/MyPluginModule.pkl
+```pkl
+import "https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl" as PklP
+
+// the Pkl plugin is published to Sonatype Central Snapshots
+repositories {
+  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
+}
+
+plugins {
+  new PklP.PklPlugin {
+    config {
+      defaults {
+        enabled = true
+        javaCodegen {
+          sourceModules { "resources/MyPluginModule.pkl" }
+        }
+      }
+    }
+  }
+}
 ```
 
-If you are developing inside a Deder checkout, the convenience wrapper does the same thing:
-
-```shell
-./scripts/gen-plugin-bindings.sh my-plugin
-```
-
-This reads `my-plugin/resources/*.pkl`, writes generated Java sources into `my-plugin/src/`, and refreshes any generated or bundled resources under `my-plugin/resources/`.
+The classes are regenerated whenever the schema changes, so there is nothing to regenerate by hand or commit.
+See [`examples/hello-plugin`](https://github.com/sake92/deder/tree/main/examples/hello-plugin) for a complete plugin.
 
 ### 3. Read config in `init` function
 
@@ -223,11 +235,6 @@ plugins {
 
 ## Local development workflow
 
-1. **If you changed the Pkl schema** — regenerate Java config bindings.
-   In your own plugin repository use `pkl-codegen-java` directly (see [§ Generate Java bindings](#2-generate-java-bindings) above).
-   Inside a Deder checkout the wrapper also works:
-   ```shell
-   ./scripts/gen-plugin-bindings.sh my-plugin
-   ```
-2. **Build your plugin** and publish it to your local Maven repository.
-3. **Point your test project** at the local version via `deps` in `MyPluginModule.pkl`.
+1. **Build your plugin** and publish it to your local Maven repository (`deder exec -t publishLocal`).
+   With the [Pkl plugin](#2-generate-java-bindings), schema changes are picked up by the build.
+2. **Point your test project** at the local version via `deps` in `MyPluginModule.pkl`.

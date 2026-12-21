@@ -1,7 +1,7 @@
 amends "pkl:test"
 
-import "DederTypelevel.pkl" as Typelevel
-import "DederTpolecat.pkl" as Tpolecat
+import "../resources/ba/sake/deder/config/DederTypelevel.pkl" as Typelevel
+import "../resources/ba/sake/deder/config/DederTpolecat.pkl" as Tpolecat
 
 facts {
   ["DederTypelevel loads directly"] {

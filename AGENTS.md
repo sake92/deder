@@ -34,7 +34,8 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 
 - **`client/`** — Pure Java CLI client. Sends JSON messages over Unix socket, receives streamed responses. GraalVM native-image compatible.
 - **`server/`** — Scala 3 server (`ba.sake.deder`). Long-running daemon with file watching, concurrent task execution, Zinc compilation, and BSP support.
-- **`config/`** — Java module with Pkl-generated data classes from `config/DederProject.pkl`. Regenerate with `./scripts/gen-config-bindings.sh`.
+- **`config/`** — the Pkl config schemas, in `config/resources/ba/sake/deder/config/` (bundled as classpath resources, read via `modulepath:/ba/sake/deder/config/...`), and the Java classes generated from them at build time by the [deder-pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html) (configured in `deder.pkl`). `config/test/` holds the `pkl test` suites.
+  - `config/resources/ba/sake/deder/config-api/DederPlugins.pkl` is published at one unversioned URL (`https://sake92.github.io/deder/config-api/DederPlugins.pkl`) that every Deder version and every plugin schema imports, so a plugin works with any Deder version. A change to it reaches all of them as soon as the docs deploy: keep it backward compatible.
 - **`plugin-api/`** — the stable plugin API, published as `deder-plugin-api` (see "Plugin API" below). Also holds `internal.HashUtils`, the one hashing implementation used by the server and plugins.
 - **`deder-common/`** — only what the server and the forked test JVMs (`test-runner/`) share: the forked-test protocol and runner, `WildcardUtils` and a few small utilities. Not published; anything server-only belongs in `server/`.
 - **`test-runner/`** — shaded JAR that runs tests in forked JVMs, inside users' test classpaths, so keep its dependencies minimal.
@@ -62,7 +63,6 @@ in `OutputEntry.scala`), but rewrites enums: re-add the `@fallback case UNKNOWN`
 This project uses Deder to build itself (`deder.pkl` build file). Key commands:
 
 ```sh
-./scripts/gen-config-bindings.sh   # regenerate Pkl→Java config bindings (required before first build)
 ./scripts/build-jars.sh            # build client, server and test-runner fat JAR (assembly)
 deder exec -t test -m server-test  # run unit tests (munit)
 ./scripts/run-it-tests.sh          # build everything + run integration tests
@@ -110,9 +110,9 @@ The core abstraction is `Task[T, Deps]` (`server/src/ba/sake/deder/Task.scala`).
 3. `TasksExecutor` runs stages concurrently using a fixed thread pool, with per-`TaskInstance` locking
 
 ### Configuration
-- Project config: `deder.pkl` (amends `config/DederProject.pkl`)
+- Project config: `deder.pkl` (amends the published `DederProject.pkl`; its source is `config/resources/ba/sake/deder/config/DederProject.pkl`)
 - Server config: `.deder/server.properties` (logLevel, maxInactiveSeconds, bspEnabled)
-- Config classes are **generated Java code** in `config/src/` — never edit directly; modify `config/DederProject.pkl` and run the gen script
+- Config classes are **generated Java code** (`.deder/out/config/pklJavaCodegen/`) — modify the schema in `config/resources/ba/sake/deder/config/` and they are regenerated on the next build
 
 ### Module Types
 `ModuleType` enum: `JAVA`, `SCALA`, `SCALA_TEST`, `SCALA_JS`, `SCALA_NATIVE`. Task availability is filtered by `supportedModuleTypes` on each task.

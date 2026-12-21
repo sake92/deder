@@ -5,24 +5,25 @@ mkdir -p docs/static/config
 mkdir -p docs/static/config/early-access
 mkdir -p docs/static/config-api
 
+# The config schemas: config/resources/ba/sake/deder/config/ since v0.26.0, config/ before
+CONFIG_DIR=config/resources/ba/sake/deder/config
+
 # Always include early-access config from main
-shopt -s extglob
-find config/ -maxdepth 1 -type f ! -name "*Test.pkl" -exec cp {} docs/static/config/early-access \;
+cp "$CONFIG_DIR"/*.pkl docs/static/config/early-access/
 
 # skip early-access tags, as they are already included from main, see above
 for tag in $(git tag --sort=-creatordate | grep -v 'early-access'); do
   echo "Processing version: $tag"
   mkdir -p docs/static/config/$tag
+  if git cat-file -e "$tag:$CONFIG_DIR" 2>/dev/null; then tag_dir=$CONFIG_DIR; else tag_dir=config; fi
   # Copy all non-test config files if they exist
-  for file in $(git ls-tree -r --name-only $tag:config | grep -v 'Test.pkl'); do
-    if git cat-file -e $tag:config/$file 2>/dev/null; then
-      git show $tag:config/$file > docs/static/config/$tag/$file
-    fi
+  for file in $(git ls-tree -r --name-only "$tag:$tag_dir" | grep -v "Test.pkl"); do
+    git show "$tag:$tag_dir/$file" > "docs/static/config/$tag/$file"
   done
 done
 
 # copy stable config api
-cp config-api/DederPlugins.pkl docs/static/config-api/
+cp config/resources/ba/sake/deder/config-api/DederPlugins.pkl docs/static/config-api/
 
 # Deder Tooling Protocol: its OpenRPC document, for main and every release that has one
 mkdir -p docs/static/tooling-protocol/early-access

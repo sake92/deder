@@ -1,4 +1,4 @@
-amends "../../../../../config/DederProject.pkl"
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
 
 // Minimal fixture for testing that all modules are visible when there is no cross-projection.
 modules {

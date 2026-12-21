@@ -1,6 +1,7 @@
 amends "https://sake92.github.io/deder/config/v0.25.0/DederProject.pkl"
 
 import "https://sake92.github.io/deder-plugins/config/deder-openapi4s/early-access/Openapi4sPlugin.pkl" as OpenApi4s
+import "https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl" as PklP
 
 // Keep Scala on the LTS line; do not upgrade to a non-LTS release.
 local const scalaVer = "3.9.0"
@@ -46,10 +47,35 @@ repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
 }
 
-// Deder Tooling Protocol code, from tooling-protocol/openrpc.json:
-// deder exec -t openapi4sGenerate -m tooling-client -m server
-// The client and the server each get their own copy of the models, in their own package.
 plugins {
+  // Java classes of the config schemas in config/resources/ba/sake/deder/, generated at build time
+  new PklP.PklPlugin {
+    version = versions.dederPlugins
+    config {
+      // sourceModules is set in defaults, not in modules["config"]: Deder v0.25.0 passes plugin configs on as
+      // PCF text, which turns `new Listing` on an override's nullable field into a Dynamic and fails the plugin.
+      defaults {
+        // same generator version as the pkl-config-java runtime
+        pklVersion = versions.pkl
+        javaCodegen {
+          // DederInternals.pkl is only imported by DederProject.pkl and needs no classes
+          sourceModules {
+            "resources/ba/sake/deder/config/DederProject.pkl"
+            "resources/ba/sake/deder/config/DederCredentials.pkl"
+            "resources/ba/sake/deder/config/DederTpolecat.pkl"
+            "resources/ba/sake/deder/config/DederTypelevel.pkl"
+            "resources/ba/sake/deder/config-api/DederPlugins.pkl"
+          }
+        }
+      }
+      modules {
+        ["config"] { enabled = true }
+      }
+    }
+  }
+  // Deder Tooling Protocol code, from tooling-protocol/openrpc.json:
+  // deder exec -t openapi4sGenerate -m tooling-client -m server
+  // The client and the server each get their own copy of the models, in their own package.
   new OpenApi4s.Openapi4sPlugin {
     version = versions.dederPlugins
     config {
