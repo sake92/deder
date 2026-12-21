@@ -137,6 +137,14 @@ local function mkScalacOptions(version: P.ScalaBinaryVersion, mode: String): Lis
     else
       opts
 
+/// sbt-tpolecat's scalacOptions for a Scala version, e.g. "3.7.4", with fatal warnings when $CI is set.
+/// Use it in a module of your own: `scalacOptions = DederTpolecat.scalacOptionsFor(scalaVersion)`.
+function scalacOptionsFor(sv: String): Listing<String> =
+  mkScalacOptions(
+    if (sv.startsWith("3")) "3" else if (sv.startsWith("2.13")) "2.13" else "2.12",
+    if (read?("env:CI") != null) "ci" else "dev"
+  )
+
 local function mkBaseMain(version: P.ScalaBinaryVersion, mode: String): P.ScalaModule = new {
   id = "dummy-tpolecat-base"
   // dummy scalaVersion just so we get a proper ScalaModule type

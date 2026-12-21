@@ -52,6 +52,8 @@ howtos:
     url: "/howtos/scalafmt.html"
   - label: "Rewrite Scala code with Scalafix"
     url: "/howtos/scalafix.html"
+  - label: "Recommended scalacOptions"
+    url: "/howtos/scalac-options.html"
   - label: "Running tests in parallel"
     url: "/howtos/parallel-tests.html"
   - label: "TUI dashboard"
