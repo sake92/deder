@@ -84,6 +84,11 @@ plugins {
         enabled = false
         input = "../tooling-protocol/openrpc.json"
         version = versions.openapi4s
+        // A newer server may send enum values the client doesn't know: parse them as `Unknown`. Only the client needs
+        // it, but it is set here, not in modules["tooling-client"]: Deder v0.25.0 passes plugin configs on as PCF
+        // text, which turns `new Listing` on an override's nullable field into a Dynamic and fails the plugin.
+        // Fixed after v0.25.0: move it into modules["tooling-client"] once this file amends a newer version.
+        extraArgs { "--enumFallback" }
       }
       modules {
         ["tooling-client"] {
