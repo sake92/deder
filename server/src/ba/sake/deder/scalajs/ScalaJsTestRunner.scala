@@ -3,7 +3,7 @@ package ba.sake.deder.scalajs
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.scalajs.workerapi.{JsModuleKind, ScalaJsWorker}
-import ba.sake.deder.{DederGlobals, RequestContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.{DederGlobals, ExecutableUtils, RequestContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.config.DederProject.ScalaJsModuleKind
 import ba.sake.deder.testing.*
 
@@ -64,19 +64,16 @@ class ScalaJsTestRunner(
   }
 
   private def ensureNodeAvailable(): Unit = {
-    try {
-      val res = os.proc("node", "--version").call(check = false, timeout = 10000)
-      if res.exitCode != 0 then
-        throw RuntimeException(
-          "Node.js is required for running Scala.js tests but 'node' returned a non-zero exit code. " +
-            "Please install Node.js and ensure 'node' is on your PATH."
-        )
-    } catch {
-      case _: java.io.IOException =>
-        throw RuntimeException(
-          "Node.js is required for running Scala.js tests but 'node' was not found on PATH. " +
-            "Please install Node.js: https://nodejs.org/"
-        )
-    }
+    if ExecutableUtils.findOnPath("node").isEmpty then
+      throw RuntimeException(
+        "Node.js is required for running Scala.js tests but 'node' was not found on PATH. " +
+          "Please install Node.js: https://nodejs.org/"
+      )
+    val res = os.proc("node", "--version").call(check = false, timeout = 10000)
+    if res.exitCode != 0 then
+      throw RuntimeException(
+        "Node.js is required for running Scala.js tests but 'node' returned a non-zero exit code. " +
+          "Please install Node.js and ensure 'node' is on your PATH."
+      )
   }
 }

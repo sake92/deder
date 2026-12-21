@@ -68,4 +68,13 @@ class DederCleanerSuite extends munit.FunSuite {
     assertEquals(DederCleaner.humanReadable(1_000_000_000L), "1.0 GB")
     assertEquals(DederCleaner.humanReadable(2_500_000_000L), "2.5 GB")
   }
+
+  test("summary uses singular and plural forms") {
+    assertEquals(DederCleaner.summary(1, 0, 0, "task"), "✅ Cleaned 1 task. 0 B freed")
+    assertEquals(DederCleaner.summary(2, 0, 0, "task"), "✅ Cleaned 2 tasks. 0 B freed")
+    assertEquals(DederCleaner.summary(2, 1, 0, "module"), "✅ Cleaned 2 modules, 1 module failed. 0 B freed")
+    assertEquals(DederCleaner.summary(0, 1, 0, "task"), "🔴 1 task failed. 0 B freed")
+    assertEquals(DederCleaner.summary(0, 3, 0, "task"), "🔴 All 3 tasks failed. 0 B freed")
+    assertEquals(DederCleaner.summary(0, 0, 0, "task"), "🔴 No tasks cleaned. 0 B freed")
+  }
 }

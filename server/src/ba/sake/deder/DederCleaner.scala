@@ -21,4 +21,14 @@ object DederCleaner {
       case b if b >= 1_000_000L      => f"${b.toDouble / 1_000_000L}%.1f MB"
       case b if b >= 1_000L          => f"${b.toDouble / 1_000L}%.0f KB"
       case b                         => s"$b B"
+
+  /** The line `deder clean` ends with, e.g. "✅ Cleaned 1 task. 2.0 MB freed". */
+  def summary(successes: Int, failures: Int, bytes: Long, item: String): String =
+    val sizeStr = humanReadable(bytes)
+    def count(n: Int): String = if n == 1 then s"1 $item" else s"$n ${item}s"
+    (successes, failures) match
+      case (0, 0) => s"🔴 No ${item}s cleaned. $sizeStr freed"
+      case (s, 0) => s"✅ Cleaned ${count(s)}. $sizeStr freed"
+      case (0, f) => s"🔴 ${if f == 1 then s"1 $item" else s"All $f ${item}s"} failed. $sizeStr freed"
+      case (s, f) => s"✅ Cleaned ${count(s)}, ${count(f)} failed. $sizeStr freed"
 }

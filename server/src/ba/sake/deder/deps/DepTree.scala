@@ -42,8 +42,8 @@ object DepTree:
       if tree.conflicts.exists(_.isConflict) then
         buf ++= s"⚠️  Conflicts: ${tree.conflictCount}\n"
       buf ++= "Direct Dependencies:\n"
-      for node <- tree.rootDeps do
-        renderNodeTree(node, tree, buf, "", isLast = true, currentDepth = 1)
+      for (node, idx) <- tree.rootDeps.zipWithIndex do
+        renderNodeTree(node, tree, buf, "", isLast = idx == tree.rootDeps.length - 1, currentDepth = 1)
       if tree.conflicts.exists(_.isConflict) then
         buf ++= "\n\n⚠️  Version Conflicts:\n"
         for conflict <- tree.conflicts.filter(_.isConflict) do

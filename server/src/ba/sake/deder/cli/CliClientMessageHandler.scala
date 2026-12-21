@@ -618,6 +618,12 @@ class CliClientMessageHandler(
                 // a configured tool replaces the built-in one of the same name
                 val launch = configuredTools.get(name) match {
                   case Some(tool) =>
+                    if BuiltinTool.find(name).isDefined then
+                      serverMessages.put(CliServerMessage.Log(
+                        s"Tool '$name' from deder.pkl (${tool.deps.asScala.mkString(", ")}) replaces the built-in one; " +
+                          "remove it from `tools` to use the built-in tool",
+                        LogLevel.WARNING
+                      ))
                     val dependencies = tool.deps.asScala.toSeq.map(Dependency.make(_, "3.7.4"))
                     val jars = state.dependencyResolver.fetchFiles(dependencies)
                     Some(("java", jars, tool.mainClass, tool.args.asScala.toSeq))
