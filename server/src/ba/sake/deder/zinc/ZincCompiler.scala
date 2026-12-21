@@ -27,7 +27,7 @@ import xsbti.compile.{
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import sbt.internal.inc.ScalaInstance
-import ba.sake.deder.{CacheStatsRegistry, CloseUtils, DederGlobals, DederPath, FileDiagnostics, LargeStack, OTEL, RequestContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.{CacheStatsRegistry, CloseUtils, DederGlobals, DederPath, FileDiagnostics, LargeStack, OTEL, RequestContext, ServerNotification, ServerNotificationsLogger, TaskCancelledException}
 import scala.jdk.CollectionConverters.*
 
 object ZincCompiler {
@@ -331,6 +331,7 @@ class ZincCompiler(
     // Holds the fresh analysis on success; stays None if compile throws (errors) before
     // producing one, in which case we fall back to the reporter's problems below.
     var lastAnalysis: Option[CompileAnalysis] = None
+    var cancelled = false
     try {
       notifications.add(ServerNotification.CompileStarted(moduleId, sources))
       val compileSpan = OTEL.TRACER.spanBuilder("ZincCompiler.incrementalCompile")
@@ -340,6 +341,16 @@ class ZincCompiler(
       val newResult =
         try LargeStack.run(s"deder-compile-$moduleId")(incrementalCompiler.compile(inputs, zincLogger))
         finally compileSpan.end()
+      if requestCancelled() then {
+        // The Scala 3 compiler bridge does not throw when CompileProgress.advance cancels it: it stops
+        // early and Zinc returns an analysis that lists the sources as compiled but has none of the
+        // classes the skipped phases would have written. Storing it would make the next compile a
+        // no-op with missing classes, so keep the previous analysis. Zinc then recompiles whatever
+        // this run deleted or overwrote, since their product stamps no longer match.
+        cancelled = true
+        reporter.printSummaryCalled = true
+        throw TaskCancelledException(s"Compilation of $moduleId was cancelled")
+      }
       lastAnalysis = Some(newResult.analysis())
       val storeSpan = OTEL.TRACER.spanBuilder("ZincCompiler.analysisStore.set")
         .setAttribute("moduleId", moduleId)
@@ -349,6 +360,7 @@ class ZincCompiler(
         analysisStore.set(contents)
       } finally storeSpan.end()
     } catch {
+      case e: TaskCancelledException if cancelled => throw e
       case NonFatal(e) =>
         if !reporter.printSummaryCalled then {
           val problems = reporter.problems()
@@ -407,6 +419,11 @@ class ZincCompiler(
     ZincCompileResult(errorsCount, warningsCount, sources.size, diagnostics)
   }
 
+  private def requestCancelled(): Boolean = {
+    val requestId = RequestContext.current.get().requestId
+    requestId != null && Option(DederGlobals.cancellationTokens.get(requestId)).exists(_.get())
+  }
+
   private def getSetup(
       cacheFile: Path,
       reporter: xsbti.Reporter,
@@ -445,9 +462,7 @@ class ZincCompiler(
         notifications.add(
           ServerNotification.TaskProgress(moduleId, "compile", current.toLong, total.toLong)
         )
-        val currentRequestId = RequestContext.current.get().requestId
-        if currentRequestId == null then true
-        else !Option(DederGlobals.cancellationTokens.get(currentRequestId)).exists(_.get())
+        !requestCancelled()
       }
     }
 
