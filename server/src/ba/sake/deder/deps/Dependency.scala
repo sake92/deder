@@ -25,6 +25,13 @@ object Dependency {
           s"Invalid dependency declaration '${declaration}' for scalaVersion='${scalaVersion}'"
         )
       )
+    // coursier's Java API has no way to pass `url` on, so it would be dropped silently
+    if coursierDep.userParams.exists(_._1 == "url") then
+      throw new IllegalArgumentException(
+        s"`,url=` in dependency '${declaration}' is not supported. " +
+          "For a JAR that isn't in a repository, put it in the project and list it in the module's `jars`, " +
+          "or publish it to a repository."
+      )
     val scalaParameters = ScalaParameters(scalaVersion).copy(platform = platform)
     Dependency(coursierDep, scalaParameters)
 

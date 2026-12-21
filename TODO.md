@@ -7,7 +7,6 @@
 - import from other maven effective POM etc
 - import from other mill
 - import from other gradle
-- `,url=...` in deps is dropped by dependency-interface `toCs`, though docs/content/howtos/dependencies.md documents it (local JARs now use `jars`)
 - report core/build issues to metals: e.g. when dep doesnt exist
 - run pkldoc on each tag, and publish to ghpages https://pkl-lang.org/main/current/pkl-doc/index.html
 

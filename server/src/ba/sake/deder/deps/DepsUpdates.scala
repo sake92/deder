@@ -33,12 +33,11 @@ object DepsUpdates {
       else Declared("scalaVersion", "org.scala-lang", "scala-compiler", scalaVersion)
   }
 
-  /** Skips declarations whose version can't be compared or bumped: a direct URL, a range like `[1.0,2.0)` or
-    * `latest.release`, or a branch name like JitPack's `master`.
+  /** Skips versions that can't be compared or bumped: a range like `[1.0,2.0)` or `latest.release`, or a branch name
+    * like JitPack's `master`.
     */
-  def isCheckable(declaration: String, version: String): Boolean =
-    !declaration.contains(",url=") && version.headOption.exists(_.isDigit) && !version.contains("+") &&
-      !version.contains(",")
+  def isCheckable(version: String): Boolean =
+    version.headOption.exists(_.isDigit) && !version.contains("+") && !version.contains(",")
 
   /** Returns the updates and a warning for each dependency whose versions couldn't be listed. */
   def find(
