@@ -37,6 +37,33 @@ class DependencyResolver(
 
   cacheRegistry.register("dep-resolver", fetchFilesCache)
 
+  // Dedupes version listings across modules and concurrent lookups within one `depsUpdates` run. Coursier caches the
+  // `maven-metadata.xml` files themselves (24h TTL by default), so this one is kept short.
+  private val versionsCache: Cache[String, Seq[String]] =
+    Scaffeine()
+      .recordStats()
+      .expireAfterWrite(1.minute)
+      .maximumSize(2000)
+      .build()
+
+  cacheRegistry.register("dep-versions", versionsCache)
+
+  /** All versions of `org:name` in the configured repositories. Throws if no repository lists any. */
+  def availableVersions(org: String, name: String): Seq[String] =
+    versionsCache.get(
+      s"$org:$name",
+      _ => {
+        var versions = coursierapi.Versions.create().withModule(coursierapi.Module.of(org, name))
+        if repositories.nonEmpty then versions = versions.withRepositories(repositories*)
+        val result = versions.versions()
+        val available = result.getMergedListings.getAvailable.asScala.toSeq
+        if available.isEmpty then
+          result.getErrors.asScala.foreach(e => logger.debug(s"Listing versions of $org:$name in ${e.getKey}: ${e.getValue}"))
+          throw RuntimeException("no repository lists any versions")
+        available
+      }
+    )
+
   private val inFlightFetches = new ConcurrentHashMap[String, CompletableFuture[Unit]]()
 
   // Serializes fetches that contain changing (SNAPSHOT) dependencies, see doFetch.

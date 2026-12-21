@@ -126,6 +126,9 @@ deder exec -t runMvnApp -m mymodule fmtCheck
 
 # analyze dependency tree with size metrics and conflict detection
 deder exec -t depsTree -m mymodule
+
+# newer versions of declared dependencies and of the Scala version
+deder exec -t depsUpdates
 ```
 
 ## Dependency Tree Analysis

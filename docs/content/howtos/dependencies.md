@@ -110,6 +110,32 @@ deps {
 }
 ```
 
+## How to check for dependency updates?
+
+```shell
+deder exec -t depsUpdates             # all modules
+deder exec -t depsUpdates -m app      # one module
+deder exec -t depsUpdates -f json     # machine-readable
+```
+
+```
+  ✅ app
+       scalaVersion         3.7.2   →  patch 3.7.4, minor 3.10.1
+       com.lihaoyi::pprint  0.9.5   →  patch 0.9.6
+       org.jsoup:jsoup      1.21.1  →  patch 1.21.2, minor 1.24.1
+```
+
+It checks the versions you declare: `deps`, `compileOnlyDeps`, `javacAnnotationProcessorDeps`, `scalacPluginDeps`
+and `scalaVersion`, against your configured repositories. Transitive dependencies are not checked.
+
+For each one it shows the newest **patch** (same major and minor version), **minor** (same major) and **major** update.
+If you stay on a Scala LTS line, take the patch update and ignore the minor one.
+
+- Pre-releases (`-RC1`, `-M2`, `-alpha`, ...) are hidden, unless you already use one.
+- Versions that can't be compared are skipped: ranges like `[1.0,2.0)`, `latest.release`, branch names, and `,url=` declarations.
+- Deder doesn't change `deder.pkl` for you: versions are often shared in a `local const`, so edit them yourself.
+- Deder doesn't cache the results, but coursier caches version listings (by default for 24 hours), so a version published minutes ago may not show up yet.
+
 ## Using dependencies from `publishLocal`
 
 `deder exec -t publishLocal` publishes to `~/.m2/repository` by default (or to `publishLocalTo` if configured).
