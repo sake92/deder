@@ -19,12 +19,16 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     finally os.remove.all(root)
   }
 
-  private def execute(task: Task[?, ?, ?], deps: Seq[TaskResult[?]]): (Any, Boolean) = {
+  private def execute(
+      task: Task[?, ?, ?],
+      deps: Seq[TaskResult[?]],
+      transitiveResults: Seq[Seq[TaskResult[?]]] = Seq.empty
+  ): (Any, Boolean) = {
     val (res, _, fromCache) = task.executeUnsafe(
       project,
       project.modules.get(0),
       deps,
-      Seq.empty,
+      transitiveResults,
       Seq.empty,
       Seq.empty,
       false,
@@ -162,6 +166,47 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     val error = intercept[IllegalArgumentException](PluginTaskConverter("my-plugin").convert(task))
     assert(error.getMessage.contains("'foreign'"), error.getMessage)
     assert(error.getMessage.contains("my-plugin"), error.getMessage)
+  }
+
+  test("transitive tasks get the results of the same task in module dependencies, typed") {
+    withProject { _ =>
+      val task = api.TaskBuilder[Seq[String]]("collect")
+        .withTransitive(true)
+        .build { ctx =>
+          val upstream: Seq[Seq[Seq[String]]] = ctx.transitiveResults
+          Seq(ctx.module.id) ++ upstream.flatten.flatten
+        }
+      val internal = PluginTaskConverter("test").convert(task)
+
+      assert(internal.transitive, internal)
+      val upstream = Seq(Seq(result(Seq("a"), "h1"), result(Seq("b"), "h2")), Seq(result(Seq("c"), "h3")))
+      assertEquals(execute(internal, Seq.empty, upstream)._1, Seq(project.modules.get(0).id, "a", "b", "c"))
+    }
+  }
+
+  test("tasks are not transitive by default") {
+    val internal = PluginTaskConverter("test").convert(api.TaskBuilder[String]("t").build(_ => ""))
+    assert(!internal.transitive, internal)
+    assertEquals(compileErrors("""api.TaskBuilder[String]("t").build(ctx => ctx.transitiveResults.flatten.mkString)"""), "")
+  }
+
+  test("discovered tests and test results convert between API and internal types") {
+    import ba.sake.deder.testing.*
+    val discovered = Seq(
+      DiscoveredFrameworkTests(
+        "munit",
+        "munit.Framework",
+        Seq(DiscoveredFrameworkTest("a.ASuite", JsonableFingerprint.Subclass("munit.Suite", false, true)))
+      )
+    )
+    val apiTests = PluginApiConversions.toApi(discovered)
+    assertEquals(apiTests.suiteNames, Seq("a.ASuite"))
+    assert(!apiTests.isEmpty)
+    assertEquals(PluginApiConversions.fromApi(apiTests), discovered)
+
+    val results = PluginApiConversions.toApi(DederTestResults(5, 3, 1, 1, 0, 1234L, Seq("a.ASuite.fails")))
+    assertEquals(results, api.TestResults(5, 3, 1, 1, 0, 1234L, Seq("a.ASuite.fails")))
+    assert(!results.success)
   }
 
   test("dependencies round-trip between API and internal types") {

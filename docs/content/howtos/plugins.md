@@ -80,6 +80,7 @@ Every option of `TaskBuilder` is a `withX` method, and you finish with `build` o
 | `withSupportedModuleTypes(Set(...))` | Module types the task exists for; empty (default) means all. |
 | `withEnabled(module => ...)` | Decide per module whether the task exists for it. |
 | `withSingleton(true)` | Run for one module per invocation, e.g. a task that starts a server. |
+| `withTransitive(true)` | Also run the task, first, for the module's `moduleDeps`, and receive their results in `taskCtx.transitiveResults` (grouped by depth, nearest first). This is how a task uses results from other modules. A module dependency without the task is skipped, with its own dependencies. |
 | `withCacheVersion(n)` | Bump when a new plugin version makes old cached results unusable (cached tasks only). |
 | `build(taskCtx => ...)` | A task that runs on every invocation. |
 | `buildCached(taskCtx => ...)` | A task that runs again only when dependency results or args change, otherwise its stored result is reused. Needs at least one `dependsOn`: without one it does not compile. |
@@ -120,6 +121,11 @@ class MyPluginImpl extends DederPlugin:
 
     Right(PluginSetup(Seq(afterCompile, afterScalaJsLink)))
 ```
+
+To run a test module's tests yourself, e.g. with instrumented classes on the classpath, depend on
+`ctx.coreTasks.testClasses` and `ctx.coreTasks.runClasspath`, then call
+`taskCtx.runTests(tests, classpath, taskCtx.args, extraJvmOptions = Seq.empty)`. It runs the tests in forked JVMs with
+the module's test settings, like the `test` task, and returns a `TestResults`.
 
 When you depend on `scalaJsTasks` or `scalaNativeTasks`, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.
 

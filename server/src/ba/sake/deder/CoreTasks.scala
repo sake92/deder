@@ -1258,39 +1258,16 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .buildSummarized[TestResultsSummary](
       execute = { ctx =>
         val (runClasspath, jvmOptions, javaHome, discoveredTests) = ctx.depResults
-        OutputCaptureContext.withCapture(ctx.notifications, ctx.module.id) {
-          val cpus = Runtime.getRuntime.availableProcessors()
-          def resolve(n: Int): Int = if n == 0 then cpus else n
-          val (forkEnv, testParallelism, maxTestForks) = ctx.module match {
-            case m: JavaTestModule =>
-              (m.forkEnv.asScala.to(Map), resolve(m.testParallelism.toInt), resolve(m.maxTestForks.toInt))
-            case m: ScalaTestModule =>
-              (m.forkEnv.asScala.to(Map), resolve(m.testParallelism.toInt), resolve(m.maxTestForks.toInt))
-            case _ => (Map.empty, cpus, cpus)
-          }
-          val testOptions = DederTestOptions.fromArgs(ctx.args)
-          val clientEnv = RequestContext.current.get().envVars
-          val mergedEnv = clientEnv ++ forkEnv // forkEnv wins on conflict
-          val flushInterval = DederGlobals.forkTestFlushIntervalMs
-          val forkedRun = ForkedTestOrchestrator.run(
-            discoveredTests = discoveredTests,
-            runtimeClasspath = runClasspath,
-            jvmOptions = jvmOptions,
-            envVars = mergedEnv,
-            javaHome = javaHome.map(_.toString),
-            testOptions = testOptions,
-            notifications = ctx.notifications,
-            moduleId = ctx.module.id,
-            outDir = ctx.out,
-            testParallelism = testParallelism,
-            maxTestForks = maxTestForks,
-            flushIntervalMs = flushInterval
-          )
-          JUnitXmlReportWriter
-            .outputDir(ctx.module, forkedRun.runDir)
-            .foreach(JUnitXmlReportWriter.writeReports(forkedRun.results, _))
-          forkedRun.results.withUnmatchedSelectors(testOptions.testSelectors)
-        }
+        ForkedTests.run(
+          module = ctx.module,
+          discoveredTests = discoveredTests,
+          runClasspath = runClasspath,
+          jvmOptions = jvmOptions,
+          javaHome = javaHome,
+          args = ctx.args,
+          notifications = ctx.notifications,
+          outDir = ctx.out
+        )
       },
       isResultSuccessful = _.success
     )

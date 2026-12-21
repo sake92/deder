@@ -70,6 +70,14 @@ trait CoreTasks {
   /** Dependencies of the module, including those of the modules it depends on. */
   def allDependencies: TaskRef[Seq[Dependency]]
 
+  /** Options passed to the Scala compiler, as configured for the module (`scalacOptions`). Empty for Java modules. */
+  def scalacOptions: TaskRef[Seq[String]]
+
+  /** Resolved Scala compiler-plugin JARs (from `scalacPluginDeps`, plus the Scala.js and Scala Native plugins where
+    * needed), passed to the compiler with `-Xplugin:`.
+    */
+  def scalacPlugins: TaskRef[Seq[os.Path]]
+
   /** Compiles the module; the result is the classes directory. */
   def compile: TaskRef[os.Path]
 
@@ -81,6 +89,9 @@ trait CoreTasks {
 
   /** The main class used by `run`: the configured one, or the only one discovered. */
   def mainClass: TaskRef[Option[String]]
+
+  /** Tests discovered in a test module; run them with [[TaskContext.runTests]]. */
+  def testClasses: TaskRef[DiscoveredTests]
 
   /** The module's JAR. */
   def jar: TaskRef[os.Path]

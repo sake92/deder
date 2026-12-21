@@ -6,7 +6,9 @@ import org.pkl.core.PObject
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.*
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.config.DederProject.{DederModule, ModuleType}
+import scala.jdk.CollectionConverters.*
+import ba.sake.deder.config.DederProject.{DederModule, JavaModule, ModuleType}
+import ba.sake.deder.testing.{DederTestResults, DiscoveredFrameworkTests, ForkedTests}
 import ba.sake.deder.deps.Dependency
 import ba.sake.deder.plugin as api
 import ba.sake.deder.plugin.internal.TaskSpec
@@ -37,6 +39,23 @@ object PluginApiConversions {
     api.ArtifactCoordinates(pom.groupId, pom.artifactId, pom.version)
 
   def paths(paths: Seq[DederPath]): Seq[os.Path] = paths.map(_.absPath)
+
+  def toApi(tests: Seq[DiscoveredFrameworkTests]): api.DiscoveredTests =
+    api.DiscoveredTests(tests.flatMap(_.testClasses.map(_.className)).distinct, tests)
+
+  def fromApi(tests: api.DiscoveredTests): Seq[DiscoveredFrameworkTests] =
+    tests.underlying.asInstanceOf[Seq[DiscoveredFrameworkTests]]
+
+  def toApi(results: DederTestResults): api.TestResults =
+    api.TestResults(
+      total = results.total,
+      passed = results.passed,
+      failed = results.failed,
+      errors = results.errors,
+      skipped = results.skipped,
+      durationMillis = results.duration,
+      failedTestNames = results.failedTestNames
+    )
 }
 
 class CoreTasksBridge(coreTasks: CoreTasks, publishTasks: PublishTasks) extends api.CoreTasks {
@@ -49,10 +68,13 @@ class CoreTasksBridge(coreTasks: CoreTasks, publishTasks: PublishTasks) extends 
   val resources: api.TaskRef[Seq[os.Path]] = CoreTaskRef(coreTasks.resourcesTask, paths)
   val allDependencies: api.TaskRef[Seq[api.Dependency]] =
     CoreTaskRef(coreTasks.allDependenciesTask, _.map(d => toApi(d)))
+  val scalacOptions: api.TaskRef[Seq[String]] = CoreTaskRef.same(coreTasks.scalacOptionsTask)
+  val scalacPlugins: api.TaskRef[Seq[os.Path]] = CoreTaskRef(coreTasks.scalacPluginsTask, _.files)
   val compile: api.TaskRef[os.Path] = CoreTaskRef(coreTasks.compileTask, _.classesDir.absPath)
   val compileClasspath: api.TaskRef[Seq[os.Path]] = CoreTaskRef.same(coreTasks.compileClasspathTask)
   val runClasspath: api.TaskRef[Seq[os.Path]] = CoreTaskRef.same(coreTasks.runClasspathTask)
   val mainClass: api.TaskRef[Option[String]] = CoreTaskRef.same(coreTasks.finalMainClassTask)
+  val testClasses: api.TaskRef[api.DiscoveredTests] = CoreTaskRef(coreTasks.testClassesTask, (tests: Seq[DiscoveredFrameworkTests]) => toApi(tests))
   val jar: api.TaskRef[os.Path] = CoreTaskRef(publishTasks.jarTask, _.absPath)
   val publishCoordinates: api.TaskRef[Option[api.ArtifactCoordinates]] =
     CoreTaskRef(publishTasks.pomSettingsTask, _.map(p => toApi(p)))
@@ -108,10 +130,12 @@ final class PluginContextImpl(
 }
 
 final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tuple) extends api.TaskContext[Deps] {
+  type Result = Any
   def module: DederModule = ctx.module
   def project: DederProject = ctx.project
   def projectRoot: os.Path = DederGlobals.projectRootDir
   def depResults: api.TaskDepResults[Deps] = deps.asInstanceOf[api.TaskDepResults[Deps]]
+  def transitiveResults: Seq[Seq[Any]] = ctx.transitiveResults
   def args: Seq[String] = ctx.args
   def watch: Boolean = ctx.watch
   def out: os.Path = ctx.out
@@ -121,6 +145,28 @@ final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tup
     ctx.notifications.add(ServerNotification.RunSubprocess(command, envVars, ctx.watch))
   def fetchDependencies(dependencies: Seq[api.Dependency]): Seq[os.Path] =
     ctx.dependencyResolver.fetchFiles(dependencies.map(PluginApiConversions.fromApi), Some(ctx.notifications))
+  def runTests(
+      tests: api.DiscoveredTests,
+      runtimeClasspath: Seq[os.Path],
+      args: Seq[String],
+      extraJvmOptions: Seq[String]
+  ): api.TestResults = {
+    val (jvmOptions, javaHome) = ctx.module match {
+      case m: JavaModule => (m.jvmOptions.asScala.toSeq, Option(m.javaHome).map(os.Path(_)))
+      case _             => (Seq.empty, None)
+    }
+    val results = ForkedTests.run(
+      module = ctx.module,
+      discoveredTests = PluginApiConversions.fromApi(tests),
+      runClasspath = runtimeClasspath,
+      jvmOptions = jvmOptions ++ extraJvmOptions,
+      javaHome = javaHome,
+      args = args,
+      notifications = ctx.notifications,
+      outDir = ctx.out
+    )
+    PluginApiConversions.toApi(results)
+  }
 }
 
 /** Plain-text summary of plugin results, chosen at runtime since the result type is only known to the plugin. */
@@ -239,6 +285,7 @@ final class PluginTaskConverter(pluginId: String) {
         name = spec.name,
         execute = execute,
         taskDeps = taskDeps,
+        transitive = spec.transitive,
         singleton = spec.singleton,
         supportedModuleTypes = spec.supportedModuleTypes,
         enabled = enabled,
@@ -252,6 +299,7 @@ final class PluginTaskConverter(pluginId: String) {
         name = spec.name,
         execute = execute,
         taskDeps = taskDeps,
+        transitive = spec.transitive,
         singleton = spec.singleton,
         supportedModuleTypes = spec.supportedModuleTypes,
         enabled = enabled,
