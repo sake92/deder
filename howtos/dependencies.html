@@ -50,6 +50,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-add-a-scalajs-library-dependency">How to add a Scala.js library dependency?</a></li>
           <li><a href="#how-to-add-a-scala-native-library-dependency">How to add a Scala Native library dependency?</a></li>
           <li><a href="#how-to-add-a-scalac-plugin-dependency">How to add a Scalac plugin dependency?</a></li>
+          <li><a href="#how-to-add-a-local-jar">How to add a local JAR?</a></li>
           <li><a href="#advanced-declarations">Advanced declarations</a></li>
           <li><a href="#using-dependencies-from-publishlocal">Using dependencies from publishLocal</a></li>
          </ul></li>
@@ -100,6 +101,18 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <p>If this is a Scala <code>3.7.2</code> module, then it resolves to <code>"org.wartremover:wartremover_3.7.2:3.5.0"</code>.</p>
    <p>Notice how it adds the <em>full Scala version</em> suffix <code>_3.7.2</code>, not just the binary version. This is because compiler plugins depend on compiler internals, so they have to use a specific version.</p>
+   <h2 id="how-to-add-a-local-jar">How to add a local JAR?<a href="#how-to-add-a-local-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>For a JAR that isn't in any repository (e.g. a vendor SDK), commit it to your repo and list it in <code>jars</code>, relative to the module root:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">jars</span> {
+  <span class="hljs-string">"lib/vendor-sdk.jar"</span>
+}
+</code></pre>
+   <ul>
+    <li>The JAR must be inside the project.</li>
+    <li>It goes on the compile and runtime classpath of the module and of the modules that depend on it, and into <code>assembly</code>.</li>
+    <li>Deder hashes the JAR's contents, so replacing it with a new version recompiles the modules that use it, also in watch mode.</li>
+    <li>It is not published: the POM of a published module can't refer to a local file. Publish the JAR to a repository (see <a href="https://sake92.github.io/deder/reference/repositories.html">Custom Repositories</a>) if consumers need it.</li>
+   </ul>
    <h2 id="advanced-declarations">Advanced declarations<a href="#advanced-declarations" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Deder passes dependency strings to Coursier's parser (<code>DependencyParser.parse</code>), so you can use advanced declarations like:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">deps</span> {

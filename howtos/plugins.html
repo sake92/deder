@@ -157,6 +157,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <td>Run for one module per invocation, e.g. a task that starts a server.</td>
      </tr>
      <tr>
+      <td><code>withTransitive(true)</code></td>
+      <td>Also run the task, first, for the module's <code>moduleDeps</code>, and receive their results in <code>taskCtx.transitiveResults</code> (grouped by depth, nearest first). This is how a task uses results from other modules. A module dependency without the task is skipped, with its own dependencies.</td>
+     </tr>
+     <tr>
       <td><code>withCacheVersion(n)</code></td>
       <td>Bump when a new plugin version makes old cached results unusable (cached tasks only).</td>
      </tr>
@@ -200,6 +204,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 
     <span class="hljs-type">Right</span>(<span class="hljs-type">PluginSetup</span>(<span class="hljs-type">Seq</span>(afterCompile, afterScalaJsLink)))
 </code></pre>
+   <p>To run a test module's tests yourself, e.g. with instrumented classes on the classpath, depend on <code>ctx.coreTasks.testClasses</code> and <code>ctx.coreTasks.runClasspath</code>, then call <code>taskCtx.runTests(tests, classpath, taskCtx.args, extraJvmOptions = Seq.empty)</code>. It runs the tests in forked JVMs with the module's test settings, like the <code>test</code> task, and returns a <code>TestResults</code>.</p>
    <p>When you depend on <code>scalaJsTasks</code> or <code>scalaNativeTasks</code>, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.</p>
    <p>The built-in tasks are a deliberately small, curated set, with results in plain types (<code>os.Path</code>, <code>String</code>, <code>Dependency</code>, ...). Deder's internal tasks are not part of the plugin API. If you need a built-in task that is not exposed, open an issue.</p>
    <h2 id="compatibility">Compatibility<a href="#compatibility" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
