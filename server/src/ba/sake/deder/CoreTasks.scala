@@ -136,6 +136,46 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     category = "Configuration"
   )
 
+  /** local JAR files, `jars` in config */
+  val jarsTask = SourceFilesTask(
+    name = "jars",
+    execute = { ctx =>
+      val jars = ctx.module match {
+        case m: JavaModule => m.jars.asScala.toSeq
+        case _             => Seq.empty
+      }
+      val moduleRoot = DederPath(ctx.module.root).absPath
+      jars.map { jar =>
+        val jarPath = os.Path(jar, moduleRoot)
+        if !jarPath.startsWith(DederGlobals.projectRootDir) then
+          throw DederException(
+            s"Local JAR `${jar}` of module `${ctx.module.id}` is outside the project: ${jarPath}"
+          )
+        DederPath(jarPath)
+      }
+    },
+    description = "Local JAR files of the module",
+    category = "Dependencies"
+  )
+
+  // Uncached: dependencyJars hashes the JAR contents, so replacing a JAR reruns the tasks that use it.
+  val allLocalJarsTask = TaskBuilder
+    .make[Seq[os.Path]](
+      name = "allLocalJars",
+      transitive = true,
+      category = "Dependencies",
+      internal = true
+    )
+    .withDescription("Local JAR files of the module and of the modules it depends on")
+    .dependsOn(jarsTask)
+    .build { ctx =>
+      val jars = ctx.depResults._1.map(_.absPath)
+      jars.find(jar => !os.isFile(jar)).foreach { missing =>
+        throw DederException(s"Local JAR of module `${ctx.module.id}` not found: ${missing}")
+      }
+      (jars ++ ctx.transitiveResults.flatten.flatten).distinct
+    }
+
   val javaHomeTask = ConfigValueTask[Option[os.Path]](
     name = "javaHome",
     execute = { ctx =>
@@ -603,9 +643,12 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .withDescription("Resolved JARs of the module's dependencies, transitive ones included")
     .dependsOn(mandatoryDependenciesTask)
     .dependsOn(allDependenciesTask)
+    .dependsOn(allLocalJarsTask)
     .build { ctx =>
-      val (mandatoryDependencies, dependencies) = ctx.depResults
-      DependencyJars(ctx.dependencyResolver.fetchFiles(mandatoryDependencies ++ dependencies, Some(ctx.notifications)))
+      val (mandatoryDependencies, dependencies, localJars) = ctx.depResults
+      val resolvedJars =
+        ctx.dependencyResolver.fetchFiles(mandatoryDependencies ++ dependencies, Some(ctx.notifications))
+      DependencyJars((resolvedJars ++ localJars).distinct)
     }
 
   // Derive absolute classpath entries from the current global root; never persist them across copies.
@@ -1340,6 +1383,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     compileOrderTask,
     scalaVersionTask,
     resourcesTask,
+    jarsTask,
+    allLocalJarsTask,
     javacOptionsTask,
     scalacOptionsTask,
     javaSemanticdbVersionTask,

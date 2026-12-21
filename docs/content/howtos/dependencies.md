@@ -76,6 +76,23 @@ If this is a Scala `3.7.2` module, then it resolves to `"org.wartremover:wartrem
 Notice how it adds the *full Scala version* suffix `_3.7.2`, not just the binary version.
 This is because compiler plugins depend on compiler internals, so they have to use a specific version.
 
+## How to add a local JAR?
+
+For a JAR that isn't in any repository (e.g. a vendor SDK), commit it to your repo and list it in `jars`,
+relative to the module root:
+
+```pkl
+jars {
+  "lib/vendor-sdk.jar"
+}
+```
+
+- The JAR must be inside the project.
+- It goes on the compile and runtime classpath of the module and of the modules that depend on it, and into `assembly`.
+- Deder hashes the JAR's contents, so replacing it with a new version recompiles the modules that use it, also in watch mode.
+- It is not published: the POM of a published module can't refer to a local file.
+  Publish the JAR to a repository (see [Custom Repositories](/reference/repositories.html)) if consumers need it.
+
 ## Advanced declarations
 
 Deder passes dependency strings to Coursier's parser (`DependencyParser.parse`), so you can use advanced declarations like:
