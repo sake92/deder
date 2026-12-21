@@ -44,7 +44,8 @@ final class PgpSignerWorkerImpl extends PgpSignerWorker {
   }
 
   private def loadSecretKey(base64Key: String): PGPSecretKey = {
-    val decodedBytes = Base64.getDecoder.decode(base64Key.trim)
+    // MIME: GNU `base64` wraps lines unless given `-w0`, and secrets pasted from it keep the line breaks
+    val decodedBytes = Base64.getMimeDecoder.decode(base64Key.trim)
     val decoderStream = PGPUtil.getDecoderStream(new ByteArrayInputStream(decodedBytes))
     val pgpSec = new PGPSecretKeyRingCollection(decoderStream, new JcaKeyFingerprintCalculator())
     // take the first signing key

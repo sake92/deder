@@ -29,11 +29,16 @@ class PgpSignerSuite extends munit.FunSuite {
         os.proc("gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", passphrase, args)
           .call(env = env, stderr = os.Pipe)
       gpg("--quick-generate-key", "Deder Test <deder-test@example.com>", "ed25519", "sign", "never")
-      val secretKey = Base64.getEncoder.encodeToString(gpg("--export-secret-keys").out.bytes)
+      val secretKeyBytes = gpg("--export-secret-keys").out.bytes
+      val secretKey = Base64.getEncoder.encodeToString(secretKeyBytes)
 
       val files = Seq(tmp / "a.jar", tmp / "a.pom")
       files.foreach(f => os.write(f, s"content of ${f.last}"))
       PgpSigner.signFiles(files, secretKey, passphrase.toCharArray, resolver, notifications)
+      // like GNU `base64` without `-w0`: wrapped lines
+      val wrappedSecretKey = Base64.getMimeEncoder.encodeToString(secretKeyBytes)
+      assert(wrappedSecretKey.contains("\r\n"))
+      PgpSigner.signFiles(files, wrappedSecretKey, passphrase.toCharArray, resolver, notifications)
 
       files.foreach { f =>
         val signature = f / os.up / s"${f.last}.asc"
@@ -41,6 +46,19 @@ class PgpSignerSuite extends munit.FunSuite {
         os.proc("gpg", "--batch", "--verify", signature, f).call(env = env, stderr = os.Pipe)
       }
     } finally os.remove.all(tmp)
+  }
+
+  test("a key with wrapped base64 lines is decoded") {
+    val wrapped = Base64.getMimeEncoder.encodeToString(Array.fill[Byte](100)(0))
+    assert(wrapped.contains("\r\n"))
+    val file = os.temp("content")
+    try {
+      val e = intercept[DederException](
+        PgpSigner.signFiles(Seq(file), wrapped, passphrase.toCharArray, resolver, notifications)
+      )
+      // past base64 decoding: it fails on the (not a) key ring instead
+      assert(!e.getMessage.contains("Illegal base64 character"), e.getMessage)
+    } finally os.remove(file)
   }
 
   test("a key ring without a signing key is reported as a DederException") {
