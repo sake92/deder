@@ -102,13 +102,12 @@ deps {
   // Exclude a transitive dependency:
   "org.other:lib:2.0,exclude=org.example%%transitive-dep"
 
-  // Override artifact download URL (direct file URL):
-  "com.lihaoyi:os-lib_3:0.11.6,url=https://repo1.maven.org/maven2/com/lihaoyi/os-lib_3/0.11.6/os-lib_3-0.11.6.jar"
-
   // Keep only the direct dependency (no transitives):
   "com.lihaoyi:os-lib_3:0.11.6,intransitive"
 }
 ```
+
+`,url=` is not supported, Deder reports an error for it. For a JAR that isn't in any repository, use [`jars`](#how-to-add-a-local-jar).
 
 ## How to check for dependency updates?
 
@@ -132,7 +131,7 @@ For each one it shows the newest **patch** (same major and minor version), **min
 If you stay on a Scala LTS line, take the patch update and ignore the minor one.
 
 - Pre-releases (`-RC1`, `-M2`, `-alpha`, ...) are hidden, unless you already use one.
-- Versions that can't be compared are skipped: ranges like `[1.0,2.0)`, `latest.release`, branch names, and `,url=` declarations.
+- Versions that can't be compared are skipped: ranges like `[1.0,2.0)`, `latest.release` and branch names.
 - Deder doesn't change `deder.pkl` for you: versions are often shared in a `local const`, so edit them yourself.
 - Deder doesn't cache the results, but coursier caches version listings (by default for 24 hours), so a version published minutes ago may not show up yet.
 

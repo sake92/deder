@@ -3,10 +3,9 @@ package ba.sake.deder.deps
 class DepsUpdatesSuite extends munit.FunSuite {
 
   test("skips versions that can't be compared or bumped") {
-    assert(DepsUpdates.isCheckable("org:lib:1.0.0", "1.0.0"))
-    assert(!DepsUpdates.isCheckable("org:lib:1.0.0,url=https://example.com/lib.jar", "1.0.0"))
+    assert(DepsUpdates.isCheckable("1.0.0"))
     Seq("[1.0,2.0)", "(,2.0]", "latest.release", "1.0.+", "master", "")
-      .foreach(v => assert(!DepsUpdates.isCheckable(s"org:lib:$v", v), v))
+      .foreach(v => assert(!DepsUpdates.isCheckable(v), v))
   }
 
   test("labels declarations without their version and attributes") {

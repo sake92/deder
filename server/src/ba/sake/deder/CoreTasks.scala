@@ -837,7 +837,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       val libraries = (deps ++ compileOnlyDeps).map(d => d -> Dependency.make(d, scalaVersion, platformSuffix))
       val tools = (processorDeps ++ pluginDeps).map(d => d -> Dependency.make(d, scalaVersion))
       val declared = (libraries ++ tools).collect {
-        case (declaration, dep) if DepsUpdates.isCheckable(declaration, dep.applied.version) =>
+        case (declaration, dep) if DepsUpdates.isCheckable(dep.applied.version) =>
           DepsUpdates.Declared(declaration, dep)
       }
       val scala = ctx.module match {
