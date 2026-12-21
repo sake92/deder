@@ -2,6 +2,7 @@ amends "pkl:test"
 
 import "../resources/ba/sake/deder/config/DederTypelevel.pkl" as Typelevel
 import "../resources/ba/sake/deder/config/DederTpolecat.pkl" as Tpolecat
+import "../resources/ba/sake/deder/config/DederProject.pkl" as P
 
 facts {
   ["DederTypelevel loads directly"] {
@@ -49,6 +50,26 @@ facts {
     local nativeTest = Typelevel.nativeTestForVersion("2.13.18", "0.5.8")
     nativeTest.scalaVersion == "2.13.18"
     nativeTest.scalaNativeVersion == "0.5.8"
+  }
+
+  ["scalacOptionsFor picks the list for the Scala version"] {
+    Tpolecat.scalacOptionsFor("3.7.4").toList().contains("-Xkind-projector")
+    Tpolecat.scalacOptionsFor("2.13.18").toList().contains("-Wdead-code")
+    Tpolecat.scalacOptionsFor("2.12.20").toList().contains("-Ypartial-unification")
+    Typelevel.scalacOptionsFor("2.12.20").toList().contains("-Xsource:3")
+  }
+
+  ["scalacOptionsFor works in a module of your own, also with extra options"] {
+    local m: P.ScalaModule = new {
+      id = "app"
+      scalaVersion = "3.7.4"
+      scalacOptions {
+        ...Tpolecat.scalacOptionsFor(scalaVersion)
+        "-Xmax-inlines:64"
+      }
+    }
+    m.scalacOptions.toList().contains("-Wunused:imports")
+    m.scalacOptions.toList().last == "-Xmax-inlines:64"
   }
 
   ["DederTpolecat loads directly"] {
