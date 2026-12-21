@@ -339,19 +339,20 @@ class DederProjectState(
             case s: TaskExecResult.Skipped =>
               serverNotificationsLogger.add(
                 ServerNotification.logError(
-                  s"${s.taskInstance.moduleId} skipped — ${s.because.taskInstance.id} failed",
+                  s"${s.taskInstance.moduleId} skipped — ${s.because.taskInstance.id} " +
+                    (if s.because.cancelled then "was cancelled" else "failed"),
                   source = Some("server-cli")
                 )
               )
               val rootModuleId = s.because.taskInstance.moduleId
               // an upstream task of the same module failed: the module itself failed, it wasn't skipped because of another
               val causedBy = Option.when(rootModuleId != s.taskInstance.moduleId)(rootModuleId)
-              ModuleFailure(s.taskInstance.moduleId, s.because.error, causedBy)
+              ModuleFailure(s.taskInstance.moduleId, s.because.error, causedBy, cancelled = s.because.cancelled)
             case c: TaskExecResult.Cancelled =>
               serverNotificationsLogger.add(
                 ServerNotification.logError(s"${c.taskInstance.moduleId}: ${c.message}", source = Some("server-cli"))
               )
-              ModuleFailure(c.taskInstance.moduleId, c.message, None)
+              ModuleFailure(c.taskInstance.moduleId, c.message, None, cancelled = true)
           }
           // generate cross-module summary, also when every module failed (tools parsing e.g. JSON output need one)
           val task = results.head.taskInstance.task
@@ -478,10 +479,10 @@ class DederProjectState(
 
         res match
           case TaskExecResult.Success(_, value, changed, fromCache) => (value.asInstanceOf[T], changed, fromCache)
-          case TaskExecResult.Failure(ti, error, _, _) =>
+          case TaskExecResult.Failure(ti, error, _, _, _) =>
             throw TaskEvaluationException(s"${ti.id}: $error")
           case TaskExecResult.Skipped(ti, because) =>
-            throw TaskEvaluationException(s"${ti.id} skipped — ${because.taskInstance.id} failed: ${because.error}")
+            throw TaskEvaluationException(s"${ti.id} ${TaskExecResult.skipReason(because)}")
           case TaskExecResult.Cancelled(ti, message) =>
             throw TaskEvaluationException(s"${ti.id}: $message")
       }
@@ -620,10 +621,10 @@ class DederProjectState(
             if !s.taskInstance.task.isResultSuccessfulUnsafe(s.value) then
               Some(s"${s.taskInstance.id}: ${TaskExecResult.unsuccessfulResultError(s.value)}")
             else None
-          case TaskExecResult.Failure(ti, msg, _, _) =>
+          case TaskExecResult.Failure(ti, msg, _, _, _) =>
             Some(s"${ti.id}: $msg")
           case TaskExecResult.Skipped(ti, because) =>
-            Some(s"${ti.id}: skipped — ${because.taskInstance.id} failed: ${because.error}")
+            Some(s"${ti.id}: ${TaskExecResult.skipReason(because)}")
           case TaskExecResult.Cancelled(ti, msg) =>
             Some(s"${ti.id}: cancelled — $msg")
         }
@@ -636,7 +637,8 @@ class DederProjectState(
           duration,
           callerType,
           error = if errors.nonEmpty then Some(errors.mkString(" | ")) else None,
-          outcomes = TaskInvokeOutcome.fromResults(results, targetDurations)
+          outcomes = TaskInvokeOutcome.fromResults(results, targetDurations),
+          cancelled = cancelled
         )
         results
       } finally {

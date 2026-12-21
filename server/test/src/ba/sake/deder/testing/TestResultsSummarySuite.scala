@@ -162,4 +162,21 @@ class TestResultsSummarySuite extends munit.FunSuite {
     assert(summary.success)
     assertEquals(summary.unmatchedSelectors, Seq.empty)
   }
+
+  test("a cancelled test run is reported as cancelled") {
+    val summary = summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(
+      resultsMap = Seq.empty,
+      failures = Seq(
+        ModuleFailure("core-test", "Task 'test' on module 'core-test' was cancelled", None, cancelled = true),
+        ModuleFailure("app-test", "skipped", Some("app"), cancelled = true)
+      ),
+      totalDuration = Duration.ofSeconds(1)
+    )
+    assert(!summary.success)
+    val output = summon[PlainTextWritable[TestResultsSummary]].write(summary)
+    assert(output.contains("🚫 CANCELLED  Suites:"), output)
+    assert(output.contains("  🚫 CANCELLED core-test"), output)
+    assert(output.contains("⏭️  SKIPPED app-test (app was cancelled)"), output)
+    assert(!output.contains("FAILED"), output)
+  }
 }

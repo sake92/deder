@@ -236,6 +236,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
         dtp.Finished(
           durationMillis = cr.duration.toMillis,
           success = cr.success,
+          cancelled = Some(cr.cancelled),
           error = cr.error,
           outcomes = cr.outcomes.map(o => dtp.Outcome(o.moduleId, o.success, o.fromCache, o.error, o.durationMillis)),
           summary = internals.summary(cr.requestId)

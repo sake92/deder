@@ -79,13 +79,17 @@ object HistoryPage {
     html"""<div id="history-table-wrapper" hx-get="/stats/history-table" hx-include="#history-filters" hx-swap="innerHTML" hx-trigger="${trigger}" hx-swap-oob="true"></div>"""
   }
 
+  private def historyStatus(entry: ApiHistoryEntry): (String, String) =
+    if entry.success then ("pico-color-green-400", "✅ OK")
+    else if entry.cancelled then ("pico-color-yellow-400", "🚫 CANCELLED")
+    else ("pico-color-red-400", "❌ FAIL")
+
   /** Render full table (including thead) for a page of history entries. */
   def historyTable(entries: Seq[ApiHistoryEntry]): Html = {
     if entries.isEmpty then html"""<p><em>No matching requests found.</em></p>"""
     else
       val rows = entries.map { entry =>
-        val statusClass = if entry.success then "pico-color-green-400" else "pico-color-red-400"
-        val statusText = if entry.success then "✅ OK" else "❌ FAIL"
+        val (statusClass, statusText) = historyStatus(entry)
         val startedStr = formatDateTime(Instant.ofEpochMilli(entry.startTimeMs))
         val durStr = formatElapsed(Duration.ofMillis(entry.durationMs))
         html"""
@@ -126,8 +130,7 @@ object HistoryPage {
     if entries.isEmpty then Html("")
     else
       val rows = entries.map { entry =>
-        val statusClass = if entry.success then "pico-color-green-400" else "pico-color-red-400"
-        val statusText = if entry.success then "✅ OK" else "❌ FAIL"
+        val (statusClass, statusText) = historyStatus(entry)
         val startedStr = formatDateTime(Instant.ofEpochMilli(entry.startTimeMs))
         val durStr = formatElapsed(Duration.ofMillis(entry.durationMs))
         html"""

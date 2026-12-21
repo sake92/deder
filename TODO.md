@@ -29,5 +29,5 @@
 
 ## Bugs
 Found smoke-testing early-access (19c151ae) on 2026-12-20:
-- a cancelled request's summary says "🔴 COMPILE FAILED" (the outcome error does say cancelled); `RequestState` has no cancelled state
+- compile cancelled at the wrong moment leaves zinc's `inc_compile.zip` saying the module is compiled: the next `compile` is a 0.1s no-op reporting success, with only the Java classes in `classes/` (seen on `server`: 13 of 789 classes, reproduced on v0.25.0 with Ctrl-C ~7s into a clean compile). `cleanupAfterCancellation` only removes `metadata.json`; it should also drop zinc's analysis (or the whole compile output) of the cancelled module
 - compiling `client` warns "Could not determine source for class ...JsonAdapter" six times, for avaje-jsonb generated classes
