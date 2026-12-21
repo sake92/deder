@@ -69,11 +69,13 @@ class DederToolingClientSuite extends munit.FunSuite {
       {"kind":"Log","seq":0,"time":"2027-01-10T10:00:00Z","level":"VERBOSE","message":"hi","moduleId":null},
       {"kind":"TestsFinished","seq":1,"time":"2027-01-10T10:00:00Z","passed":3}
     ]}""".parseJson[OutputPage]
-    assertEquals(page.entries.collect { case l: Log => l.level }, Seq(LogLevel.UNKNOWN))
-    assertEquals(page.entries.collect { case u: UnknownEntry => u.kind }, Seq("TestsFinished"))
+    assertEquals(page.entries.collect { case l: Log => l.level }, Seq(LogLevel.Unknown))
+    assertEquals(page.entries.collect { case u: UnknownOutputEntry => u.kind }, Seq("TestsFinished"))
+    // its other fields are kept
+    assertEquals(page.entries.collect { case u: UnknownOutputEntry => u.rest.keySet.contains("passed") }, Seq(true))
     val req = """{"requestId":"r1","caller":"cli","task":"compile","startTime":"2027-01-10T10:00:00Z",
       "state":"PAUSED","moduleIds":[],"lockProgress":null,"stageProgress":null,"finished":null}""".parseJson[Request]
-    assertEquals(req.state, RequestState.UNKNOWN)
+    assertEquals(req.state, RequestState.Unknown)
   }
 
   test("watchProcess runs the callback once the process exits") {
