@@ -119,7 +119,7 @@ class TasksExecutor(
                 propagateModuleFailure(f.taskInstance.moduleId, f)
                 if isTargetTask(f.taskInstance, taskName, moduleIds) then targetResults += f
               case c: TaskExecResult.Cancelled =>
-                val f: TaskExecResult.Failure = TaskExecResult.Failure(c.taskInstance, c.message)
+                val f: TaskExecResult.Failure = TaskExecResult.Failure(c.taskInstance, c.message, cancelled = true)
                 moduleFailures.getOrElseUpdate(c.taskInstance.moduleId, f)
                 propagateModuleFailure(c.taskInstance.moduleId, f)
                 if isTargetTask(c.taskInstance, taskName, moduleIds) then targetResults += c
@@ -325,12 +325,15 @@ enum TaskExecResult:
     *                       reports), so the CLI must not print `error` again
     * @param unsuccessfulValue the task's own result when it ran but was unsuccessful (e.g. a CompileResult with
     *                          errors), so summaries can include upstream modules whose failure skipped the targets
+    * @param cancelled the task was cancelled; such a Failure stands for a [[Cancelled]] result when it skips
+    *                  downstream tasks
     */
   case Failure(
       taskInstance: TaskInstance,
       error: String,
       reportedByTask: Boolean = false,
-      unsuccessfulValue: Option[Any] = None
+      unsuccessfulValue: Option[Any] = None,
+      cancelled: Boolean = false
   )
   case Skipped(taskInstance: TaskInstance, because: Failure)
   case Cancelled(taskInstance: TaskInstance, message: String)
@@ -340,6 +343,11 @@ object TaskExecResult:
     * Its details were already reported by the task itself (e.g. diagnostics).
     */
   val UnsuccessfulResultError = "result was unsuccessful"
+
+  /** Why a task was skipped, e.g. "skipped — core.compile failed: ..." or "skipped — core.compile was cancelled". */
+  def skipReason(because: Failure): String =
+    if because.cancelled then s"skipped — ${because.taskInstance.id} was cancelled"
+    else s"skipped — ${because.taskInstance.id} failed: ${because.error}"
 
   private val MaxListedProblems = 10
 

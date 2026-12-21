@@ -21,7 +21,9 @@ case class CompileModuleInfo(
     /** Module whose failure caused this one to be skipped (None when this module failed itself). */
     skippedBecauseOf: Option[String] = None,
     /** `file:line:col: message` of each compile error (plain text), for tools reading JSON output. */
-    errorMessages: Seq[String] = Seq.empty
+    errorMessages: Seq[String] = Seq.empty,
+    /** The compilation was cancelled (e.g. Ctrl-C), it did not fail. */
+    cancelled: Boolean = false
 ) derives JsonRW {
   def success: Boolean = errors == 0 && failureReason.isEmpty
 }
@@ -32,11 +34,15 @@ object CompilationSummary {
 
   given PlainTextWritable[CompilationSummary] with {
     def write(summary: CompilationSummary): String = {
-      val statusIcon = if summary.success then "✅ COMPILED" else "🔴 COMPILE FAILED"
+      val statusIcon =
+        if summary.success then "✅ COMPILED"
+        else if summary.modules.values.exists(_.cancelled) then "🚫 COMPILE CANCELLED"
+        else "🔴 COMPILE FAILED"
       val moduleStr = if summary.totalModules == 1 then "1 module" else s"${summary.totalModules} modules"
       val sortedModules = summary.modules.toSeq.sortBy(_._1)
       val successfulModules = sortedModules.filter(_._2.success)
-      val failedModules = sortedModules.filter(m => !m._2.success && m._2.skippedBecauseOf.isEmpty)
+      val cancelledModules = sortedModules.filter(m => m._2.cancelled && m._2.skippedBecauseOf.isEmpty)
+      val failedModules = sortedModules.filter(m => !m._2.success && m._2.skippedBecauseOf.isEmpty && !m._2.cancelled)
       val skippedModules = sortedModules.filter(_._2.skippedBecauseOf.isDefined)
 
       // Errors counts compiler diagnostics only: a module that failed before compiling (e.g. dependency
@@ -57,6 +63,8 @@ object CompilationSummary {
         s"  🔴 FAILED $moduleId ($reason)"
       }.mkString("\n")
 
+      val cancelledSection = cancelledModules.map { case (moduleId, _) => s"  🚫 CANCELLED $moduleId" }.mkString("\n")
+
       val skippedSection = skippedModules.map { case (moduleId, info) =>
         s"  ⏭️  SKIPPED $moduleId (${info.failureReason.getOrElse("unknown")})"
       }.mkString("\n")
@@ -66,6 +74,7 @@ object CompilationSummary {
         summaryLine,
         successfulSection,
         failedSection,
+        cancelledSection,
         skippedSection,
         separator
       ).filter(_.trim.nonEmpty).mkString("\n")
@@ -81,8 +90,9 @@ object CompilationSummary {
       val failureModules = failures.map { f =>
         f.moduleId -> CompileModuleInfo(
           errors = 0, warnings = 0, sourceCount = 0,
-          failureReason = Some(f.causedBy.map(m => s"$m failed").getOrElse(f.error.linesIterator.nextOption().getOrElse(f.error))),
-          skippedBecauseOf = f.causedBy
+          failureReason = Some(f.causedBy.map(m => if f.cancelled then s"$m was cancelled" else s"$m failed").getOrElse(f.error.linesIterator.nextOption().getOrElse(f.error))),
+          skippedBecauseOf = f.causedBy,
+          cancelled = f.cancelled
         )
       }.toMap
       val allModules = successModules ++ failureModules

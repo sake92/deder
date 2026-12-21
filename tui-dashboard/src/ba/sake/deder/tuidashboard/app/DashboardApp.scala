@@ -833,7 +833,7 @@ class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped
       scrollOffset = state.historyScrollOffset,
       visibleHeight = state.historyVisibleHeight,
       renderItem = (h, _, _) =>
-        val icon = if h.success then "✅" else "❌"
+        val icon = if h.success then "✅" else if h.cancelled then "🚫" else "❌"
         val mods = if h.moduleIds.isEmpty then "*" else h.moduleIds.mkString(", ")
         Text(s" $icon [${h.caller}] ${h.taskName}  ${h.durationMs}ms  [$mods]")
     )

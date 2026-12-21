@@ -160,7 +160,8 @@ class DashboardService(internals: DederServer) {
         moduleIds = r.moduleIds,
         startTimeMs = r.startTime.toEpochMilli,
         durationMs = r.duration.toMillis,
-        success = r.success
+        success = r.success,
+        cancelled = r.cancelled
       )
     }
   }

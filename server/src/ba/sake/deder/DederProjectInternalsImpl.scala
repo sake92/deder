@@ -212,9 +212,10 @@ class DederProjectInternalsImpl private (
         case f: TaskExecResult.Failure => ModuleFailure(f.taskInstance.moduleId, f.error, None)
         case s: TaskExecResult.Skipped =>
           ModuleFailure(s.taskInstance.moduleId,
-            s"skipped — ${s.because.taskInstance.id} failed: ${s.because.error}",
-            Option.when(s.because.taskInstance.moduleId != s.taskInstance.moduleId)(s.because.taskInstance.moduleId))
-        case c: TaskExecResult.Cancelled => ModuleFailure(c.taskInstance.moduleId, c.message, None)
+            TaskExecResult.skipReason(s.because),
+            Option.when(s.because.taskInstance.moduleId != s.taskInstance.moduleId)(s.because.taskInstance.moduleId),
+            cancelled = s.because.cancelled)
+        case c: TaskExecResult.Cancelled => ModuleFailure(c.taskInstance.moduleId, c.message, None, cancelled = true)
       }
       // also when every module failed
       val task = results.head.taskInstance.task
@@ -268,13 +269,14 @@ class DederProjectInternalsImpl private (
       duration: Duration,
       caller: CallerType,
       error: Option[String] = None,
-      outcomes: Seq[TaskInvokeOutcome] = Seq.empty
+      outcomes: Seq[TaskInvokeOutcome] = Seq.empty,
+      cancelled: Boolean = false
   ): Unit =
     val liveReq = currentReqs.remove(requestId)
     val moduleIds = Option(liveReq).map(_.moduleIds).getOrElse(Seq.empty)
     val startTime = Option(liveReq).map(_.startTime).getOrElse(Instant.now())
     val completed =
-      CompletedRequest(requestId, caller, taskName, moduleIds, startTime, duration, success, error, outcomes)
+      CompletedRequest(requestId, caller, taskName, moduleIds, startTime, duration, success, error, outcomes, cancelled)
     history.addFirst(completed)
     while history.size() > maxHistory do
       Option(history.pollLast()).foreach(old => summaries.remove(old.requestId))

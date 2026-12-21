@@ -46,4 +46,18 @@ class CompilationSummarySuite extends munit.FunSuite {
     val out = render(Seq("ok" -> CompileResult(DederPath(os.SubPath("c")), 0, 0, 1)), Seq.empty)
     assert(out.contains("✅ COMPILED  1 module  │  Errors: 0  │  Warnings: 0"), out)
   }
+
+  test("a cancelled compile is reported as cancelled, with its dependents skipped") {
+    val out = render(
+      Seq.empty,
+      Seq(
+        ModuleFailure("server", "Task 'compile' on module 'server' was cancelled", None, cancelled = true),
+        ModuleFailure("server-test", "Task 'compile' on module 'server' was cancelled", Some("server"), cancelled = true)
+      )
+    )
+    assert(out.contains("🚫 COMPILE CANCELLED  2 modules"), out)
+    assert(out.contains("  🚫 CANCELLED server\n"), out)
+    assert(out.contains("⏭️  SKIPPED server-test (server was cancelled)"), out)
+    assert(!out.contains("FAILED"), out)
+  }
 }

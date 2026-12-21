@@ -23,7 +23,8 @@ case class CompletedRequest(
     duration: Duration,
     success: Boolean,
     error: Option[String],
-    outcomes: Seq[TaskInvokeOutcome] = Seq.empty // one per module the task ran for, when known
+    outcomes: Seq[TaskInvokeOutcome] = Seq.empty, // one per module the task ran for, when known
+    cancelled: Boolean = false // cancelled (e.g. Ctrl-C) rather than failed; success is false then
 )
 
 case class DurationDistribution(
@@ -161,13 +162,13 @@ object TaskInvokeOutcome {
           Option.when(!ok)(TaskExecResult.unsuccessfulResultError(value)),
           fromCache
         )
-      case TaskExecResult.Failure(ti, error, _, _) =>
+      case TaskExecResult.Failure(ti, error, _, _, _) =>
         TaskInvokeOutcome(ti.moduleId, success = false, Some(error), fromCache = false)
       case TaskExecResult.Skipped(ti, because) =>
         TaskInvokeOutcome(
           ti.moduleId,
           success = false,
-          Some(s"skipped — ${because.taskInstance.id} failed: ${because.error}"),
+          Some(TaskExecResult.skipReason(because)),
           fromCache = false
         )
       case TaskExecResult.Cancelled(ti, message) =>

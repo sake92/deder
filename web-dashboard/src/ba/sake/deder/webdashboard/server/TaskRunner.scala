@@ -93,7 +93,7 @@ class TaskRunner(
       ExecModuleOutcome(o.moduleId, o.success, o.error, o.fromCache)
     )
     val success = finished.exists(_.success)
-    val cancelled = finished.flatMap(_.error).exists(_.contains("cancelled"))
+    val cancelled = finished.exists(_.cancelled.contains(true))
     log.update(execId)(_.copy(
       status = if success then ExecStatus.SUCCESS else if cancelled then ExecStatus.CANCELLED else ExecStatus.FAILURE,
       endTime = Some(Instant.now()),

@@ -626,6 +626,7 @@
         "required": [
           "durationMillis",
           "success",
+          "cancelled",
           "error",
           "outcomes",
           "summary"
@@ -637,6 +638,13 @@
           },
           "success": {
             "type": "boolean"
+          },
+          "cancelled": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "The request was cancelled (e.g. Ctrl-C) rather than failing; success is false then. Null from older servers."
           },
           "error": {
             "type": [

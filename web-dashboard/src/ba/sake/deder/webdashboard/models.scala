@@ -21,7 +21,8 @@ case class ApiHistoryEntry(
     moduleIds: Seq[String],
     startTimeMs: Long,
     durationMs: Long,
-    success: Boolean
+    success: Boolean,
+    cancelled: Boolean = false
 ) derives JsonRW
 
 enum ApiRequestState(val label: String) derives JsonRW:

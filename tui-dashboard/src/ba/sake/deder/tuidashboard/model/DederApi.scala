@@ -70,7 +70,8 @@ final class DederApi(socketPath: Path) {
         moduleIds = r.moduleIds,
         startTimeMs = r.startTime.toEpochMilli,
         durationMs = r.finished.map(_.durationMillis).getOrElse(0L),
-        success = r.finished.exists(_.success)
+        success = r.finished.exists(_.success),
+        cancelled = r.finished.exists(_.cancelled.contains(true))
       )
     }
 
@@ -169,7 +170,7 @@ final class DederApi(socketPath: Path) {
       }
       val status = req.finished match {
         case Some(f) if f.success => "SUCCESS"
-        case Some(f) if f.error.exists(_.contains("cancelled")) => "CANCELLED"
+        case Some(f) if f.cancelled.contains(true) => "CANCELLED"
         case Some(_)              => "FAILURE"
         case None                 => if req.state == RequestState.QUEUED then "PENDING" else "RUNNING"
       }

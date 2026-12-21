@@ -139,4 +139,19 @@ class SummarizableSuite extends munit.FunSuite {
     // Only header, one module line, and two separators = 4 lines
     assertEquals(lines.length, 4, "should have header + 1 module + 2 separators = 4 lines")
   }
+
+  test("cancelled modules - CANCELLED header and lines") {
+    val summary = summarizable.summarize(
+      results = Seq.empty,
+      failures = Seq(
+        ModuleFailure("server", "Task 'compile' on module 'server' was cancelled", None, cancelled = true),
+        ModuleFailure("app", "skipped", Some("server"), cancelled = true)
+      ),
+      totalDuration = Duration.ofSeconds(1)
+    )
+    val lines = ptw.write(summary).split("\n")
+    assertEquals(lines(1), "🚫 CANCELLED  2 modules")
+    assert(lines.contains("  🚫 server: cancelled"), lines.mkString("\n"))
+    assert(lines.contains("  🚫 app: cancelled (skipped, server was cancelled)"), lines.mkString("\n"))
+  }
 }

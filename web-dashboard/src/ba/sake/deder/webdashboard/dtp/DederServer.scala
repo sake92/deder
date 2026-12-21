@@ -20,7 +20,8 @@ case class CompletedRequest(
     duration: Duration,
     success: Boolean,
     error: Option[String],
-    moduleDurations: Map[String, Duration] = Map.empty // how long each module's task took, without its dependencies
+    moduleDurations: Map[String, Duration] = Map.empty, // how long each module's task took, without its dependencies
+    cancelled: Boolean = false // cancelled (e.g. Ctrl-C) rather than failed; success is false then
 )
 
 case class RequestStatus(
@@ -108,7 +109,8 @@ final class SocketDederServer(client: DederToolingClient) extends DederServer {
         Duration.ofMillis(f.map(_.durationMillis).getOrElse(0L)),
         f.exists(_.success),
         f.flatMap(_.error),
-        f.toSeq.flatMap(_.outcomes).flatMap(o => o.durationMillis.map(ms => o.moduleId -> Duration.ofMillis(ms))).toMap
+        f.toSeq.flatMap(_.outcomes).flatMap(o => o.durationMillis.map(ms => o.moduleId -> Duration.ofMillis(ms))).toMap,
+        f.exists(_.cancelled.contains(true))
       )
     }
 

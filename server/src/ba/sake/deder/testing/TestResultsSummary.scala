@@ -33,7 +33,10 @@ object TestResultsSummary {
 
   given PlainTextWritable[TestResultsSummary] with {
     def write(summary: TestResultsSummary): String = {
-      val statusIcon = if summary.success then "✅ PASSED" else "🔴 FAILED"
+      val statusIcon =
+        if summary.success then "✅ PASSED"
+        else if summary.failures.exists(_.cancelled) then "🚫 CANCELLED"
+        else "🔴 FAILED"
       val suitesStr = renderCounts(summary.suitesPassed, summary.suitesFailed, 0, summary.suitesTotal)
       val testsStr = renderTestCounts(
         summary.testsPassed,
@@ -71,11 +74,11 @@ object TestResultsSummary {
 
       val (skippedModuleFailures, failedModuleFailures) = summary.failures.partition(_.causedBy.isDefined)
       val failedModuleFailuresSummary = failedModuleFailures.sortBy(_.moduleId)
-        .map(f => s"  🔴 FAILED ${f.moduleId} (${f.error})")
+        .map(f => if f.cancelled then s"  🚫 CANCELLED ${f.moduleId}" else s"  🔴 FAILED ${f.moduleId} (${f.error})")
         .mkString("\n")
       val skippedModuleFailuresSummary = skippedModuleFailures.sortBy(_.moduleId)
         .map { f =>
-          s"  ⏭️  SKIPPED ${f.moduleId} (${f.causedBy.get} failed)"
+          s"  ⏭️  SKIPPED ${f.moduleId} (${f.causedBy.get} ${if f.cancelled then "was cancelled" else "failed"})"
         }
         .mkString("\n")
 

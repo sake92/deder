@@ -3,7 +3,9 @@ package ba.sake.deder
 import java.time.Duration
 import ba.sake.tupson.JsonRW
 
-case class ModuleFailure(moduleId: String, error: String, causedBy: Option[String]) derives JsonRW
+/** @param cancelled the module's task was cancelled (e.g. Ctrl-C), it did not fail */
+case class ModuleFailure(moduleId: String, error: String, causedBy: Option[String], cancelled: Boolean = false)
+    derives JsonRW
 
 /** Cross-module aggregation: given per-module results of type T, produce a summary of type S. */
 trait Summarizable[T, S](using
@@ -23,7 +25,10 @@ object MultiModuleResults:
       val totalModules = mmr.results.size + mmr.failures.size
       val hasFailures = mmr.failures.nonEmpty
       val moduleWord = if totalModules == 1 then "module" else "modules"
-      val header = if hasFailures then s"🔴 FAILED  $totalModules $moduleWord" else s"✅ OK  $totalModules $moduleWord"
+      val header =
+        if mmr.failures.exists(_.cancelled) then s"🚫 CANCELLED  $totalModules $moduleWord"
+        else if hasFailures then s"🔴 FAILED  $totalModules $moduleWord"
+        else s"✅ OK  $totalModules $moduleWord"
 
       val successLines = mmr.results.toSeq
         .sortBy(_._1)
@@ -37,8 +42,12 @@ object MultiModuleResults:
         }
 
       val failureLines = mmr.failures.sortBy(_.moduleId).map { f =>
-        val cause = f.causedBy.map(m => s" (caused by failure in $m)").getOrElse("")
-        s"  🔴 ${f.moduleId}: ${f.error}$cause"
+        if f.cancelled then
+          val cause = f.causedBy.map(m => s" (skipped, $m was cancelled)").getOrElse("")
+          s"  🚫 ${f.moduleId}: cancelled$cause"
+        else
+          val cause = f.causedBy.map(m => s" (caused by failure in $m)").getOrElse("")
+          s"  🔴 ${f.moduleId}: ${f.error}$cause"
       }
 
       val allLines = Seq(header) ++ successLines ++ failureLines
