@@ -16,6 +16,8 @@ object PluginParentClassLoader {
     "ba.sake.deder.config.", // deder-config
     "scala.", // Scala 3 and Scala 2.13 standard libraries
     "ba.sake.tupson.",
+    // tupson's derived codecs (`derives JsonRW` in plugin code) implement tupson interfaces with jsoniter types
+    "com.github.plokhotnyuk.jsoniter_scala.core.",
     "os.",
     "geny.",
     "org.pkl."

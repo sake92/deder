@@ -21,6 +21,7 @@ import ba.sake.deder.pluginhost.{
   PluginHostServices,
   PluginLoader,
   PluginLoaderApi,
+  RetiredPlugins,
   ScalaJsTasksBridge,
   ScalaNativeTasksBridge
 }
@@ -69,6 +70,8 @@ class DederProjectState(
   private val watchedTasksLock = new AnyRef
   private var watchedTasks = Seq.empty[WatchedTaskData]
   private var loadedPlugins = Seq.empty[LoadedPlugin]
+  // plugins replaced by a reload, closed once no request that may still use them is running
+  private val retiredPlugins = RetiredPlugins(() => inFlightRequests.get())
   // shared across reloads, so in-flight requests and requests on the reloaded state use the same task locks
   private val taskLocks = TaskLockRegistry()
   // last plugin warnings sent to BSP clients; only changes are re-sent, so saving deder.pkl doesn't re-popup.
@@ -120,7 +123,12 @@ class DederProjectState(
 
   def configFiles: Set[os.Path] = _configFiles
 
-  def reloadProject(): Unit = stateLock.synchronized {
+  def reloadProject(): Unit = {
+    reloadProjectLocked()
+    retiredPlugins.closeIfIdle()
+  }
+
+  private def reloadProjectLocked(): Unit = stateLock.synchronized {
     if !os.exists(configFile) || !os.isFile(configFile) then {
       val errorMessage =
         s"No deder.pkl found at '${configFile}'. Create a deder.pkl configuration file in your project root to get started."
@@ -161,6 +169,7 @@ class DederProjectState(
             val pluginLoader =
               PluginLoader(pluginServices, dependencyResolver, tasksRegistryApi)
             val loadResult = pluginLoader.load(loadedPlugins, configFile, newConfig)
+            retiredPlugins.retire(loadedPlugins)
             loadedPlugins = loadResult.loadedPlugins
 
             // Build info for ALL configured plugins, including failed ones with errors.
@@ -671,6 +680,7 @@ class DederProjectState(
     } finally {
       inFlightRequests.decrementAndGet()
       lastRequestEndedAt.set(Instant.now())
+      retiredPlugins.closeIfIdle()
     }
 
   def cancelRequest(requestId: String): Unit = {
@@ -1054,6 +1064,7 @@ class DederProjectState(
     shutdownStarted = true
     notifyBspClientsShuttingDown()
     loadedPlugins.foreach(_.closeClassLoader())
+    retiredPlugins.closeAll()
     onShutdown()
   }
 
