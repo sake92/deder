@@ -395,6 +395,11 @@ deder exec -t runMvnApp -m myapp fmtCheck # check formatting
       <td>Builds a <code>-javadoc.jar</code>. Only produced when <code>pomSettings</code> is configured. Cached.</td>
      </tr>
      <tr>
+      <td><code>docSite</code></td>
+      <td>all</td>
+      <td>HTML API docs of the module and of all the modules it depends on, in one site (<code>.deder/out/&lt;module&gt;/docSite/site/</code>). See <a href="https://sake92.github.io/deder/howtos/doc-site.html">API docs site</a>. Cached.</td>
+     </tr>
+     <tr>
       <td><code>publishArtifacts</code></td>
       <td>all</td>
       <td>Assembles all artifacts (JAR, sources JAR, Javadoc JAR, POM XML) into a staging directory ready for publishing. Only produces output when <code>pomSettings</code> is configured. Cached.</td>

@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> API docs site | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#api-docs-site">API docs site</a></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="api-docs-site">API docs site<a href="#api-docs-site" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p><code>docSite</code> generates HTML API docs for a module and for all the modules it depends on (<code>moduleDeps</code>), in one site with links between them:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t docSite -m app
+<span class="hljs-meta prompt_"># </span><span class="language-bash">.deder/out/app/docSite/site/index.html</span>
+</code></pre>
+   <p>For a library made of several modules, run it on the module that depends on the others. If there is none, add a module just for the docs, that lists the others in <code>moduleDeps</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">docs</span>: <span class="hljs-type"><span class="hljs-type">ScalaModule</span> </span>= <span class="hljs-property">new</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"docs"</span>
+  <span class="hljs-property">scalaVersion</span> = <span class="hljs-string">"3.7.4"</span>
+  <span class="hljs-property">moduleDeps</span> {
+    core
+    http
+    json
+  }
+}
+</code></pre>
+   <ul>
+    <li>Scala 3 modules are documented from their <code>.tasty</code> files, Scala 2 modules from their sources. When the site has Scala modules, Java sources aren't documented.</li>
+    <li>All Scala modules in the site must be on one Scala version line (3, 2.13 or 2.12). The newest version among them runs Scaladoc. For cross-built modules, run <code>docSite</code> on one variant.</li>
+    <li>A site of only Java modules is built with javadoc.</li>
+    <li>The result is cached and regenerated when any of the modules changes, also when only a doc comment changes.</li>
+   </ul>
+   <p>To publish the site, copy the <code>site</code> folder to your docs hosting, e.g. GitHub Pages.</p>
+   <p><code>docSite</code> is separate from <code>javadocJar</code>, the per-module <code>-javadoc.jar</code> that <code>publish</code> uploads to Maven Central.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/ci-release.html">⬅️ Release to Maven Central from GitHub Actions</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/plugins.html">Plugins ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

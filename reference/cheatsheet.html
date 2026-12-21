@@ -181,6 +181,9 @@ deder exec -t depsTree -m mymodule
 <span class="hljs-meta prompt_">
 # </span><span class="language-bash">newer versions of declared dependencies and of the Scala version</span>
 deder exec -t depsUpdates
+<span class="hljs-meta prompt_">
+# </span><span class="language-bash">HTML API docs of a module and the modules it depends on, <span class="hljs-keyword">in</span> one site</span>
+deder exec -t docSite -m mymodule
 </code></pre>
    <h2 id="dependency-tree-analysis">Dependency Tree Analysis<a href="#dependency-tree-analysis" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>The <code>depsTree</code> task analyzes transitive dependencies with size metrics and conflict detection.</p>
