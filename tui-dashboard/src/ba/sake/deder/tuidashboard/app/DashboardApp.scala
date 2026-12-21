@@ -510,14 +510,16 @@ class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped
   private def modulesView(state: DashboardState): Element = {
     if state.modules.isEmpty then "(no data)".color(Color.BrightBlack)
     else {
-      val header = Text("  Module                  Type         Deps").style(Style.Bold)
+      // as wide as the longest id, up to a limit; longer ones are cut with "…"
+      val idWidth = (state.modules.map(_.id.length).max max "Module".length) min 40
+      val header = Text(s"  ${truncPad("Module", idWidth)}  ${truncPad("Type", 12)}  Deps").style(Style.Bold)
       val viewport = ScrollView[ApiModule](
         items = state.modules,
         selectedIndex = -1,
         scrollOffset = state.modulesScrollOffset,
         visibleHeight = state.modulesVisibleHeight,
         renderItem = (m, i, _) =>
-          Text(f"  ${m.id}%-20s  ${m.`type`}%-12s  ${m.deps}%4d")
+          Text(f"  ${truncPad(m.id, idWidth)}  ${truncPad(m.`type`.toString, 12)}  ${m.deps}%4d")
       )
       box()(layout(header, viewport)).border(Border.Round)
     }
@@ -877,7 +879,7 @@ class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped
         scrollOffset = 0,
         visibleHeight = 12,
         renderItem = (s, _, _) =>
-          Text(f"  ${s.taskName}%-15s  ${s.invocations}%4d  ${s.errors}%4d  ${s.avgTimeMs}%5dms  ${s.maxTimeMs}%5dms  ${s.longestModuleId}")
+          Text(f"  ${truncPad(s.taskName, 15)}  ${s.invocations}%4d  ${s.errors}%4d  ${s.avgTimeMs}%5dms  ${s.maxTimeMs}%5dms  ${s.longestModuleId}")
       )
 
       val errorTable = if state.errors.isEmpty then empty
@@ -888,7 +890,7 @@ class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped
           scrollOffset = 0,
           visibleHeight = 5,
           renderItem = (e, _, _) =>
-            Text(f"  ${e.taskName}%-15s  ${e.moduleIds.mkString(", ")}%-20s  ${e.errorCount}%4d")
+            Text(f"  ${truncPad(e.taskName, 15)}  ${truncPad(e.moduleIds.mkString(", "), 20)}  ${e.errorCount}%4d")
         )
         box("Errors")(rows).border(Border.Round).color(Color.Red)
       }

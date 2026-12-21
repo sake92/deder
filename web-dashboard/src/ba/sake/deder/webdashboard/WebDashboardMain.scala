@@ -39,6 +39,9 @@ object DashboardConfig {
   */
 @main def WebDashboardMain(args: String*): Unit = {
   val config = DashboardConfig.parseOrExit(args)
+  // the HTTP server logs with scribe, in ANSI colors by default
+  if sys.env.get("NO_COLOR").exists(_.nonEmpty) || System.console() == null then
+    scribe.output.format.OutputFormat.default = scribe.output.format.ASCIIOutputFormat
   val client = DederToolingClient(Path.of(config.socket))
   val server = SocketDederServer(client)
   val projectRoot = server.serverInfo.projectRoot
