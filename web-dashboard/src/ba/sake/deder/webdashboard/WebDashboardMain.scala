@@ -48,8 +48,13 @@ object DashboardConfig {
   val apiRoutes = ApiRoutes(dashboardService, server, executionLog, taskRunner, projectRoot)
   val htmlRoutes = HtmlRoutes(config, dashboardService, server, executionLog, taskRunner, projectRoot)
   val dashboard = DashboardServer(config, apiRoutes, htmlRoutes)
+  try dashboard.start()
+  catch {
+    case e: java.net.BindException =>
+      System.err.println(s"Cannot listen on ${config.host}:${config.port} (${e.getMessage}), pick another one with --port")
+      sys.exit(1)
+  }
   println(s"Deder web dashboard: http://${config.host}:${config.port}")
-  dashboard.start()
   // the dashboard is useless without the server, and nobody would stop it otherwise
   client.onServerExit { () =>
     println("Deder server stopped, stopping the web dashboard.")

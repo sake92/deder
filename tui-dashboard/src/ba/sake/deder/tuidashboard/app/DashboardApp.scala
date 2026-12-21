@@ -494,13 +494,13 @@ class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped
       Text("  "),
       tab(2, "🔧 Tasks", Tab.Tasks),
       Text("  "),
-      tab(3, "👁️ Live", Tab.Live),
+      tab(3, "📡 Live", Tab.Live),
       Text("  "),
       tab(4, "📜 History", Tab.History),
       Text("  "),
       tab(5, "📊 Aggregates", Tab.Aggregates),
       Text("  "),
-      tab(6, "ℹ️ Info", Tab.Info),
+      tab(6, "💡 Info", Tab.Info),
       Text("    q quit")
     )
   }

@@ -69,6 +69,14 @@ class DepTreeSuite extends FunSuite {
     assert(output.contains("org.b:lib-b:2.0.0"))
   }
 
+  test("PlainTextWritable[DepTree] draws ├── for every direct dependency but the last") {
+    def direct(name: String) = DepNode("org.x", name, "1.0", s"/tmp/$name.jar", 1024, 0, Seq.empty)
+    val deps = Seq(direct("a"), direct("b"), direct("c"))
+    val tree = DepTree("test", deps, deps, Seq.empty, 3072, 3072)
+    val lines = summon[PlainTextWritable[DepTree]].write(tree).linesIterator.filter(_.contains("org.x:")).toSeq
+    assertEquals(lines.map(_.take(4)), Seq("├── ", "├── ", "└── "))
+  }
+
   test("PlainTextWritable[DepTree] highlights version conflicts") {
     val conflict = DepConflict(
       coordinate = "org.junit:junit",

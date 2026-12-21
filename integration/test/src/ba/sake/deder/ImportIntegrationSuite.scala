@@ -6,13 +6,9 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
 
   override def munitTimeout = 30.minutes
 
-  private val sbtAvailable: Boolean =
-    try os.proc("sbt", "--version").call(check = false, stderr = os.Pipe).exitCode == 0
-    catch case _: Exception => false
+  private val sbtAvailable: Boolean = ExecutableUtils.findOnPath("sbt").isDefined
 
-  private val gitAvailable: Boolean =
-    try os.proc("git", "--version").call(check = false, stderr = os.Pipe).exitCode == 0
-    catch case _: Exception => false
+  private val gitAvailable: Boolean = ExecutableUtils.findOnPath("git").isDefined
 
   override def beforeAll(): Unit = {
     assume(sbtAvailable, "sbt not found on PATH - skipping import tests")
