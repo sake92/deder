@@ -68,6 +68,8 @@ howtos:
     url: "/howtos/publish-git-versions.html"
   - label: "Release to Maven Central from GitHub Actions"
     url: "/howtos/ci-release.html"
+  - label: "API docs site"
+    url: "/howtos/doc-site.html"
   - label: "Plugins"
     url: "/howtos/plugins.html"
   - label: "OTEL tracing/logging/metrics"

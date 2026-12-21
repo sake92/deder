@@ -129,6 +129,9 @@ deder exec -t depsTree -m mymodule
 
 # newer versions of declared dependencies and of the Scala version
 deder exec -t depsUpdates
+
+# HTML API docs of a module and the modules it depends on, in one site
+deder exec -t docSite -m mymodule
 ```
 
 ## Dependency Tree Analysis

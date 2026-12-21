@@ -1,0 +1,31 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const core: ScalaModule = new {
+  id = "core"
+  scalaVersion = "3.7.4"
+}
+
+local const app: ScalaModule = new {
+  id = "app"
+  scalaVersion = "3.7.4"
+  moduleDeps { core }
+}
+
+// a Scala 3 module on top of a Scala 2 one: one site can't document both
+local const old: ScalaModule = new {
+  id = "old"
+  scalaVersion = "2.13.18"
+}
+
+local const mixed: ScalaModule = new {
+  id = "mixed"
+  scalaVersion = "3.7.4"
+  moduleDeps { old }
+}
+
+modules {
+  core
+  app
+  old
+  mixed
+}
