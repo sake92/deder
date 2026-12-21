@@ -11,8 +11,8 @@ trait PluginContext {
   /** The plugin's evaluated Pkl configuration (the `config` property of the plugin in `deder.pkl`), as Pkl text. */
   def configText: String
 
-  /** Evaluates [[configText]] against a Pkl module bundled in the plugin's resources, e.g. `"MyPlugin.pkl"`, and
-    * converts the result to `clazz`, usually a class generated from that module with pkl-codegen-java.
+  /** Converts the plugin's evaluated entry in `deder.pkl` to `clazz`, usually the module class generated from the
+    * plugin's schema module (e.g. `"MyPlugin.pkl"`, bundled in the plugin's resources) with pkl-codegen-java.
     */
   def evaluateConfig[T](modulePath: String, clazz: Class[T]): T
 

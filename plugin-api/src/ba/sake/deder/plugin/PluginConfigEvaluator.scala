@@ -7,8 +7,8 @@ import org.pkl.core.ModuleSource
 import org.pkl.core.module.ModuleKeyFactories
 import org.pkl.core.resource.ResourceReaders
 
-/** Evaluates a plugin's config the same way [[PluginContext.evaluateConfig]] does. Useful in plugin tests, to turn
-  * config text into the typed config class:
+/** Turns config text into the typed config class, by amending the plugin's schema module with it.
+  * Useful in plugin tests:
   * {{{
   * val config = PluginConfigEvaluator.evaluate("MyPlugin.pkl", "config { enabled = true }", classOf[MyPlugin])
   * }}}

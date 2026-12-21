@@ -2,6 +2,7 @@ package ba.sake.deder.pluginhost
 
 import java.util.IdentityHashMap
 import com.typesafe.scalalogging.StrictLogging
+import org.pkl.core.PObject
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.*
 import ba.sake.deder.config.DederProject
@@ -92,13 +93,13 @@ final class NotificationsLogger(notifications: ServerNotificationsLogger, module
 
 final class PluginContextImpl(
     pluginId: String,
-    val configText: String,
+    pluginObject: PObject,
     val project: DederProject,
     val projectRoot: os.Path,
     services: PluginHostServices
 ) extends api.PluginContext {
-  def evaluateConfig[T](modulePath: String, clazz: Class[T]): T =
-    api.PluginConfigEvaluator.evaluate(modulePath, configText, clazz)
+  lazy val configText: String = PluginConfigs.configText(pluginObject)
+  def evaluateConfig[T](modulePath: String, clazz: Class[T]): T = PluginConfigs.map(pluginObject, clazz)
   def dederVersion: String = Option(DederGlobals.version).getOrElse("unknown")
   def coreTasks: api.CoreTasks = services.coreTasks
   def scalaJsTasks: api.ScalaJsTasks = services.scalaJsTasks
