@@ -52,6 +52,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-add-a-scalac-plugin-dependency">How to add a Scalac plugin dependency?</a></li>
           <li><a href="#how-to-add-a-local-jar">How to add a local JAR?</a></li>
           <li><a href="#advanced-declarations">Advanced declarations</a></li>
+          <li><a href="#how-to-check-for-dependency-updates">How to check for dependency updates?</a></li>
           <li><a href="#using-dependencies-from-publishlocal">Using dependencies from publishLocal</a></li>
          </ul></li>
        </ul>
@@ -126,6 +127,24 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-string">"com.lihaoyi:os-lib_3:0.11.6,intransitive"</span>
 }
 </code></pre>
+   <h2 id="how-to-check-for-dependency-updates">How to check for dependency updates?<a href="#how-to-check-for-dependency-updates" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t depsUpdates             # all modules
+deder exec -t depsUpdates -m app      # one module
+deder exec -t depsUpdates -f json     # machine-readable
+</code></pre>
+   <pre><code class="language- hljs language-pkl" data-highlighted="yes">  ✅ app
+       scalaVersion         <span class="hljs-number">3.7</span>.<span class="hljs-number">2</span>   →  patch <span class="hljs-number">3.7</span>.<span class="hljs-number">4</span>, minor <span class="hljs-number">3.10</span>.<span class="hljs-number">1</span>
+       com.<span class="hljs-property">lihaoyi</span>:<span class="hljs-type">:<span class="hljs-type">pprint</span>  0.9.5   →  <span class="hljs-type">patch</span> 0.9.6</span>
+       org.<span class="hljs-property">jsoup</span>:<span class="hljs-type"><span class="hljs-type">jsoup</span>      1.21.1  →  <span class="hljs-type">patch</span> 1.21.2</span>, minor <span class="hljs-number">1.24</span>.<span class="hljs-number">1</span>
+</code></pre>
+   <p>It checks the versions you declare: <code>deps</code>, <code>compileOnlyDeps</code>, <code>javacAnnotationProcessorDeps</code>, <code>scalacPluginDeps</code> and <code>scalaVersion</code>, against your configured repositories. Transitive dependencies are not checked.</p>
+   <p>For each one it shows the newest <strong>patch</strong> (same major and minor version), <strong>minor</strong> (same major) and <strong>major</strong> update. If you stay on a Scala LTS line, take the patch update and ignore the minor one.</p>
+   <ul>
+    <li>Pre-releases (<code>-RC1</code>, <code>-M2</code>, <code>-alpha</code>, ...) are hidden, unless you already use one.</li>
+    <li>Versions that can't be compared are skipped: ranges like <code>[1.0,2.0)</code>, <code>latest.release</code>, branch names, and <code>,url=</code> declarations.</li>
+    <li>Deder doesn't change <code>deder.pkl</code> for you: versions are often shared in a <code>local const</code>, so edit them yourself.</li>
+    <li>Deder doesn't cache the results, but coursier caches version listings (by default for 24 hours), so a version published minutes ago may not show up yet.</li>
+   </ul>
    <h2 id="using-dependencies-from-publishlocal">Using dependencies from <code>publishLocal</code><a href="#using-dependencies-from-publishlocal" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>deder exec -t publishLocal</code> publishes to <code>~/.m2/repository</code> by default (or to <code>publishLocalTo</code> if configured). It is available only on modules with <code>publish = true</code>. Deder checks the local Maven repo by default, so you can depend on the published artifact immediately.</p>
    <ul>
