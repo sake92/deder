@@ -131,7 +131,7 @@ export DEDER_SONATYPE_PASSWORD="..."
 export DEDER_SONATYPE_PGP_SECRET="..."
 export DEDER_SONATYPE_PGP_PASSPHRASE="..."
 </code></pre>
-   <p>If this is your first time publishing to Sonatype, you need to create an account and set up your PGP keys. You can follow the <a href="https://github.com/sbt/sbt-ci-release?tab=readme-ov-file#sonatype/">sbt-ci-release documentation</a> for detailed instructions on how to do it.</p>
+   <p>If this is your first time publishing to Sonatype, you need to create an account and set up your PGP keys, see <a href="https://sake92.github.io/deder/howtos/ci-release.html">Release to Maven Central from GitHub Actions</a>, which also sets up releases from Git tags.</p>
    <p>Then you can run the following command to publish your library:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t publish
 </code></pre>

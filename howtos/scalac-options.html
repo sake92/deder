@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Recommended scalacOptions | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#recommended-scalacoptions">Recommended scalacOptions</a>
+         <ul>
+          <li><a href="#add-them-to-your-modules">Add them to your modules</a></li>
+          <li><a href="#start-modules-from-a-template">Start modules from a template</a></li>
+          <li><a href="#notes">Notes</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="recommended-scalacoptions">Recommended scalacOptions<a href="#recommended-scalacoptions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>Deder ships the compiler options of <a href="https://github.com/typelevel/sbt-tpolecat">sbt-tpolecat</a> and <a href="https://github.com/typelevel/sbt-typelevel">sbt-typelevel</a> for Scala 2.12, 2.13 and 3, in two Pkl modules: <code>DederTpolecat.pkl</code> and <code>DederTypelevel.pkl</code>. Both enable many warnings (unused imports, value discard, ...).</p>
+   <p>Warnings don't fail the build locally. When the <code>CI</code> environment variable is set, they do: <code>-Werror</code> (Scala 3, 2.13) or <code>-Xfatal-warnings</code> (2.12) is added.</p>
+   <p>Use the same Deder version in the import as in <code>amends</code>.</p>
+   <h2 id="add-them-to-your-modules">Add them to your modules<a href="#add-them-to-your-modules" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><code>scalacOptionsFor</code> returns the options for a Scala version:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederProject.pkl"</span></span>
+
+<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederTpolecat.pkl"</span></span>
+
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">baseModule</span>: <span class="hljs-type"><span class="hljs-type">ScalaModule</span> </span>= <span class="hljs-property">new</span> {
+  <span class="hljs-property">scalaVersion</span> = <span class="hljs-string">"3.7.4"</span>
+  <span class="hljs-property">scalacOptions</span> = DederTpolecat.<span class="hljs-property">scalacOptionsFor</span>(scalaVersion)
+}
+</code></pre>
+   <p>To add options of your own, spread them into a listing:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">scalacOptions</span> {
+  ...<span class="hljs-property">DederTpolecat</span>.<span class="hljs-property">scalacOptionsFor</span>(scalaVersion)
+  <span class="hljs-string">"-Xmax-inlines:64"</span>
+}
+</code></pre>
+   <h2 id="start-modules-from-a-template">Start modules from a template<a href="#start-modules-from-a-template" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The modules also have module templates with the options already set, for every Scala version and platform, e.g. <code>tpolecatScala3</code>, <code>tpolecatScala213Test</code>, <code>tpolecatScala3Js</code>, <code>tpolecatScala3Native</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">modules</span> {
+  (DederTpolecat.<span class="hljs-property">tpolecatScala3</span>) {
+    <span class="hljs-property">id</span> = <span class="hljs-string">"app"</span>
+    <span class="hljs-property">scalaVersion</span> = <span class="hljs-string">"3.7.4"</span>
+  }
+}
+</code></pre>
+   <p>Always set <code>scalaVersion</code> on a template: its default is only a placeholder. For cross-built modules, <code>forVersion(scalaVersion)</code>, <code>testForVersion(...)</code>, <code>jsForVersion(...)</code> and the other <code>...ForVersion</code> functions pick the template for a Scala version. <code>deder import</code> uses these templates when it imports an sbt build that uses sbt-tpolecat or sbt-typelevel.</p>
+   <h2 id="notes">Notes<a href="#notes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li><code>CI</code> is read when the server loads <code>deder.pkl</code>, so it comes from the environment the server started in. After changing it, restart the server with <code>deder shutdown</code>.</li>
+    <li>Use <code>DederTypelevel</code> the same way, it has the same functions and templates (<code>typelevelScala3</code>, ...).</li>
+   </ul>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/scalafix.html">⬅️ Rewrite Scala code with Scalafix</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/parallel-tests.html">Running tests in parallel ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

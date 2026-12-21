@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Release to Maven Central from GitHub Actions | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#release-to-maven-central-from-github-actions">Release to Maven Central from GitHub Actions</a>
+         <ul>
+          <li><a href="#1-sonatype-account-and-namespace">1. Sonatype account and namespace</a></li>
+          <li><a href="#2-pgp-key">2. PGP key</a></li>
+          <li><a href="#3-github-secrets">3. GitHub secrets</a></li>
+          <li><a href="#4-configure-the-modules">4. Configure the modules</a></li>
+          <li><a href="#5-the-workflow">5. The workflow</a></li>
+          <li><a href="#6-release">6. Release</a></li>
+          <li><a href="#snapshots">Snapshots</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="release-to-maven-central-from-github-actions">Release to Maven Central from GitHub Actions<a href="#release-to-maven-central-from-github-actions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>This sets up releases like sbt-ci-release does: push a Git tag <code>v1.2.3</code>, and GitHub Actions publishes version <code>1.2.3</code> of your library to Maven Central. It needs four GitHub secrets, set up once.</p>
+   <h2 id="1-sonatype-account-and-namespace">1. Sonatype account and namespace<a href="#1-sonatype-account-and-namespace" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ol>
+    <li>Sign in at <a href="https://central.sonatype.com">central.sonatype.com</a>.</li>
+    <li>Register your namespace (your <code>groupId</code>). Signing in with GitHub verifies <code>io.github.&lt;your-user&gt;</code> for you; for a domain like <code>com.example</code> you verify it with a DNS record.</li>
+    <li>Generate a user token (under your account). It is a username and password pair: these are <code>SONATYPE_USERNAME</code> and <code>SONATYPE_PASSWORD</code>, not your login.</li>
+   </ol>
+   <h2 id="2-pgp-key">2. PGP key<a href="#2-pgp-key" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Maven Central requires signed artifacts. Create a key for CI, with a passphrase:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">gpg --gen-key
+gpg --list-secret-keys --keyid-format=long   # the long key ID, e.g. 1234ABCD5678EF90
+</code></pre>
+   <p>Publish the public key, so Maven Central can check signatures:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">gpg --keyserver keyserver.ubuntu.com --send-keys 1234ABCD5678EF90
+</code></pre>
+   <p>The secret key goes into a secret as base64:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">gpg --armor --export-secret-keys 1234ABCD5678EF90 | base64        # macOS
+gpg --armor --export-secret-keys 1234ABCD5678EF90 | base64 -w0    # Linux
+</code></pre>
+   <p>This is <code>PGP_SECRET</code>, and the key's passphrase is <code>PGP_PASSPHRASE</code>.</p>
+   <h2 id="3-github-secrets">3. GitHub secrets<a href="#3-github-secrets" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Add the four secrets under the repository's <em>Settings → Secrets and variables → Actions</em>, or with the <a href="https://cli.github.com">GitHub CLI</a>:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">gh secret set SONATYPE_USERNAME
+gh secret set SONATYPE_PASSWORD
+gpg --armor --export-secret-keys 1234ABCD5678EF90 | base64 | gh secret set PGP_SECRET
+gh secret set PGP_PASSPHRASE
+</code></pre>
+   <p>Deder reads them from <code>DEDER_SONATYPE_*</code> environment variables, set in the workflow below. <code>SONATYPE</code> is the <code>id</code> of the publish repository (<code>sonatype</code> by default), see the <a href="https://sake92.github.io/deder/tutorials/publishing.html#publish-to-sonatype-maven-central">publishing tutorial</a>.</p>
+   <h2 id="4-configure-the-modules">4. Configure the modules<a href="#4-configure-the-modules" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>In <code>deder.pkl</code>, set <code>publish = true</code> and <code>pomSettings</code> on each module to publish, as in the <a href="https://sake92.github.io/deder/tutorials/publishing.html">publishing tutorial</a>, but <strong>leave <code>pomSettings.version</code> unset</strong>: Deder then takes the version from the Git tag. Check it locally:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t version -m mylib       # e.g. 0.1.1-SNAPSHOT
+deder exec -t publishLocal -m mylib  # builds and publishes to ~/.m2, without signing
+</code></pre>
+   <h2 id="5-the-workflow">5. The workflow<a href="#5-the-workflow" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Save as <code>.github/workflows/release.yaml</code>:</p>
+   <pre><code class="language-yaml hljs" data-highlighted="yes"><span class="hljs-attr">name:</span> <span class="hljs-string">Release</span>
+<span class="hljs-attr">on:</span>
+  <span class="hljs-attr">push:</span>
+    <span class="hljs-attr">tags:</span> [<span class="hljs-string">'v*'</span>]
+
+<span class="hljs-attr">jobs:</span>
+  <span class="hljs-attr">publish:</span>
+    <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
+    <span class="hljs-attr">env:</span>
+      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PGP_SECRET:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PGP_PASSPHRASE:</span> <span class="hljs-string">$</span>
+    <span class="hljs-attr">steps:</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v5</span>
+        <span class="hljs-attr">with:</span>
+          <span class="hljs-attr">fetch-depth:</span> <span class="hljs-number">0</span>   <span class="hljs-comment"># all tags, for the version</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/setup-java@v5</span>
+        <span class="hljs-attr">with:</span>
+          <span class="hljs-attr">distribution:</span> <span class="hljs-string">temurin</span>
+          <span class="hljs-attr">java-version:</span> <span class="hljs-number">21</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">Homebrew/actions/setup-homebrew@main</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">brew</span> <span class="hljs-string">install</span> <span class="hljs-string">sake92/tap/deder</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">test</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">publish</span> <span class="hljs-string">-m</span> <span class="hljs-string">mylib</span>
+</code></pre>
+   <p>Replace <code>mylib</code> with your publishable modules, e.g. <code>-m mylib -m mylib-extras</code>, or <code>-m mylib%</code>.</p>
+   <h2 id="6-release">6. Release<a href="#6-release" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-shell hljs" data-highlighted="yes">git tag v0.1.0
+git push origin v0.1.0
+</code></pre>
+   <p>Deder uploads the release and Maven Central publishes it once its checks pass, usually within minutes. Check the deployment's status at <a href="https://central.sonatype.com">central.sonatype.com</a> if it doesn't show up.</p>
+   <h2 id="snapshots">Snapshots<a href="#snapshots" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>To also publish <code>-SNAPSHOT</code> versions from <code>main</code>, see <a href="https://sake92.github.io/deder/howtos/publish-git-versions.html#workflows">Publish with Git-driven versioning</a>. Snapshots go to Sonatype's snapshot repository, which you enable for your namespace on central.sonatype.com.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/publish-git-versions.html">⬅️ Publish with Git-driven versioning</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/plugins.html">Plugins ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

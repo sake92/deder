@@ -120,13 +120,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-comment">// Exclude a transitive dependency:</span>
   <span class="hljs-string">"org.other:lib:2.0,exclude=org.example%%transitive-dep"</span>
 
-  <span class="hljs-comment">// Override artifact download URL (direct file URL):</span>
-  <span class="hljs-string">"com.lihaoyi:os-lib_3:0.11.6,url=https://repo1.maven.org/maven2/com/lihaoyi/os-lib_3/0.11.6/os-lib_3-0.11.6.jar"</span>
-
   <span class="hljs-comment">// Keep only the direct dependency (no transitives):</span>
   <span class="hljs-string">"com.lihaoyi:os-lib_3:0.11.6,intransitive"</span>
 }
 </code></pre>
+   <p><code>,url=</code> is not supported, Deder reports an error for it. For a JAR that isn't in any repository, use <a href="#how-to-add-a-local-jar"><code>jars</code></a>.</p>
    <h2 id="how-to-check-for-dependency-updates">How to check for dependency updates?<a href="#how-to-check-for-dependency-updates" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t depsUpdates             # all modules
 deder exec -t depsUpdates -m app      # one module
@@ -141,7 +139,7 @@ deder exec -t depsUpdates -f json     # machine-readable
    <p>For each one it shows the newest <strong>patch</strong> (same major and minor version), <strong>minor</strong> (same major) and <strong>major</strong> update. If you stay on a Scala LTS line, take the patch update and ignore the minor one.</p>
    <ul>
     <li>Pre-releases (<code>-RC1</code>, <code>-M2</code>, <code>-alpha</code>, ...) are hidden, unless you already use one.</li>
-    <li>Versions that can't be compared are skipped: ranges like <code>[1.0,2.0)</code>, <code>latest.release</code>, branch names, and <code>,url=</code> declarations.</li>
+    <li>Versions that can't be compared are skipped: ranges like <code>[1.0,2.0)</code>, <code>latest.release</code> and branch names.</li>
     <li>Deder doesn't change <code>deder.pkl</code> for you: versions are often shared in a <code>local const</code>, so edit them yourself.</li>
     <li>Deder doesn't cache the results, but coursier caches version listings (by default for 24 hours), so a version published minutes ago may not show up yet.</li>
    </ul>
