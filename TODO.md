@@ -7,6 +7,7 @@
 - import from other maven effective POM etc
 - import from other mill
 - import from other gradle
+- remote Ivy repositories: `repositories` takes only `MavenRepository`; add `IvyRepository { pattern }` (coursierapi `IvyRepository.of`), make it `Listing<Repository>`; also map sbt Ivy resolvers in `deder import`. Ivy2 local is already a default repo
 - report core/build issues to metals: e.g. when dep doesnt exist
 - run pkldoc on each tag, and publish to ghpages https://pkl-lang.org/main/current/pkl-doc/index.html
 
