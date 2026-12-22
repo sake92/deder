@@ -1,8 +1,9 @@
 package ba.sake.deder.publish
 
 import java.io.File
+import java.lang.reflect.{InvocationTargetException, Method}
 import javax.tools.ToolProvider
-import ba.sake.deder.{ClassLoaderUtils, ServerNotificationsLogger}
+import ba.sake.deder.{ClassLoaderUtils, DederException, ErrorMessages, ServerNotificationsLogger}
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
 /** Runs Scaladoc (Scala 3 from `.tasty` files, Scala 2 from sources) or javadoc. Used by `javadocJar` and `docSite`. */
@@ -31,7 +32,7 @@ object DocGenerator {
       val runMethod = scaladocClass.getMethod("run", classOf[Array[String]])
       val args = Array("-d", outDir.toString, "-classpath", classpath.mkString(File.pathSeparator)) ++
         extraArgs ++ Seq("--") ++ tastyFiles.map(_.toString)
-      runMethod.invoke(scaladocClass.getConstructor().newInstance(), args)
+      invokeTool(s"Scaladoc ${scalaVersion}", runMethod, scaladocClass.getConstructor().newInstance(), args)
     }
   }
 
@@ -48,8 +49,20 @@ object DocGenerator {
       val processMethod = scaladocClass.getMethod("process", classOf[Array[String]])
       val args = Array("-d", outDir.toString, "-classpath", classpath.mkString(File.pathSeparator)) ++
         extraArgs ++ Seq("--") ++ sourceFiles.map(_.toString)
-      processMethod.invoke(scaladocClass.getConstructor().newInstance(), args)
+      invokeTool("Scaladoc", processMethod, scaladocClass.getConstructor().newInstance(), args)
     }
+
+  /** Calls the tool through reflection, reporting its own error instead of an `InvocationTargetException`. */
+  private def invokeTool(tool: String, method: Method, instance: Object, args: Array[String]): Unit =
+    try method.invoke(instance, args)
+    catch
+      case e: InvocationTargetException =>
+        val cause = Option(e.getCause).getOrElse(e)
+        throw DederException(
+          s"${tool} crashed with ${cause.getClass.getSimpleName}: ${ErrorMessages.describe(cause)}. " +
+            "This is usually a bug in the tool itself, the stack trace is in .deder/logs/server.log",
+          cause
+        )
 
   /** javadoc for the `.java` sources. Returns the tool's output, for error messages. */
   def javadoc(sourceFiles: Seq[os.Path], classpath: Seq[os.Path], outDir: os.Path, extraArgs: Seq[String]): String = {
