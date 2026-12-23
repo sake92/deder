@@ -578,17 +578,28 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             allFiles.foreach(f => os.copy(f, filesDir / f.last))
             val filesZip = ctx.out / s"${pom.artifactId}_bundle.zip"
             os.zip(filesZip, Seq(ctx.out / "final"))
-            publisher.publishSonatypeCentral(scCreds.username, scCreds.password, pom, filesZip)
+            publisher.publishSonatypeCentral(publishTo.id, scCreds.username, scCreds.password, pom, filesZip)
 
           case _: SonatypeSnapshotRepo =>
             val ssCreds = creds.asInstanceOf[SonatypeSnapshotCredentials]
             val allFiles = stagingFiles.flatMap(f => Seq(f) ++ Hasher.generateChecksums(f))
-            publisher.publishSonatypeSnapshot(ssCreds.username, ssCreds.password, pom, allFiles)
+            publisher.publishSonatypeSnapshot(publishTo.id, ssCreds.username, ssCreds.password, pom, allFiles)
 
           case mavenRepo: MavenRepo =>
             val baCreds = creds.asInstanceOf[BasicAuthCredentials]
-            val allFiles = stagingFiles.flatMap(f => Seq(f) ++ Hasher.generateChecksums(f))
-            publisher.publishMavenRepo(baCreds.username, baCreds.password, mavenRepo.url, pom, allFiles)
+            // Maven Resolver writes the checksums and maven-metadata.xml itself
+            MavenDeployer.deploy(
+              mavenRepo.id,
+              mavenRepo.url.stripSuffix("/"),
+              baCreds.username,
+              baCreds.password,
+              pom,
+              stagingFiles,
+              ctx.out / "deploy-local-repo",
+              ctx.dependencyResolver,
+              ctx.notifications,
+              ctx.module.id
+            )
         }
         pom
       }

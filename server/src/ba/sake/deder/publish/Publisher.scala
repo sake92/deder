@@ -1,6 +1,6 @@
 package ba.sake.deder.publish
 
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.{DederException, ServerNotification, ServerNotificationsLogger}
 
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}
@@ -31,17 +31,15 @@ class Publisher(notifications: ServerNotificationsLogger, moduleId: String) {
   }
 
   // file by file upload to Sonatype Snapshots
-  def publishSonatypeSnapshot(username: String, password: String, pom: PomSettings, files: Seq[os.Path]): Unit = {
+  def publishSonatypeSnapshot(
+      repoId: String,
+      username: String,
+      password: String,
+      pom: PomSettings,
+      files: Seq[os.Path]
+  ): Unit = {
     val baseUrl = "https://central.sonatype.com/repository/maven-snapshots"
-    publishToMavenUrl(username, password, baseUrl, pom, files, "Sonatype Snapshots")
-  }
-
-  // file by file upload to any Maven-compatible repository (e.g. Nexus, Artifactory)
-  def publishMavenRepo(username: String, password: String, repoUrl: String, pom: PomSettings, files: Seq[os.Path]): Unit = {
-    publishToMavenUrl(username, password, repoUrl, pom, files, repoUrl)
-  }
-
-  private def publishToMavenUrl(username: String, password: String, baseUrl: String, pom: PomSettings, files: Seq[os.Path], repoName: String): Unit = {
+    val repoName = "Sonatype Snapshots"
     notifications.add(
       ServerNotification.logInfo(s"Publishing to ${repoName} ...", moduleId)
     )
@@ -58,9 +56,10 @@ class Publisher(notifications: ServerNotificationsLogger, moduleId: String) {
         .build()
       notifications.add(ServerNotification.logInfo(s"Uploading ${file.last} ...", moduleId))
       val res = client.send(request, HttpResponse.BodyHandlers.ofString())
-      if res.statusCode() < 200 || res.statusCode() >= 300 then {
-        throw RuntimeException(s"Failed to upload ${file.last}: ${res.statusCode()} - ${res.body()}")
-      }
+      if res.statusCode() < 200 || res.statusCode() >= 300 then
+        throw DederException(
+          PublishErrors.httpFailure(repoId, baseUrl, res.statusCode(), s"Failed to upload ${file.last}: ${res.statusCode()} ${res.body()}")
+        )
     }
     notifications.add(
       ServerNotification.logInfo(
@@ -71,7 +70,7 @@ class Publisher(notifications: ServerNotificationsLogger, moduleId: String) {
   }
 
   // Direct Bundle ZIP Upload to Sonatype Central
-  def publishSonatypeCentral(username: String, password: String, pom: PomSettings, filesZip: os.Path): Unit = {
+  def publishSonatypeCentral(repoId: String, username: String, password: String, pom: PomSettings, filesZip: os.Path): Unit = {
     val client = Methanol.create
     val auth = Base64.getEncoder.encodeToString(s"${username}:${password}".getBytes("UTF-8"))
     notifications.add(ServerNotification.logInfo(s"Publishing to Sonatype Central repository ...", moduleId))
@@ -88,7 +87,9 @@ class Publisher(notifications: ServerNotificationsLogger, moduleId: String) {
       .build()
     val res = client.send(request, HttpResponse.BodyHandlers.ofString())
     if res.statusCode() < 200 || res.statusCode() >= 300 then
-      throw RuntimeException(s"${res.statusCode()} - ${res.body()}")
+      throw DederException(
+        PublishErrors.httpFailure(repoId, baseUrl, res.statusCode(), s"${res.statusCode()} ${res.body()}")
+      )
     notifications.add(
       ServerNotification.logInfo(
         s"Successfully published ${pom.groupId}:${pom.artifactId}:${pom.version} to Sonatype Central repository",

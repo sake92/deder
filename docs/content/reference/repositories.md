@@ -92,3 +92,17 @@ transparently:
 See
 [Coursier's credentials documentation](https://get-coursier.io/docs/other-credentials)
 for syntax.
+
+Coursier sends credentials only over `https://` unless told otherwise. For a plain `http://` repository
+(e.g. a Nexus on your machine), use the properties format with `https-only=false`,
+in `~/.config/coursier/credentials.properties` or in a file `COURSIER_CREDENTIALS` points to:
+
+```properties
+nexus.host=localhost
+nexus.username=admin
+nexus.password=...
+nexus.https-only=false
+```
+
+The inline `COURSIER_CREDENTIALS="host user:password"` form works for `https://` repositories, e.g.
+`COURSIER_CREDENTIALS="maven.pkg.github.com myuser:$(gh auth token)"` for GitHub Packages.

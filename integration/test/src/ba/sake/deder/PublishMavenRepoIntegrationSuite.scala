@@ -15,9 +15,12 @@ class PublishMavenRepoIntegrationSuite extends BaseIntegrationSuite {
     repoServer.createContext(
       "/",
       exchange => {
-        if exchange.getRequestMethod == "PUT" then uploadedPaths.add(exchange.getRequestURI.getPath)
         exchange.getRequestBody.readAllBytes()
-        exchange.sendResponseHeaders(201, -1)
+        // an empty repository: nothing to download (e.g. the existing maven-metadata.xml), every upload accepted
+        if exchange.getRequestMethod == "PUT" then {
+          uploadedPaths.add(exchange.getRequestURI.getPath)
+          exchange.sendResponseHeaders(201, -1)
+        } else exchange.sendResponseHeaders(404, -1)
         exchange.close()
       }
     )
@@ -49,6 +52,11 @@ class PublishMavenRepoIntegrationSuite extends BaseIntegrationSuite {
         assert(
           uploadedPaths.asScala.exists(_ == "/com/example/lib1_3/1.2.3/lib1_3-1.2.3.pom"),
           s"POM not uploaded, got: ${uploadedPaths.asScala.toSeq.sorted}"
+        )
+        // like `mvn deploy`: repositories such as Nexus 3 do not generate the metadata themselves
+        assert(
+          uploadedPaths.asScala.exists(_ == "/com/example/lib1_3/maven-metadata.xml"),
+          s"maven-metadata.xml not uploaded, got: ${uploadedPaths.asScala.toSeq.sorted}"
         )
       }
     } finally repoServer.stop(0)

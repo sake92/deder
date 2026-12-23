@@ -83,6 +83,10 @@ object CredentialsResolver {
     creds
   }
 
+  /** The env var that holds `field` (e.g. `username`) of a publish repository's credentials. */
+  def envVarName(repoId: String, field: String): String =
+    envPrefix(repoId) + camelToScreamingSnake(field)
+
   private def envPrefix(repoId: String): String =
     "DEDER_" + repoId.toUpperCase.replace('-', '_') + "_"
 

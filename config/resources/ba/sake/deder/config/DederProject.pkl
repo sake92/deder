@@ -80,7 +80,8 @@ class SonatypeCentralRepo extends PublishRepo {}
 /// Use for SNAPSHOT versions. Requires `SonatypeSnapshotCredentials` (username, password) in `~/.deder/credentials.pkl`.
 class SonatypeSnapshotRepo extends PublishRepo {}
 
-/// Publish to any Maven-compatible repository (e.g. Nexus, Artifactory).
+/// Publish to any Maven-compatible repository (e.g. Nexus, Artifactory, GitHub Packages).
+/// Uploads checksums and `maven-metadata.xml` like `mvn deploy`, artifacts are not PGP signed.
 /// Requires `BasicAuthCredentials` (username, password) in `~/.deder/credentials.pkl`.
 class MavenRepo extends PublishRepo {
   /// Base URL of the repository, e.g. "https://nexus.example.com/repository/releases".
