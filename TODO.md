@@ -1,10 +1,9 @@
 
 # Misc
 
+
 - publish pkl configs as proper Pkl packages (planned for v1.0.0), good for offline/caching
 - import from scala-cli
-- import from other maven effective POM etc
-- report core/build issues to metals: e.g. when dep doesnt exist
 - run pkldoc on each tag, and publish to ghpages https://pkl-lang.org/main/current/pkl-doc/index.html
 
 
