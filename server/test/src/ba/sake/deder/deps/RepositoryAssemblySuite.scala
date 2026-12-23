@@ -5,16 +5,16 @@ import coursierapi.{MavenRepository as CsMavenRepository, Repository as CsReposi
 
 class RepositoryAssemblySuite extends munit.FunSuite {
 
-  test("no user repos, defaults on → ~/.m2 then Coursier defaults") {
+  test("no user repos, defaults on → Coursier defaults then ~/.m2") {
     val out = DependencyResolver.assembleRepositories(Seq.empty, includeDefaultRepos = true)
     val defaults = CsRepository.defaults().asScala.toSeq
-    assertEquals(out.size, 1 + defaults.size)
-    out.head match {
+    assertEquals(out.size, defaults.size + 1)
+    assertEquals(out.take(defaults.size), defaults)
+    out.last match {
       case m: CsMavenRepository =>
         assertEquals(m.getBase, s"file://${os.home}/.m2/repository")
       case _ => fail("expected MavenRepository")
     }
-    assertEquals(out.drop(1), defaults)
   }
 
   test("user repos prepended to defaults in declared order") {
@@ -26,12 +26,12 @@ class RepositoryAssemblySuite extends munit.FunSuite {
     assertEquals(out.size, 2 + 1 + defaults.size)
     val first2 = out.take(2).collect { case m: CsMavenRepository => m.getBase }
     assertEquals(first2, Seq("https://nexus.example.com/a/", "https://nexus.example.com/b/"))
-    out(2) match {
+    assertEquals(out.slice(2, 2 + defaults.size), defaults)
+    out.last match {
       case m: CsMavenRepository =>
         assertEquals(m.getBase, s"file://${os.home}/.m2/repository")
       case _ => fail("expected MavenRepository")
     }
-    assertEquals(out.drop(3), defaults)
   }
 
   test("defaults off, user repos present → only user repos") {
