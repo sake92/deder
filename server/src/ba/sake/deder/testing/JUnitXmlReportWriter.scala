@@ -88,12 +88,12 @@ object JUnitXmlReportWriter {
         }
         suite.systemOut.filter(_.nonEmpty).foreach { text =>
           writer.writeStartElement("system-out")
-          writer.writeCData(text)
+          writeCData(writer, text)
           writer.writeEndElement()
         }
         suite.systemErr.filter(_.nonEmpty).foreach { text =>
           writer.writeStartElement("system-err")
-          writer.writeCData(text)
+          writeCData(writer, text)
           writer.writeEndElement()
         }
         writer.writeEndElement()
@@ -110,7 +110,8 @@ object JUnitXmlReportWriter {
   ): Unit = {
     writer.writeStartElement(elementName)
     failure.flatMap(_.message).foreach(msg => writeAttr(writer, "message", msg))
-    writer.writeCData(
+    writeCData(
+      writer,
       failure.flatMap(_.stackTrace).orElse(failure.flatMap(_.message)).getOrElse("No details available")
     )
     writer.writeEndElement()
@@ -120,5 +121,19 @@ object JUnitXmlReportWriter {
     f"${math.max(0L, durationMs).toDouble / 1000d}%.3f"
 
   private def writeAttr(writer: XMLStreamWriter, name: String, value: String): Unit =
-    writer.writeAttribute(name, value)
+    writer.writeAttribute(name, xmlText(value))
+
+  /** `]]>` ends a CDATA section, so text containing it is split into several sections. */
+  private def writeCData(writer: XMLStreamWriter, text: String): Unit =
+    xmlText(text).split("(?<=\\]\\])(?=>)").foreach(writer.writeCData)
+
+  // colors and other `ESC [` sequences, and `ESC ]` ones like hyperlinks
+  private val AnsiEscape = "\u001b(\\[[0-?]*[ -/]*[@-~]|\\][^\u0007\u001b]*(\u0007|\u001b\\\\))".r
+
+  // everything outside of https://www.w3.org/TR/xml/#charsets
+  private val InvalidXmlChar = "[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\\x{10000}-\\x{10FFFF}]".r
+
+  /** Test output can contain any characters, but XML can't, not even escaped. Drops the colors, replaces the rest. */
+  private def xmlText(text: String): String =
+    InvalidXmlChar.replaceAllIn(AnsiEscape.replaceAllIn(text, ""), "\uFFFD")
 }
