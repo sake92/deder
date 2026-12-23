@@ -50,6 +50,7 @@ jobs:
           path: deder-*.jar
 
   native-client:
+    needs: [jars]
     strategy:
       matrix:
         os:
@@ -80,6 +81,17 @@ jobs:
           graalvm: true
           java-version: '25'
           cache-name: native-client
+      # Not the published early-access server: if that one can't build a native client, no fixed one could be published
+      - uses: actions/download-artifact@v8
+        with:
+          name: deder-jars
+          path: bootstrap
+      - name: Use this commit's server
+        shell: bash
+        run: |
+          mkdir -p .deder
+          echo "localPath=${GITHUB_WORKSPACE//\\//}/bootstrap/deder-server.jar" >> .deder/server.properties
+          echo "testRunnerLocalPath=${GITHUB_WORKSPACE//\\//}/bootstrap/deder-test-runner.jar" >> .deder/server.properties
       - name: Build Client native image
         shell: bash
         run: |
