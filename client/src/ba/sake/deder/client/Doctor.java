@@ -76,6 +76,7 @@ public class Doctor {
         add(Status.INFO, "Client", clientVersion + " (" + System.getProperty("os.name") + " "
                 + System.getProperty("os.arch") + ")", null);
         checkJava();
+        checkCache();
         checkProject();
         checkServerProperties();
         checkServerProcess();
@@ -115,6 +116,17 @@ public class Doctor {
     private void add(Status status, String name, String message, String hint) {
         checks.add(new Check(status, name, message, hint));
         logger.accept("doctor " + status + " " + name + ": " + message);
+    }
+
+    private void checkCache() {
+        var cacheDir = ArtifactCache.defaultCacheDir();
+        var legacy = ArtifactCache.legacyCacheDir();
+        if (Files.isDirectory(legacy) && !legacy.equals(cacheDir)) {
+            add(Status.INFO, "Cache", cacheDir.toString(),
+                    "The old cache at " + legacy + " is no longer used, you can delete it");
+        } else {
+            add(Status.INFO, "Cache", cacheDir.toString(), null);
+        }
     }
 
     /* the server is launched with the `java` from PATH, so that's the one that matters */

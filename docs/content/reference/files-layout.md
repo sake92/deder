@@ -34,23 +34,30 @@ It generally has a flat structure, each module gets its own subdirectory in `out
 ## Global Cache
 
 Deder maintains a global artifact cache to avoid redundant downloads across multiple projects.
-The cache is stored in your home directory:
+It is stored in your OS cache directory:
+
+| OS | Cache directory |
+|---|---|
+| Linux and others | `$XDG_CACHE_HOME/deder`, by default `~/.cache/deder` |
+| macOS | `~/Library/Caches/Deder` |
+| Windows | `%LOCALAPPDATA%\Deder\cache` |
+
+Set the `DEDER_CACHE` environment variable to use another directory, e.g. one your CI caches between runs.
+`deder doctor` prints the directory in use.
 
 ```shell
-~/.deder/
-└── cache/
-    └── artifacts/
-        ├── v0.5.1/
-        │   ├── deder-server.jar
-        │   ├── deder-server.jar.sha256
-        │   ├── deder-test-runner.jar
-        │   └── deder-test-runner.jar.sha256
-        ├── v0.5.0/
-        │   ├── deder-server.jar
-        │   ├── deder-server.jar.sha256
-        │   ├── deder-test-runner.jar
-        │   └── deder-test-runner.jar.sha256
-        └── cache.lock    # lock file for concurrent access
+<cache directory>/
+└── artifacts/
+    ├── v0.5.1/
+    │   ├── deder-server.jar
+    │   ├── deder-server.jar.sha256
+    │   ├── deder-test-runner.jar
+    │   └── deder-test-runner.jar.sha256
+    └── v0.5.0/
+        ├── deder-server.jar
+        ├── deder-server.jar.sha256
+        ├── deder-test-runner.jar
+        └── deder-test-runner.jar.sha256
 ```
 
 Key features:
@@ -59,10 +66,13 @@ Key features:
 - **All versions retained** - Old versions are kept for fast switching
 - **Concurrent-safe** - Multiple deder processes can access safely
 
-To clear the global cache:
+To clear the global cache, delete its `artifacts/` directory, e.g. on Linux:
 ```shell
-rm -rf ~/.deder/cache/artifacts/
+rm -rf ~/.cache/deder/artifacts/
 ```
+
+Older Deder versions kept the cache in `~/.deder/cache/`. It is no longer used and can be deleted
+(`deder doctor` reminds you while it exists). `~/.deder/credentials.pkl` stays where it is.
 
 Note: `early-access` version and local builds (via `localPath` property) are never cached.
 

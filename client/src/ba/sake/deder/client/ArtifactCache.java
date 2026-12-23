@@ -16,8 +16,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Manages global artifact cache at ~/.deder/cache/artifacts/ Stores server.jar
- * and test-runner.jar from GitHub releases.
+ * Manages the global artifact cache (see {@link #defaultCacheDir}), under
+ * artifacts/. Stores server.jar and test-runner.jar from GitHub releases.
  * 
  * Features: - Downloads and caches all stable versions - Verifies checksums for
  * integrity - Handles concurrent access safely - Graceful fallback on failures
@@ -25,7 +25,7 @@ import java.util.regex.Pattern;
 public class ArtifactCache {
 
 	private static final String GITHUB_REPO = "sake92/deder";
-	private static final String CACHE_BASE_DIR = ".deder" + File.separator + "cache" + File.separator + "artifacts";
+	private static final String CACHE_ENV_VAR = "DEDER_CACHE";
 	private static final String GITHUB_API_URL = "https://api.github.com/repos/" + GITHUB_REPO + "/releases/";
 	private static final String GITHUB_DOWNLOAD_URL = "https://github.com/" + GITHUB_REPO + "/releases/download";
 	private static final Duration DOWNLOAD_TIMEOUT = Duration.ofSeconds(60);
@@ -84,9 +84,50 @@ public class ArtifactCache {
 				System.err.println(msg);
 			}
 		};
-		String userHome = System.getProperty("user.home");
-		this.cacheBasePath = Paths.get(userHome, CACHE_BASE_DIR);
+		this.cacheBasePath = defaultCacheDir().resolve("artifacts");
 		log("Initializing cache at: " + cacheBasePath);
+	}
+
+	/** The global cache directory of this machine, see {@link #cacheDir}. */
+	public static Path defaultCacheDir() {
+		return cacheDir(System.getenv(), System.getProperty("os.name", ""), System.getProperty("user.home"));
+	}
+
+	/**
+	 * The global cache directory: $DEDER_CACHE if set, otherwise the OS cache
+	 * directory, like coursier: ~/Library/Caches/Deder on macOS,
+	 * %LOCALAPPDATA%\Deder\cache on Windows, $XDG_CACHE_HOME/deder (default
+	 * ~/.cache/deder) elsewhere.
+	 */
+	static Path cacheDir(Map<String, String> env, String osName, String userHome) {
+		String override = nonBlank(env.get(CACHE_ENV_VAR));
+		if (override != null) {
+			return Paths.get(override).toAbsolutePath();
+		}
+		String os = osName.toLowerCase(Locale.ROOT);
+		if (os.startsWith("mac") || os.startsWith("darwin")) {
+			return Paths.get(userHome, "Library", "Caches", "Deder");
+		}
+		if (os.startsWith("windows")) {
+			String localAppData = nonBlank(env.get("LOCALAPPDATA"));
+			Path base = localAppData != null ? Paths.get(localAppData) : Paths.get(userHome, "AppData", "Local");
+			return base.resolve("Deder").resolve("cache");
+		}
+		String xdg = nonBlank(env.get("XDG_CACHE_HOME"));
+		// the XDG spec says to ignore relative paths
+		if (xdg != null && Paths.get(xdg).isAbsolute()) {
+			return Paths.get(xdg, "deder");
+		}
+		return Paths.get(userHome, ".cache", "deder");
+	}
+
+	/** Where older Deder versions kept their cache, so doctor can point at the leftover. */
+	public static Path legacyCacheDir() {
+		return Paths.get(System.getProperty("user.home"), ".deder", "cache");
+	}
+
+	private static String nonBlank(String s) {
+		return s == null || s.isBlank() ? null : s;
 	}
 
 	/**
