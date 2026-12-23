@@ -7,8 +7,14 @@ on:
     types:
       - completed
 
+# Cancelled and failed CI runs trigger this workflow too. They build nothing, so each gets its own group:
+# in the shared one they would cancel a build in progress, before the `if` in precheck skips them.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: >-
+    ${{ github.workflow }}-${{
+    github.event.workflow_run.event == 'push' &&
+    github.event.workflow_run.conclusion == 'success' &&
+    'main' || github.run_id }}
   cancel-in-progress: true
 
 permissions:
