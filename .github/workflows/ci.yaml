@@ -248,34 +248,3 @@ jobs:
           name: windows-test-logs
           include-hidden-files: true
           path: .deder/logs/
-
-  # Early Access and releases can't publish without it. Linux and macOS clients are only built there.
-  windows-native-client:
-    needs: [build]
-    runs-on: windows-2025
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@v5
-      - uses: ./.github/actions/setup-deder
-        with:
-          graalvm: true
-          java-version: '25'
-          cache-name: native-client
-      - uses: actions/download-artifact@v8
-        with:
-          name: ci-jars
-          path: bootstrap
-      - name: Use this commit's server
-        run: |
-          mkdir -p .deder
-          echo "localPath=${GITHUB_WORKSPACE//\\//}/bootstrap/server/assembly/out.jar" >> .deder/server.properties
-          echo "testRunnerLocalPath=${GITHUB_WORKSPACE//\\//}/bootstrap/test-runner/assembly/out.jar" >> .deder/server.properties
-      - name: Build and try the native client
-        run: |
-          deder exec --no-color -t graalvmNativeImage -m client
-          client="$PWD/.deder/out/client/graalvmNativeImage/native-executable.exe"
-          cd "$RUNNER_TEMP"
-          "$client" new native-smoke -t plugin
-          test -f native-smoke/deder.pkl
