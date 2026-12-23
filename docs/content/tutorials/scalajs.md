@@ -6,6 +6,8 @@ description: Deder Scala.js Tutorial
 
 # Scala.js Tutorial
 
+> To start from a working project, run `deder new my-app -t scalajs`: it creates the build, some code and a test.
+
 Create a `deder.pkl` file in your project root:
 
 ```pkl

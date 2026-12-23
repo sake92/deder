@@ -12,6 +12,8 @@ Sometimes you want to create multiple modules based on:
 - or both
 
 Since Deder builds are "just config", you can easily create multiple modules.  
+> To start from a working project, run `deder new my-app -t cross`: it creates the build, some code and a test.
+
 Create a `deder.pkl` file in your project root:
 
 ```ts

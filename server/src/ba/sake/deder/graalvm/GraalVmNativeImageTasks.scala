@@ -54,6 +54,7 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       category = "GraalVM"
     )
     .withDescription("native-image resource inclusion options")
+    .withCacheVersion(1) // paths are quoted now
     .dependsOn(coreTasks.resourcesTask)
     .build { ctx =>
       val resourceDirs = ctx.depResults._1
@@ -66,6 +67,8 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
             .map(_.subRelativeTo(dir).toString)
             .filterNot(_.startsWith("META-INF/native-image"))
         }
+        // the option takes regexes: a file name like `{{name}}.txt` or `a+b.txt` must match literally
+        .map(java.util.regex.Pattern.quote)
       if resourceFiles.isEmpty then Seq.empty
       else Seq(s"-H:IncludeResources=${resourceFiles.mkString("|")}")
     }

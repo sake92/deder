@@ -72,6 +72,10 @@ public class Main {
                 System.exit(1);
             }
         }
+        // creates a new project in a subdirectory, no server or .deder/ needed
+        if (args.length > 0 && args[0].equals("new")) {
+            System.exit(NewProject.run(Arrays.asList(args).subList(1, args.length)));
+        }
         var inProject = Files.isRegularFile(Path.of("deder.pkl"));
         if (args.length > 0 && args[0].equals("complete")) {
             var completion = Completion.handleLocally(Arrays.asList(args).subList(1, args.length), inProject);
@@ -197,6 +201,7 @@ public class Main {
               bsp install             Generate BSP configuration for this project
               bsp                     Start BSP server for this project
               api                     Connect stdin/stdout to the Deder Tooling Protocol (JSON-RPC, one message per line)
+              new <name> [options]    Create a new project from a template
               import [options]        Import from other build tool
               complete [options]      Generate shell completion script
               tool [options]          Launch a server-level tool
@@ -242,7 +247,7 @@ public class Main {
             }
         }
         return "No deder.pkl in " + cwd + " or any parent directory.\n"
-                + "Create one to get started, or run 'deder import' to import an sbt project.";
+                + "Run 'deder new my-app' to create a project, or 'deder import' to import an sbt project.";
     }
 
     private void shutdownDisconnectedServer() throws Exception {

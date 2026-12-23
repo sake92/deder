@@ -4,6 +4,7 @@ import "https://sake92.github.io/deder-plugins/config/deder-openapi4s/early-acce
 import "https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl" as PklP
 
 // Keep Scala on the LTS line; do not upgrade to a non-LTS release.
+// The `deder new` templates have their own versions: client/resources/ba/sake/deder/client/templates/versions.properties
 local const scalaVer = "3.9.0"
 
 local const versions = new {
