@@ -21,7 +21,9 @@ class TasksExecutor(
     modulesGraph: SimpleDirectedGraph[DederModule, DefaultEdge],
     tasksGraph: SimpleDirectedGraph[TaskInstance, DefaultEdge],
     dependencyResolver: DependencyResolver,
-    internals: DederProjectInternalsImpl
+    internals: DederProjectInternalsImpl,
+    // called after each task that ran, with its error if it failed (not when cancelled or skipped)
+    onTaskFinished: (TaskInstance, Option[Throwable]) => Unit = (_, _) => ()
 ) extends StrictLogging {
 
   private case class ExecutionOutcome(result: TaskExecResult, taskResult: Option[TaskResult[?]], duration: Duration)
@@ -202,6 +204,7 @@ class TasksExecutor(
         val isUnsuccessful = !ti.task.isResultSuccessfulUnsafe(taskRes.value)
         val errMsg = if isUnsuccessful then Some(TaskExecResult.UnsuccessfulResultError) else None
         internals.recordTaskExecution(ti.task.name, taskDuration, fromCache, errorMessage = errMsg)
+        notifyTaskFinished(ti, None)
         ExecutionOutcome(TaskExecResult.Success(ti, taskRes.value, changed, fromCache), Some(taskRes), taskDuration)
       }
     } catch {
@@ -232,6 +235,7 @@ class TasksExecutor(
         val errMsg = ErrorMessages.describe(e)
         internals.recordTaskExecution(ti.task.name, taskDuration, cacheHit = false, errorMessage = Some(errMsg))
         logger.error(s"Error during execution of task ${ti.id}", e)
+        notifyTaskFinished(ti, Some(e))
         taskSpan.recordException(e)
         taskSpan.setStatus(StatusCode.ERROR)
         ExecutionOutcome(TaskExecResult.Failure(ti, errMsg), None, taskDuration)
@@ -306,6 +310,10 @@ class TasksExecutor(
         .filter(_.nonEmpty)
     }
   }
+
+  private def notifyTaskFinished(ti: TaskInstance, error: Option[Throwable]): Unit =
+    try onTaskFinished(ti, error)
+    catch case NonFatal(e) => logger.warn(s"Failed to record the outcome of ${ti.id}", e)
 }
 
 object TasksExecutor {

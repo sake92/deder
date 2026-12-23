@@ -83,6 +83,13 @@ class DederProjectState(
   // Track active BSP servers for graceful teardown on CLI shutdown
   private val bspServers = new java.util.concurrent.ConcurrentLinkedQueue[ba.sake.deder.bsp.DederBspServer]()
 
+  // dependencies that don't resolve and config errors, shown to BSP clients as diagnostics in deder.pkl
+  // Must be declared before the `reloadProject()` call below (constructor initialization order).
+  val buildProblems = new BuildProblems(
+    () => Seq(configFile) ++ (_configFiles - configFile).toSeq.sortBy(_.toString),
+    problems => bspServers.iterator().asScala.foreach(_.publishBuildProblems(problems))
+  )
+
   reloadProject()
 
   /** Start server-owned background workers in the startup project scope. */
@@ -126,6 +133,7 @@ class DederProjectState(
   def reloadProject(): Unit = {
     reloadProjectLocked()
     retiredPlugins.closeIfIdle()
+    buildProblems.configLoaded(stateLock.synchronized(current.left.toOption))
   }
 
   private def reloadProjectLocked(): Unit = stateLock.synchronized {
@@ -555,7 +563,8 @@ class DederProjectState(
           state.tasksResolver.modulesGraph,
           state.tasksResolver.taskInstancesGraph,
           state.dependencyResolver,
-          internals
+          internals,
+          (ti, error) => buildProblems.taskFinished(ti.moduleId, ti.task.name, error)
         )
       val allTaskInstances = tasksExecStages.flatten.sortBy(_.id) // essential!!
       internals.transitionToAcquiringLocks(requestId, allTaskInstances.size)

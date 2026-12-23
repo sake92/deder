@@ -29,4 +29,16 @@ The BSP server publishes compile diagnostics to the IDE as a complete, per-modul
 - Zinc diagnostics are filtered to the module's current source set, so problems left over in
   Zinc's analysis for removed files are never re-published.
 
+Problems with the build itself are published as diagnostics in `deder.pkl` (or a local `.pkl` file it imports), so
+they show up in the IDE's Problems panel instead of only in a popup:
+
+- A dependency that doesn't resolve is reported on the line that declares it, with the modules it affects. A
+  transitive one, which has no line of its own, goes on the first line. It is cleared once the dependency resolves,
+  whether the next build runs from the IDE or from the CLI.
+- An error while evaluating `deder.pkl` (a failed constraint, a `throw`, duplicate module ids, ...) is reported at
+  the line Pkl points to in your files, and cleared once the config loads again. Syntax errors are left to the
+  [Pkl language server](https://pkl-lang.org/main/current/tools.html), which reports them as you type.
+- The same problem from several modules (e.g. a dependency in a template) is listed once. All of a file's build
+  problems are published under one build target.
+
 
