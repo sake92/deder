@@ -8,7 +8,9 @@ inputs:
     description: Install GraalVM Community (for native images) instead of a plain JDK
     default: 'false'
   cache-name:
-    description: Jobs with the same name share one coursier cache (per OS), instead of storing a copy each
+    description: >-
+      Jobs with the same name share one coursier cache (per OS), instead of storing a copy each. The first job to finish
+      saves it, so only share a name between jobs that need the same dependencies.
     default: build
 
 runs:
@@ -24,11 +26,22 @@ runs:
       with:
         distribution: graalvm-community
         java-version: ${{ inputs.java-version }}
+    # Google's mirror first: Maven Central rate-limits GitHub runners (HTTP 429). Applies to the test projects too.
+    # Set for every job, because coursier caches files by host and jobs share caches.
+    - shell: bash
+      run: echo 'COURSIER_REPOSITORIES=ivy2Local|https://maven-central.storage-download.googleapis.com/maven2|central' >> "$GITHUB_ENV"
     - uses: coursier/cache-action@v7
       with:
         job: ${{ inputs.cache-name }}
         ignoreMatrix: true
-        extraFiles: deder.pkl
+        # A cache is never updated once saved under its key, so the key must cover everything that adds dependencies:
+        # also the test projects and the `deder new` templates, not only this build.
+        extraFiles: >-
+          ["deder.pkl",
+          "integration/test/resources/**/deder.pkl",
+          "integration/test/resources/**/*.sbt",
+          "client/resources/**/deder.pkl",
+          "client/resources/**/versions.properties"]
     - uses: Homebrew/actions/setup-homebrew@main
       if: runner.os != 'Windows'
     - name: Install deder (brew)
