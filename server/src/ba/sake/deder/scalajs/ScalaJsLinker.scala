@@ -77,7 +77,7 @@ private[scalajs] class ScalaJsLinker(worker: ScalaJsWorker, notifications: Serve
       cfg.batchMode,
       cfg.maxConcurrentWrites.toInt,
       cfg.allowBigIntsForLongs,
-      cfg.experimentalUseWebAssembly
+      cfg.useWebAssembly
     )
     val publicModulePaths = worker.link(request, new DederScalaJsLogger(notifications, moduleId)).asScala.toSeq.map(outputDir / _)
     notifications.add(

@@ -23,7 +23,7 @@ private[scalajs] case class ScalaJsLinkerSettings(
     batchMode: Boolean,
     maxConcurrentWrites: Long,
     allowBigIntsForLongs: Boolean,
-    experimentalUseWebAssembly: Boolean
+    useWebAssembly: Boolean
 ) derives JsonRW
 
 private[scalajs] object ScalaJsLinkerSettings {
@@ -46,6 +46,6 @@ private[scalajs] object ScalaJsLinkerSettings {
       batchMode = cfg.batchMode,
       maxConcurrentWrites = cfg.maxConcurrentWrites,
       allowBigIntsForLongs = cfg.allowBigIntsForLongs,
-      experimentalUseWebAssembly = cfg.experimentalUseWebAssembly
+      useWebAssembly = cfg.useWebAssembly
     )
 }
