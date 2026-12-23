@@ -1133,7 +1133,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       val resources = resourceDirs.map(_.absPath).filter(p => os.exists(p))
       val generatedResources = generatedResourceDirs.map(_.absPath).filter(p => os.exists(p))
       val localRunClasspath = compileClasspath ++ resources ++ generatedResources
-      (localRunClasspath ++ ctx.transitiveResults.flatten.flatten).reverse.distinct.reverse
+      (Classpath(localRunClasspath) ++ Classpath(ctx.transitiveResults.flatten.flatten)).directoriesFirst.entries
     }
 
   val mainClassesTask = CachedTaskBuilder

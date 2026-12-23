@@ -7,6 +7,15 @@ package ba.sake.deder
 final case class Classpath(entries: Seq[os.Path]) {
   def ++(other: Classpath): Classpath =
     Classpath((entries ++ other.entries).reverse.distinct.reverse)
+
+  /** Directories (the project's classes and resources) before JARs, each group in its current order, as Maven and sbt
+    * do. Otherwise an external JAR of an older version of a module in this build (pulled in transitively, e.g. by a
+    * library that depends on it) would shadow the module's own classes.
+    */
+  def directoriesFirst: Classpath = {
+    val (jars, dirs) = entries.partition(p => p.ext == "jar" || p.ext == "zip")
+    Classpath(dirs ++ jars)
+  }
 }
 
 object Classpath {
