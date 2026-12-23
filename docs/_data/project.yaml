@@ -40,6 +40,8 @@ references:
     url: "/reference/tooling-protocol.html"
 
 howtos:
+  - label: "Import a Maven project"
+    url: "/howtos/import-maven.html"
   - label: "Adding dependencies"
     url: "/howtos/dependencies.html"
   - label: "Clean output artifacts"

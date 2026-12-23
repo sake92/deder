@@ -212,6 +212,7 @@ class DederBspServer(
       logger.debug(s"onBuildInitialized")
       ensureRunning()
       showPluginWarnings(projectState.pluginLoadWarnings)
+      publishBuildProblems(projectState.buildProblems.all)
       // Trigger silent background compilation so compile errors appear as diagnostics
       // in the IDE without showing compile progress in the Metals status bar.
       CompletableFuture.runAsync(ProjectContext.runnable { compileAllModulesOnInit() })
@@ -1001,6 +1002,51 @@ class DederBspServer(
 
   /** Called by projectState when CLI shutdown is requested — gracefully ends the BSP session */
   /** Show plugin load failures in the IDE (they'd otherwise only be visible in `deder plugins` / CLI output). */
+  // file URI -> build target its build problems were last published under
+  private var lastBuildProblemTargets = Map.empty[String, BuildTargetIdentifier]
+
+  /** Publishes build problems (dependencies that don't resolve, config errors) as diagnostics in the config files.
+    * Each file's problems go under one build target, so the same problem isn't listed once per module: the first
+    * affected visible module, or any visible module for a problem of the whole project. A file that has no problems
+    * any more gets an empty reset under the target it had.
+    */
+  def publishBuildProblems(problems: Seq[ba.sake.deder.BuildProblem]): Unit = synchronized {
+    try {
+      val visibleIds = withLastGoodState(_ => Set.empty[String])(visibleModuleIds).toSeq.sorted
+      val byFile: Map[String, (BuildTargetIdentifier, Seq[ba.sake.deder.BuildProblem])] =
+        problems.groupBy(_.file).toSeq.flatMap { (file, ps) =>
+          val affected = ps.flatMap(_.moduleIds).distinct.sorted
+          val owner = affected.find(visibleIds.contains).orElse(visibleIds.headOption)
+          owner.flatMap(resolveModule).map(m => file.toNIO.toUri.toString -> (buildTargetId(m), ps))
+        }.toMap
+      lastBuildProblemTargets.foreach { (uri, target) =>
+        if !byFile.get(uri).exists(_._1 == target) then
+          client.onBuildPublishDiagnostics(
+            PublishDiagnosticsParams(TextDocumentIdentifier(uri), target, List.empty.asJava, true)
+          )
+      }
+      byFile.foreach { case (uri, (target, ps)) =>
+        client.onBuildPublishDiagnostics(
+          PublishDiagnosticsParams(TextDocumentIdentifier(uri), target, ps.map(buildProblemDiagnostic).asJava, true)
+        )
+      }
+      lastBuildProblemTargets = byFile.map { case (uri, (target, _)) => uri -> target }
+    } catch {
+      case NonFatal(e) => logger.warn(s"Failed to publish build problems to BSP client: ${e.getMessage}")
+    }
+  }
+
+  private def buildProblemDiagnostic(p: ba.sake.deder.BuildProblem): Diagnostic = {
+    val range = Range(Position(p.line, p.startColumn), Position(p.line, p.endColumn))
+    val modules = if p.moduleIds.isEmpty then "" else s" (${p.moduleIds.mkString(", ")})"
+    val lines = p.message.linesIterator.toSeq
+    val message = (lines.headOption.map(_ + modules).toSeq ++ lines.drop(1)).mkString("\n")
+    val d = new Diagnostic(range, message)
+    d.setSeverity(DiagnosticSeverity.ERROR)
+    d.setSource("deder")
+    d
+  }
+
   def showPluginWarnings(warnings: Seq[String]): Unit =
     warnings.foreach { warning =>
       try client.onBuildShowMessage(new ShowMessageParams(MessageType.WARNING, warning))

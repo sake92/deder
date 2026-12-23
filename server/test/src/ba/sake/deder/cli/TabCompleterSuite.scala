@@ -267,7 +267,7 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder import --from ", cs("deder import --from ")).toSet,
-      Set("sbt")
+      Set("sbt", "maven")
     )
 
     assertEquals(

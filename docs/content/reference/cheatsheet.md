@@ -36,6 +36,7 @@ deder new --list
 ################ import from another build tool
 deder import                          # autodetect build tool
 deder import --from sbt               # explicit override
+deder import --from maven             # Maven, via mvn help:effective-pom
 # start from an sbt (giter8) template: sbt new <template>, then deder import in it
 
 ################ install shell completions

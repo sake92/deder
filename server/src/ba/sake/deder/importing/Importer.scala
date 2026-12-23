@@ -2,6 +2,7 @@ package ba.sake.deder.importing
 
 import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.cli.ImportBuildTool
+import ba.sake.deder.importing.maven.MavenImporter
 import ba.sake.deder.importing.sbt.SbtImporter
 
 class Importer(
@@ -16,8 +17,8 @@ class Importer(
           case Some(bt) => bt
           case None =>
             throw new IllegalArgumentException(
-              "No supported build file detected. Currently only sbt (`build.sbt`) is supported. " +
-                "You can also specify the build tool explicitly with `--from sbt`."
+              "No supported build file detected: sbt (`build.sbt`) and Maven (`pom.xml`) are supported. " +
+                "You can also specify the build tool explicitly with `--from sbt` or `--from maven`."
             )
         }
     }
@@ -28,6 +29,8 @@ class Importer(
       case ImportBuildTool.sbt =>
         val sbtImporter = new SbtImporter(serverNotificationsLogger)
         sbtImporter.doImport()
+      case ImportBuildTool.maven =>
+        new MavenImporter(serverNotificationsLogger).doImport()
     }
 
     // Safe write: backup existing deder.pkl only after content is ready

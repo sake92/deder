@@ -105,12 +105,18 @@ final class ScalaJsWorkerImpl extends ScalaJsWorker {
       case JsESVersion.ES2019 => ESVersion.ES2019
       case JsESVersion.ES2020 => ESVersion.ES2020
       case JsESVersion.ES2021 => ESVersion.ES2021
+      case JsESVersion.ES2022 => ESVersion.ES2022
+      case JsESVersion.ES2023 => ESVersion.ES2023
+      case JsESVersion.ES2024 => ESVersion.ES2024
+      case JsESVersion.ES2025 => ESVersion.ES2025
+      case JsESVersion.ES2026 => ESVersion.ES2026
     }
     val esFeatures = ESFeatures.Defaults
       .withESVersion(esVersion)
       .withAvoidClasses(req.avoidClasses)
       .withAvoidLetsAndConsts(req.avoidLetsAndConsts)
       .withAllowBigIntsForLongs(req.allowBigIntsForLongs)
+      .withUseWebAssembly(req.useWebAssembly)
     val semantics = if req.productionMode then Semantics.Defaults.optimized else Semantics.Defaults
 
     StandardConfig()
@@ -128,7 +134,6 @@ final class ScalaJsWorkerImpl extends ScalaJsWorker {
       .withRelativizeSourceMapBase(req.relativizeSourceMapBase.toScala.map(java.net.URI.create))
       .withBatchMode(req.batchMode)
       .withMaxConcurrentWrites(req.maxConcurrentWrites)
-      .withExperimentalUseWebAssembly(req.experimentalUseWebAssembly)
       .withClosureCompiler(false) // intentionally disabled — incompatible with ES modules
   }
 

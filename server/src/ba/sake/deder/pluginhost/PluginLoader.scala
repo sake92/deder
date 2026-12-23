@@ -138,7 +138,7 @@ class PluginLoader(
       dederProject: DederProject
   ): Either[String, LoadedPlugin] = {
     val pluginUrls = pluginJarPaths.map(_.toIO.toURI.toURL).toArray
-    val pluginClassLoader = new URLClassLoader(pluginUrls, PluginParentClassLoader.create())
+    val pluginClassLoader = PluginClassLoader(pluginUrls, PluginParentClassLoader.create())
 
     try {
       val serviceLoader = java.util.ServiceLoader.load(DederPluginClass, pluginClassLoader)
@@ -190,7 +190,7 @@ class PluginLoader(
     } catch case e: IllegalArgumentException => Left(e.getMessage)
 
   private def resolvePluginJars(pluginId: String, rawDeps: Seq[String]): Either[String, Seq[os.Path]] =
-    try Right(dependencyResolver.fetchFiles(rawDeps.map(depStr => Dependency.make(depStr, scalaVer)), None))
+    try Right(dependencyResolver.fetchFiles(pluginDependencies(rawDeps, scalaVer), None))
     catch {
       case NonFatal(e) =>
         logger.warn(s"Failed to resolve deps of plugin '$pluginId'", e)
@@ -201,6 +201,12 @@ class PluginLoader(
     Option(e.getMessage).flatMap(_.linesIterator.nextOption()).getOrElse(e.getClass.getSimpleName)
 
 }
+
+/** A plugin's dependencies, without the modules it shares with the server (see
+  * [[PluginParentClassLoader.SharedModules]]).
+  */
+private[pluginhost] def pluginDependencies(rawDeps: Seq[String], scalaVersion: String): Seq[Dependency] =
+  rawDeps.map(depStr => Dependency.make(depStr, scalaVersion).exclude(PluginParentClassLoader.SharedModules*))
 
 case class PluginError(pluginId: String, error: String)
 

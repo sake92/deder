@@ -112,7 +112,7 @@ case class DederCliExecOptions(
 )
 
 enum ImportBuildTool:
-  case sbt
+  case sbt, maven
 
 given TokensReader.Simple[ImportBuildTool] with {
   def shortName = "buildTool"
@@ -131,7 +131,7 @@ given TokensReader.Simple[ImportBuildTool] with {
 
 @main("import command", "Import from another build tool. Autodetects the build tool if --from is omitted.")
 case class DederCliImportOptions(
-    @arg(doc = "Build tool to import from (e.g. sbt). If omitted, the build tool is autodetected.")
+    @arg(doc = "Build tool to import from: sbt or maven. If omitted, the build tool is autodetected.")
     from: Option[ImportBuildTool] = None,
     @arg(doc = "Disable terminal color output")
     noColor: Flag

@@ -409,7 +409,7 @@ object DependencyResolver {
 
   /** Assemble the final ordered repo list from user-declared repos + the `includeDefaultRepos` flag.
     *
-    *   - `includeDefaultRepos = true`, user repos empty or not → `user ++ [~/.m2/repository] ++ Coursier defaults`.
+    *   - `includeDefaultRepos = true`, user repos empty or not → `user ++ Coursier defaults ++ [~/.m2/repository]`.
     *   - `includeDefaultRepos = false`, user repos non-empty → `user`.
     *   - `includeDefaultRepos = false`, user repos empty → throws `IllegalArgumentException`.
     */
@@ -429,8 +429,12 @@ object DependencyResolver {
       CsMavenRepository.of(url)
     }
     if includeDefaultRepos then
+      // ~/.m2 last: Maven leaves POMs without their JARs there, and Coursier takes an artifact from the first
+      // repository that has its POM. Before Central, such an entry fails the fetch, or drops the JAR silently
+      // when the POM's packaging isn't `jar` (e.g. byte-buddy's `bundle`). Last, it only serves what Central
+      // lacks, like `publishLocal` output.
       val m2local = CsMavenRepository.of(s"file://${os.home}/.m2/repository")
-      userRepos ++ Seq(m2local) ++ CsRepository.defaults().asScala.toSeq
+      userRepos ++ CsRepository.defaults().asScala.toSeq ++ Seq(m2local)
     else userRepos
   }
 }

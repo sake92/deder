@@ -22,11 +22,18 @@ repositories {
 Repositories are tried in this order:
 
 1. Your declared `repositories`, in the order they appear in `deder.pkl`.
-2. The local Maven repository (`~/.m2/repository`). This means artifacts
-   installed via `publishLocal` are immediately available without extra
-   configuration.
-3. Maven Central.
-4. The local Ivy2 cache (`~/.ivy2/local`).
+2. Coursier's defaults: the local Ivy2 cache (`~/.ivy2/local`) and Maven Central
+   (or what `COURSIER_REPOSITORIES` says).
+3. The local Maven repository (`~/.m2/repository`), so artifacts installed via
+   `publishLocal` are available without extra configuration.
+
+`~/.m2` comes last because Maven often leaves only the POM of an artifact
+there, without its JAR. A repository that has the POM is also where the JAR is
+taken from, so before Maven Central such an entry would break the build or drop
+the JAR from the classpath. sbt and Mill don't use `~/.m2` by default at all.
+As a consequence, a version you `publishLocal` that also exists in Maven Central
+comes from Maven Central: publish under a new version (e.g. a `-SNAPSHOT`) to
+use your local build.
 
 For a full local-publish flow, see:
 
