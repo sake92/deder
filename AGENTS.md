@@ -56,7 +56,7 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 To change the protocol: edit `openrpc.json`, generate, then implement new routes in `ToolingServer` and `ToolingHandlers`.
 Regenerating keeps manual edits in case classes, sealed traits and route bodies, but rewrites enums. The generator's
 `--enumFallback` (`extraArgs` in `deder.pkl`) adds the `@fallback` cases that let the client parse values from a newer
-server: `Unknown` in each enum, `UnknownOutputEntry` in `OutputEntry`. The plugin needs server v0.25.0 or newer. Restart the server after changing the plugin's config in `deder.pkl`.
+server: `Unknown` in each enum, `UnknownOutputEntry` in `OutputEntry`. The plugin needs server v0.25.0 or newer. A change to a plugin's config in `deder.pkl` reloads the plugins without a server restart, but the reload is a bit slow: give it a moment before checking the result.
 
 ## Build System
 
