@@ -26,6 +26,25 @@ class ClasspathSuite extends munit.FunSuite {
     assertEquals(cp.entries, Seq(p("/b"), p("/c"), p("/d")))
   }
 
+  test("directoriesFirst moves JARs after directories, keeping the order within each group") {
+    val cp = Classpath(Seq(p("/own/classes"), p("/lib-1.0.jar"), p("/dep/classes"), p("/other.jar"), p("/res")))
+    assertEquals(
+      cp.directoriesFirst.entries,
+      Seq(p("/own/classes"), p("/dep/classes"), p("/res"), p("/lib-1.0.jar"), p("/other.jar"))
+    )
+  }
+
+  test("a released JAR of a module in the build does not shadow the module's classes") {
+    // test module: own classes, then a test dependency that pulls in a released `core.jar`;
+    // the `core` module's classes come later, via its transitive run classpath
+    val local = Classpath(Seq(p("/core-test/classes"), p("/text.jar"), p("/core-1.0.jar")))
+    val transitive = Classpath(Seq(p("/core/classes")))
+    assertEquals(
+      (local ++ transitive).directoriesFirst.entries,
+      Seq(p("/core-test/classes"), p("/core/classes"), p("/text.jar"), p("/core-1.0.jar"))
+    )
+  }
+
   test("empty is identity") {
     val cp = Classpath(Seq(p("/a")))
     assertEquals((Classpath.empty ++ cp).entries, cp.entries)
