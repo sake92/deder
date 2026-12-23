@@ -58,9 +58,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>scala versions (e.g., 2.13, 3.0)</li>
     <li>or both</li>
    </ul>
-   <p>Since Deder builds are "just config", you can easily create multiple modules.
-    <br>
-    Create a <code>deder.pkl</code> file in your project root:</p>
+   <p>Since Deder builds are "just config", you can easily create multiple modules.</p>
+   <blockquote>
+    <p>To start from a working project, run <code>deder new my-app -t cross</code>: it creates the build, some code and a test.</p>
+   </blockquote>
+   <p>Create a <code>deder.pkl</code> file in your project root:</p>
    <pre><code class="language-ts hljs language-typescript" data-highlighted="yes">amends <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederProject.pkl"</span>
 
 local <span class="hljs-keyword">const</span> scalaVersions = <span class="hljs-title class_">List</span>(<span class="hljs-string">"2.13.18"</span>, <span class="hljs-string">"3.7.4"</span>)

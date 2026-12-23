@@ -45,7 +45,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
        <ul>
         <li><a href="#quickstart-guide">Quickstart Guide</a>
          <ul>
-          <li><a href="#create-a-build-file">Create a Build File</a></li>
+          <li><a href="#create-a-project">Create a Project</a></li>
+          <li><a href="#or-write-the-build-file-yourself">Or Write the Build File Yourself</a></li>
           <li><a href="#run-your-first-task">Run Your First Task</a></li>
           <li><a href="#explore-your-build">Explore Your Build</a></li>
           <li><a href="#run-more-tasks">Run More Tasks</a></li>
@@ -58,7 +59,22 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <div></div>
    </div>
    <h1 id="quickstart-guide">Quickstart Guide<a href="#quickstart-guide" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
-   <h2 id="create-a-build-file">Create a Build File<a href="#create-a-build-file" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <h2 id="create-a-project">Create a Project<a href="#create-a-project" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The quickest start is <code>deder new</code>, which creates a project from a template:</p>
+   <pre><code class="language-bash hljs" data-highlighted="yes">deder new my-app
+<span class="hljs-built_in">cd</span> my-app
+deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span>
+</code></pre>
+   <p>It creates a Scala 3 app with a test, a <code>deder.pkl</code> and a <code>.gitignore</code>. Other templates:</p>
+   <pre><code class="language-bash hljs" data-highlighted="yes">deder new my-app -t scalajs        <span class="hljs-comment"># Scala.js app, runs on Node.js</span>
+deder new my-app -t scalanative    <span class="hljs-comment"># Scala Native app</span>
+deder new my-lib -t cross          <span class="hljs-comment"># library for Scala 2.13 and 3, on JVM, Scala.js and Scala Native</span>
+deder new my-plugin -t plugin      <span class="hljs-comment"># Deder plugin</span>
+deder new --list                   <span class="hljs-comment"># list the templates</span>
+</code></pre>
+   <p>The code goes in package <code>myapp</code> (the name without <code>-</code> and <code>_</code>), or the one you pass with <code>--package com.example.app</code>.</p>
+   <p>To import an existing sbt project instead, run <code>deder import</code> in it. To start from an sbt (giter8) template, create the project with <code>sbt new &lt;template&gt;</code> and then run <code>deder import</code> in it.</p>
+   <h2 id="or-write-the-build-file-yourself">Or Write the Build File Yourself<a href="#or-write-the-build-file-yourself" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Create a <code>deder.pkl</code> file in your project root:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederProject.pkl"</span></span>
 
