@@ -107,6 +107,13 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>The <code>COURSIER_CREDENTIALS</code> environment variable</li>
    </ul>
    <p>See <a href="https://get-coursier.io/docs/other-credentials">Coursier's credentials documentation</a> for syntax.</p>
+   <p>Coursier sends credentials only over <code>https://</code> unless told otherwise. For a plain <code>http://</code> repository (e.g. a Nexus on your machine), use the properties format with <code>https-only=false</code>, in <code>~/.config/coursier/credentials.properties</code> or in a file <code>COURSIER_CREDENTIALS</code> points to:</p>
+   <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">nexus.host</span>=<span class="hljs-string">localhost</span>
+<span class="hljs-attr">nexus.username</span>=<span class="hljs-string">admin</span>
+<span class="hljs-attr">nexus.password</span>=<span class="hljs-string">...</span>
+<span class="hljs-attr">nexus.https-only</span>=<span class="hljs-string">false</span>
+</code></pre>
+   <p>The inline <code>COURSIER_CREDENTIALS="host user:password"</code> form works for <code>https://</code> repositories, e.g. <code>COURSIER_CREDENTIALS="maven.pkg.github.com myuser:$(gh auth token)"</code> for GitHub Packages.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/reference/project-layout.html">⬅️ Project layout</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/tasks.html">Tasks ➡️</a>
    </div>

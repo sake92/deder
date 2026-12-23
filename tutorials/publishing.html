@@ -48,6 +48,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#git-driven-versioning">Git driven versioning</a></li>
           <li><a href="#publish-to-local-maven-repository">Publish to Local Maven Repository</a></li>
           <li><a href="#publish-to-sonatype-maven-central">Publish to Sonatype Maven Central</a></li>
+          <li><a href="#publish-to-nexus-artifactory-or-github-packages">Publish to Nexus, Artifactory or GitHub Packages</a>
+           <ul>
+            <li><a href="#github-packages">GitHub Packages</a></li>
+            <li><a href="#using-the-published-artifacts">Using the published artifacts</a></li>
+           </ul></li>
          </ul></li>
        </ul>
       </nav>
@@ -101,7 +106,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <p>All this information is necessary for publishing to Maven Central. See the official <a href="https://central.sonatype.org/publish/requirements/#required-pom-metadata/">Sonatype Central Repository documentation</a> for more details.</p>
    <blockquote>
-    <p>You could publish to another repo by setting <code>publishTo</code></p>
+    <p>You can also publish to Nexus, Artifactory or GitHub Packages, see <a href="#publish-to-nexus-artifactory-or-github-packages">below</a>.</p>
    </blockquote>
    <h3 id="git-driven-versioning">Git driven versioning<a href="#git-driven-versioning" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>You can also use git driven versioning to automatically set the version based on your git tags. To do this, you need to <strong>remove the version</strong> from <code>pomSettings</code>. Deder will automatically set the version based on the latest semver-based git tag (with optional <code>v</code> prefix).</p>
@@ -136,6 +141,41 @@ export DEDER_SONATYPE_PGP_PASSPHRASE="..."
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t publish
 </code></pre>
    <p>For a full example, you can check out the <a href="https://github.com/sake92/deder/tree/main/examples/publish">publish example</a>.</p>
+   <h2 id="publish-to-nexus-artifactory-or-github-packages">Publish to Nexus, Artifactory or GitHub Packages<a href="#publish-to-nexus-artifactory-or-github-packages" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Use <code>MavenRepo</code> for any other Maven repository:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">publishTo</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepo</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"nexus"</span>
+  <span class="hljs-property">url</span> = <span class="hljs-string">"https://nexus.example.com/repository/maven-releases"</span>
+}
+</code></pre>
+   <p>Credentials are a username and password, from <code>DEDER_&lt;REPO_ID&gt;_USERNAME</code> and <code>DEDER_&lt;REPO_ID&gt;_PASSWORD</code> or from a <code>BasicAuthCredentials</code> entry with the same <code>id</code> in <code>~/.deder/credentials.pkl</code>:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">export DEDER_NEXUS_USERNAME="..."
+export DEDER_NEXUS_PASSWORD="..."
+deder exec -t publish
+</code></pre>
+   <p>Deder deploys the way <code>mvn deploy</code> does: it uploads checksums and <code>maven-metadata.xml</code>, and gives SNAPSHOT versions timestamped file names. Some repositories, such as Nexus 3, do not generate the metadata themselves, and tools that list versions need it. Artifacts are not PGP signed. Most repositories do not need signatures; Sonatype Central does.</p>
+   <p>Repositories usually keep releases and snapshots apart, e.g. <code>maven-releases</code> and <code>maven-snapshots</code> in Nexus, and refuse a release version that was already published.</p>
+   <h3 id="github-packages">GitHub Packages<a href="#github-packages" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>The URL names the repository the packages belong to:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">publishTo</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepo</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"github"</span>
+  <span class="hljs-property">url</span> = <span class="hljs-string">"https://maven.pkg.github.com/OWNER/REPO"</span>
+}
+</code></pre>
+   <p>In GitHub Actions, the workflow's <code>GITHUB_TOKEN</code> can publish to its own repository:</p>
+   <pre><code class="language-yaml hljs" data-highlighted="yes"><span class="hljs-attr">permissions:</span>
+  <span class="hljs-attr">contents:</span> <span class="hljs-string">read</span>
+  <span class="hljs-attr">packages:</span> <span class="hljs-string">write</span>
+<span class="hljs-attr">steps:</span>
+  <span class="hljs-comment"># ...</span>
+  <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">publish</span>
+    <span class="hljs-attr">env:</span>
+      <span class="hljs-attr">DEDER_GITHUB_USERNAME:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_GITHUB_PASSWORD:</span> <span class="hljs-string">$</span>
+</code></pre>
+   <p>From your machine, use a personal access token (classic) with the <code>write:packages</code> scope: GitHub Packages does not accept fine-grained tokens for Maven. If you use the GitHub CLI, <code>gh auth refresh -s write:packages</code> adds the scope, and <code>gh auth token</code> prints the token.</p>
+   <h3 id="using-the-published-artifacts">Using the published artifacts<a href="#using-the-published-artifacts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>Add the repository to the consuming project's <code>repositories</code>, see <a href="https://sake92.github.io/deder/reference/repositories.html">Repositories</a>. Reading from GitHub Packages needs a token too, even for public packages (<code>read:packages</code> scope).</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/tutorials/packaging.html">⬅️ Packaging</a> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/scalajs.html">Scala.js ➡️</a>
    </div>
