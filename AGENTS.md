@@ -15,8 +15,8 @@ API surface, files, annotated symbols, file contents etc
 **NEVER work directly on `main` unless the user explicitly tells you to.**
 
 Before making any code changes:
-1. Create an isolated worktree: `git worktree add .worktrees/<descriptive-branch-name>`
-2. The branch name should describe the change (e.g., `fix/server-restart-hardening`, `feat/watch-ignore-paths`)
+1. Create an isolated worktree in a flat folder: `git worktree add .worktrees/<name> -b <name>`
+2. The name should describe the change and contain no `/` (e.g., `fix-server-restart-hardening`, `feat-watch-ignore-paths`), so every worktree is one folder directly under `.worktrees/`
 3. All edits, commits, and builds happen inside the worktree
 4. This keeps `main` clean and avoids conflicts with the running Deder server
 5. When finished, always run `deder shutdown && sleep 1` to stop the Deder server — especially before switching branches or deleting the worktree

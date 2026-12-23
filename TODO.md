@@ -3,7 +3,6 @@
 
 
 - publish pkl configs as proper Pkl packages (planned for v1.0.0), good for offline/caching
-- import from scala-cli
 - run pkldoc on each tag, and publish to ghpages https://pkl-lang.org/main/current/pkl-doc/index.html
 
 
