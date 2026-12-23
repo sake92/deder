@@ -1,0 +1,323 @@
+package ba.sake.deder.importing.maven
+
+import munit.FunSuite
+import ba.sake.deder.{ProjectContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.importing.DederPklRenderer
+
+class MavenImporterSuite extends FunSuite {
+
+  private val root = os.Path("/work/demo")
+
+  private def project(artifactId: String, dir: String, body: String, packaging: String = "jar"): String = {
+    val base = if dir.isEmpty then root else root / os.RelPath(dir)
+    s"""<project xmlns="http://maven.apache.org/POM/4.0.0">
+       |  <groupId>com.example</groupId>
+       |  <artifactId>$artifactId</artifactId>
+       |  <version>1.0.0</version>
+       |  <packaging>$packaging</packaging>
+       |  $body
+       |  <build>
+       |    <sourceDirectory>$base/src/main/java</sourceDirectory>
+       |    <testSourceDirectory>$base/src/test/java</testSourceDirectory>
+       |    <resources><resource><directory>$base/src/main/resources</directory></resource></resources>
+       |    <testResources><testResource><directory>$base/src/test/resources</directory></testResource></testResources>
+       |    <directory>$base/target</directory>
+       |    BUILD_PLUGINS
+       |  </build>
+       |</project>""".stripMargin
+  }
+
+  private def withPlugins(projectXml: String, plugins: String): String =
+    projectXml.replace("BUILD_PLUGINS", s"<plugins>$plugins</plugins>")
+
+  private def noPlugins(projectXml: String): String = projectXml.replace("BUILD_PLUGINS", "")
+
+  private def projects(ps: String*): String = ps.mkString("<projects>\n", "\n", "\n</projects>")
+
+  private def analyze(xml: String): (MavenBuild, MavenProjectAnalyzer) = {
+    val analyzer = new MavenProjectAnalyzer(root)
+    (analyzer.analyze(EffectivePom.parse(xml)), analyzer)
+  }
+
+  private val multiModuleXml = projects(
+    noPlugins(
+      project(
+        "parent",
+        "",
+        """<repositories>
+          |  <repository><id>jitpack</id><url>https://jitpack.io</url></repository>
+          |  <repository><id>central</id><url>https://repo.maven.apache.org/maven2</url></repository>
+          |</repositories>""".stripMargin,
+        packaging = "pom"
+      )
+    ),
+    withPlugins(
+      project(
+        "demo-core",
+        "core",
+        """<description>
+          |    Core   stuff,
+          |    "quoted"
+          |</description>
+          |<licenses><license><name>MIT</name><url>https://opensource.org/licenses/MIT</url></license></licenses>
+          |<developers>
+          |  <developer><id>jd</id><name>John Doe</name><email>jd@example.com</email></developer>
+          |  <developer><name>No Email</name></developer>
+          |</developers>
+          |<properties><maven.compiler.source>1.8</maven.compiler.source></properties>
+          |<distributionManagement>
+          |  <repository><id>nexus</id><url>https://nexus.example.com/releases</url></repository>
+          |</distributionManagement>
+          |<dependencies>
+          |  <dependency>
+          |    <groupId>com.google.guava</groupId><artifactId>guava</artifactId><version>33.2.1-jre</version>
+          |    <exclusions><exclusion><groupId>com.google.code.findbugs</groupId><artifactId>jsr305</artifactId></exclusion></exclusions>
+          |  </dependency>
+          |  <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>1.18.34</version><scope>provided</scope></dependency>
+          |  <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.10.2</version><scope>test</scope></dependency>
+          |</dependencies>""".stripMargin
+      ),
+      """<plugin>
+        |  <artifactId>maven-compiler-plugin</artifactId>
+        |  <configuration>
+        |    <compilerArgs><arg>-Xlint:all</arg></compilerArgs>
+        |    <parameters>true</parameters>
+        |    <annotationProcessorPaths>
+        |      <path><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>1.18.34</version></path>
+        |    </annotationProcessorPaths>
+        |  </configuration>
+        |</plugin>""".stripMargin
+    ),
+    withPlugins(
+      project(
+        "demo-app",
+        "app",
+        """<properties><maven.compiler.release>17</maven.compiler.release></properties>
+          |<dependencies>
+          |  <dependency><groupId>com.example</groupId><artifactId>demo-core</artifactId><version>1.0.0</version></dependency>
+          |  <dependency><groupId>com.example</groupId><artifactId>demo-core</artifactId><version>1.0.0</version><type>test-jar</type><scope>test</scope></dependency>
+          |  <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>42.7.3</version><scope>runtime</scope></dependency>
+          |  <dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope></dependency>
+          |</dependencies>""".stripMargin
+      ),
+      """<plugin>
+        |  <artifactId>maven-jar-plugin</artifactId>
+        |  <executions><execution><configuration>
+        |    <archive><manifest><mainClass>demo.Main</mainClass></manifest></archive>
+        |  </configuration></execution></executions>
+        |</plugin>""".stripMargin
+    )
+  )
+
+  test("renders a multi-module Java build") {
+    val (build, analyzer) = analyze(multiModuleXml)
+    assertEquals(
+      MavenPklRenderer.render(build),
+      s"""amends "https://sake92.github.io/deder/config/${DederPklRenderer.DederVersion}/DederProject.pkl"
+         |
+         |repositories {
+         |  new MavenRepository { url = "https://jitpack.io" }
+         |}
+         |
+         |local const demoCore = new CreateJavaModules {
+         |  root = "core"
+         |  id = "demo-core"
+         |  layout = "maven"
+         |  template = new JavaModule {
+         |    javaVersion = "8"
+         |    javacOptions {
+         |      "-Xlint:all"
+         |      "-parameters"
+         |    }
+         |    deps {
+         |      "com.google.guava:guava:33.2.1-jre,exclude=com.google.code.findbugs%jsr305"
+         |    }
+         |    compileOnlyDeps {
+         |      "org.projectlombok:lombok:1.18.34"
+         |    }
+         |    javacAnnotationProcessorDeps {
+         |      "org.projectlombok:lombok:1.18.34"
+         |    }
+         |    publish = true
+         |    pomSettings {
+         |      groupId = "com.example"
+         |      artifactId = "demo-core"
+         |      version = "1.0.0"
+         |      description = "Core stuff, \\"quoted\\""
+         |      licenses {
+         |        new PomLicense { name = "MIT"; url = "https://opensource.org/licenses/MIT" }
+         |      }
+         |      developers {
+         |        new PomDeveloper { id = "jd"; name = "John Doe"; email = "jd@example.com" }
+         |      }
+         |    }
+         |    publishTo = new MavenRepo { id = "nexus"; url = "https://nexus.example.com/releases" }
+         |  }
+         |  testTemplate = (template.asTest()) {
+         |    testParallelism = 1
+         |    deps {
+         |      "org.junit.jupiter:junit-jupiter:5.10.2"
+         |      "com.github.sbt.junit:jupiter-interface:0.16.0"
+         |    }
+         |  }
+         |}.get
+         |
+         |local const demoApp = new CreateJavaModules {
+         |  root = "app"
+         |  id = "demo-app"
+         |  layout = "maven"
+         |  template = new JavaModule {
+         |    javaVersion = "17"
+         |    mainClass = "demo.Main"
+         |    deps {
+         |      "org.postgresql:postgresql:42.7.3"
+         |    }
+         |    moduleDeps {
+         |      demoCore.main
+         |    }
+         |  }
+         |  testTemplate = (template.asTest()) {
+         |    testParallelism = 1
+         |    deps {
+         |      "junit:junit:4.13.2"
+         |      "com.github.sbt:junit-interface:0.13.3"
+         |    }
+         |    moduleDeps {
+         |      demoCore.test
+         |    }
+         |  }
+         |}.get
+         |
+         |modules {
+         |  demoCore.main
+         |  demoCore.test
+         |  demoApp.main
+         |  demoApp.test
+         |}
+         |""".stripMargin
+    )
+    assertEquals(analyzer.warnings, Seq("demo-core: skipped developer No Email: Deder needs id, name and email"))
+    assertEquals(analyzer.dependenciesMapped, 5)
+  }
+
+  test("maps a Scala module: scala-library is implied, _2.13 artifacts get ::, extra sources") {
+    val xml = withPlugins(
+      project(
+        "scala-lib",
+        "",
+        """<dependencies>
+          |  <dependency><groupId>org.scala-lang</groupId><artifactId>scala-library</artifactId><version>2.13.16</version></dependency>
+          |  <dependency><groupId>org.typelevel</groupId><artifactId>cats-core_2.13</artifactId><version>2.12.0</version></dependency>
+          |  <dependency><groupId>org.scalameta</groupId><artifactId>munit_2.13</artifactId><version>1.0.0</version><scope>test</scope></dependency>
+          |  <dependency><groupId>com.example</groupId><artifactId>vendor</artifactId><version>1</version><scope>system</scope><systemPath>/work/demo/lib/vendor.jar</systemPath></dependency>
+          |  <dependency><groupId>com.example</groupId><artifactId>tools</artifactId><version>1</version><scope>system</scope><systemPath>/opt/tools.jar</systemPath></dependency>
+          |</dependencies>""".stripMargin
+      ),
+      """<plugin>
+        |  <groupId>net.alchim31.maven</groupId><artifactId>scala-maven-plugin</artifactId>
+        |  <configuration><args><arg>-deprecation</arg></args></configuration>
+        |</plugin>
+        |<plugin>
+        |  <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId>
+        |  <executions><execution><configuration>
+        |    <sources><source>src/main/extra</source><source>/work/demo/target/generated-sources/x</source></sources>
+        |  </configuration></execution></executions>
+        |</plugin>""".stripMargin
+    )
+    val (build, analyzer) = analyze(xml)
+    val m = build.modules.head
+    assertEquals(m.root, ".")
+    assertEquals(m.scalaVersion, Some("2.13.16"))
+    assertEquals(m.scalacOptions, Seq("-deprecation"))
+    assertEquals(m.deps, Seq("org.typelevel::cats-core:2.12.0"))
+    assertEquals(m.testDeps, Seq("org.scalameta::munit:1.0.0"))
+    assertEquals(m.jars, Seq("lib/vendor.jar"))
+    assertEquals(m.extraSources, Seq("src/main/extra"))
+    assertEquals(analyzer.dependenciesFiltered, 1)
+    assertEquals(
+      analyzer.warnings,
+      Seq("scala-lib: skipped system dependency com.example:tools:1: its JAR is not inside the module")
+    )
+    val pkl = MavenPklRenderer.render(build)
+    assert(pkl.contains("local const scalaLib = new CreateScalaModules {"), pkl)
+    assert(pkl.contains("template = new ScalaModule {\n    scalaVersion = \"2.13.16\""), pkl)
+  }
+
+  test("the module root as a resource directory is left out") {
+    val xml = noPlugins(project("lib", "", ""))
+      .replace("<resources>", s"<resources><resource><directory>$root</directory></resource>")
+    val (build, _) = analyze(xml)
+    assertEquals(build.modules.head.extraResources, Seq.empty)
+  }
+
+  test("Surefire argLine becomes the test module's jvmOptions") {
+    val xml = noPlugins(
+      project(
+        "lib",
+        "",
+        """<properties><argLine>-Xmx1G --add-opens java.base/java.lang=ALL-UNNAMED @{argLine} "-Dx=a b"</argLine></properties>"""
+      )
+    )
+    val (build, _) = analyze(xml)
+    assertEquals(
+      build.modules.head.testJvmOptions,
+      Seq("-Xmx1G", "--add-opens", "java.base/java.lang=ALL-UNNAMED", "-Dx=a b")
+    )
+  }
+
+  test("formatDependency adds classifier, type and exclusions") {
+    val dep = PomDependency(
+      groupId = "org.foo",
+      artifactId = "bar",
+      version = Some("1.0"),
+      scope = "compile",
+      tpe = "zip",
+      classifier = Some("dist"),
+      systemPath = None,
+      exclusions = Seq("org.x" -> "*")
+    )
+    assertEquals(
+      MavenProjectAnalyzer.formatDependency(dep, None),
+      Some("org.foo:bar:1.0,classifier=dist,type=zip,exclude=org.x%*")
+    )
+    assertEquals(
+      MavenProjectAnalyzer.formatDependency(dep.copy(tpe = "test-jar", classifier = None, exclusions = Nil), None),
+      Some("org.foo:bar:1.0,classifier=tests")
+    )
+  }
+
+  test("uniqueVarNames makes valid, unique Pkl names") {
+    assertEquals(
+      MavenProjectAnalyzer.uniqueVarNames(Seq("my-lib.core", "my-lib-core", "module", "2fa", "x")),
+      Seq("myLibCore", "myLibCore2", "moduleModule", "m2fa", "x")
+    )
+  }
+
+  test("doImport runs the help plugin and reads the effective POM it writes") {
+    val projectDir = os.temp.dir(prefix = "deder-maven-import-")
+    try {
+      val xml = noPlugins(project("lib", "", "")).replace(root.toString, projectDir.toString)
+      var ranCmd = Seq.empty[String]
+      val warnings = Seq.newBuilder[String]
+      val logger = new ServerNotificationsLogger({
+        case l: ServerNotification.Log if l.level == ServerNotification.LogLevel.WARNING => warnings += l.message
+        case _                                                                          => ()
+      })
+      val importer = new MavenImporter(
+        logger,
+        (cmd, cwd) => {
+          ranCmd = cmd
+          assertEquals(cwd, projectDir)
+          val out = cmd.collectFirst { case s"-Doutput=$path" => os.Path(path) }.get
+          os.write.over(out, xml)
+          0
+        }
+      )
+      val pkl = ProjectContext.run(ProjectContext(projectDir))(importer.doImport())
+      assertEquals(ranCmd.head, "mvn")
+      assert(ranCmd.exists(_.endsWith(s":maven-help-plugin:${MavenImporter.HelpPluginVersion}:effective-pom")), ranCmd)
+      assert(pkl.contains("""id = "lib""""), pkl)
+      assertEquals(warnings.result(), Seq.empty)
+    } finally os.remove.all(projectDir)
+  }
+}

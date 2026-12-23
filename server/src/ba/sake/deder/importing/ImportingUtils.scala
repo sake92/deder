@@ -33,8 +33,8 @@ object ImportingUtils {
     if ReservedIdentifiers.contains(id) then s"_${id}"
     else id
 
-  /** Detects the build tool used in the current project by inspecting known marker files. Currently only sbt
-    * (`build.sbt`) is supported.
+  /** Detects the build tool used in the current project by inspecting known marker files: `build.sbt` for sbt,
+    * `pom.xml` for Maven. sbt wins when both exist.
     *
     * @return
     *   Some build tool if a supported build file exists, None otherwise.
@@ -42,6 +42,7 @@ object ImportingUtils {
   def detectBuildTool(): Option[ImportBuildTool] = {
     val projectRoot = DederGlobals.projectRootDir
     if os.exists(projectRoot / "build.sbt") then Some(ImportBuildTool.sbt)
+    else if os.exists(projectRoot / "pom.xml") then Some(ImportBuildTool.maven)
     else None
   }
 

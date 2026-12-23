@@ -35,6 +35,14 @@ class ImporterSuite extends FunSuite {
     }
   }
 
+  test("detectBuildTool returns Some(maven) when only pom.xml exists") {
+    withProjectContext {
+      os.write.over(testProjectDir / "pom.xml", "")
+      try assertEquals(ImportingUtils.detectBuildTool(), Some(ImportBuildTool.maven))
+      finally os.remove(testProjectDir / "pom.xml")
+    }
+  }
+
   test("detectBuildTool returns None when no supported build files exist") {
     withProjectContext {
       // temp dir is empty by default, no build.sbt
