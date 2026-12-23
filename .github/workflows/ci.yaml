@@ -129,17 +129,14 @@ jobs:
         include:
           - group: bsp
             module: bsp-integration-test
-            cache: build
             suites: ''
           - group: platforms
             module: integration-test
-            cache: integration-platforms
             suites: >-
               %.ScalaJs% %.ScalaNative% %.Scala310% %.Cross% %.Import% %.NewProject%
               %.Publish% %.Plugin% %.RunTests% %.TestFramework%
           - group: core
             module: integration-test
-            cache: build
             suites: >-
               ~%.ScalaJs% ~%.ScalaNative% ~%.Scala310% ~%.Cross% ~%.Import% ~%.NewProject%
               ~%.Publish% ~%.Plugin% ~%.RunTests% ~%.TestFramework%
@@ -149,12 +146,19 @@ jobs:
           fetch-depth: 0
       - uses: ./.github/actions/setup-deder
         with:
-          cache-name: ${{ matrix.cache }}
+          cache-name: integration-${{ matrix.group }}
       # for testing importing from sbt
       - uses: sbt/setup-sbt@v1
         if: matrix.group == 'platforms'
         with:
           sbt-runner-version: 1.12.11
+      # The runner downloads sbt itself here, from Maven Central. setup-sbt may do this one day:
+      # https://github.com/sbt/setup-sbt/pull/179
+      - uses: actions/cache@v6
+        if: matrix.group == 'platforms'
+        with:
+          path: ~/.sbt/boot
+          key: sbt-boot-${{ runner.os }}-1.12.11
       - uses: actions/download-artifact@v8
         with:
           name: ci-deder-out
@@ -192,6 +196,8 @@ jobs:
     needs: [build]
     continue-on-error: true # Report Windows failures without blocking CI or early-access.
     runs-on: windows-2025
+    env:
+      COURSIER_REPOSITORIES: ivy2Local|https://maven-central.storage-download.googleapis.com/maven2|central # same as in setup-deder
     defaults:
       run:
         shell: bash
