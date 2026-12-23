@@ -1,6 +1,7 @@
 package ba.sake.deder.publish
 
 import java.util.Base64
+import scala.util.Properties
 import ba.sake.deder.{CacheStatsRegistry, DederException, ExecutableUtils, ServerNotificationsLogger}
 import ba.sake.deder.deps.DependencyResolver
 
@@ -23,7 +24,8 @@ class PgpSignerSuite extends munit.FunSuite {
     val tmp = os.temp.dir(prefix = "deder-pgp-")
     try {
       val gnupgHome = tmp / "gnupg"
-      os.makeDir(gnupgHome, "rwx------")
+      // gpg warns about a home directory others can access; Windows has no POSIX permissions
+      if Properties.isWin then os.makeDir(gnupgHome) else os.makeDir(gnupgHome, "rwx------")
       val env = Map("GNUPGHOME" -> gnupgHome.toString)
       def gpg(args: String*) =
         os.proc("gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", passphrase, args)

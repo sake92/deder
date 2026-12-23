@@ -131,6 +131,8 @@ class GitSemVerSuite extends munit.FunSuite {
       assertEquals(GitSemVer.detectVersion(repo), "0.7.2-SNAPSHOT")
       assertEquals(GitSemVer.detectVersion(repo, snapshot = true), "0.7.2-SNAPSHOT")
     } finally {
+      // git makes its object files read-only, and Windows doesn't delete those
+      os.walk(repo).foreach(_.toIO.setWritable(true))
       os.remove.all(repo)
     }
   }

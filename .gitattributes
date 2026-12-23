@@ -1,0 +1,2 @@
+# LF also on Windows: tests compare multi-line strings in the sources with Deder's output
+* text=auto eol=lf
