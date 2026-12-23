@@ -60,6 +60,40 @@ class JUnitXmlReportWriterSuite extends munit.FunSuite {
     }
   }
 
+  test("output with colors, control characters and CDATA ends gives valid XML") {
+    val output = "\u001b[32mgreen\u001b[0m a ]]> b \u0001 \u001b]8;;http://x\u0007link\u001b]8;;\u0007\n\tčž😀"
+    val expected = "green a ]]> b \uFFFD link\n\tčž😀"
+    val reportDir = os.temp.dir(prefix = "deder-junit-xml-")
+    try {
+      val failure = DederTestFailure(Some("\u001b[31mred\u001b[0m message"), Some(output))
+      val suite = DederTestSuiteReport(
+        name = "demo.ColorSuite",
+        testCases = Seq(DederTestCaseReport("fails", "demo.ColorSuite", DederTestStatus.Failure, 1, Some(failure))),
+        duration = 1,
+        systemOut = Some(output),
+        systemErr = Some(output)
+      )
+      val results = DederTestResults(
+        total = 1,
+        passed = 0,
+        failed = 1,
+        errors = 0,
+        skipped = 0,
+        duration = 1,
+        suites = Seq(suite)
+      )
+
+      JUnitXmlReportWriter.writeReports(results, reportDir)
+
+      val doc = secureDocumentBuilder().parse((reportDir / "TEST-demo.ColorSuite.xml").toIO)
+      def element(name: String) = doc.getElementsByTagName(name).item(0)
+      assertEquals(element("failure").getAttributes.getNamedItem("message").getNodeValue, "red message")
+      for name <- Seq("failure", "system-out", "system-err") do assertEquals(element(name).getTextContent, expected)
+    } finally {
+      os.remove.all(reportDir)
+    }
+  }
+
   private def secureDocumentBuilder() = {
     val factory = DocumentBuilderFactory.newInstance()
     factory.setFeature(javax.xml.XMLConstants.FEATURE_SECURE_PROCESSING, true)
