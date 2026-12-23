@@ -11,8 +11,9 @@ case class Dependency(
 ) {
   def applied: CoursierDependency =
     coursierDep.applyParams(scalaParameters)
+  /** Adds `modules` to the exclusions, keeping the ones already declared (`,exclude=...`). */
   def exclude(modules: Module*): Dependency =
-    copy(coursierDep = coursierDep.copy(exclude = CovariantSet.from(modules)))
+    copy(coursierDep = coursierDep.copy(exclude = CovariantSet.from(coursierDep.exclude.toSeq ++ modules)))
 }
 
 object Dependency {
