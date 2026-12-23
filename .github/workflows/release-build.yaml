@@ -1,0 +1,175 @@
+name: Build and publish release
+
+# Shared by Release and Early Access: builds the JARs and native clients of one commit and publishes them.
+# A -SNAPSHOT version publishes Maven snapshots; brew/scoop are only updated for release versions (jreleaser.yml).
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      sha:
+        description: Commit to build
+        type: string
+        required: true
+      maven-modules:
+        description: Modules to publish to Maven, as deder arguments
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  # coursier/cache-action restores the coursier cache; re-check SNAPSHOT deps on every run
+  COURSIER_TTL: 0s
+  # must be in the server's env: deder.pkl picks SonatypeSnapshotRepo for -SNAPSHOT versions
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  jars:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-deder
+      - name: Build JARs
+        run: |
+          echo "version=$VERSION" > client/resources/ba/sake/deder/client/version.properties
+          ./scripts/build-jars.sh
+          for module in server client test-runner; do
+            cp ".deder/out/$module/assembly/out.jar" "deder-$module.jar"
+          done
+      - name: Upload JARs
+        uses: actions/upload-artifact@v7
+        with:
+          name: deder-jars
+          path: deder-*.jar
+
+  native-client:
+    needs: [jars]
+    strategy:
+      matrix:
+        os:
+          - gh-name: ubuntu-22.04
+            name: linux-x86_64
+            ext: ""
+          - gh-name: macos-15
+            name: osx-aarch_64
+            ext: ""
+          - gh-name: windows-2025
+            name: windows-x86_64
+            ext: ".exe"
+    runs-on: ${{ matrix.os.gh-name }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+      - name: Install musl toolchain
+        if: runner.os == 'Linux'
+        run: |
+          curl -fL https://gds.oracle.com/download/bfs/archive/musl-toolchain-1.2.5-oracle-00001-linux-amd64.tar.gz -o "$RUNNER_TEMP/musl.tar.gz"
+          tar -xzf "$RUNNER_TEMP/musl.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/musl-toolchain/bin" >> "$GITHUB_PATH"
+          echo "DEDER_CLIENT_MUSL=true" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/setup-deder
+        with:
+          graalvm: true
+          java-version: '25'
+          cache-name: native-client
+      # Not the published early-access server: if that one can't build a native client, no fixed one could be published
+      - uses: actions/download-artifact@v8
+        with:
+          name: deder-jars
+          path: bootstrap
+      - name: Use this commit's server
+        shell: bash
+        run: |
+          mkdir -p .deder
+          echo "localPath=${GITHUB_WORKSPACE//\\//}/bootstrap/deder-server.jar" >> .deder/server.properties
+          echo "testRunnerLocalPath=${GITHUB_WORKSPACE//\\//}/bootstrap/deder-test-runner.jar" >> .deder/server.properties
+      - name: Build Client native image
+        shell: bash
+        run: |
+          echo "version=$VERSION" > client/resources/ba/sake/deder/client/version.properties
+          deder exec -t graalvmNativeImage -m client
+          cp .deder/out/client/graalvmNativeImage/native-executable${{ matrix.os.ext }} deder-client-${{ matrix.os.name }}${{ matrix.os.ext }}
+      - name: Verify client on Alpine
+        if: runner.os == 'Linux'
+        run: |
+          if [[ "$(readelf -l deder-client-linux-x86_64)" == *INTERP* ]]; then
+            echo "::error::The Linux client is not statically linked"
+            exit 1
+          fi
+          docker run --rm -v "$PWD/deder-client-linux-x86_64:/usr/local/bin/deder:ro" -w /tmp alpine:3.22 deder shutdown
+      # if windows: rename to deder.exe and zip
+      - name: Zip Windows executable
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Rename-Item deder-client-${{ matrix.os.name }}${{ matrix.os.ext }} deder${{ matrix.os.ext }}
+          Compress-Archive deder${{ matrix.os.ext }} deder-client-${{ matrix.os.name }}.zip
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: deder-client-${{ matrix.os.name }}
+          path: deder-client-${{ matrix.os.name }}*
+
+  maven:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-deder
+      - name: Publish to Maven
+        env:
+          DEDER_SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          DEDER_SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+          DEDER_SONATYPE_PGP_PASSPHRASE: ${{ secrets.PGP_PASSPHRASE }}
+          DEDER_SONATYPE_PGP_SECRET: ${{ secrets.PGP_SECRET }}
+        run: deder exec -t publish ${{ inputs.maven-modules }}
+
+  github-release:
+    needs: [jars, native-client]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.sha }}
+          fetch-depth: 0
+      # JReleaser reads the branch from git; a checkout by commit has none
+      - run: git checkout -B main
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: 21
+      - name: Download artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: deder-*
+          merge-multiple: true
+          path: .
+      - name: Release
+        uses: jreleaser/release-action@v2
+        with:
+          arguments: full-release
+        env:
+          JRELEASER_PROJECT_VERSION: ${{ inputs.version }}
+          JRELEASER_GITHUB_TOKEN: ${{ secrets.GH_PAT }}
+          JRELEASER_HOMEBREW_GITHUB_TOKEN: ${{ secrets.JRELEASER_HOMEBREW_GITHUB_TOKEN }}
+          JRELEASER_SCOOP_GITHUB_TOKEN: ${{ secrets.JRELEASER_SCOOP_GITHUB_TOKEN }}
+          JRELEASER_WINGET_GITHUB_TOKEN: ${{ secrets.JRELEASER_WINGET_GITHUB_TOKEN }}
+      - name: JReleaser output
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: jreleaser-release
+          path: |
+            out/jreleaser/trace.log
+            out/jreleaser/output.properties

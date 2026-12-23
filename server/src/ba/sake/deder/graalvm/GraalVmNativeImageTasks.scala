@@ -10,6 +10,17 @@ import ba.sake.deder.config.DederProject.{JavaModule, ModuleType}
 import ba.sake.deder.{*, given}
 import ba.sake.deder.deps.Dependency
 
+object GraalVmNativeImageTasks {
+
+  /** The arguments in the Java launcher's argument file format: one per line, quoted, with a backslash as the escape
+    * character. native-image reads the same format.
+    */
+  private[graalvm] def argFileContent(args: Seq[String]): String =
+    args
+      .map(arg => "\"" + arg.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+      .mkString("", "\n", "\n")
+}
+
 class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
 
   // Snapshot of https://github.com/oracle/graalvm-reachability-metadata published to Maven Central by
@@ -245,8 +256,7 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
 
       val executableName = "native-executable"
       val cp = runClasspath.map(_.toString).mkString(File.pathSeparator)
-      val command = Seq(nativeImageTool.toString) ++
-        nativeImageOptions ++
+      val nativeImageArgs = nativeImageOptions ++
         reachabilityMetadataOptions ++
         includedResourcesOptions ++
         Seq("-cp", cp, mainClass, (ctx.out / executableName).toString)
@@ -258,9 +268,12 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       val outputHandler = os.ProcessOutput.Readlines { line =>
         ctx.notifications.add(ServerNotification.logInfo(line, Some(ctx.module.id)))
       }
-      os.makeDir.all(ctx.out)
-      logger.info(s"Executing command: ${command.mkString(" ")}")
-      os.proc(command).call(cwd = ctx.out, stdout = outputHandler, stderr = outputHandler)
+      // Passed in a file: on Windows, native-image.cmd runs in cmd.exe, which would interpret characters like `|`
+      // and limits the length of the command line.
+      val argFile = ctx.out / "native-image.args"
+      os.write.over(argFile, GraalVmNativeImageTasks.argFileContent(nativeImageArgs), createFolders = true)
+      logger.info(s"Executing command: $nativeImageTool ${nativeImageArgs.mkString(" ")}")
+      os.proc(nativeImageTool, s"@$argFile").call(cwd = ctx.out, stdout = outputHandler, stderr = outputHandler)
 
       val ext = if Properties.isWin then ".exe" else ""
       val executable = ctx.out / s"${executableName}${ext}"
