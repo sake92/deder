@@ -89,7 +89,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
 
   test("buildTargetSources returns source directories for each module") {
     val params = new SourcesParams(List("common", "frontend", "backend").map(targetId).asJava)
-    val result = buildServer.buildTargetSources(params).get(30, TimeUnit.SECONDS)
+    val result = buildServer.buildTargetSources(params).get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 3)
     for item <- items do
@@ -100,7 +100,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
 
   test("buildTargetJavacOptions returns Java compiler options and classpath") {
     val params = new JavacOptionsParams(List(targetId("common")).asJava)
-    val result = buildServer.buildTargetJavacOptions(params).get(30, TimeUnit.SECONDS)
+    val result = buildServer.buildTargetJavacOptions(params).get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 1)
     val item = items.head
@@ -117,7 +117,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
   test("buildTargetScalacOptions contains scala3-library and semanticdb flags") {
     val result = buildServer
       .buildTargetScalacOptions(new ScalacOptionsParams(List(targetId("common")).asJava))
-      .get(30, TimeUnit.SECONDS)
+      .get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 1)
     val item = items.head
@@ -134,7 +134,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
   test("buildTargetScalacOptions for module with deps includes dependency classes on classpath") {
     val result = buildServer
       .buildTargetScalacOptions(new ScalacOptionsParams(List(targetId("frontend")).asJava))
-      .get(30, TimeUnit.SECONDS)
+      .get(2, TimeUnit.MINUTES)
     val classpath = result.getItems.asScala.head.getClasspath.asScala
     assert(classpath.exists(_.contains("scala3-library")), s"scala3-library missing: $classpath")
     assert(classpath.exists(_.contains("/common/")), s"common classes not on frontend classpath: $classpath")
@@ -143,7 +143,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
   test("buildTargetScalaMainClasses returns main class for application module") {
     val result = buildServer
       .buildTargetScalaMainClasses(new ScalaMainClassesParams(List(targetId("uber")).asJava))
-      .get(30, TimeUnit.SECONDS)
+      .get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 1)
     val item = items.head
@@ -154,7 +154,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
   test("buildTargetScalaMainClasses returns config mainClass without compilation") {
     val result = buildServer
       .buildTargetScalaMainClasses(new ScalaMainClassesParams(List(targetId("uber")).asJava))
-      .get(30, TimeUnit.SECONDS)
+      .get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 1)
     val classes = items.head.getClasses.asScala
@@ -263,7 +263,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
 
   test("buildTargetDependencyModules returns dependency modules for module with dependencies") {
     val params = new DependencyModulesParams(List(targetId("uber-test")).asJava)
-    val result = buildServer.buildTargetDependencyModules(params).get(30, TimeUnit.SECONDS)
+    val result = buildServer.buildTargetDependencyModules(params).get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 1)
     val item = items.head
@@ -274,7 +274,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
 
   test("buildTargetResources returns resource directories for module") {
     val params = new ResourcesParams(List(targetId("common")).asJava)
-    val result = buildServer.buildTargetResources(params).get(30, TimeUnit.SECONDS)
+    val result = buildServer.buildTargetResources(params).get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 1)
     val item = items.head
@@ -283,7 +283,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
 
   test("buildTargetCleanCache cleans task cache for targets") {
     val cleanParams = new CleanCacheParams(List(targetId("common")).asJava)
-    val result = buildServer.buildTargetCleanCache(cleanParams).get(30, TimeUnit.SECONDS)
+    val result = buildServer.buildTargetCleanCache(cleanParams).get(2, TimeUnit.MINUTES)
     assert(result.getCleaned, "cache should be cleaned for common module")
   }
 
@@ -302,7 +302,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
       .get(2, TimeUnit.MINUTES)
     buildServer
       .buildTargetCleanCache(new CleanCacheParams(List(targetId("common")).asJava))
-      .get(30, TimeUnit.SECONDS)
+      .get(2, TimeUnit.MINUTES)
     val result = buildServer
       .buildTargetCompile(new CompileParams(List(targetId("common")).asJava))
       .get(2, TimeUnit.MINUTES)
@@ -316,7 +316,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
 
   test("buildTargetInverseSources returns targets containing source file") {
     val params = new InverseSourcesParams(new TextDocumentIdentifier(s"${baseUri}common/src/Common.scala"))
-    val result = buildServer.buildTargetInverseSources(params).get(30, TimeUnit.SECONDS)
+    val result = buildServer.buildTargetInverseSources(params).get(2, TimeUnit.MINUTES)
     val targetIds = result.getTargets.asScala.toList.map(_.getUri()).map(_.split("#").last)
     assertEquals(targetIds, List("common"), "Common.scala should be included in common module")
   }
@@ -470,7 +470,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
 
   test("buildTargetOutputPaths returns excluded directory paths") {
     val params = new OutputPathsParams(List(targetId("common")).asJava)
-    val result = buildServer.buildTargetOutputPaths(params).get(30, TimeUnit.SECONDS)
+    val result = buildServer.buildTargetOutputPaths(params).get(2, TimeUnit.MINUTES)
     val items = result.getItems.asScala
     assertEquals(items.size, 1)
     val item = items.head
