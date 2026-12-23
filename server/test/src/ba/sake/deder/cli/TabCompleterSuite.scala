@@ -262,17 +262,17 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder import ", cs("deder import ")).toSet,
-      Set("--from", "--no-color")
+      Set("--from", "--move-files", "--no-color")
     )
 
     assertEquals(
       completer.complete("deder import --from ", cs("deder import --from ")).toSet,
-      Set("sbt", "maven")
+      Set("sbt", "maven", "scala-cli")
     )
 
     assertEquals(
       completer.complete("deder import --from s", cs("deder import --from s")).toSet,
-      Set("sbt")
+      Set("sbt", "scala-cli")
     )
   }
 

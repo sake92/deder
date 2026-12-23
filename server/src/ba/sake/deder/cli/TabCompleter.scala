@@ -67,6 +67,7 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
     ),
     "import" -> Seq(
       FlagDef("--from", None, Some(ValueType.ImportFrom)),
+      FlagDef("--move-files", None, None),
       FlagDef("--no-color", None, None)
     ),
     "new" -> Seq(
@@ -145,7 +146,7 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
       case ValueType.ModuleIds     => moduleIds
       case ValueType.TaskNames     => taskIds
       case ValueType.ShellTypes    => ShellType.values.map(_.toString).toSeq
-      case ValueType.ImportFrom    => ImportBuildTool.values.map(_.toString).toSeq
+      case ValueType.ImportFrom    => ImportBuildTool.values.map(_.cliName).toSeq
       // keep in sync with the client's NewProject.TEMPLATES
       case ValueType.Templates     => Seq("hello", "scalajs", "scalanative", "cross", "plugin")
       case ValueType.Subcommands   => allSubcommands

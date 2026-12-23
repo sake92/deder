@@ -37,6 +37,8 @@ deder new --list
 deder import                          # autodetect build tool
 deder import --from sbt               # explicit override
 deder import --from maven             # Maven, via mvn help:effective-pom
+deder import --from scala-cli         # Scala CLI, via scala-cli export
+deder import --move-files             # Scala CLI: move main code to src/, tests to test/
 # start from an sbt (giter8) template: sbt new <template>, then deder import in it
 
 ################ install shell completions

@@ -43,6 +43,14 @@ class ImporterSuite extends FunSuite {
     }
   }
 
+  test("detectBuildTool returns Some(scalacli) when only project.scala exists") {
+    withProjectContext {
+      os.write.over(testProjectDir / "project.scala", "//> using scala 3.7.4")
+      try assertEquals(ImportingUtils.detectBuildTool(), Some(ImportBuildTool.scalacli))
+      finally os.remove(testProjectDir / "project.scala")
+    }
+  }
+
   test("detectBuildTool returns None when no supported build files exist") {
     withProjectContext {
       // temp dir is empty by default, no build.sbt

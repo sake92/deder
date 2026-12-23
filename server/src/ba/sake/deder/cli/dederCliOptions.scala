@@ -111,19 +111,21 @@ case class DederCliExecOptions(
     args: Leftover[String]
 )
 
-enum ImportBuildTool:
-  case sbt, maven
+/** @param cliName the name on the command line, e.g. `--from scala-cli` */
+enum ImportBuildTool(val cliName: String):
+  case sbt extends ImportBuildTool("sbt")
+  case maven extends ImportBuildTool("maven")
+  case scalacli extends ImportBuildTool("scala-cli")
 
 given TokensReader.Simple[ImportBuildTool] with {
   def shortName = "buildTool"
   def read(strs: Seq[String]) = {
     val strValue = strs.headOption.getOrElse(throw IllegalArgumentException(s"No value provided for $shortName")).toLowerCase
-    try Right(ImportBuildTool.valueOf(strValue))
-    catch {
-      case e: IllegalArgumentException =>
+    ImportBuildTool.values.find(_.cliName == strValue) match {
+      case Some(tool) => Right(tool)
+      case None =>
         throw new IllegalArgumentException(
-          s"Build tool '${strValue}' not supported, must be one of: ${ImportBuildTool.values.mkString(", ")}",
-          e
+          s"Build tool '${strValue}' not supported, must be one of: ${ImportBuildTool.values.map(_.cliName).mkString(", ")}"
         )
     }
   }
@@ -131,8 +133,10 @@ given TokensReader.Simple[ImportBuildTool] with {
 
 @main("import command", "Import from another build tool. Autodetects the build tool if --from is omitted.")
 case class DederCliImportOptions(
-    @arg(doc = "Build tool to import from: sbt or maven. If omitted, the build tool is autodetected.")
+    @arg(doc = "Build tool to import from: sbt, maven or scala-cli. If omitted, the build tool is autodetected.")
     from: Option[ImportBuildTool] = None,
+    @arg(doc = "Scala CLI: move sources into src/ and test/ when main and test code share a directory")
+    moveFiles: Flag,
     @arg(doc = "Disable terminal color output")
     noColor: Flag
 )

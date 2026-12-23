@@ -3,13 +3,14 @@ package ba.sake.deder.importing
 import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.cli.ImportBuildTool
 import ba.sake.deder.importing.maven.MavenImporter
+import ba.sake.deder.importing.scalacli.ScalaCliImporter
 import ba.sake.deder.importing.sbt.SbtImporter
 
 class Importer(
     serverNotificationsLogger: ServerNotificationsLogger
 ) {
 
-  def doImport(from: Option[ImportBuildTool]): Unit = {
+  def doImport(from: Option[ImportBuildTool], moveFiles: Boolean = false): Unit = {
     val resolvedFrom = from match {
       case Some(bt) => bt
       case None =>
@@ -17,13 +18,14 @@ class Importer(
           case Some(bt) => bt
           case None =>
             throw new IllegalArgumentException(
-              "No supported build file detected: sbt (`build.sbt`) and Maven (`pom.xml`) are supported. " +
-                "You can also specify the build tool explicitly with `--from sbt` or `--from maven`."
+              "No supported build file detected: sbt (`build.sbt`), Maven (`pom.xml`) and Scala CLI (`project.scala`) " +
+                "are supported. You can also specify the build tool explicitly with `--from sbt`, `--from maven` or " +
+                "`--from scala-cli`."
             )
         }
     }
 
-    serverNotificationsLogger.add(ServerNotification.logInfo(s"Starting build import from '${resolvedFrom}'..."))
+    serverNotificationsLogger.add(ServerNotification.logInfo(s"Starting build import from '${resolvedFrom.cliName}'..."))
 
     val pklContent = resolvedFrom match {
       case ImportBuildTool.sbt =>
@@ -31,6 +33,8 @@ class Importer(
         sbtImporter.doImport()
       case ImportBuildTool.maven =>
         new MavenImporter(serverNotificationsLogger).doImport()
+      case ImportBuildTool.scalacli =>
+        new ScalaCliImporter(serverNotificationsLogger).doImport(moveFiles)
     }
 
     // Safe write: backup existing deder.pkl only after content is ready
@@ -44,6 +48,6 @@ class Importer(
     }
     os.write.over(targetPath, pklContent)
 
-    serverNotificationsLogger.add(ServerNotification.logInfo(s"Build import from '${resolvedFrom}' succeeded."))
+    serverNotificationsLogger.add(ServerNotification.logInfo(s"Build import from '${resolvedFrom.cliName}' succeeded."))
   }
 }

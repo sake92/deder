@@ -42,6 +42,8 @@ references:
 howtos:
   - label: "Import a Maven project"
     url: "/howtos/import-maven.html"
+  - label: "Import a Scala CLI project"
+    url: "/howtos/import-scala-cli.html"
   - label: "Adding dependencies"
     url: "/howtos/dependencies.html"
   - label: "Clean output artifacts"

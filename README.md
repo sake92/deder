@@ -28,7 +28,7 @@ Feedback and [contributions](CONTRIBUTING.md) are very welcome! :heart:
 - executing **tests**
 - **REPL** (scala and jshell)
 - **watch mode** with **concurrent execution** in multiple terminals
-- **import from sbt and Maven**
+- **import from sbt, Maven and Scala CLI**
 - **OTEL** tracing support
 - **plugins** support with **automatic reloading**
 
@@ -89,7 +89,7 @@ deder exec -t test                  # run all tests
 deder exec -t test -m mymod-test    # run tests for one module
 deder exec -t assembly -m app       # build an uber JAR
 deder exec -t run -m app --watch    # run with file-watching
-deder import                        # import project from sbt or Maven
+deder import                        # import project from sbt, Maven or Scala CLI
 deder bsp install                   # write BSP config for IDE import
 deder doctor                        # diagnose setup problems
 deder shutdown                      # stop the background server

@@ -1,6 +1,6 @@
 package ba.sake.deder.importing.maven
 
-import ba.sake.deder.importing.{DederPklRenderer, PublishInfo}
+import ba.sake.deder.importing.{DederPklRenderer, PklStrings, PublishInfo}
 
 /** Renders a [[MavenBuild]] as `deder.pkl`: one `CreateJavaModules` (or `CreateScalaModules`) with the Maven layout per
   * Maven module.
@@ -111,16 +111,5 @@ object MavenPklRenderer {
 
   private def indent(line: String, level: Int): String = ("  " * level) + line
 
-  /** A Pkl string literal. */
-  private def str(s: String): String = {
-    val escaped = s.flatMap {
-      case '\\' => "\\\\"
-      case '"'  => "\\\""
-      case '\n' => "\\n"
-      case '\r' => "\\r"
-      case '\t' => "\\t"
-      case c    => c.toString
-    }
-    s"\"$escaped\""
-  }
+  private def str(s: String): String = PklStrings.literal(s)
 }

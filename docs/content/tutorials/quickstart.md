@@ -28,7 +28,7 @@ deder new --list                   # list the templates
 
 The code goes in package `myapp` (the name without `-` and `_`), or the one you pass with `--package com.example.app`.
 
-To import an existing sbt or [Maven](/howtos/import-maven.html) project instead, run `deder import` in it. To start from an sbt (giter8) template,
+To import an existing sbt, [Maven](/howtos/import-maven.html) or [Scala CLI](/howtos/import-scala-cli.html) project instead, run `deder import` in it. To start from an sbt (giter8) template,
 create the project with `sbt new <template>` and then run `deder import` in it.
 
 ## Or Write the Build File Yourself

@@ -517,14 +517,14 @@ class CliClientMessageHandler(
             serverMessages.put(CliServerMessage.Exit(1))
           }
         case Right(cliOptions) =>
-          withCliSpan("import", _.setAttribute("cli.from", cliOptions.from.toString)) { span =>
+          withCliSpan("import", _.setAttribute("cli.from", cliOptions.from.map(_.cliName).toString)) { span =>
             val notificationCallback: ServerNotification => Unit = { sn =>
               CliServerMessage.fromServerNotification(sn).foreach(serverMessages.put)
             }
             val serverNotificationsLogger = ServerNotificationsLogger(notificationCallback)
             val importer = new Importer(serverNotificationsLogger)
             try {
-              importer.doImport(cliOptions.from)
+              importer.doImport(cliOptions.from, moveFiles = cliOptions.moveFiles.value)
               serverMessages.put(CliServerMessage.Exit(0))
             } catch {
               case e: Exception =>

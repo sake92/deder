@@ -34,7 +34,7 @@ object ImportingUtils {
     else id
 
   /** Detects the build tool used in the current project by inspecting known marker files: `build.sbt` for sbt,
-    * `pom.xml` for Maven. sbt wins when both exist.
+    * `pom.xml` for Maven, `project.scala` for Scala CLI, in that order.
     *
     * @return
     *   Some build tool if a supported build file exists, None otherwise.
@@ -43,6 +43,7 @@ object ImportingUtils {
     val projectRoot = DederGlobals.projectRootDir
     if os.exists(projectRoot / "build.sbt") then Some(ImportBuildTool.sbt)
     else if os.exists(projectRoot / "pom.xml") then Some(ImportBuildTool.maven)
+    else if os.exists(projectRoot / "project.scala") then Some(ImportBuildTool.scalacli)
     else None
   }
 
