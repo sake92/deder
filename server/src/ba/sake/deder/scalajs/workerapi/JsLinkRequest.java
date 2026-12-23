@@ -33,4 +33,4 @@ public record JsLinkRequest(
         boolean batchMode,
         int maxConcurrentWrites,
         boolean allowBigIntsForLongs,
-        boolean experimentalUseWebAssembly) {}
+        boolean useWebAssembly) {}
