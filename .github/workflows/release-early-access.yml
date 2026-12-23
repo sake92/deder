@@ -74,7 +74,6 @@ jobs:
         run: brew install sake92/tap/deder
       - name: Build JARs
         run: |
-          mkdir -p client/resources/ba/sake/deder/client
           echo "version=${{ needs.precheck.outputs.VERSION }}" > client/resources/ba/sake/deder/client/version.properties
           deder exec -t assembly -m server -m client -m test-runner
           cp .deder/out/server/assembly/out.jar deder-server.jar
@@ -141,7 +140,6 @@ jobs:
           scoop install deder
       - name: Build Client native image
         run: |
-          mkdir -p client/resources/ba/sake/deder/client
           echo "version=${{ needs.precheck.outputs.VERSION }}" > client/resources/ba/sake/deder/client/version.properties
           deder exec -t graalvmNativeImage -m client
           cp .deder/out/client/graalvmNativeImage/native-executable${{ matrix.os.ext }} deder-client-${{ matrix.os.name }}${{ matrix.os.ext }}
