@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Import a Scala CLI project | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#import-a-scala-cli-project">Import a Scala CLI project</a>
+         <ul>
+          <li><a href="#main-and-test-code-in-separate-directories">Main and test code in separate directories</a></li>
+          <li><a href="#what-is-mapped">What is mapped</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="import-a-scala-cli-project">Import a Scala CLI project<a href="#import-a-scala-cli-project" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>Run <code>deder import</code> in the project root:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder import                    # autodetects project.scala
+deder import --from scala-cli   # explicit
+</code></pre>
+   <p>Deder runs <code>scala-cli --power export --json</code> (or <code>scala</code>, which is Scala CLI since Scala 3.5), so Scala CLI must be installed. It writes <code>deder.pkl</code>, with a module named after the project directory and a <code>&lt;name&gt;-test</code> module, and backs up an existing <code>deder.pkl</code> to <code>deder.pkl.bak1</code>, <code>.bak2</code>, ...</p>
+   <h2 id="main-and-test-code-in-separate-directories">Main and test code in separate directories<a href="#main-and-test-code-in-separate-directories" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder's <code>sources</code> are whole directories, while Scala CLI tells tests apart by file name (<code>Foo.test.scala</code>) or by a <code>test</code> directory. So the imported build expects main code in <code>src/</code> and tests in <code>test/</code>, a layout Scala CLI also understands.</p>
+   <p>If the code isn't laid out like that, <code>deder import</code> lists the files it would move, and stops:</p>
+   <pre><code class="language- hljs language-stata" data-highlighted="yes">Deder needs main and <span class="hljs-keyword">test</span> code <span class="hljs-keyword">in</span> <span class="hljs-keyword">separate</span> directories, <span class="hljs-keyword">so</span> these files would <span class="hljs-keyword">move</span>:
+  Main.<span class="hljs-keyword">scala</span> -&gt; src/Main.<span class="hljs-keyword">scala</span>
+  Main.<span class="hljs-keyword">test</span>.<span class="hljs-keyword">scala</span> -&gt; <span class="hljs-keyword">test</span>/Main.<span class="hljs-keyword">test</span>.<span class="hljs-keyword">scala</span>
+Re-<span class="hljs-keyword">run</span> with --<span class="hljs-keyword">move</span>-files to <span class="hljs-keyword">move</span> them (with `git mv` when they are tracked <span class="hljs-keyword">by</span> git).
+</code></pre>
+   <p><code>deder import --move-files</code> moves them, keeping their paths below <code>src/</code> and <code>test/</code>. A file with only <code>//&gt; using</code> directives, like <code>project.scala</code>, stays where it is: Deder doesn't need it, and the paths in its directives are relative to its directory. If a moved file has directives with relative paths, check them.</p>
+   <h2 id="what-is-mapped">What is mapped<a href="#what-is-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <table>
+    <thead>
+     <tr>
+      <th>Scala CLI</th>
+      <th><code>deder.pkl</code></th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>scala</code></td>
+      <td><code>scalaVersion</code></td>
+     </tr>
+     <tr>
+      <td><code>platform</code> <code>scala-js</code> / <code>scala-native</code></td>
+      <td><code>ScalaJsModule</code> / <code>ScalaNativeModule</code> with their version</td>
+     </tr>
+     <tr>
+      <td><code>dep</code>, <code>test.dep</code>, <code>compileOnly.dep</code></td>
+      <td><code>deps</code>, the test module's <code>deps</code>, <code>compileOnlyDeps</code></td>
+     </tr>
+     <tr>
+      <td><code>options</code></td>
+      <td><code>scalacOptions</code></td>
+     </tr>
+     <tr>
+      <td><code>resourceDir</code>, <code>test.resourceDir</code></td>
+      <td><code>resources</code></td>
+     </tr>
+     <tr>
+      <td><code>mainClass</code></td>
+      <td><code>mainClass</code></td>
+     </tr>
+     <tr>
+      <td><code>repository</code> (other than Maven Central)</td>
+      <td><code>repositories</code></td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Scala CLI's export leaves out some directives, so add them to <code>deder.pkl</code> by hand: dependency exclusions (<code>,exclude=...</code>), <code>javaOpt</code> (<code>jvmOptions</code>), <code>publish.*</code> (<code>publish</code> and <code>pomSettings</code>), and the Scala.js and Scala Native linker settings. Scripts (<code>.sc</code>) and Markdown sources are skipped.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/import-maven.html">⬅️ Import a Maven project</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/dependencies.html">Adding dependencies ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>
