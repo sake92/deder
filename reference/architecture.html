@@ -74,6 +74,12 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li><code>sourceFiles</code>/<code>resources</code> result hashes bind file <strong>paths</strong> to content hashes, so a rename with unchanged content still invalidates the <code>compile</code> cache and triggers a recompile with the new source set.</li>
     <li>Zinc diagnostics are filtered to the module's current source set, so problems left over in Zinc's analysis for removed files are never re-published.</li>
    </ul>
+   <p>Problems with the build itself are published as diagnostics in <code>deder.pkl</code> (or a local <code>.pkl</code> file it imports), so they show up in the IDE's Problems panel instead of only in a popup:</p>
+   <ul>
+    <li>A dependency that doesn't resolve is reported on the line that declares it, with the modules it affects. A transitive one, which has no line of its own, goes on the first line. It is cleared once the dependency resolves, whether the next build runs from the IDE or from the CLI.</li>
+    <li>An error while evaluating <code>deder.pkl</code> (a failed constraint, a <code>throw</code>, duplicate module ids, ...) is reported at the line Pkl points to in your files, and cleared once the config loads again. Syntax errors are left to the <a href="https://pkl-lang.org/main/current/tools.html">Pkl language server</a>, which reports them as you type.</li>
+    <li>The same problem from several modules (e.g. a dependency in a template) is listed once. All of a file's build problems are published under one build target.</li>
+   </ul>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/reference/cheatsheet.html">⬅️ Cheatsheet</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/caching.html">Task caching ➡️</a>
    </div>

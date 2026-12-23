@@ -396,6 +396,7 @@ typealias ScalaJsModuleSplitStyle = "fewest-modules" | "smallest-modules" | "sma
 
 typealias ScalaJsESVersion =
   "es2015" | "es2016" | "es2017" | "es2018" | "es2019" | "es2020" | "es2021"
+  | "es2022" | "es2023" | "es2024" | "es2025" | "es2026"
 
 class ScalaJsLinkerConfig {
   /// How to split output into multiple JS modules.
@@ -453,8 +454,10 @@ class ScalaJsLinkerConfig {
   /// EXPERIMENTAL: Compile `scala.Long` as JavaScript `bigint` instead of runtime-emulated 64-bit integers.
   allowBigIntsForLongs: Boolean = false
 
-  /// EXPERIMENTAL: Use the WebAssembly backend instead of JavaScript. Requires `moduleKind = "es-module"` and `esVersion >= es2015`.
-  experimentalUseWebAssembly: Boolean = false
+  /// Use the WebAssembly backend instead of JavaScript.
+  /// Requires `moduleKind = "es-module"`, `esVersion = "es2022"` or newer, and a Wasm 3.0 engine to run,
+  /// e.g. Node.js 25+ for `runJs` and `test`.
+  useWebAssembly: Boolean = false
 }
 
 open class ScalaJsModule extends ScalaModule {

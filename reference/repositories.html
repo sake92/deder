@@ -68,10 +68,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>Repositories are tried in this order:</p>
    <ol>
     <li>Your declared <code>repositories</code>, in the order they appear in <code>deder.pkl</code>.</li>
-    <li>The local Maven repository (<code>~/.m2/repository</code>). This means artifacts installed via <code>publishLocal</code> are immediately available without extra configuration.</li>
-    <li>Maven Central.</li>
-    <li>The local Ivy2 cache (<code>~/.ivy2/local</code>).</li>
+    <li>Coursier's defaults: the local Ivy2 cache (<code>~/.ivy2/local</code>) and Maven Central (or what <code>COURSIER_REPOSITORIES</code> says).</li>
+    <li>The local Maven repository (<code>~/.m2/repository</code>), so artifacts installed via <code>publishLocal</code> are available without extra configuration.</li>
    </ol>
+   <p><code>~/.m2</code> comes last because Maven often leaves only the POM of an artifact there, without its JAR. A repository that has the POM is also where the JAR is taken from, so before Maven Central such an entry would break the build or drop the JAR from the classpath. sbt and Mill don't use <code>~/.m2</code> by default at all. As a consequence, a version you <code>publishLocal</code> that also exists in Maven Central comes from Maven Central: publish under a new version (e.g. a <code>-SNAPSHOT</code>) to use your local build.</p>
    <p>For a full local-publish flow, see:</p>
    <ul>
     <li><a href="https://sake92.github.io/deder/tutorials/publishing.html#publish-to-local-maven-repository">Publishing Tutorial</a></li>

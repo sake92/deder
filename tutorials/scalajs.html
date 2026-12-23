@@ -46,6 +46,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#scalajs-tutorial">Scala.js Tutorial</a>
          <ul>
           <li><a href="#scalajs-versions">Scala.js versions</a></li>
+          <li><a href="#webassembly">WebAssembly</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -83,6 +84,25 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     You can include this in an HTML page to run your Scala.js code in the browser.</p>
    <h2 id="scalajs-versions">Scala.js versions<a href="#scalajs-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Set <code>scalaJsVersion</code> to the version your project needs, any Scala.js <code>1.x</code> is supported. Deder links with its own newer Scala.js linker (currently 1.22.0) when the module's version is older, since newer linkers read older IR. A newer version than that is linked with the module's own version.</p>
+   <h2 id="webassembly">WebAssembly<a href="#webassembly" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Scala.js can emit WebAssembly instead of JavaScript, as a drop-in replacement for the JS backend (see the <a href="https://www.scala-js.org/doc/project/webassembly.html">Scala.js WebAssembly docs</a>). It needs ES modules and ECMAScript 2022 or newer:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">app</span>: <span class="hljs-type"><span class="hljs-type">ScalaJsModule</span> </span>= <span class="hljs-property">new</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"app"</span>
+  <span class="hljs-property">scalaVersion</span> = <span class="hljs-string">"3.7.1"</span>
+  <span class="hljs-property">scalaJsVersion</span> = <span class="hljs-string">"1.22.0"</span>
+  <span class="hljs-property">moduleKind</span> = <span class="hljs-string">"es-module"</span>
+  <span class="hljs-property">linkerConfig</span> {
+    <span class="hljs-property">esVersion</span> = <span class="hljs-string">"es2022"</span>
+    <span class="hljs-property">useWebAssembly</span> = <span class="hljs-literal">true</span>
+  }
+}
+</code></pre>
+   <p><code>fastLinkJs</code>, <code>fullLinkJs</code> and <code>linkJs</code> then write <code>main.wasm</code> next to a small <code>main.js</code> loader, which you load like any other ES module.</p>
+   <p>Running it needs a Wasm 3.0 engine: Node.js 25+, Chrome 137+, Firefox 134+ or Safari 26+. <code>runJs</code> and <code>test</code> use the <code>node</code> on your <code>PATH</code>, so check <code>node --version</code>: older Node.js versions fail with an error like <code>WebAssembly.instantiate(): Import #73 module="": module is not an object or function</code>.</p>
+   <pre><code class="language-bash hljs" data-highlighted="yes">deder <span class="hljs-built_in">exec</span> -m app -t runJs
+deder <span class="hljs-built_in">exec</span> -m app-test -t <span class="hljs-built_in">test</span>
+</code></pre>
+   <p><code>js.async</code>/<code>js.await</code> additionally need the JSPI Wasm feature, which Deder does not enable yet.</p>
    <p>For a more elaborate example, you can check out the <a href="https://github.com/sake92/deder/tree/main/examples/scalajs">Example with Vite + Sharaf backend</a></p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/tutorials/publishing.html">⬅️ Publishing</a> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/scalanative.html">Scala Native ➡️</a>

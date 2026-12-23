@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Import a Maven project | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#import-a-maven-project">Import a Maven project</a>
+         <ul>
+          <li><a href="#what-is-mapped">What is mapped</a></li>
+          <li><a href="#what-is-not-mapped">What is not mapped</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="import-a-maven-project">Import a Maven project<a href="#import-a-maven-project" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>Run <code>deder import</code> in the project root, next to <code>pom.xml</code>:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder import                # autodetects pom.xml
+deder import --from maven   # explicit
+</code></pre>
+   <p>Deder runs <code>mvn help:effective-pom</code> (or the project's <code>./mvnw</code> if there is one), so Maven must be installed and able to resolve the build, including parent POMs and BOMs. It writes <code>deder.pkl</code> and backs up an existing one to <code>deder.pkl.bak1</code>, <code>.bak2</code>, ...</p>
+   <p>Each Maven module with sources (any packaging but <code>pom</code>) becomes a <code>CreateJavaModules</code>, or a <code>CreateScalaModules</code> when it depends on <code>scala-library</code>/<code>scala3-library</code>, with <code>layout = "maven"</code>: a main module with the Maven <code>artifactId</code> as its id, and a <code>&lt;artifactId&gt;-test</code> module. Parent and aggregator POMs only contribute what their children inherit.</p>
+   <h2 id="what-is-mapped">What is mapped<a href="#what-is-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <table>
+    <thead>
+     <tr>
+      <th>Maven</th>
+      <th><code>deder.pkl</code></th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>compile</code> and <code>runtime</code> dependencies</td>
+      <td><code>deps</code></td>
+     </tr>
+     <tr>
+      <td><code>provided</code> dependencies</td>
+      <td><code>compileOnlyDeps</code></td>
+     </tr>
+     <tr>
+      <td><code>test</code> dependencies</td>
+      <td><code>deps</code> of the test module</td>
+     </tr>
+     <tr>
+      <td><code>system</code> dependencies with a JAR inside the module</td>
+      <td><code>jars</code></td>
+     </tr>
+     <tr>
+      <td>dependencies on other modules of the build (<code>test-jar</code> → test module)</td>
+      <td><code>moduleDeps</code></td>
+     </tr>
+     <tr>
+      <td>classifiers, types, exclusions</td>
+      <td><code>,classifier=</code>, <code>,type=</code>, <code>,exclude=</code> in the dependency</td>
+     </tr>
+     <tr>
+      <td><code>Foo_2.13</code> artifacts in a Scala 2.13 module</td>
+      <td><code>org::Foo:version</code></td>
+     </tr>
+     <tr>
+      <td><code>release</code> / <code>target</code> / <code>source</code> of <code>maven-compiler-plugin</code> or <code>maven.compiler.*</code></td>
+      <td><code>javaVersion</code> (<code>1.8</code> becomes <code>8</code>)</td>
+     </tr>
+     <tr>
+      <td><code>compilerArgs</code>, <code>compilerArgument</code>, <code>parameters</code></td>
+      <td><code>javacOptions</code></td>
+     </tr>
+     <tr>
+      <td><code>annotationProcessorPaths</code></td>
+      <td><code>javacAnnotationProcessorDeps</code></td>
+     </tr>
+     <tr>
+      <td><code>scala-maven-plugin</code> <code>args</code></td>
+      <td><code>scalacOptions</code></td>
+     </tr>
+     <tr>
+      <td>extra source and resource directories (also <code>build-helper-maven-plugin</code>)</td>
+      <td><code>sources</code>, <code>resources</code></td>
+     </tr>
+     <tr>
+      <td><code>mainClass</code> of the jar, shade, assembly, exec or Spring Boot plugin</td>
+      <td><code>mainClass</code></td>
+     </tr>
+     <tr>
+      <td>repositories other than Maven Central</td>
+      <td><code>repositories</code></td>
+     </tr>
+     <tr>
+      <td>licenses, developers, SCM, URL, description</td>
+      <td><code>publish = true</code> and <code>pomSettings</code></td>
+     </tr>
+     <tr>
+      <td><code>distributionManagement</code> repository (other than Sonatype)</td>
+      <td><code>publishTo = new MavenRepo { ... }</code></td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Test modules get the sbt test interface that lets Deder run JUnit tests (<code>jupiter-interface</code> for JUnit 5 and 6, <code>junit-interface</code> for JUnit 4), and <code>testParallelism = 1</code> unless Surefire is configured with <code>parallel</code>: Surefire runs test classes one after another, and many Maven test suites rely on it.</p>
+   <h2 id="what-is-not-mapped">What is not mapped<a href="#what-is-not-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The import warns about what it skips. Some things it leaves out without a warning:</p>
+   <ul>
+    <li>other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a> or add a task</li>
+    <li>resource filtering and resource <code>includes</code>/<code>excludes</code>; a module root used as a resource directory is left out</li>
+    <li>profiles other than the ones active when the import runs</li>
+    <li>TestNG tests: Deder doesn't run them</li>
+   </ul>
+   <p>Then build and test:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t compile
+deder exec -t test
+</code></pre>
+   <div role="group">
+    <span></span> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/dependencies.html">Adding dependencies ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>
