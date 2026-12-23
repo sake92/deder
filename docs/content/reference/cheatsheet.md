@@ -27,8 +27,16 @@ deder clean -m mod% -m ~mod-test # exclude module from wildcard match (~ negates
 deder clean -t compile           # clean compile task on all modules
 deder clean -m mymodule -t test  # clean test task on specific module
 
+################ new project
+deder new my-app                      # Scala 3 app with a test, in my-app/
+deder new my-app -t scalajs           # templates: hello (default), scalajs, scalanative, cross, plugin
+deder new my-app --package com.example.app
+deder new --list
+
+################ import from another build tool
 deder import                          # autodetect build tool
 deder import --from sbt               # explicit override
+# start from an sbt (giter8) template: sbt new <template>, then deder import in it
 
 ################ install shell completions
 deder complete -s bash -o > ~/.local/share/bash-completion/completions/deder

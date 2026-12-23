@@ -82,6 +82,7 @@ scoop install deder
 ## Common commands
 
 ```shell
+deder new my-app                    # create a project from a template
 deder exec                          # compile all modules (default task)
 deder exec -t compile -m common     # compile a specific module
 deder exec -t test                  # run all tests

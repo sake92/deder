@@ -66,7 +66,7 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder ", cs("deder ")).toSet,
-      Set("version", "clean", "complete", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "import", "bsp", "api", "help", "tool", "doctor")
+      Set("version", "clean", "complete", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "import", "new", "bsp", "api", "help", "tool", "doctor")
     )
 
     assertEquals(completer.complete("deder c", cs("deder c")).toSet, Set("clean", "complete"))
@@ -328,7 +328,7 @@ class TabCompleterSuite extends munit.FunSuite {
     // After -c / --command, complete with known subcommands
     assertEquals(
       completer.complete("deder help -c ", cs("deder help -c ")).toSet,
-      Set("version", "clean", "complete", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "import", "bsp", "api", "help", "tool", "doctor")
+      Set("version", "clean", "complete", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "import", "new", "bsp", "api", "help", "tool", "doctor")
     )
 
     assertEquals(
@@ -405,7 +405,7 @@ class TabCompleterSuite extends munit.FunSuite {
 
     assertEquals(
       completer.complete("deder ", cs("deder ")).toSet,
-      Set("version", "clean", "complete", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "import", "bsp", "api", "help", "tool", "doctor")
+      Set("version", "clean", "complete", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "import", "new", "bsp", "api", "help", "tool", "doctor")
     )
 
     assertEquals(

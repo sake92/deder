@@ -15,6 +15,7 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
     "exec",
     "shutdown",
     "import",
+    "new",
     "bsp",
     "api",
     "complete",
@@ -24,7 +25,7 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
   )
 
   enum ValueType:
-    case ModuleIds, TaskNames, ShellTypes, ImportFrom, Subcommands, OutputFormats, LogLevels, ToolNames
+    case ModuleIds, TaskNames, ShellTypes, ImportFrom, Templates, Subcommands, OutputFormats, LogLevels, ToolNames
 
   case class FlagDef(long: String, short: Option[String], valueType: Option[ValueType])
 
@@ -67,6 +68,11 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
     "import" -> Seq(
       FlagDef("--from", None, Some(ValueType.ImportFrom)),
       FlagDef("--no-color", None, None)
+    ),
+    "new" -> Seq(
+      FlagDef("--template", Some("-t"), Some(ValueType.Templates)),
+      FlagDef("--package", Some("-p"), None),
+      FlagDef("--list", Some("-l"), None)
     ),
     "complete" -> Seq(
       FlagDef("--shell", Some("-s"), Some(ValueType.ShellTypes)),
@@ -140,6 +146,8 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
       case ValueType.TaskNames     => taskIds
       case ValueType.ShellTypes    => ShellType.values.map(_.toString).toSeq
       case ValueType.ImportFrom    => ImportBuildTool.values.map(_.toString).toSeq
+      // keep in sync with the client's NewProject.TEMPLATES
+      case ValueType.Templates     => Seq("hello", "scalajs", "scalanative", "cross", "plugin")
       case ValueType.Subcommands   => allSubcommands
       case ValueType.OutputFormats => Seq("plain", "json", "densejson", "dot", "mermaid")
       case ValueType.LogLevels => Seq("error", "warning", "info", "debug", "trace")

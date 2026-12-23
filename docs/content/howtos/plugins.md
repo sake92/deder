@@ -15,6 +15,9 @@ And it reloads them as soon as you change `deder.pkl` build, no need for restart
 
 Check out some official plugins in [deder-plugins repo](https://github.com/sake92/deder-plugins).
 
+To start a plugin, run `deder new my-plugin -t plugin`: it creates a plugin with one task, its Pkl schema and
+ServiceLoader entry, and a README showing how to use it from another project.
+
 ## Core moving parts
 
 | Component | Role |

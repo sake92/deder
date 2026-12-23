@@ -1,0 +1,18 @@
+amends "{{dederSchemaUrl}}"
+
+local const app = new CreateScalaModules {
+  root = "app"
+  template = new {
+    scalaVersion = "{{scalaVersion}}"
+  }
+  testTemplate = (template.asTest()) {
+    deps {
+      "org.scalameta::munit:{{munitVersion}}"
+    }
+  }
+}.get
+
+modules {
+  app.main
+  app.test
+}

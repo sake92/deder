@@ -1,0 +1,35 @@
+amends "{{dederSchemaUrl}}"
+
+local const scalaVersions = List("{{scala2Version}}", "{{scalaVersion}}")
+
+// for each Scala version: core-jvm, core-js and core-native, each with a test module
+local const coreModules =
+  scalaVersions
+    .map((sv) ->
+      new CreateCrossModules {
+        root = "core"
+        template = new {
+          scalaVersion = sv
+        }
+        testTemplate = (template.asTest()) {
+          deps { "org.scalameta::munit:{{munitVersion}}" }
+        }
+        jsTemplate = (template.asJs()) {
+          scalaJsVersion = "{{scalaJsVersion}}"
+        }
+        jsTestTemplate = (jsTemplate.asTest()) {
+          deps { "org.scalameta::munit::{{munitVersion}}" }
+        }
+        nativeTemplate = (template.asNative()) {
+          scalaNativeVersion = "{{scalaNativeVersion}}"
+        }
+        nativeTestTemplate = (nativeTemplate.asTest()) {
+          deps { "org.scalameta::munit::{{munitVersion}}" }
+        }
+      }.get.all
+    )
+    .flatten()
+
+modules {
+  ...coreModules
+}

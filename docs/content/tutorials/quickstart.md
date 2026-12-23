@@ -6,7 +6,32 @@ description: Deder Quickstart Guide
 
 # Quickstart Guide
 
-## Create a Build File
+## Create a Project
+
+The quickest start is `deder new`, which creates a project from a template:
+
+```bash
+deder new my-app
+cd my-app
+deder exec -t test
+```
+
+It creates a Scala 3 app with a test, a `deder.pkl` and a `.gitignore`. Other templates:
+
+```bash
+deder new my-app -t scalajs        # Scala.js app, runs on Node.js
+deder new my-app -t scalanative    # Scala Native app
+deder new my-lib -t cross          # library for Scala 2.13 and 3, on JVM, Scala.js and Scala Native
+deder new my-plugin -t plugin      # Deder plugin
+deder new --list                   # list the templates
+```
+
+The code goes in package `myapp` (the name without `-` and `_`), or the one you pass with `--package com.example.app`.
+
+To import an existing sbt project instead, run `deder import` in it. To start from an sbt (giter8) template,
+create the project with `sbt new <template>` and then run `deder import` in it.
+
+## Or Write the Build File Yourself
 
 Create a `deder.pkl` file in your project root:
 

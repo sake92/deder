@@ -1,0 +1,22 @@
+amends "{{dederSchemaUrl}}"
+
+modules {
+  new ScalaModule {
+    id = "{{name}}"
+    root = "."
+    // plugins run inside the Deder server, so they are built with its Scala version
+    scalaVersion = "{{scalaVersion}}"
+    resources { "resources" }
+    deps {
+      "ba.sake::deder-plugin-api:{{dederPluginApiVersion}}"
+    }
+    pomSettings {
+      groupId = "com.example" // change to your own
+      artifactId = "{{name}}"
+      version = "0.1.0-SNAPSHOT"
+      name = "{{name}}"
+      description = "A Deder plugin"
+    }
+    publish = true
+  }
+}
