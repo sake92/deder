@@ -1,0 +1,64 @@
+---
+layout: howto.html
+title: Import a Maven project
+---
+
+# Import a Maven project
+
+Run `deder import` in the project root, next to `pom.xml`:
+
+```shell
+deder import                # autodetects pom.xml
+deder import --from maven   # explicit
+```
+
+Deder runs `mvn help:effective-pom` (or the project's `./mvnw` if there is one), so Maven must be installed
+and able to resolve the build, including parent POMs and BOMs. It writes `deder.pkl` and backs up an existing one to
+`deder.pkl.bak1`, `.bak2`, ...
+
+Each Maven module with sources (any packaging but `pom`) becomes a `CreateJavaModules`, or a `CreateScalaModules`
+when it depends on `scala-library`/`scala3-library`, with `layout = "maven"`: a main module with the Maven
+`artifactId` as its id, and a `<artifactId>-test` module. Parent and aggregator POMs only contribute what their
+children inherit.
+
+## What is mapped
+
+| Maven                                                                  | `deder.pkl`                                                  |
+|------------------------------------------------------------------------|--------------------------------------------------------------|
+| `compile` and `runtime` dependencies                                   | `deps`                                                       |
+| `provided` dependencies                                                | `compileOnlyDeps`                                            |
+| `test` dependencies                                                    | `deps` of the test module                                    |
+| `system` dependencies with a JAR inside the module                     | `jars`                                                       |
+| dependencies on other modules of the build (`test-jar` → test module)  | `moduleDeps`                                                 |
+| classifiers, types, exclusions                                         | `,classifier=`, `,type=`, `,exclude=` in the dependency      |
+| `Foo_2.13` artifacts in a Scala 2.13 module                            | `org::Foo:version`                                           |
+| `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`)                  |
+| `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
+| `annotationProcessorPaths`                                             | `javacAnnotationProcessorDeps`                               |
+| `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
+| extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |
+| `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`                                                  |
+| repositories other than Maven Central                                  | `repositories`                                               |
+| licenses, developers, SCM, URL, description                            | `publish = true` and `pomSettings`                           |
+| `distributionManagement` repository (other than Sonatype)              | `publishTo = new MavenRepo { ... }`                          |
+
+Test modules get the sbt test interface that lets Deder run JUnit tests (`jupiter-interface` for JUnit 5 and 6,
+`junit-interface` for JUnit 4), and `testParallelism = 1` unless Surefire is configured with `parallel`: Surefire runs
+test classes one after another, and many Maven test suites rely on it.
+
+## What is not mapped
+
+The import warns about what it skips. Some things it leaves out without a warning:
+
+- other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html)
+  or add a task
+- resource filtering and resource `includes`/`excludes`; a module root used as a resource directory is left out
+- profiles other than the ones active when the import runs
+- TestNG tests: Deder doesn't run them
+
+Then build and test:
+
+```shell
+deder exec -t compile
+deder exec -t test
+```
