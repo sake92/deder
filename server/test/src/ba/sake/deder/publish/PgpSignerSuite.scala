@@ -20,12 +20,13 @@ class PgpSignerSuite extends munit.FunSuite {
   private val notifications = new ServerNotificationsLogger(_ => ())
 
   test("signs files with a detached signature that gpg verifies") {
+    // the gpg of Git for Windows, which is the one on GitHub runners, fails with "No agent running"
+    assume(!Properties.isWin, "gpg can't start its agent on Windows")
     assume(gpgAvailable, "gpg is not installed")
     val tmp = os.temp.dir(prefix = "deder-pgp-")
     try {
       val gnupgHome = tmp / "gnupg"
-      // gpg warns about a home directory others can access; Windows has no POSIX permissions
-      if Properties.isWin then os.makeDir(gnupgHome) else os.makeDir(gnupgHome, "rwx------")
+      os.makeDir(gnupgHome, "rwx------")
       val env = Map("GNUPGHOME" -> gnupgHome.toString)
       def gpg(args: String*) =
         os.proc("gpg", "--batch", "--pinentry-mode", "loopback", "--passphrase", passphrase, args)
