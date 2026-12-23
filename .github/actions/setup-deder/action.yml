@@ -1,0 +1,47 @@
+name: Set up Deder
+description: Installs Java, restores the coursier cache and installs the released Deder client
+
+inputs:
+  java-version:
+    default: '21'
+  graalvm:
+    description: Install GraalVM Community (for native images) instead of a plain JDK
+    default: 'false'
+  cache-name:
+    description: Jobs with the same name share one coursier cache (per OS), instead of storing a copy each
+    default: build
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v5
+      if: inputs.graalvm != 'true'
+      with:
+        distribution: zulu
+        java-version: ${{ inputs.java-version }}
+    - uses: graalvm/setup-graalvm@v1
+      if: inputs.graalvm == 'true'
+      with:
+        distribution: graalvm-community
+        java-version: ${{ inputs.java-version }}
+    - uses: coursier/cache-action@v7
+      with:
+        job: ${{ inputs.cache-name }}
+        ignoreMatrix: true
+        extraFiles: deder.pkl
+    - uses: Homebrew/actions/setup-homebrew@main
+      if: runner.os != 'Windows'
+    - name: Install deder (brew)
+      if: runner.os != 'Windows'
+      shell: bash
+      run: brew install sake92/tap/deder
+    - uses: MinoruSekine/setup-scoop@v4.0.2
+      if: runner.os == 'Windows'
+    - name: Install deder (scoop)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      run: |
+        scoop bucket add sake92 https://github.com/sake92/scoop-bucket.git
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        scoop install deder
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

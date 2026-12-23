@@ -1,17 +1,32 @@
-
 name: CI
 
 on:
   push:
     branches: main
   pull_request:
-  workflow_call:  # allow this workflow to be called from other workflows
+  workflow_call: # used by CI Full
+    inputs:
+      slow:
+        description: Also run integration tests tagged Slow
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      windows-only:
+        description: Run only the Windows tests
+        type: boolean
+        default: true
+      windows-suite:
+        description: Windows test suite to run, e.g. ba.sake.deder.MySuite or %Path% (empty = all)
+        type: string
+        default: ''
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
+  contents: read
   checks: write
 
 env:
@@ -19,21 +34,61 @@ env:
   COURSIER_TTL: 0s
 
 jobs:
+  # Builds the JARs once, for the integration and Windows tests
+  build:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: it-test-version # same as in run-it-tests.sh, so that it reuses these outputs
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-deder
+      # Only here: release builds always start clean
+      - name: Restore Deder output cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .deder/out
+          key: deder-out-${{ runner.os }}-${{ github.sha }}
+          restore-keys: deder-out-${{ runner.os }}-
+      - name: Build JARs
+        run: ./scripts/build-jars.sh
+      - name: Pack Deder outputs
+        run: |
+          deder shutdown && sleep 1
+          tar --zstd -cf deder-out.tar.zst .deder/out
+      - name: Upload Deder outputs
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-deder-out
+          path: deder-out.tar.zst
+          compression-level: 0
+          retention-days: 3
+      - name: Upload JARs
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-jars
+          include-hidden-files: true
+          retention-days: 3
+          path: |
+            .deder/out/client/assembly/out.jar
+            .deder/out/server/assembly/out.jar
+            .deder/out/test-runner/assembly/out.jar
+      - name: Save Deder output cache
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: .deder/out
+          key: deder-out-${{ runner.os }}-${{ github.sha }}
+
   tests:
+    if: ${{ !inputs.windows-only }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v5
-        with:
-          distribution: 'zulu'
-          java-version: 21
-      - uses: coursier/cache-action@v7
-      - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@main
-      - name: Install deder
-        run: brew install sake92/tap/deder
+      - uses: ./.github/actions/setup-deder
       - name: Install pkl
         run: brew install pkl
       - name: Unit + config tests
@@ -45,24 +100,6 @@ jobs:
           deder shutdown && sleep 1
           deder exec -t test -m server-test -m deder-common-test
           pkl test config/test/DederProjectTest.pkl
-      - name: Build Windows test artifacts
-        run: deder exec --log-level warning --no-color -t assembly -m client -m server -m test-runner
-      - name: Upload Windows test artifacts
-        uses: actions/upload-artifact@v7
-        with:
-          name: deder-test-artifacts
-          include-hidden-files: true
-          path: |
-            .deder/out/client/assembly/out.jar
-            .deder/out/server/assembly/out.jar
-            .deder/out/test-runner/assembly/out.jar
-      - name: Upload generated config bindings
-        uses: actions/upload-artifact@v7
-        with:
-          name: windows-config-bindings
-          path: |
-            config/src/
-            config/resources/
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@v6
         if: success() || failure() # always run even if the previous step fails
@@ -73,54 +110,91 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: deder-logs
-          path: |
-            .deder/logs/server.log
+          name: deder-logs-tests
+          include-hidden-files: true
+          path: .deder/logs/server.log
 
   integration-tests:
+    name: integration-tests (${{ matrix.group }})
+    needs: [build]
+    if: ${{ !inputs.windows-only }}
     runs-on: ubuntu-latest
-    continue-on-error: true # allow flaky for now
+    # Flaky for now. Remove once the split groups are reliably green, so that failures block CI and early-access.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        # "platforms" lists its suites, "core" is every other one: new suites run in "core" by default.
+        # Keep the two lists the same, and the groups about equally long.
+        include:
+          - group: bsp
+            module: bsp-integration-test
+            cache: build
+            suites: ''
+          - group: platforms
+            module: integration-test
+            cache: integration-platforms
+            suites: >-
+              %.ScalaJs% %.ScalaNative% %.Scala310% %.Cross% %.Import% %.NewProject%
+              %.Publish% %.Plugin% %.RunTests% %.TestFramework%
+          - group: core
+            module: integration-test
+            cache: build
+            suites: >-
+              ~%.ScalaJs% ~%.ScalaNative% ~%.Scala310% ~%.Cross% ~%.Import% ~%.NewProject%
+              ~%.Publish% ~%.Plugin% ~%.RunTests% ~%.TestFramework%
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v5
+      - uses: ./.github/actions/setup-deder
         with:
-          distribution: 'zulu'
-          java-version: 21
-      - uses: coursier/cache-action@v7
-        with:
-          extraFiles: deder.pkl
-      - name: Set up Homebrew
-        uses: Homebrew/actions/setup-homebrew@main
-      - name: Install deder
-        run: brew install sake92/tap/deder
+          cache-name: ${{ matrix.cache }}
       # for testing importing from sbt
       - uses: sbt/setup-sbt@v1
+        if: matrix.group == 'platforms'
         with:
           sbt-runner-version: 1.12.11
-      - name: Integration tests (exclude slow tags)
-        run: ./scripts/run-it-tests.sh -- -- --exclude-tags=Slow
+      - uses: actions/download-artifact@v8
+        with:
+          name: ci-deder-out
+      - name: Unpack Deder outputs
+        run: tar --zstd -xf deder-out.tar.zst && rm deder-out.tar.zst
+      - name: Integration tests
+        env:
+          DEDER_IT_SKIP_BUILD: 'true'
+          DEDER_IT_MODULES: ${{ matrix.module }}
+          SUITES: ${{ matrix.suites }}
+          SLOW: ${{ inputs.slow }}
+        run: |
+          read -ra args <<< "$SUITES"
+          if [[ "$SLOW" != "true" ]]; then
+            # deder's own `--` is needed only when there are no suites before the framework arguments
+            if [[ ${#args[@]} -eq 0 ]]; then args+=(--); fi
+            args+=(-- --exclude-tags=Slow)
+          fi
+          ./scripts/run-it-tests.sh "${args[@]}"
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@v6
         if: success() || failure() # always run even if the previous step fails
         with:
-          check_name: Integration Test Report
-          report_paths: |
-            .deder/out/integration-test/test/run-*/reports/junit/TEST-*.xml
-            .deder/out/bsp-integration-test/test/run-*/reports/junit/TEST-*.xml
+          check_name: Integration Test Report (${{ matrix.group }})
+          report_paths: .deder/out/${{ matrix.module }}/test/run-*/reports/junit/TEST-*.xml
       - name: Deder output
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: deder-logs
-          path: |
-            .deder/logs/server.log
+          name: deder-logs-${{ matrix.group }}
+          include-hidden-files: true
+          path: .deder/logs/server.log
 
   windows-tests:
+    needs: [build]
     continue-on-error: true # Report Windows failures without blocking CI or early-access.
-    needs: [tests]
     runs-on: windows-2025
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -129,41 +203,34 @@ jobs:
           java-version: 25
       - uses: actions/download-artifact@v8
         with:
-          name: deder-test-artifacts
+          name: ci-jars
           path: bootstrap
-      - name: Download generated config bindings
-        uses: actions/download-artifact@v8
-        with:
-          name: windows-config-bindings
-          path: config
-      - uses: MinoruSekine/setup-scoop@v4.0.2
-      - name: Install bootstrap client
-        shell: pwsh
+      - name: Set up this commit's client and server
         run: |
-          scoop bucket add sake92 https://github.com/sake92/scoop-bucket.git
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          scoop install deder
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          project_root="$(cygpath -m "$PWD")"
+          mkdir -p .deder "$RUNNER_TEMP/deder-bin"
+          echo "localPath=$project_root/bootstrap/server/assembly/out.jar" >> .deder/server.properties
+          echo "testRunnerLocalPath=$project_root/bootstrap/test-runner/assembly/out.jar" >> .deder/server.properties
+          printf '#!/bin/bash\nexec java -jar "%s" "$@"\n' "$project_root/bootstrap/client/assembly/out.jar" \
+            > "$RUNNER_TEMP/deder-bin/deder"
+          cygpath -w "$RUNNER_TEMP/deder-bin" >> "$GITHUB_PATH"
       # Deliberately do not restore .deder/out: exercise a clean compile.
       - name: Compile client with dependencies on another drive
-        shell: bash
         run: |
           project_root="$(cygpath -m "$PWD")"
           user_home="$(cygpath -m "$USERPROFILE")"
           test "${project_root:0:2}" != "${user_home:0:2}"
           export COURSIER_CACHE="$user_home/.cache/deder-windows-smoke"
-          mkdir -p .deder
-          echo "localPath=$project_root/bootstrap/server/assembly/out.jar" >> .deder/server.properties
-          echo "testRunnerLocalPath=$project_root/bootstrap/test-runner/assembly/out.jar" >> .deder/server.properties
           deder exec --log-level warning --no-color -m client -t assembly
           test -f .deder/out/client/assembly/out.jar
           test -f .deder/out/client/compile/zinc/inc_compile.zip
           # Read the saved analysis as well as writing it.
           echo '// Windows incremental compile smoke test' >> client/src/ba/sake/deder/client/Main.java
           deder exec --log-level warning --no-color -m client -t compile
-      - name: Run all unit tests
-        shell: bash
-        run: deder exec --log-level warning --no-color -t test -m server-test -m deder-common-test
+      - name: Unit tests
+        env:
+          SUITE: ${{ inputs.windows-suite }}
+        run: deder exec --log-level warning --no-color -t test -m server-test -m deder-common-test ${SUITE:+"$SUITE"}
       - name: Upload Windows unit test reports
         if: success() || failure()
         uses: actions/upload-artifact@v7
@@ -173,7 +240,6 @@ jobs:
           path: .deder/out/**/reports/junit/TEST-*.xml
       - name: Stop Deder
         if: always()
-        shell: bash
         run: deder shutdown && sleep 1
       - name: Upload Windows failure logs
         if: failure()

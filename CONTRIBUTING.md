@@ -56,11 +56,27 @@ This will build the server and client, and run the integration tests:
 ```
 
 The script forwards its arguments unchanged to Deder for both integration modules.
-`RelocationSuite` and `ConfigCacheIntegrationSuite` tag all their tests `Slow`.
-The separate `CI Full` workflow (`.github/workflows/ci-full.yaml`) runs daily at
-03:17 UTC and supports manual runs; it includes these tests. Regular CI in
-`.github/workflows/ci.yaml` excludes the tag. Without arguments, the local script
-runs everything.
+Without arguments, it runs everything. Two environment variables narrow it down:
+`DEDER_IT_MODULES=bsp-integration-test` runs one module, and `DEDER_IT_SKIP_BUILD=true` reuses the JARs already built.
+
+`RelocationSuite`, `ConfigCacheIntegrationSuite` and `NewProjectPlatformsSuite` tag all their tests `Slow`.
+
+### In CI
+
+`.github/workflows/ci.yaml` builds the JARs once, then runs the integration tests in parallel groups, without the
+`Slow` ones:
+
+- `bsp`: the `bsp-integration-test` module
+- `platforms`: the suites listed in the workflow (Scala.js, Native, import, publish, plugins...)
+- `core`: every other suite, so a new one runs here by default
+
+`CI Full` (`.github/workflows/ci-full.yaml`) runs the same workflow with the `Slow` tests, daily at 03:17 UTC or manually.
+
+To work on Windows support without a Windows machine, run only the Windows tests on your branch, optionally one suite:
+
+```shell
+gh workflow run ci.yaml --ref my-branch -f windows-only=true -f windows-suite=%.MySuite
+```
 
 ---
 

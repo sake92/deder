@@ -18,7 +18,10 @@ find .deder/out/integration-test .deder/out/bsp-integration-test \
 mkdir -p tmp/m2
 export DEDER_TMP_M2_REPO=$(realpath tmp/m2)
 
-./scripts/build-jars.sh
+# CI builds the JARs once and restores .deder/out in each integration job
+if [[ "${DEDER_IT_SKIP_BUILD:-false}" != "true" ]]; then
+    ./scripts/build-jars.sh
+fi
 export DEDER_CLIENT_PATH=$(realpath .deder/out/client/assembly/out.jar)
 export DEDER_SERVER_PATH=$(realpath .deder/out/server/assembly/out.jar)
 export DEDER_TEST_RUNNER_PATH=$(realpath .deder/out/test-runner/assembly/out.jar)
@@ -32,5 +35,9 @@ deder shutdown && sleep 1
 # (publishes to DEDER_TMP_M2_REPO when set, otherwise to ~/.m2)
 deder exec -t publishLocal -m config -m plugin-api
 
-# Forward suite selectors and framework arguments unchanged to both test modules.
-deder exec -t test -m integration-test -m bsp-integration-test "$@"
+# Forward suite selectors and framework arguments unchanged to the test modules (both by default).
+module_args=()
+for module in ${DEDER_IT_MODULES:-integration-test bsp-integration-test}; do
+    module_args+=(-m "$module")
+done
+deder exec -t test "${module_args[@]}" "$@"
