@@ -1,6 +1,7 @@
 package ba.sake.deder.publish
 
 import java.util.Base64
+import scala.util.Properties
 import ba.sake.deder.{CacheStatsRegistry, DederException, ExecutableUtils, ServerNotificationsLogger}
 import ba.sake.deder.deps.DependencyResolver
 
@@ -19,6 +20,8 @@ class PgpSignerSuite extends munit.FunSuite {
   private val notifications = new ServerNotificationsLogger(_ => ())
 
   test("signs files with a detached signature that gpg verifies") {
+    // the gpg of Git for Windows, which is the one on GitHub runners, fails with "No agent running"
+    assume(!Properties.isWin, "gpg can't start its agent on Windows")
     assume(gpgAvailable, "gpg is not installed")
     val tmp = os.temp.dir(prefix = "deder-pgp-")
     try {

@@ -314,7 +314,7 @@ class MavenImporterSuite extends FunSuite {
         }
       )
       val pkl = ProjectContext.run(ProjectContext(projectDir))(importer.doImport())
-      assertEquals(ranCmd.head, "mvn")
+      assertEquals(ranCmd.head, if scala.util.Properties.isWin then "mvn.cmd" else "mvn")
       assert(ranCmd.exists(_.endsWith(s":maven-help-plugin:${MavenImporter.HelpPluginVersion}:effective-pom")), ranCmd)
       assert(pkl.contains("""id = "lib""""), pkl)
       assertEquals(warnings.result(), Seq.empty)
