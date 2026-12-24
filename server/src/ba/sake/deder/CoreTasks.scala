@@ -1,6 +1,7 @@
 package ba.sake.deder
 
 import ba.sake.deder.plugin.Hashable
+import ba.sake.tupson.JsonRW
 
 import java.io.File
 import scala.jdk.CollectionConverters.*
@@ -186,7 +187,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     },
     description = "Configured JDK home for compilation and execution",
     category = "Configuration"
-  )
+  )(using summon[JsonRW[Option[os.Path]]], JvmUtils.javaHomeHashable)
 
   val javaVersionTask = ConfigValueTask[Option[String]](
     name = "javaVersion",
