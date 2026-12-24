@@ -83,6 +83,7 @@ class ConfigParser(writeJson: Boolean) {
       Left(
         s"""Failed to parse config file: it does not match the config schema of this Deder server (version $serverVersion).
            |Check that deder.pkl amends the DederProject.pkl of the same Deder version as the server.
+           |If you just changed the version, run 'deder shutdown' so the next command starts the new server.
            |${e.getMessage}""".stripMargin
       )
   }

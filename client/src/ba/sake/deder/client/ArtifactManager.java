@@ -32,6 +32,11 @@ public class ArtifactManager {
     private static final Path SERVER_JAR_PATH = Path.of(".deder/server.jar");
     private static final Path TEST_RUNNER_JAR_PATH = Path.of(".deder/test-runner.jar");
 
+    /** In the version file: a JAR copied from localPath. */
+    private static final String LOCAL_BUILD = "local-build";
+    /** In the version file: how clients up to v0.26.0 wrote early-access. */
+    private static final String LEGACY_EARLY_ACCESS = "local";
+
     // Pattern for parsing deder.pkl version
     private static final Pattern DEDER_PKL_VERSION_PATTERN = Pattern.compile(
             "amends\\s+\"https://sake92\\.github\\.io/deder/config/([^/]+)/DederProject\\.pkl\"");
@@ -84,6 +89,29 @@ public class ArtifactManager {
         return "early-access";
     }
 
+    /** The version set in server.properties or deder.pkl. Empty if there is none, or a localPath server is used. */
+    Optional<String> configuredVersion(Properties serverProps) {
+        if (!serverProps.getProperty("localPath", "").isBlank()) return Optional.empty();
+        var explicitVersion = serverProps.getProperty("version", "").strip();
+        return explicitVersion.isEmpty() ? parseDederPklVersion() : Optional.of(explicitVersion);
+    }
+
+    /** The version of .deder/server.jar, which is also the version of a running server. */
+    Optional<String> currentVersion() {
+        var version = readCachedVersion();
+        if (version.equals(LEGACY_EARLY_ACCESS)) return Optional.of("early-access");
+        return version.isEmpty() ? Optional.empty() : Optional.of(version);
+    }
+
+    /** Downloads a version to the global cache, without touching the JARs in .deder/ that a server may be using. */
+    void prefetch(String version, Properties serverProps) throws Exception {
+        var globalCache = new ArtifactCache(logger);
+        globalCache.getArtifact(version, ArtifactCache.ArtifactType.SERVER);
+        if (serverProps.getProperty("testRunnerLocalPath", "").isBlank()) {
+            globalCache.getArtifact(version, ArtifactCache.ArtifactType.TEST_RUNNER);
+        }
+    }
+
     /**
      * Ensures server.jar and test-runner.jar are available.
      * Uses local path, cache, or direct download as appropriate.
@@ -129,10 +157,8 @@ public class ArtifactManager {
         );
 
         // Update version cache (only on successful server.jar handling)
-        if (serverLocalPath == null || serverLocalPath.isBlank()) {
-            String versionToCache = version.equals("early-access") ? "local" : version;
-            writeCachedVersion(versionToCache);
-        }
+        boolean isLocalBuild = serverLocalPath != null && !serverLocalPath.isBlank();
+        writeCachedVersion(isLocalBuild ? LOCAL_BUILD : version);
     }
 
     /**

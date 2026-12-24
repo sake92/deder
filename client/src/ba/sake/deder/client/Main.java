@@ -146,11 +146,23 @@ public class Main {
             System.out.println();
         }
 
+        var maxConnectDuration = java.time.Duration.ofSeconds(
+                Integer.parseInt(serverProps.getProperty("maxConnectSeconds", "30")));
+        // not for BSP and API clients: a restart would drop the connections of the others
+        if (!isBspClient && !isApiClient && args.length > 0 && !NO_VERSION_CHECK_COMMANDS.contains(args[0])) {
+            try {
+                new ServerVersionCheck(this::log, serverProps)
+                        .restartIfChanged(() -> launchServer(false, serverProps, maxConnectDuration));
+            } catch (IOException e) {
+                log("Could not restart the server: " + e);
+                System.err.println("Could not restart the server: " + e.getMessage());
+                System.exit(1);
+            }
+        }
+
         client = isBspClient ? new DederBspProxyClient(logFile)
                 : isApiClient ? new ba.sake.deder.client.api.DederApiProxyClient(logFile)
                 : new DederCliClient(this::log, args, doctorClientChecksFailed);
-        var maxConnectDuration = java.time.Duration.ofSeconds(
-                Integer.parseInt(serverProps.getProperty("maxConnectSeconds", "30")));
 
         try {
             client.start();
@@ -159,9 +171,8 @@ public class Main {
                 shutdownDisconnectedServer();
                 return;
             }
-            startServer(isBspClient, serverProps);
-            // start the timer AFTER server process is launched, not before
-            var startedConnectingAt = Instant.now();
+            // the timer starts AFTER server process is launched, not before
+            var startedConnectingAt = startServer(isBspClient, isApiClient, serverProps, maxConnectDuration);
             var connected = false;
             while (!connected && java.time.Duration.between(startedConnectingAt, Instant.now()).getSeconds() 
                     < maxConnectDuration.getSeconds()) {
@@ -189,6 +200,10 @@ public class Main {
 
     /** Commands that work without a deder.pkl in the current directory (e.g. import creates one). */
     private static final List<String> NO_PROJECT_COMMANDS = List.of("shutdown", "doctor", "import");
+
+    /** Commands that never restart the server because of a version change: doctor reports it instead, and completion
+     * must not print or download anything. */
+    private static final List<String> NO_VERSION_CHECK_COMMANDS = List.of("shutdown", "doctor", "complete");
 
     // keep in sync with the server's help (CliClientMessageHandler.handleHelp), shown inside a project
     private static final String GENERAL_HELP = """
@@ -290,9 +305,27 @@ public class Main {
         return serverProps;
     }
 
-    private void startServer(boolean isBspClient, Properties serverProps) throws Exception {
-        System.err.println("Deder server not running, starting it...");
-        log("Deder server not running, starting it...");
+    /** Starts the server, unless another client just did. Returns when connecting to it started. */
+    private Instant startServer(boolean isBspClient, boolean isApiClient, Properties serverProps,
+            java.time.Duration maxConnectDuration) throws Exception {
+        try (var lock = ServerVersionCheck.StartLock.acquire(this::log)) {
+            // A BSP or API client that didn't wait has no socket to connect to although the server runs (e.g. BSP is
+            // disabled): starting another server then fails right away, with an explanation.
+            var startedByOther = lock.waited || !(isBspClient || isApiClient);
+            if (startedByOther && ServerVersionCheck.canConnect(ServerVersionCheck.CLI_SOCKET)) {
+                log("Another client started the server.");
+                return Instant.now();
+            }
+            System.err.println("Deder server not running, starting it...");
+            log("Deder server not running, starting it...");
+            return launchServer(isBspClient, serverProps, maxConnectDuration);
+        }
+    }
+
+    /** Starts the server process and waits until it accepts connections, or `maxConnectDuration` passes. The caller
+     * holds the start lock. Returns when the process was started. */
+    private Instant launchServer(boolean isBspClient, Properties serverProps, java.time.Duration maxConnectDuration)
+            throws Exception {
         ensureJavaInstalled();
 
         // Use ArtifactManager for version resolution and artifact handling
@@ -303,6 +336,12 @@ public class Main {
         startServerProcess(isBspClient, serverProps);
         System.err.println("Deder server started.");
         log("Deder server started.");
+        var startedAt = Instant.now();
+        while (!ServerVersionCheck.canConnect(ServerVersionCheck.CLI_SOCKET)
+                && Instant.now().isBefore(startedAt.plus(maxConnectDuration))) {
+            Thread.sleep(100);
+        }
+        return startedAt;
     }
 
     private void ensureJavaInstalled() throws Exception {

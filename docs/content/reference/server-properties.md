@@ -24,6 +24,11 @@ deder shutdown
 deder version
 ```
 
+A change of the server version (`version` here, or `amends` in `deder.pkl`) doesn't need that: the next CLI command
+restarts the server with the new version. If another command (e.g. `--watch`) or an IDE build is using the server, or the
+new version can't be downloaded, the command prints a warning and uses the old server.
+IDE (BSP) and `deder api` connections never restart the server themselves.
+
 Run [`deder doctor`](/reference/doctor.html) to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.
 
 Available properties:

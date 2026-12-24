@@ -305,6 +305,9 @@ public class Doctor {
         if (socketResponds) {
             serverState = ServerState.RUNNING;
             add(Status.OK, name, "running" + (process.isPresent() ? " (PID " + pid + ")" : ""), null);
+            new ServerVersionCheck(logger, serverProps).mismatch().ifPresent(m -> add(Status.WARN, name,
+                    "running version " + m.running() + ", but " + m.configured() + " is configured",
+                    "The next command restarts it if it is not in use, or run `deder shutdown`"));
         } else if (process.isPresent() && isDederServer(process.get())) {
             serverState = ServerState.UNRESPONSIVE;
             add(Status.FAIL, name, "process " + pid + " holds the server lock but does not accept connections",
