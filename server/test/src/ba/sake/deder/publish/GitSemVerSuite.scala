@@ -38,6 +38,16 @@ class GitSemVerSuite extends munit.FunSuite {
     assertEquals(GitSemVer.parseDescribeOutput("v2.0.0-alpha.1"), "2.0.0-alpha.1")
   }
 
+  test("parseDescribeOutput returns a SNAPSHOT of the version for commits after a pre-release tag") {
+    assertEquals(GitSemVer.parseDescribeOutput("v1.0.0-rc.1-3-gabcdef"), "1.0.0-SNAPSHOT")
+    assertEquals(GitSemVer.parseDescribeOutput("v1.0.0-RC1-3-gabcdef-dirty"), "1.0.0-SNAPSHOT")
+    assertEquals(GitSemVer.parseDescribeOutput("v2.0.0-alpha-2-12-g1234567"), "2.0.0-SNAPSHOT")
+  }
+
+  test("parseDescribeOutput returns a SNAPSHOT of the version when dirty on a pre-release tag") {
+    assertEquals(GitSemVer.parseDescribeOutput("v1.0.0-rc.1-dirty"), "1.0.0-SNAPSHOT")
+  }
+
   test("parseDescribeOutput returns default for non-semver tag") {
     assertEquals(GitSemVer.parseDescribeOutput("some-random-tag"), GitSemVer.DefaultVersion)
   }

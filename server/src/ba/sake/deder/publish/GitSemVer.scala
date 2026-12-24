@@ -31,6 +31,9 @@ object GitSemVer extends StrictLogging {
   // exact tag but dirty: v1.2.3-dirty
   private val ExactDirtyRegex = """^v?(\d+)\.(\d+)\.(\d+)-dirty$""".r
 
+  // commits after a pre-release tag, or a dirty tree on one: v1.2.3-rc.1-5-gabcdef, v1.2.3-rc.1-dirty
+  private val PreReleaseAheadRegex = """^v?(\d+)\.(\d+)\.(\d+)-[0-9A-Za-z.-]+?(-\d+-g[0-9a-f]+(-dirty)?|-dirty)$""".r
+
   // matches: v1.2.3 or 1.2.3 (with optional v prefix)
   private val SemverTagRegex = """^v?(\d+)\.(\d+)\.(\d+)(.*)$""".r
 
@@ -74,6 +77,9 @@ object GitSemVer extends StrictLogging {
       case ExactDirtyRegex(major, minor, patch) =>
         // exactly on tag but dirty working tree => bump patch, SNAPSHOT
         s"$major.$minor.${patch.toInt + 1}-SNAPSHOT"
+      case PreReleaseAheadRegex(major, minor, patch, _, _) =>
+        // past a pre-release tag like v1.2.3-rc.1 => still heading towards 1.2.3
+        s"$major.$minor.$patch-SNAPSHOT"
       case SemverTagRegex(major, minor, patch, suffix) if suffix.isEmpty =>
         // exactly on a semver tag, clean working tree
         if snapshot then s"$major.$minor.${patch.toInt + 1}-SNAPSHOT"

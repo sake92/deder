@@ -11,6 +11,8 @@ When `pomSettings.version` is not set, Deder derives the version from the neares
 |---|---|
 | exactly on tag `v0.7.1`, clean working tree | `0.7.1` |
 | commits after `v0.7.1`, or uncommitted changes | `0.7.2-SNAPSHOT` |
+| exactly on pre-release tag `v1.0.0-rc.1`, clean working tree | `1.0.0-rc.1` |
+| commits after `v1.0.0-rc.1`, or uncommitted changes | `1.0.0-SNAPSHOT` |
 | no matching tag, or Git not available | `0.1.0-SNAPSHOT` |
 
 Check it with `deder exec -t version -m mylib`.
