@@ -92,7 +92,7 @@ class DepTreeIntegrationSuite extends BaseIntegrationSuite {
 
   test("depsTree --depth 1 shows root deps with hidden markers") {
     withTestProject(scalajsProjectPath) { stagedPath =>
-      val result = executeDederCommand(stagedPath, "exec", "-t", "depsTree", "-m", "frontend", "--depth", "1")
+      val result = executeDederCommand(stagedPath, "exec", "-t", "depsTree", "-m", "frontend", "--", "--depth", "1")
       assertEquals(result.exitCode, 0)
       val output = result.out.text()
       assert(output.contains("Direct Dependencies:"), s"Should show header, got: $output")
@@ -103,7 +103,7 @@ class DepTreeIntegrationSuite extends BaseIntegrationSuite {
 
   test("depsTree --depth 2 shows deeper tree with hidden markers at cutoff") {
     withTestProject(scalajsProjectPath) { stagedPath =>
-      val result = executeDederCommand(stagedPath, "exec", "-t", "depsTree", "-m", "frontend", "--depth", "2")
+      val result = executeDederCommand(stagedPath, "exec", "-t", "depsTree", "-m", "frontend", "--", "--depth", "2")
       assertEquals(result.exitCode, 0)
       val output = result.out.text()
       assert(output.contains("deps hidden"), s"Depth=2 should show hidden deps for transitive trees, got: $output")
@@ -121,7 +121,7 @@ class DepTreeIntegrationSuite extends BaseIntegrationSuite {
 
   test("depsTree with --depth 0 shows full tree (invalid depth ignored)") {
     withTestProject(scalajsProjectPath) { stagedPath =>
-      val result = executeDederCommand(stagedPath, "exec", "-t", "depsTree", "-m", "frontend", "--depth", "0")
+      val result = executeDederCommand(stagedPath, "exec", "-t", "depsTree", "-m", "frontend", "--", "--depth", "0")
       assertEquals(result.exitCode, 0)
       val output = result.out.text()
       assert(!output.contains("deps hidden"), s"Depth 0 should be ignored (full tree), got: $output")
