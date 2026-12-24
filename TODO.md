@@ -1,14 +1,8 @@
 
-# Misc
-
-
 - publish pkl configs as proper Pkl packages (planned for v1.0.0), good for offline/caching
 - run pkldoc on each tag, and publish to ghpages https://pkl-lang.org/main/current/pkl-doc/index.html
 
 
-# Caching
-- harden the abstraction
-- polish the docs
 - consider restoring the CI `.deder/out` cache, now that cached tasks see changed dependency JARs (keep `COURSIER_TTL=0s`)
 
 ## Packaging, publishing
