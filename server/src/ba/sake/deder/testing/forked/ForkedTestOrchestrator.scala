@@ -559,8 +559,10 @@ object ForkedTestOrchestrator extends StrictLogging {
       )
 
   private def buildClasspath(runtimeClasspath: Seq[os.Path]): String = {
+    // The runner goes last, so its files never hide the project's. Its classes are shaded (including the Scala
+    // library), but resources like `library.properties` (the Scala version) are not.
     val testRunnerClasspath = Seq(DederGlobals.projectRootDir / ".deder/test-runner.jar")
-    (testRunnerClasspath ++ runtimeClasspath).map(_.toString).mkString(java.io.File.pathSeparator)
+    (runtimeClasspath ++ testRunnerClasspath).map(_.toString).mkString(java.io.File.pathSeparator)
   }
 
   private def withProcessCleanup[T](proc: os.SubProcess)(body: => T): T =

@@ -194,12 +194,13 @@ Implementation: `PublishTasks.scala` reads the config → `JarUtils.scala` calls
    In jarjar-abrams, `keep` marks classes as roots for dependency analysis; all classes not reachable from roots are **discarded**. Use a no-op `rule` to protect classes from renaming: `rule sbt.** sbt.@1`.
 
 2. **Jarjar rewrites ALL bytecode references matching any rule pattern**, even for classes not in the JAR itself (e.g. `java.lang.Object`).  
-   Always add no-op rules for JDK/standard-library packages BEFORE any shade rules:
+   Always add no-op rules for JDK packages BEFORE any shade rules:
    ```
    rule java.** java.@1
    rule javax.** javax.@1
-   rule scala.** scala.@1
    ```
+   The test-runner's `scala.**` is shaded on purpose: it shares a JVM with the project's tests, which must see the
+   project's own Scala library. Only `sbt.testing.*` (and `org.scalatools.testing.*`) may stay unshaded.
 
 3. **Broad wildcard patterns (`*.**`) cause `ArrayIndexOutOfBoundsException`** in jarjar-abrams' `ScalaSigAnnotationVisitor` when rewriting Scala signature annotations.  
    Use targeted package-specific rules (`ba.sake.tupson.** → shaded.ba.sake.tupson.@1`) instead of catch-all patterns.
