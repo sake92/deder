@@ -219,9 +219,14 @@ class MavenImporterSuite extends FunSuite {
         |</plugin>
         |<plugin>
         |  <groupId>org.codehaus.mojo</groupId><artifactId>build-helper-maven-plugin</artifactId>
-        |  <executions><execution><configuration>
-        |    <sources><source>src/main/extra</source><source>/work/demo/target/generated-sources/x</source></sources>
-        |  </configuration></execution></executions>
+        |  <executions>
+        |    <execution><goals><goal>add-source</goal></goals><configuration>
+        |      <sources><source>src/main/extra</source><source>/work/demo/target/generated-sources/x</source></sources>
+        |    </configuration></execution>
+        |    <execution><goals><goal>add-test-source</goal></goals><configuration>
+        |      <sources><source>src/test/extra</source></sources>
+        |    </configuration></execution>
+        |  </executions>
         |</plugin>""".stripMargin
     )
     val (build, analyzer) = analyze(xml)
@@ -233,6 +238,7 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(m.testDeps, Seq("org.scalameta::munit:1.0.0"))
     assertEquals(m.jars, Seq("lib/vendor.jar"))
     assertEquals(m.extraSources, Seq("src/main/extra"))
+    assertEquals(m.extraTestSources, Seq("src/test/extra"))
     assertEquals(analyzer.dependenciesFiltered, 1)
     assertEquals(
       analyzer.warnings,
@@ -319,5 +325,60 @@ class MavenImporterSuite extends FunSuite {
       assert(pkl.contains("""id = "lib""""), pkl)
       assertEquals(warnings.result(), Seq.empty)
     } finally os.remove.all(projectDir)
+  }
+
+  private val providedLombokAndServlet =
+    """<dependencies>
+      |  <dependency><groupId>org.projectlombok</groupId><artifactId>lombok</artifactId><version>1.18.42</version><scope>provided</scope></dependency>
+      |  <dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><version>6.0.0</version><scope>provided</scope></dependency>
+      |  <dependency><groupId>org.openjdk.jmh</groupId><artifactId>jmh-generator-annprocess</artifactId><version>1.37</version><scope>test</scope></dependency>
+      |</dependencies>""".stripMargin
+
+  test("processors on the classpath become javacAnnotationProcessorDeps, provided dependencies are visible to tests") {
+    val (build, _) = analyze(noPlugins(project("lib", "", providedLombokAndServlet)))
+    val m = build.modules.head
+    val (lombok, servlet) = ("org.projectlombok:lombok:1.18.42", "jakarta.servlet:jakarta.servlet-api:6.0.0")
+    val jmh = "org.openjdk.jmh:jmh-generator-annprocess:1.37"
+    assertEquals(m.compileOnlyDeps, Seq(lombok, servlet))
+    assertEquals(m.annotationProcessorDeps, Seq(lombok))
+    assertEquals(m.testDeps, Seq(servlet, jmh))
+    assertEquals(m.testAnnotationProcessorDeps, Seq(jmh))
+  }
+
+  test("annotationProcessorPaths replace the processors on the classpath") {
+    val xml = withPlugins(
+      project("lib", "", providedLombokAndServlet),
+      """<plugin><artifactId>maven-compiler-plugin</artifactId><configuration><annotationProcessorPaths>
+        |  <path><groupId>org.mapstruct</groupId><artifactId>mapstruct-processor</artifactId><version>1.6.3</version></path>
+        |</annotationProcessorPaths></configuration></plugin>""".stripMargin
+    )
+    val m = analyze(xml)._1.modules.head
+    assertEquals(m.annotationProcessorDeps, Seq("org.mapstruct:mapstruct-processor:1.6.3"))
+    assertEquals(m.testAnnotationProcessorDeps, Seq.empty)
+  }
+
+  test("tests can have another Java version, and source filters are reported") {
+    val xml = withPlugins(
+      project("lib", "", ""),
+      """<plugin><artifactId>maven-compiler-plugin</artifactId>
+        |  <configuration><testExcludes><testExclude>**/*Benchmark*</testExclude></testExcludes></configuration>
+        |  <executions>
+        |    <execution><goals><goal>testCompile</goal></goals><configuration><release>11</release></configuration></execution>
+        |    <execution><goals><goal>compile</goal></goals><configuration>
+        |      <release>8</release><excludes><exclude>**/package-info.java</exclude></excludes>
+        |    </configuration></execution>
+        |  </executions>
+        |</plugin>""".stripMargin
+    )
+    val (build, analyzer) = analyze(xml)
+    assertEquals(build.modules.head.javaVersion, Some("8"))
+    assertEquals(build.modules.head.testJavaVersion, Some("11"))
+    assertEquals(
+      analyzer.warnings,
+      Seq(
+        "lib: ignored testExcludes of maven-compiler-plugin (**/*Benchmark*): " +
+          "Deder compiles all files in the source directories"
+      )
+    )
   }
 }

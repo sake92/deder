@@ -576,4 +576,47 @@ class SbtProjectAnalyzerSuite extends FunSuite {
             ba.sake.deder.config.DederProject.DirLayout.DEFAULT)
         assertEquals(result, input)
     }
+
+    private def dep(org: String, name: String, configurations: Option[String], excludes: Seq[DependencyExcludeExport] = Seq.empty) =
+        DependencyExport(org, name, "1.0", Map.empty, configurations, excludes, crossVersion = "none")
+
+    test("maps provided dependencies, annotation processors and exclusions") {
+        val module = baseModule(
+            "app", (os.pwd / "app").toString, "app",
+            externalDeps = Seq(
+                dep("com.x", "lib", None, Seq(DependencyExcludeExport("com.y", "bad"), DependencyExcludeExport("com.z", "*"))),
+                dep("jakarta.servlet", "jakarta.servlet-api", Some("provided")),
+                dep("org.projectlombok", "lombok", Some("provided->default(compile)")),
+                dep("com.x", "testlib", Some("test"))
+            )
+        )
+        val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(module))
+        val m = build.moduleGroups.head.concreteModules.head.module
+        assertEquals(m.deps.map(_.formatted), Seq("com.x:lib:1.0,exclude=com.y%bad,exclude=com.z%*"))
+        assertEquals(m.compileOnlyDeps.map(_.name), Seq("jakarta.servlet-api", "lombok"))
+        assertEquals(m.annotationProcessorDeps.map(_.name), Seq("lombok"))
+        assertEquals(m.testDeps.map(_.name), Seq("testlib", "jakarta.servlet-api"))
+
+        val pkl = DederPklRenderer.render(build)
+        assert(pkl.contains("compileOnlyDeps {\n      \"jakarta.servlet:jakarta.servlet-api:1.0\""), pkl)
+        assert(pkl.contains("javacAnnotationProcessorDeps {\n      \"org.projectlombok:lombok:1.0\""), pkl)
+    }
+
+    test("cross-version modules keep a provided dependency of one version in that version") {
+        val base = (os.pwd / "lib").toString
+        val (common, only213) = (dep("com.x", "common", Some("provided")), dep("com.x", "only213", Some("provided")))
+        val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(
+            baseModule("lib", base, "lib", "2.13.16", externalDeps = Seq(common, only213)),
+            baseModule("lib", base, "lib", "3.3.6", externalDeps = Seq(common))
+        ))
+        val pkl = DederPklRenderer.render(build)
+        val expected =
+            """    compileOnlyDeps {
+              |      "com.x:common:1.0"
+              |      when (sv == "2.13.16") {
+              |        "com.x:only213:1.0"
+              |      }
+              |    }""".stripMargin
+        assert(pkl.contains(expected), pkl)
+    }
 }

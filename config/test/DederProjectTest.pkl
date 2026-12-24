@@ -104,7 +104,7 @@ facts {
 
   ["sbtVersionPrefixes 2.12.20"] {
     local result = I.sbtVersionPrefixes("2.12.20")
-    result == List("2", "2.12", "2.12.20", "2.12+")
+    result == List("2", "2.12", "2.12.20", "2.12+", "2.13-")
   }
 
   ["sbtVersionPrefixes with Coursier suffix"] {

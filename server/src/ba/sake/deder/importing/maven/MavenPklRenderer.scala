@@ -40,11 +40,13 @@ object MavenPklRenderer {
     ).flatten ++ m.publish.toSeq.flatMap(renderPublish)
 
     val testProps = Seq(
+      m.testJavaVersion.map(v => s"javaVersion = ${str(v)}"),
       Option.when(m.serialTests)("testParallelism = 1"),
       listing("jvmOptions", m.testJvmOptions),
       listing("sources", m.extraTestSources),
       listing("resources", m.extraTestResources),
       listing("deps", m.testDeps),
+      listing("javacAnnotationProcessorDeps", m.testAnnotationProcessorDeps),
       refListing("moduleDeps", m.testModuleDeps)
     ).flatten
 
