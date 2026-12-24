@@ -111,6 +111,24 @@ git push origin v0.1.0
 Deder uploads the release and Maven Central publishes it once its checks pass, usually within minutes.
 Check the deployment's status at [central.sonatype.com](https://central.sonatype.com) if it doesn't show up.
 
+## Extend an expired key
+
+`gpg` gives new keys an expiry date by default. Deder refuses to sign with an expired key, before uploading anything.
+Extend the key, using its fingerprint from the error message, and publish it again:
+
+```shell
+gpg --quick-set-expire <fingerprint> 2y
+gpg --keyserver keyserver.ubuntu.com --send-keys <fingerprint>
+```
+
+The expiry date is part of the exported key, so update the secret too, in every repository that uses it:
+
+```shell
+gpg --armor --export-secret-keys <fingerprint> | base64 | gh secret set PGP_SECRET
+```
+
+If you extended the key before but still get the error, `PGP_SECRET` is an old export: only the last step is needed.
+
 ## Snapshots
 
 To also publish `-SNAPSHOT` versions from `main`, see
