@@ -26,19 +26,19 @@ object TemplateOptionsReader {
   )
 
   /** Returns the default tpolecat scalacOptions for the given Scala version. */
-  def tpolecatScalacOptions(scalaVersion: String): Set[String] =
+  def tpolecatScalacOptions(scalaVersion: String): Seq[String] =
     scalaVersion match {
-      case v if v.startsWith("2.12") => tpolecat.tpolecatScala212.scalacOptions.asScala.toSet
-      case v if v.startsWith("2.13") => tpolecat.tpolecatScala213.scalacOptions.asScala.toSet
-      case _                         => tpolecat.tpolecatScala3.scalacOptions.asScala.toSet
+      case v if v.startsWith("2.12") => tpolecat.tpolecatScala212.scalacOptions.asScala.toSeq
+      case v if v.startsWith("2.13") => tpolecat.tpolecatScala213.scalacOptions.asScala.toSeq
+      case _                         => tpolecat.tpolecatScala3.scalacOptions.asScala.toSeq
     }
 
   /** Returns the default typelevel scalacOptions for the given Scala version. */
-  def typelevelScalacOptions(scalaVersion: String): Set[String] =
+  def typelevelScalacOptions(scalaVersion: String): Seq[String] =
     scalaVersion match {
-      case v if v.startsWith("2.12") => typelevel.typelevelScala212.scalacOptions.asScala.toSet
-      case v if v.startsWith("2.13") => typelevel.typelevelScala213.scalacOptions.asScala.toSet
-      case _                         => typelevel.typelevelScala3.scalacOptions.asScala.toSet
+      case v if v.startsWith("2.12") => typelevel.typelevelScala212.scalacOptions.asScala.toSeq
+      case v if v.startsWith("2.13") => typelevel.typelevelScala213.scalacOptions.asScala.toSeq
+      case _                         => typelevel.typelevelScala3.scalacOptions.asScala.toSeq
     }
 
   private def evalPklConfig[T](clazz: Class[T], moduleText: String) = {

@@ -9,16 +9,29 @@ object DederPklRenderer {
     case _                                       => "early-access"
   }
 
-  private enum ScalaVersionCtx:
-    case Placeholder
-    case Literal(value: String)
+  private enum Builder(val pklName: String):
+    case Jvm extends Builder("CreateScalaModules")
+    case Js extends Builder("CreateScalaJsModules")
+    case Native extends Builder("CreateScalaNativeModules")
+    case Cross extends Builder("CreateCrossModules")
 
-  private case class VersionSlice(
-      scalaVersion: String,
-      modulesByPlatform: Map[String, ModuleDef]
+  // An item of a listing in deder.pkl. More than one line for a compiler option with arguments, they stay together.
+  private type Item = Seq[String]
+
+  // Listings of a template, by their name in deder.pkl
+  private type Listings = Map[String, Seq[Item]]
+
+  private val listingNames = Seq(
+    "scalacOptions",
+    "javacOptions",
+    "sources",
+    "resources",
+    "deps",
+    "compileOnlyDeps",
+    "javacAnnotationProcessorDeps",
+    "scalacPluginDeps",
+    "moduleDeps"
   )
-
-  private val platformOrder = Seq("main", "jvm", "js", "native")
 
   def render(build: DederBuild): String = {
     val header = s"""amends "https://sake92.github.io/deder/config/${DederVersion}/DederProject.pkl""""
@@ -92,73 +105,6 @@ object DederPklRenderer {
     ).flatten.mkString("\n\n")
   }
 
-  /** Maps a Scala version string to the template key used in convention file exports. "3.7.4" -> "3", "2.13.18" ->
-    * "213", "2.12.20" -> "212"
-    */
-  private def templateVersionKey(scalaVersion: String): String = {
-    val parts = scalaVersion.split("\\.")
-    if (parts(0) == "3") "3"
-    else parts.take(2).mkString("") // "2", "13" -> "213"
-  }
-
-  /** Returns the full namespace prefix for template amends. */
-  private def templatePrefix(g: ModuleGroup): String =
-    if (g.usesTypelevel) "DederTypelevel.typelevel"
-    else "DederTpolecat.tpolecat"
-
-  /** Returns the template amend expression for a single-version module. Example: "(DederTpolecat.tpolecatScala213)"
-    */
-  private def templateAmendExpr(g: ModuleGroup, scalaVersion: String): String =
-    s"(${templatePrefix(g)}Scala${templateVersionKey(scalaVersion)})"
-
-  /** Returns the Pkl module name for convention imports. */
-  private def templateModuleName(g: ModuleGroup): String =
-    if (g.usesTypelevel) "DederTypelevel" else "DederTpolecat"
-
-  /** Returns a template amend expression for cross-version .map() using forVersion helper. Example:
-    * "(DederTpolecat.forVersion(sv))"
-    */
-  private def crossVersionTemplateAmendExpr(g: ModuleGroup): String =
-    s"(${templateModuleName(g)}.forVersion(sv))"
-
-  /** Returns a platform template amend expression for a given slot. Example:
-    * "(DederTypelevel.testForVersion(sv))" or "(DederTypelevel.typelevelScala3Test)"
-    */
-  private def platformAmendExpr(
-      g: ModuleGroup,
-      slot: String,
-      scalaVersionCtx: ScalaVersionCtx,
-      platformVersion: Option[String] = None
-  ): String = {
-    if (g.usesTypelevel || g.usesTpolecat) {
-      scalaVersionCtx match {
-        case ScalaVersionCtx.Placeholder =>
-          val helperName = slot match {
-            case "Test"        => "testForVersion"
-            case "Js"          => "jsForVersion"
-            case "JsTest"      => "jsTestForVersion"
-            case "Native"      => "nativeForVersion"
-            case "NativeTest"  => "nativeTestForVersion"
-          }
-          val args = platformVersion match {
-            case Some(v) => s"""sv, "$v""""
-            case None => "sv"
-          }
-          s"${templateModuleName(g)}.$helperName($args)"
-        case ScalaVersionCtx.Literal(v) =>
-          s"${templatePrefix(g)}Scala${templateVersionKey(v)}$slot"
-      }
-    } else {
-      slot match {
-        case "Test"        => "template.asTest()"
-        case "Js"          => "template.asJs()"
-        case "JsTest"      => "jsTemplate.asTest()"
-        case "Native"      => "template.asNative()"
-        case "NativeTest"  => "nativeTemplate.asTest()"
-      }
-    }
-  }
-
   // ---- top-level blocks ----
 
   private def renderRepositories(repos: Seq[RepositoryDef]): String =
@@ -169,842 +115,339 @@ object DederPklRenderer {
     }
 
   private def renderModulesBlock(groups: Seq[ModuleGroup]): String = {
-    val refs = groups.flatMap(moduleRefs)
+    val refs = groups.flatMap { g =>
+      if g.crossScalaVersions.nonEmpty then Seq(s"...${g.builderVarName}Modules")
+      else if builderFor(g) != Builder.Cross || hasAllPlatforms(g) then Seq(s"...${g.builderVarName}.all")
+      else crossAccessors(g).map(a => s"${g.builderVarName}.$a")
+    }
     s"""modules {\n${refs.map(r => s"  $r").mkString("\n")}\n}"""
   }
 
-  private def moduleRefs(g: ModuleGroup): Seq[String] = {
-    val name = g.builderVarName
-    if (g.crossScalaVersions.nonEmpty) Seq(s"...${name}Modules")
-    else if (g.hasJsModule || g.hasNativeModule) {
-      if (g.hasJsModule && g.hasNativeModule) Seq(s"...$name.all")
-      else
-        Seq(
-          Some(s"$name.jvm"),
-          Some(s"$name.jvm_test"),
-          if (g.hasJsModule) Some(s"$name.js") else None,
-          if (g.hasJsModule) Some(s"$name.js_test") else None,
-          if (g.hasNativeModule) Some(s"$name.native") else None,
-          if (g.hasNativeModule) Some(s"$name.native_test") else None
-        ).flatten
-    } else Seq(s"...$name.all")
+  // ---- module groups ----
+
+  private def builderFor(g: ModuleGroup): Builder = {
+    val hasJvm = platformsOf(g).contains("jvm")
+    val isCrossLayout = g.layout.toString.toLowerCase.replace("_", "-").startsWith("sbt-cross")
+    if !g.hasJsModule && !g.hasNativeModule then Builder.Jvm
+    else if isCrossLayout || hasJvm || (g.hasJsModule && g.hasNativeModule) then Builder.Cross
+    else if g.hasJsModule then Builder.Js
+    else Builder.Native
   }
 
-  private def versionsFor(g: ModuleGroup): Seq[String] = {
-    val declared =
-      if (g.crossScalaVersions.nonEmpty) g.crossScalaVersions else g.concreteModules.map(_.scalaVersion).distinct
-    val extra = g.concreteModules.map(_.scalaVersion).distinct.filterNot(declared.contains)
-    declared ++ extra
+  private def normalizedPlatform(platform: String): String = if platform == "main" then "jvm" else platform
+
+  private def platformsOf(g: ModuleGroup): Seq[String] = {
+    val present = g.concreteModules.map(cm => normalizedPlatform(cm.platform)).toSet
+    Seq("jvm", "js", "native").filter(present.contains)
   }
 
-  private def versionSlices(g: ModuleGroup): Seq[VersionSlice] = {
-    val byVersion = g.concreteModules.groupBy(_.scalaVersion)
-    versionsFor(g).map { version =>
-      val modulesByPlatform = byVersion
-        .getOrElse(version, Seq.empty)
-        .sortBy(cm => platformOrder.indexOf(cm.platform))
-        .map(cm => cm.platform -> cm.module)
-        .toMap
-      VersionSlice(version, modulesByPlatform)
+  private def hasAllPlatforms(g: ModuleGroup): Boolean = platformsOf(g).size == 3
+
+  /** Properties of the Pkl class `CrossModules` that the group has, the rest would be made up modules. */
+  private def crossAccessors(g: ModuleGroup): Seq[String] =
+    platformsOf(g).flatMap(p => Seq(p, s"${p}_test"))
+
+  private def hasModule(g: ModuleGroup, platform: String, scalaVersion: String): Boolean =
+    g.concreteModules.exists(cm => normalizedPlatform(cm.platform) == platform && cm.scalaVersion == scalaVersion)
+
+  /** Modules of `m`, a platform can be missing for some of the Scala versions. */
+  private def crossModulesList(g: ModuleGroup): String = {
+    val lists = versionsFor(g).map { v =>
+      v -> crossAccessors(g).filter(a => hasModule(g, a.stripSuffix("_test"), v)).map(a => s"m.$a").mkString("List(", ", ", ")")
     }
+    val default = lists.map(_._2).maxBy(_.length)
+    lists.filter(_._2 != default).foldRight(default) { case ((v, list), rest) => s"""if (sv == "$v") $list else $rest""" }
   }
 
-  /** Computes properties common to ALL versions in a cross-version group. Returns a ModuleDef where each Seq property
-    * is the intersection across all version slices. moduleDeps are normalized: two refs differing only in
-    * targetScalaVersion are treated as identical.
-    */
-  private def computeCommonProps(slices: Seq[VersionSlice]): ModuleDef = {
-    val allModuleDefs = slices.flatMap { slice =>
-      slice.modulesByPlatform.get("jvm").orElse(slice.modulesByPlatform.get("main"))
-    }
-    if (allModuleDefs.isEmpty)
-      return ModuleDef(
-        "",
-        Seq.empty,
-        Seq.empty,
-        Seq.empty,
-        Seq.empty,
-        Seq.empty,
-        Seq.empty,
-        Seq.empty,
-        None,
-        None,
-        None,
-        Seq.empty,
-        Seq.empty,
-        Seq.empty,
-        Seq.empty
-      )
-
-    def intersect[T](seqs: Seq[Seq[T]]): Seq[T] =
-      if (seqs.isEmpty) Seq.empty
-      else seqs.tail.foldLeft(seqs.head)((acc, s) => acc.filter(s.contains))
-
-    def intersectDeps(depsSeq: Seq[Seq[DepDef]]): Seq[DepDef] =
-      if (depsSeq.isEmpty) Seq.empty
-      else {
-        val formattedSets = depsSeq.map(_.map(_.formatted).toSet)
-        val commonFormatted = formattedSets.tail.foldLeft(formattedSets.head)(_ & _)
-        depsSeq.head.filter(d => commonFormatted.contains(d.formatted))
-      }
-
-    def intersectModuleDeps(depsSeq: Seq[Seq[ModuleDepRef]]): Seq[ModuleDepRef] =
-      if (depsSeq.isEmpty) Seq.empty
-      else {
-        def normalized(ref: ModuleDepRef): (String, String, Boolean) =
-          (ref.targetGroup, ref.targetPlatform, ref.isTest)
-        val normalizedSets = depsSeq.map(_.map(normalized).toSet)
-        val common = normalizedSets.tail.foldLeft(normalizedSets.head)(_ & _)
-        depsSeq.head
-          .filter(r => common.contains(normalized(r)))
-          .map(r => r.copy(targetScalaVersion = None))
-      }
-
-    val base = allModuleDefs.head
-    ModuleDef(
-      scalaVersion = "",
-      scalacOptions = intersect(allModuleDefs.map(_.scalacOptions)),
-      javacOptions = intersect(allModuleDefs.map(_.javacOptions)),
-      deps = intersectDeps(allModuleDefs.map(_.deps)),
-      scalacPluginDeps = intersectDeps(allModuleDefs.map(_.scalacPluginDeps)),
-      testDeps = Seq.empty,
-      moduleDeps = intersectModuleDeps(allModuleDefs.map(_.moduleDeps)),
-      testModuleDeps = Seq.empty,
-      scalaJsVersion = None,
-      scalaNativeVersion = None,
-      publish = if (allModuleDefs.map(_.publish).distinct.size == 1) allModuleDefs.head.publish else None,
-      sources = intersect(allModuleDefs.map(_.sources)),
-      testSources = Seq.empty,
-      resources = intersect(allModuleDefs.map(_.resources)),
-      testResources = Seq.empty,
-      compileOnlyDeps = intersectDeps(allModuleDefs.map(_.compileOnlyDeps)),
-      annotationProcessorDeps = intersectDeps(allModuleDefs.map(_.annotationProcessorDeps))
-    )
-  }
-
-  /** For each version, computes the additions over the common set. Returns Map[scalaVersion -> ModuleDef with only
-    * added properties]. Properties identical to common are empty in the delta.
-    */
-  private def computeVersionDeltas(
-      slices: Seq[VersionSlice],
-      common: ModuleDef
-  ): Map[String, ModuleDef] = {
-    slices.flatMap { slice =>
-      slice.modulesByPlatform.get("jvm").orElse(slice.modulesByPlatform.get("main")).map { m =>
-        val v = slice.scalaVersion
-        v -> ModuleDef(
-          scalaVersion = v,
-          scalacOptions = m.scalacOptions.filterNot(common.scalacOptions.contains),
-          javacOptions = m.javacOptions.filterNot(common.javacOptions.contains),
-          deps = m.deps.filterNot(d => common.deps.exists(_.formatted == d.formatted)),
-          scalacPluginDeps =
-            m.scalacPluginDeps.filterNot(d => common.scalacPluginDeps.exists(_.formatted == d.formatted)),
-          testDeps = Seq.empty,
-          moduleDeps = m.moduleDeps.filterNot { ref =>
-            common.moduleDeps.exists(c =>
-              c.targetGroup == ref.targetGroup &&
-                c.targetPlatform == ref.targetPlatform &&
-                c.isTest == ref.isTest
-            )
-          },
-          testModuleDeps = Seq.empty,
-          scalaJsVersion = common.scalaJsVersion match {
-            case Some(cv) if m.scalaJsVersion.contains(cv) => None
-            case _                                         => m.scalaJsVersion
-          },
-          scalaNativeVersion = common.scalaNativeVersion match {
-            case Some(cv) if m.scalaNativeVersion.contains(cv) => None
-            case _                                             => m.scalaNativeVersion
-          },
-          publish = if (common.publish == m.publish) None else m.publish,
-          sources = m.sources.filterNot(common.sources.contains),
-          testSources = Seq.empty,
-          resources = m.resources.filterNot(common.resources.contains),
-          testResources = Seq.empty,
-          compileOnlyDeps = m.compileOnlyDeps.filterNot(d => common.compileOnlyDeps.exists(_.formatted == d.formatted)),
-          annotationProcessorDeps =
-            m.annotationProcessorDeps.filterNot(d => common.annotationProcessorDeps.exists(_.formatted == d.formatted))
-        )
-      }
-    }.toMap
-  }
-
-  private def renderScalacOptionsWithWhens(
-      common: Seq[String],
-      deltas: Map[String, Seq[String]],
-      g: ModuleGroup,
-      indent: Int
-  ): String = {
-    // If using tpolecat/typelevel template, diff against its default options
-    val (effectiveCommon, effectiveDeltas) = if (g.usesTpolecat || g.usesTypelevel) {
-      val refVersion = g.crossScalaVersions.headOption.getOrElse("2.13")
-      val templateSet =
-        if (g.usesTpolecat) TemplateOptionsReader.tpolecatScalacOptions(refVersion)
-        else TemplateOptionsReader.typelevelScalacOptions(refVersion)
-      val filteredCommon = common.filterNot(templateSet.contains)
-      val filteredDeltas = deltas.view.mapValues(_.filterNot(templateSet.contains)).filter(_._2.nonEmpty).toMap
-      (filteredCommon, filteredDeltas)
-    } else (common, deltas)
-
-    val hasCommon = effectiveCommon.nonEmpty
-    val hasAnyDelta = effectiveDeltas.values.exists(_.nonEmpty)
-    if (!hasCommon && !hasAnyDelta) return ""
-
-    val spaces = " " * indent
-    val i1 = " " * (indent + 2)
-    val i2 = " " * (indent + 4)
-    val commonEntries = effectiveCommon.map(o => s"""$i1"$o"""").mkString("\n")
-    val whenEntries = effectiveDeltas.toSeq
-      .sortBy(_._1)
-      .flatMap { (v, items) =>
-        if (items.nonEmpty) {
-          val itemLines = items.map(o => s"""$i2"$o"""").mkString("\n")
-          Some(s"""${i1}when (sv == "$v") {\n$itemLines\n$i1}""")
-        } else None
-      }
-      .mkString("\n")
-    val body = Seq(
-      if (commonEntries.nonEmpty) Some(commonEntries) else None,
-      if (whenEntries.nonEmpty) Some(whenEntries) else None
-    ).flatten.mkString("\n")
-    s"""${spaces}scalacOptions {\n$body\n$spaces}"""
-  }
-
-  private def renderDepsWithWhens(
-      common: Seq[DepDef],
-      deltas: Map[String, Seq[DepDef]],
-      indent: Int,
-      label: String = "deps"
-  ): String = {
-    val hasCommon = common.nonEmpty
-    val hasAnyDelta = deltas.values.exists(_.nonEmpty)
-    if (!hasCommon && !hasAnyDelta) return ""
-    val spaces = " " * indent
-    val i1 = " " * (indent + 2)
-    val i2 = " " * (indent + 4)
-    val commonEntries = common.map(d => s"""$i1"${d.formatted}"""").mkString("\n")
-    val whenEntries = deltas.toSeq
-      .sortBy(_._1)
-      .flatMap { (v, deps) =>
-        if (deps.nonEmpty) {
-          val depLines = deps.map(d => s"""$i2"${d.formatted}"""").mkString("\n")
-          Some(s"""${i1}when (sv == "$v") {\n$depLines\n$i1}""")
-        } else None
-      }
-      .mkString("\n")
-    val body = Seq(
-      if (commonEntries.nonEmpty) Some(commonEntries) else None,
-      if (whenEntries.nonEmpty) Some(whenEntries) else None
-    ).flatten.mkString("\n")
-    s"""${spaces}$label {\n$body\n$spaces}"""
-  }
-
-  private def renderStringListWithWhens(
-      label: String,
-      common: Seq[String],
-      deltas: Map[String, Seq[String]],
-      indent: Int
-  ): String = {
-    val hasCommon = common.nonEmpty
-    val hasAnyDelta = deltas.values.exists(_.nonEmpty)
-    if (!hasCommon && !hasAnyDelta) return ""
-    val spaces = " " * indent
-    val i1 = " " * (indent + 2)
-    val i2 = " " * (indent + 4)
-    val commonEntries = common.map(s => s"""$i1"$s"""").mkString("\n")
-    val whenEntries = deltas.toSeq
-      .sortBy(_._1)
-      .flatMap { (v, items) =>
-        if (items.nonEmpty) {
-          val itemLines = items.map(s => s"""$i2"$s"""").mkString("\n")
-          Some(s"""${i1}when (sv == "$v") {\n$itemLines\n$i1}""")
-        } else None
-      }
-      .mkString("\n")
-    val body = Seq(
-      if (commonEntries.nonEmpty) Some(commonEntries) else None,
-      if (whenEntries.nonEmpty) Some(whenEntries) else None
-    ).flatten.mkString("\n")
-    s"""${spaces}$label {\n$body\n$spaces}"""
-  }
-
-  private def renderPluginDepsWithWhens(
-      common: Seq[DepDef],
-      deltas: Map[String, Seq[DepDef]],
-      indent: Int
-  ): String = {
-    val hasCommon = common.nonEmpty
-    val hasAnyDelta = deltas.values.exists(_.nonEmpty)
-    if (!hasCommon && !hasAnyDelta) return ""
-    val spaces = " " * indent
-    val i1 = " " * (indent + 2)
-    val i2 = " " * (indent + 4)
-    val commonEntries = common.map(d => s"""$i1"${d.formatted}"""").mkString("\n")
-    val whenEntries = deltas.toSeq
-      .sortBy(_._1)
-      .flatMap { (v, deps) =>
-        if (deps.nonEmpty) {
-          val depLines = deps.map(d => s"""$i2"${d.formatted}"""").mkString("\n")
-          Some(s"""${i1}when (sv == "$v") {\n$depLines\n$i1}""")
-        } else None
-      }
-      .mkString("\n")
-    val body = Seq(
-      if (commonEntries.nonEmpty) Some(commonEntries) else None,
-      if (whenEntries.nonEmpty) Some(whenEntries) else None
-    ).flatten.mkString("\n")
-    s"""${spaces}scalacPluginDeps {\n$body\n$spaces}"""
-  }
-
-  private def renderModuleDepsWithWhens(
-      common: Seq[ModuleDepRef],
-      deltas: Map[String, Seq[ModuleDepRef]],
-      groupLookup: Map[String, ModuleGroup],
-      indent: Int
-  ): String = {
-    val hasCommon = common.nonEmpty
-    val hasAnyDelta = deltas.values.exists(_.nonEmpty)
-    if (!hasCommon && !hasAnyDelta) return ""
-    val spaces = " " * indent
-    val i1 = " " * (indent + 2)
-    val i2 = " " * (indent + 4)
-    val commonEntries =
-      common.map(r => s"$i1${crossDepFilter(r, groupLookup, ScalaVersionCtx.Placeholder)}").mkString("\n")
-    val whenEntries = deltas.toSeq
-      .sortBy(_._1)
-      .flatMap { (v, refs) =>
-        if (refs.nonEmpty) {
-          val refLines =
-            refs.map(r => s"$i2${crossDepFilter(r, groupLookup, ScalaVersionCtx.Placeholder)}").mkString("\n")
-          Some(s"""${i1}when (sv == "$v") {\n$refLines\n$i1}""")
-        } else None
-      }
-      .mkString("\n")
-    val body = Seq(
-      if (commonEntries.nonEmpty) Some(commonEntries) else None,
-      if (whenEntries.nonEmpty) Some(whenEntries) else None
-    ).flatten.mkString("\n")
-    s"""${spaces}moduleDeps {\n$body\n$spaces}"""
-  }
-
-  // ---- group rendering ----
+  private def versionsFor(g: ModuleGroup): Seq[String] =
+    (g.crossScalaVersions ++ g.concreteModules.map(_.scalaVersion)).distinct
 
   private def renderGroup(
       g: ModuleGroup,
       groupLookup: Map[String, ModuleGroup],
       sharedVersionListName: Option[String],
-      hasSharedPomBase: Boolean = false
+      hasSharedPomBase: Boolean
   ): String = {
-    val slices = versionSlices(g)
-    val builderType = builderTypeFor(g)
-
-    if (g.crossScalaVersions.nonEmpty) {
-      val common = computeCommonProps(slices)
-      val rawDeltas = computeVersionDeltas(slices, common)
-
-      val scalacOptDeltas: Map[String, Seq[String]] = rawDeltas.map { (v, d) => v -> d.scalacOptions }
-      val javacOptDeltas: Map[String, Seq[String]] = rawDeltas.map { (v, d) => v -> d.javacOptions }
-      val depsDeltas: Map[String, Seq[DepDef]] = rawDeltas.map { (v, d) => v -> d.deps }
-      val compileOnlyDeltas: Map[String, Seq[DepDef]] = rawDeltas.map { (v, d) => v -> d.compileOnlyDeps }
-      val processorDeltas: Map[String, Seq[DepDef]] = rawDeltas.map { (v, d) => v -> d.annotationProcessorDeps }
-      val pluginDiffedSlices = slices.map { slice =>
-        val diffedModules = slice.modulesByPlatform.map { (platform, module) =>
-          platform -> module.copy(
-            scalacPluginDeps = diffTemplatePluginDeps(module.scalacPluginDeps, g, slice.scalaVersion)
-          )
+    val name = g.builderVarName
+    val builder = builderFor(g)
+    val isMultiVersion = g.crossScalaVersions.nonEmpty
+    val ids =
+      if !isMultiVersion then Seq(s"""id = "$name"""")
+      else
+        builder match {
+          case Builder.Jvm    => Seq(s"""id = "$name-jvm-\\(sv)"""", s"""testId = "$name-jvm-test-\\(sv)"""")
+          case Builder.Js     => Seq(s"""id = "$name-js-\\(sv)"""")
+          case Builder.Native => Seq(s"""id = "$name-native-\\(sv)"""")
+          case Builder.Cross  => Seq(s"""id = "$name"""")
         }
-        slice.copy(modulesByPlatform = diffedModules)
-      }
-      val pluginDiffedCommon = computeCommonProps(pluginDiffedSlices)
-      val pluginDepsDeltas: Map[String, Seq[DepDef]] =
-        computeVersionDeltas(pluginDiffedSlices, pluginDiffedCommon).map { (v, d) => v -> d.scalacPluginDeps }
-      val srcDeltas: Map[String, Seq[String]] = rawDeltas.map { (v, d) => v -> d.sources }
-      val resDeltas: Map[String, Seq[String]] = rawDeltas.map { (v, d) => v -> d.resources }
-      val modDepDeltas: Map[String, Seq[ModuleDepRef]] = rawDeltas.map { (v, d) => v -> d.moduleDeps }
+    val layout = g.layout.toString.toLowerCase.replace("_", "-")
+    val lines = Seq(s"new ${builder.pklName} {", s"""  root = "${g.root}"""") ++ ids.map(i => s"  $i") ++
+      Seq(s"""  layout = "$layout"""") ++
+      renderTemplates(g, builder, groupLookup, hasSharedPomBase).map(l => if l.isEmpty then l else s"  $l")
 
-      // Fixup: keep flag+argument pairs together. If a paired flag (e.g.
-      // -Ybackend-parallelism) ended up in a delta but its numeric argument
-      // ended up in common, move the argument to the delta alongside the flag.
-      val pairedFlags = Set("-Ybackend-parallelism", "-release", "-java-output-version")
-      val standaloneNums = common.scalacOptions.filter(_.matches("\\d+")).toSet
-
-      val fixedScalacOptDeltas = if (standaloneNums.nonEmpty) {
-        scalacOptDeltas.map { (v, items) =>
-          // Rebuild: for each paired flag, append its argument if found in common
-          v -> items.flatMap { item =>
-            if (pairedFlags.contains(item)) {
-              // Look for the original argument in this version's slice
-              val origItems = slices
-                .find(sl => sl.scalaVersion == v)
-                .flatMap(sl => sl.modulesByPlatform.get("jvm").orElse(sl.modulesByPlatform.get("main")))
-                .map(m => m.scalacOptions)
-                .getOrElse(Seq.empty)
-              val arg = origItems.indexOf(item) + 1 match {
-                case i if i < origItems.length && origItems(i).matches("\\d+") =>
-                  Some(origItems(i))
-                case _ => None
-              }
-              if (arg.isDefined) Seq(item, arg.get) else Seq(item)
-            } else Seq(item)
-          }
-        }
-      } else scalacOptDeltas
-
-      // Remove arguments from common that were moved to deltas
-      val fixedCommonScalacOpts = common.scalacOptions.filterNot { o =>
-        o.matches("\\d+") && fixedScalacOptDeltas.values.exists(_.contains(o))
-      }
-
-      val templateProps = Seq(
-        if (
-          g.usesTpolecat || g.usesTypelevel || fixedCommonScalacOpts.nonEmpty || fixedScalacOptDeltas.values
-            .exists(_.nonEmpty)
-        )
-          Some(renderScalacOptionsWithWhens(fixedCommonScalacOpts, fixedScalacOptDeltas, g, indent = 4))
-        else None,
-        if (
-          !suppressJavacOptionsDeltas(
-            common.javacOptions,
-            javacOptDeltas,
-            g
-          ) && (common.javacOptions.nonEmpty || javacOptDeltas.values.exists(_.nonEmpty))
-        )
-          Some(renderStringListWithWhens("javacOptions", common.javacOptions, javacOptDeltas, indent = 4))
-        else None,
-        if (common.deps.nonEmpty || depsDeltas.values.exists(_.nonEmpty))
-          Some(renderDepsWithWhens(common.deps, depsDeltas, indent = 4))
-        else None,
-        Some(renderDepsWithWhens(common.compileOnlyDeps, compileOnlyDeltas, indent = 4, "compileOnlyDeps"))
-          .filter(_.nonEmpty),
-        Some(
-          renderDepsWithWhens(common.annotationProcessorDeps, processorDeltas, indent = 4, "javacAnnotationProcessorDeps")
-        ).filter(_.nonEmpty),
-        if (pluginDiffedCommon.scalacPluginDeps.nonEmpty || pluginDepsDeltas.values.exists(_.nonEmpty))
-          Some(renderPluginDepsWithWhens(pluginDiffedCommon.scalacPluginDeps, pluginDepsDeltas, indent = 4))
-        else None,
-        if (common.sources.nonEmpty || srcDeltas.values.exists(_.nonEmpty))
-          Some(renderStringListWithWhens("sources", common.sources, srcDeltas, indent = 4))
-        else None,
-        if (common.resources.nonEmpty || resDeltas.values.exists(_.nonEmpty))
-          Some(renderStringListWithWhens("resources", common.resources, resDeltas, indent = 4))
-        else None,
-        if (common.moduleDeps.nonEmpty || modDepDeltas.values.exists(_.nonEmpty))
-          Some(renderModuleDepsWithWhens(common.moduleDeps, modDepDeltas, groupLookup, indent = 4))
-        else None,
-        common.publish.map(p => renderPublishInfo(p, indent = 4, useBase = hasSharedPomBase))
-      ).flatten.mkString("\n")
-
-      val propsBlock = if (templateProps.nonEmpty) templateProps + "\n" else ""
-
-      val templateHeader = if (g.usesTpolecat || g.usesTypelevel) {
-        s"""  template = ${crossVersionTemplateAmendExpr(g)} {"""
-      } else {
-        """  template = new ScalaModule {"""
-      }
-      val templateBody = {
-        val body = s"""    scalaVersion = sv
-                   |$propsBlock""".stripMargin
-        s"""$templateHeader
-                   |$body  }""".stripMargin
-      }
-
-      val repMods = slices.headOption.getOrElse(VersionSlice("", Map.empty)).modulesByPlatform
-      val jvmModule = repMods
-        .get("jvm")
-        .orElse(repMods.get("main"))
-        .getOrElse(
-          ModuleDef(
-            "",
-            Seq.empty,
-            Seq.empty,
-            Seq.empty,
-            Seq.empty,
-            Seq.empty,
-            Seq.empty,
-            Seq.empty,
-            None,
-            None,
-            None,
-            Seq.empty,
-            Seq.empty,
-            Seq.empty,
-            Seq.empty
-          )
-        )
-      val isCross = repMods.contains("js") || repMods.contains("native")
-
-      val testTmpl = renderTestTemplate(g, jvmModule, Some(ScalaVersionCtx.Placeholder), groupLookup)
-
-      val crossPlatTmpls = if (isCross) {
-        // In cross-version mode, plugin deps are already in the template body
-        // with when-clauses. Platform helpers (jsForVersion etc.) inherit them, so
-        // DON'T emit them again here — that would apply to ALL versions.
-        val jsTmpl = repMods
-          .get("js")
-          .map { m =>
-            val jsVersion = m.scalaJsVersion.getOrElse(throw new IllegalStateException(s"Missing scalaJsVersion for Scala.js module ${g.builderVarName}"))
-            val jsModuleDeps =
-              if (m.moduleDeps.nonEmpty) m.moduleDeps
-              else remapModuleDepsToPlatform(jvmModule.moduleDeps, "js", groupLookup)
-            val amendExpr = platformAmendExpr(
-              g,
-              "Js",
-              ScalaVersionCtx.Placeholder,
-              Some(jsVersion)
-            )
-            val body = renderJsNativeOverride(
-              "jsTemplate",
-              amendExpr,
-              m.copy(scalacPluginDeps = Seq.empty, moduleDeps = jsModuleDeps),
-              scalaJsVersion = if (g.usesTpolecat || g.usesTypelevel) None else Some(jsVersion),
-              scalaNativeVersion = None,
-              scalaVersionCtx = Some(ScalaVersionCtx.Placeholder),
-              groupLookup = groupLookup
-            )
-            s"  $body"
-          }
-          .getOrElse("")
-
-        val nativeTmpl = repMods
-          .get("native")
-          .map { m =>
-            val nativeVersion = m.scalaNativeVersion.getOrElse(throw new IllegalStateException(s"Missing scalaNativeVersion for Scala Native module ${g.builderVarName}"))
-            val nativeModuleDeps =
-              if (m.moduleDeps.nonEmpty) m.moduleDeps
-              else remapModuleDepsToPlatform(jvmModule.moduleDeps, "native", groupLookup)
-            val amendExpr = platformAmendExpr(
-              g,
-              "Native",
-              ScalaVersionCtx.Placeholder,
-              Some(nativeVersion)
-            )
-            val body = renderJsNativeOverride(
-              "nativeTemplate",
-              amendExpr,
-              m.copy(scalacPluginDeps = Seq.empty, moduleDeps = nativeModuleDeps),
-              scalaJsVersion = None,
-              scalaNativeVersion = if (g.usesTpolecat || g.usesTypelevel) None else Some(nativeVersion),
-              scalaVersionCtx = Some(ScalaVersionCtx.Placeholder),
-              groupLookup = groupLookup
-            )
-            s"  $body"
-          }
-          .getOrElse("")
-
-        val jsTestTmpl = repMods
-          .get("js")
-          .map { m =>
-            val jsTestModuleDeps =
-              if (m.testModuleDeps.nonEmpty) m.testModuleDeps
-              else remapModuleDepsToPlatform(jvmModule.testModuleDeps, "js", groupLookup)
-            if (m.testDeps.nonEmpty || jsTestModuleDeps.nonEmpty) {
-              val jsVersion = m.scalaJsVersion.getOrElse(throw new IllegalStateException(s"Missing scalaJsVersion for Scala.js module ${g.builderVarName}"))
-              val amendExpr = platformAmendExpr(
-                g,
-                "JsTest",
-                ScalaVersionCtx.Placeholder,
-                Some(jsVersion)
-              )
-              val depsStr = renderDeps(m.testDeps, indent = 6)
-              val moduleDepsStr = renderModuleDepsPkl(jsTestModuleDeps, indent = 6, Some(ScalaVersionCtx.Placeholder), groupLookup)
-              s"  jsTestTemplate = ($amendExpr) {\n${if (depsStr.nonEmpty) depsStr + "\n" else ""}${if (moduleDepsStr.nonEmpty) moduleDepsStr + "\n" else ""}  }"
-            } else ""
-          }
-          .getOrElse("")
-
-        val nativeTestTmpl = repMods
-          .get("native")
-          .map { m =>
-            val nativeTestModuleDeps =
-              if (m.testModuleDeps.nonEmpty) m.testModuleDeps
-              else remapModuleDepsToPlatform(jvmModule.testModuleDeps, "native", groupLookup)
-            if (m.testDeps.nonEmpty || nativeTestModuleDeps.nonEmpty) {
-              val nativeVersion = m.scalaNativeVersion.getOrElse(throw new IllegalStateException(s"Missing scalaNativeVersion for Scala Native module ${g.builderVarName}"))
-              val amendExpr = platformAmendExpr(
-                g,
-                "NativeTest",
-                ScalaVersionCtx.Placeholder,
-                Some(nativeVersion)
-              )
-              val depsStr = renderDeps(m.testDeps, indent = 6)
-              val moduleDepsStr = renderModuleDepsPkl(nativeTestModuleDeps, indent = 6, Some(ScalaVersionCtx.Placeholder), groupLookup)
-              s"  nativeTestTemplate = ($amendExpr) {\n${if (depsStr.nonEmpty) depsStr + "\n" else ""}${if (moduleDepsStr.nonEmpty) moduleDepsStr + "\n" else ""}  }"
-            } else ""
-          }
-          .getOrElse("")
-
-        Seq(jsTmpl, jsTestTmpl, nativeTmpl, nativeTestTmpl).filter(_.nonEmpty).mkString("\n")
-      } else ""
-
-      val body =
-        Seq(Some(templateBody), Some(testTmpl), if (crossPlatTmpls.nonEmpty) Some(crossPlatTmpls) else None).flatten
-          .mkString("\n")
-
-      val versionsListName = sharedVersionListName.getOrElse(s"${g.builderVarName}ScalaVersions")
+    if isMultiVersion then {
+      val versionsName = sharedVersionListName.getOrElse(s"${name}ScalaVersions")
       val versionsDecl =
-        if (sharedVersionListName.isEmpty)
-          s"local const $versionsListName = ${versionsFor(g).map(v => s""""$v"""").mkString("List(", ", ", ")")}\n\n"
-        else ""
-      val builderIdProps = {
-        val idLine = s"""      id = "${crossVersionIdWithPlaceholder(g, builderType)}""""
-        val testIdLine = Option.when(builderType == "CreateScalaModules")(
-          s"""      testId = "${crossVersionTestIdWithPlaceholder(g)}""""
-        )
-        Seq(Some(idLine), testIdLine).flatten.mkString("\n")
-      }
-
-      s"""${versionsDecl}local const ${g.builderVarName}Modules = $versionsListName
-               |  .map((sv) ->
-               |    new $builderType {
-               |      root = "${g.root}"
-               |$builderIdProps
-               |      layout = "${g.layout.toString.toLowerCase.replace("_", "-")}"
-               |$body
-               |    }.get.all
-               |  ).flatten()""".stripMargin
-    } else {
-      val representativeSlice = slices.find(_.modulesByPlatform.nonEmpty).getOrElse {
-        val fallbackVersion = versionsFor(g).headOption.getOrElse("")
-        VersionSlice(fallbackVersion, Map.empty)
-      }
-      val scalaVersionCtx = ScalaVersionCtx.Literal(representativeSlice.scalaVersion)
-      val body = renderGroupBody(representativeSlice.modulesByPlatform, groupLookup, g, Some(scalaVersionCtx), hasSharedPomBase)
-      s"""local const ${g.builderVarName} = new $builderType {
-               |  root = "${g.root}"
-               |  id = "${g.builderVarName}"
-               |  layout = "${g.layout.toString.toLowerCase.replace("_", "-")}"
-               |$body
-               |}.get""".stripMargin
-    }
+        if sharedVersionListName.nonEmpty then ""
+        else s"local const $versionsName = ${versionsFor(g).map(v => s""""$v"""").mkString("List(", ", ", ")")}\n\n"
+      val body = lines.map(l => s"    $l").mkString("\n")
+      val modules =
+        val hasAllModules =
+          hasAllPlatforms(g) && versionsFor(g).forall(v => platformsOf(g).forall(hasModule(g, _, v)))
+        if builder != Builder.Cross || hasAllModules then s"$body\n    }.get.all"
+        else s"    let (m =\n$body\n    }.get)\n      ${crossModulesList(g)}"
+      s"""${versionsDecl}local const ${name}Modules = $versionsName
+         |  .map((sv) ->
+         |$modules
+         |  ).flatten()""".stripMargin
+    } else s"local const $name = ${lines.mkString("\n")}\n}.get"
   }
 
-  private def builderTypeFor(g: ModuleGroup): String = {
-    if (g.hasJsModule || g.hasNativeModule) "CreateCrossModules"
-    else "CreateScalaModules"
-  }
-
-  private def crossVersionIdWithPlaceholder(g: ModuleGroup, builderType: String): String =
-    builderType match {
-      case "CreateScalaModules" => s"${g.builderVarName}-jvm-\\(sv)"
-      case "CreateCrossModules" => g.builderVarName
-      case other                => throw new IllegalArgumentException(s"Unexpected builder type: $other")
-    }
-
-  private def crossVersionTestIdWithPlaceholder(g: ModuleGroup): String =
-    s"${g.builderVarName}-jvm-test-\\(sv)"
-
-  private def renderGroupBody(
-      modulesByPlatform: Map[String, ModuleDef],
+  /** The main template has everything, or what is missing in the convention preset. The other templates are made from it
+    * (`asTest()`, `asJs()`...) and only override what is different in them, for any of the Scala versions.
+    */
+  private def renderTemplates(
+      g: ModuleGroup,
+      builder: Builder,
       groupLookup: Map[String, ModuleGroup],
-      g: ModuleGroup,
-      scalaVersionCtx: Option[ScalaVersionCtx],
-      hasSharedPomBase: Boolean = false
-  ): String = {
-    val isCross =
-      modulesByPlatform.contains("jvm") || modulesByPlatform.contains("js") || modulesByPlatform.contains("native")
-    val jvmModule = selectTemplateModule(modulesByPlatform)
+      hasSharedPomBase: Boolean
+  ): Seq[String] = {
+    val versions = versionsFor(g)
+    val isMultiVersion = g.crossScalaVersions.nonEmpty
 
-    val jvmBody = renderTemplateBody(jvmModule, "ScalaModule", None, scalaVersionCtx, groupLookup, g, hasSharedPomBase)
-    val testTmpl = renderTestTemplate(g, jvmModule, scalaVersionCtx, groupLookup)
+    def moduleOf(version: String, platform: String): Option[ModuleDef] =
+      g.concreteModules
+        .find(cm => cm.scalaVersion == version && normalizedPlatform(cm.platform) == platform)
+        .map(_.module)
+    val mainModules = versions.map { v =>
+      v -> Seq("jvm", "js", "native").flatMap(moduleOf(v, _)).headOption
+        .getOrElse(throw IllegalStateException(s"No modules for Scala $v in ${g.builderVarName}"))
+    }.toMap
 
-    if (isCross) {
-      val jsTmpl = modulesByPlatform
-        .get("js")
-        .map { m =>
-          val jsVersion = m.scalaJsVersion.getOrElse(throw new IllegalStateException(s"Missing scalaJsVersion for Scala.js module ${g.builderVarName}"))
-          val jsModuleDeps =
-            if (m.moduleDeps.nonEmpty) m.moduleDeps
-            else remapModuleDepsToPlatform(jvmModule.moduleDeps, "js", groupLookup)
-          val resolvedCtx = scalaVersionCtx.getOrElse(ScalaVersionCtx.Literal(m.scalaVersion))
-          val amendExpr = platformAmendExpr(
-            g,
-            "Js",
-            resolvedCtx,
-            Some(jsVersion)
-          )
-          val body = renderJsNativeOverride(
-            "jsTemplate",
-            amendExpr,
-            m.copy(moduleDeps = jsModuleDeps),
-            scalaJsVersion = if (g.usesTpolecat || g.usesTypelevel) None else Some(jsVersion),
-            scalaNativeVersion = None,
-            scalaVersionCtx = scalaVersionCtx,
-            groupLookup = groupLookup
-          )
-          s"  $body"
-        }
-        .getOrElse("")
+    def moduleDeps(refs: Seq[ModuleDepRef], version: String): Seq[Item] =
+      refs.map(ref => Seq(renderModuleDep(ref, Option.when(isMultiVersion)(version), groupLookup))).distinct
 
-      val nativeTmpl = modulesByPlatform
-        .get("native")
-        .map { m =>
-          val nativeVersion = m.scalaNativeVersion.getOrElse(throw new IllegalStateException(s"Missing scalaNativeVersion for Scala Native module ${g.builderVarName}"))
-          val nativeModuleDeps =
-            if (m.moduleDeps.nonEmpty) m.moduleDeps
-            else remapModuleDepsToPlatform(jvmModule.moduleDeps, "native", groupLookup)
-          val resolvedCtx = scalaVersionCtx.getOrElse(ScalaVersionCtx.Literal(m.scalaVersion))
-          val amendExpr = platformAmendExpr(
-            g,
-            "Native",
-            resolvedCtx,
-            Some(nativeVersion)
-          )
-          val body = renderJsNativeOverride(
-            "nativeTemplate",
-            amendExpr,
-            m.copy(moduleDeps = nativeModuleDeps),
-            scalaJsVersion = None,
-            scalaNativeVersion = if (g.usesTpolecat || g.usesTypelevel) None else Some(nativeVersion),
-            scalaVersionCtx = scalaVersionCtx,
-            groupLookup = groupLookup
-          )
-          s"  $body"
-        }
-        .getOrElse("")
+    def mainListings(m: ModuleDef, refs: Seq[ModuleDepRef], version: String): Listings = Map(
+      "scalacOptions" -> optionItems(m.scalacOptions),
+      "javacOptions" -> optionItems(m.javacOptions),
+      "sources" -> m.sources.map(quoted),
+      "resources" -> m.resources.map(quoted),
+      "deps" -> m.deps.map(d => quoted(d.formatted)),
+      "compileOnlyDeps" -> m.compileOnlyDeps.map(d => quoted(d.formatted)),
+      "javacAnnotationProcessorDeps" -> m.annotationProcessorDeps.map(d => quoted(d.formatted)),
+      "scalacPluginDeps" -> m.scalacPluginDeps.map(d => quoted(d.formatted)),
+      "moduleDeps" -> moduleDeps(refs, version)
+    )
 
-      val jsTestTmpl = modulesByPlatform
-        .get("js")
-        .map { m =>
-          val jsTestModuleDeps =
-            if (m.testModuleDeps.nonEmpty) m.testModuleDeps
-            else remapModuleDepsToPlatform(jvmModule.testModuleDeps, "js", groupLookup)
-          if (m.testDeps.nonEmpty || jsTestModuleDeps.nonEmpty) {
-            val jsVersion = m.scalaJsVersion.getOrElse(throw new IllegalStateException(s"Missing scalaJsVersion for Scala.js module ${g.builderVarName}"))
-            val resolvedCtx = scalaVersionCtx.getOrElse(ScalaVersionCtx.Literal(m.scalaVersion))
-            val amendExpr = platformAmendExpr(
-              g,
-              "JsTest",
-              resolvedCtx,
-              Some(jsVersion)
-            )
-            val depsStr = renderDeps(m.testDeps, indent = 6)
-            val moduleDepsStr = renderModuleDepsPkl(jsTestModuleDeps, indent = 6, scalaVersionCtx, groupLookup)
-            s"  jsTestTemplate = ($amendExpr) {\n${if (depsStr.nonEmpty) depsStr + "\n" else ""}${if (moduleDepsStr.nonEmpty) moduleDepsStr + "\n" else ""}  }"
-          } else ""
-        }
-        .getOrElse("")
-
-      val nativeTestTmpl = modulesByPlatform
-        .get("native")
-        .map { m =>
-          val nativeTestModuleDeps =
-            if (m.testModuleDeps.nonEmpty) m.testModuleDeps
-            else remapModuleDepsToPlatform(jvmModule.testModuleDeps, "native", groupLookup)
-          if (m.testDeps.nonEmpty || nativeTestModuleDeps.nonEmpty) {
-            val nativeVersion = m.scalaNativeVersion.getOrElse(throw new IllegalStateException(s"Missing scalaNativeVersion for Scala Native module ${g.builderVarName}"))
-            val resolvedCtx = scalaVersionCtx.getOrElse(ScalaVersionCtx.Literal(m.scalaVersion))
-            val amendExpr = platformAmendExpr(
-              g,
-              "NativeTest",
-              resolvedCtx,
-              Some(nativeVersion)
-            )
-            val depsStr = renderDeps(m.testDeps, indent = 6)
-            val moduleDepsStr = renderModuleDepsPkl(nativeTestModuleDeps, indent = 6, scalaVersionCtx, groupLookup)
-            s"  nativeTestTemplate = ($amendExpr) {\n${if (depsStr.nonEmpty) depsStr + "\n" else ""}${if (moduleDepsStr.nonEmpty) moduleDepsStr + "\n" else ""}  }"
-          } else ""
-        }
-        .getOrElse("")
-
-      val tmpls = Seq(jsTmpl, jsTestTmpl, nativeTmpl, nativeTestTmpl).filter(_.nonEmpty).mkString("\n")
-      val tmplsWithNewline = if (tmpls.nonEmpty) tmpls + "\n" else ""
-
-      s"""$jvmBody
-               |$testTmpl
-               |$tmplsWithNewline""".stripMargin
-    } else {
-      s"""$jvmBody
-               |$testTmpl""".stripMargin
-    }
-  }
-
-  private def selectTemplateModule(modulesByPlatform: Map[String, ModuleDef]): ModuleDef = {
-    modulesByPlatform
-      .get("jvm")
-      .orElse(modulesByPlatform.get("main"))
-      .orElse(platformOrder.iterator.map(modulesByPlatform.get).collectFirst { case Some(module) => module })
-      .orElse(modulesByPlatform.toSeq.sortBy(_._1).headOption.map(_._2))
-      .getOrElse(throw IllegalArgumentException("Cannot render module group body: no modules found in version slice"))
-  }
-
-  private def renderTemplateBody(
-      m: ModuleDef,
-      moduleType: String,
-      extraProps: Option[String],
-      scalaVersionCtx: Option[ScalaVersionCtx] = None,
-      groupLookup: Map[String, ModuleGroup] = Map.empty,
-      g: ModuleGroup,
-      hasSharedPomBase: Boolean = false
-  ): String = {
-    val extra = extraProps.map(e => s"    $e\n").getOrElse("")
-    val versionLine = scalaVersionCtx match {
-      case Some(ScalaVersionCtx.Placeholder)    => Some("    scalaVersion = sv")
-      case Some(ScalaVersionCtx.Literal(value)) => Some(s"""    scalaVersion = "$value"""")
-      case None if moduleType != "ScalaJsModule" && moduleType != "ScalaNativeModule" =>
-        Some(s"""    scalaVersion = "${m.scalaVersion}"""")
-      case _ => None
-    }
-    val props = Seq(
-      versionLine,
-      Some(extra.trim).filter(_.nonEmpty),
-      Some(renderScalacOptionsSmart(m, g, indent = 4, scalaVersionCtx)).filter(_.nonEmpty),
-      if (suppressJavacOptions(m.javacOptions, g)) None
-      else Some(renderJavacOptions(m.javacOptions, indent = 4)).filter(_.nonEmpty),
-      Some(renderSourceDirs(m.sources, indent = 4)).filter(_.nonEmpty),
-      Some(renderResourceDirs(m.resources, indent = 4)).filter(_.nonEmpty),
-      Some(renderDeps(m.deps, indent = 4)).filter(_.nonEmpty),
-      Some(renderDeps(m.compileOnlyDeps, indent = 4, "compileOnlyDeps")).filter(_.nonEmpty),
-      Some(renderDeps(m.annotationProcessorDeps, indent = 4, "javacAnnotationProcessorDeps")).filter(_.nonEmpty),
-      Some(renderPluginDeps(diffTemplatePluginDeps(m.scalacPluginDeps, g, m.scalaVersion), indent = 4)).filter(_.nonEmpty),
-      Some(renderModuleDepsPkl(m.moduleDeps, indent = 4, scalaVersionCtx, groupLookup)).filter(_.nonEmpty),
-      m.publish.map(p => renderPublishInfo(p, indent = 4, useBase = hasSharedPomBase)).filter(_.nonEmpty)
-    ).flatten.mkString("\n")
-    val header = if (g.usesTpolecat || g.usesTypelevel) {
-      val sv = scalaVersionCtx match {
-        case Some(ScalaVersionCtx.Literal(v)) => v
-        case _                                => m.scalaVersion
-      }
-      s"""  template = ${templateAmendExpr(g, sv)} {"""
-    } else {
-      s"""  template = new $moduleType {"""
-    }
-    s"""$header
-           |$props
-           |  }""".stripMargin
-  }
-
-  private def renderJsNativeOverride(
-      label: String,
-      amendExpr: String,
-      m: ModuleDef,
-      scalaJsVersion: Option[String],
-      scalaNativeVersion: Option[String],
-      scalaVersionCtx: Option[ScalaVersionCtx],
-      groupLookup: Map[String, ModuleGroup]
-  ): String = {
-    val versionProp = scalaJsVersion
-      .map(v => s"""    scalaJsVersion = "$v"""")
-      .orElse(
-        scalaNativeVersion.map(v => s"""    scalaNativeVersion = "$v"""")
+    /** What tests have on their own, instead of what `asTest()` takes from the main module. */
+    def testListings(m: ModuleDef, refs: Seq[ModuleDepRef], main: Listings, version: String): Listings =
+      main ++ Map(
+        "sources" -> m.testSources.map(quoted),
+        "resources" -> m.testResources.map(quoted),
+        "deps" -> m.testDeps.map(d => quoted(d.formatted)),
+        "scalacPluginDeps" -> (main("scalacPluginDeps") ++ m.testScalacPluginDeps.map(d => quoted(d.formatted))),
+        "moduleDeps" -> moduleDeps(refs, version)
       )
-      .getOrElse("")
 
-    val hasExtra = m.deps.nonEmpty || m.scalacPluginDeps.nonEmpty || m.moduleDeps.nonEmpty
-    if (hasExtra) {
-      val depsStr = renderDeps(m.deps, indent = 4)
-      val pluginsStr = renderPluginDeps(m.scalacPluginDeps, indent = 4)
-      val moduleDepsStr = renderModuleDepsPkl(m.moduleDeps, indent = 4, scalaVersionCtx, groupLookup)
-      s"""$label = ($amendExpr) {
-         |$versionProp
-         |${if (depsStr.nonEmpty) s"$depsStr\n" else ""}${
-         if (pluginsStr.nonEmpty) s"$pluginsStr\n" else ""
-        }${
-         if (moduleDepsStr.nonEmpty) s"$moduleDepsStr\n" else ""
-        }  }""".stripMargin
-    } else {
-      s"""$label = ($amendExpr) { $versionProp }"""
+    // asTest() leaves out these
+    def inheritedByTest(main: Listings): Listings = main ++ Map("deps" -> Seq.empty, "moduleDeps" -> Seq.empty)
+
+    def renderOverrides(own: Map[String, Listings], inherited: Map[String, Listings]): Seq[String] =
+      listingNames.flatMap { name =>
+        if versions.forall(v => own(v)(name).toSet == inherited(v)(name).toSet) then Seq.empty
+        else renderListing(name, versions.map(v => v -> own(v)(name)), isMultiVersion, isNew = true)
+      }
+
+    def renderTemplate(property: String, base: String, body: Seq[String]): Seq[String] =
+      if body.isEmpty then Seq(s"$property = ($base) {}")
+      else Seq(s"$property = ($base) {") ++ body.map(l => s"  $l") ++ Seq("}")
+
+    def platformVersion(platform: String): Option[String] = {
+      val byVersion = versions.flatMap { v =>
+        moduleOf(v, platform).map { m =>
+          val version = if platform == "js" then m.scalaJsVersion else m.scalaNativeVersion
+          v -> version.getOrElse(
+            throw IllegalStateException(s"Missing the version of the $platform platform in ${g.builderVarName} for Scala $v")
+          )
+        }
+      }
+      val property = if platform == "js" then "scalaJsVersion" else "scalaNativeVersion"
+      byVersion.map(_._2).distinct match {
+        case Seq()       => None
+        case Seq(single) => Some(s"""$property = "$single"""")
+        case _ =>
+          val last = s""""${byVersion.last._2}""""
+          Some(s"$property = " + byVersion.init.foldRight(last) { case ((sv, version), rest) =>
+            s"""if (sv == "$sv") "$version" else $rest"""
+          })
+      }
+    }
+
+    val main = versions.map(v => v -> mainListings(mainModules(v), mainModules(v).moduleDeps, v)).toMap
+    val preset = Option.when(g.usesTypelevel || g.usesTpolecat)(Preset(g.usesTypelevel))
+    val scalaVersionLine = if isMultiVersion then "scalaVersion = sv" else s"""scalaVersion = "${versions.head}""""
+    val publishLines = mainModules.values.map(_.publish).toSeq.distinct match {
+      case Seq(Some(p)) => renderPublishInfo(p, indent = 0, useBase = hasSharedPomBase).linesIterator.toSeq
+      case _            => Seq.empty
+    }
+    val (mainType, mainConversion, platformVersionLine) = builder match {
+      case Builder.Js     => ("ScalaJsModule", ".asJs()", platformVersion("js"))
+      case Builder.Native => ("ScalaNativeModule", ".asNative()", platformVersion("native"))
+      case _              => ("ScalaModule", "", None)
+    }
+    val mainBase = preset match {
+      case Some(p) => s"(${p.template(if isMultiVersion then None else versions.headOption)}$mainConversion)"
+      case None    => s"new $mainType"
+    }
+    val mainTemplate = Seq(s"template = $mainBase {") ++
+      (Seq(scalaVersionLine) ++ platformVersionLine ++
+        listingNames.flatMap { name =>
+          val items = versions.map(v => v -> main(v)(name))
+          val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))
+          val missing = if conflicts then items else items.map((v, is) => v -> preset.fold(is)(_.missing(name, v, is)))
+          renderListing(name, missing, isMultiVersion, isNew = conflicts)
+        } ++ publishLines).map(l => s"  $l") ++ Seq("}")
+
+    val testTemplate = {
+      val tests = versions.map { v =>
+        v -> testListings(mainModules(v), mainModules(v).testModuleDeps, main(v), v)
+      }.toMap
+      // a default for projects that don't have tests yet
+      val withDeps =
+        if tests.values.exists(_("deps").nonEmpty) || builder == Builder.Js || builder == Builder.Native then tests
+        else tests.view.mapValues(_ ++ Map("deps" -> Seq(quoted("org.scalameta::munit:1.3.6")))).toMap
+      renderTemplate("testTemplate", "template.asTest()", renderOverrides(withDeps, main.view.mapValues(inheritedByTest).toMap))
+    }
+
+    val platformTemplates = if builder != Builder.Cross then Seq.empty else platformsOf(g).filter(_ != "jvm").flatMap { platform =>
+      // when a platform is missing for a Scala version, it is the same as the main template
+      def refsOf(m: ModuleDef, of: ModuleDef => Seq[ModuleDepRef], version: String) =
+        if of(m).nonEmpty then of(m) else remapModuleDepsToPlatform(of(mainModules(version)), platform, groupLookup)
+      val platformMain = versions.map { v =>
+        v -> moduleOf(v, platform).fold(main(v))(m => mainListings(m, refsOf(m, _.moduleDeps, v), v))
+      }.toMap
+      val platformTest = versions.map { v =>
+        val m = moduleOf(v, platform).getOrElse(mainModules(v))
+        v -> testListings(m, refsOf(m, _.testModuleDeps, v), platformMain(v), v)
+      }.toMap
+      val conversion = if platform == "js" then "asJs()" else "asNative()"
+      renderTemplate(
+        s"${platform}Template",
+        s"template.$conversion",
+        platformVersion(platform).toSeq ++ renderOverrides(platformMain, main)
+      ) ++ renderTemplate(
+        s"${platform}TestTemplate",
+        s"${platform}Template.asTest()",
+        renderOverrides(platformTest, platformMain.view.mapValues(inheritedByTest).toMap)
+      )
+    }
+
+    mainTemplate ++ testTemplate ++ platformTemplates
+  }
+
+  /** Items that all Scala versions have, then the rest of each version in a `when`.
+    *
+    * @param isNew
+    *   whether to replace the items of the template it amends, instead of adding to them
+    */
+  private def renderListing(
+      name: String,
+      itemsByVersion: Seq[(String, Seq[Item])],
+      isMultiVersion: Boolean,
+      isNew: Boolean
+  ): Seq[String] = {
+    val common = itemsByVersion.head._2.distinct.filter(i => itemsByVersion.forall(_._2.contains(i)))
+    val whens = itemsByVersion.flatMap { (version, items) =>
+      val own = items.distinct.filterNot(common.contains).flatten
+      if own.isEmpty then Seq.empty
+      else if isMultiVersion then Seq(s"""when (sv == "$version") {""") ++ own.map(l => s"  $l") ++ Seq("}")
+      else own
+    }
+    val body = common.flatten ++ whens
+    if body.isEmpty then { if isNew then Seq(s"$name = new Listing {}") else Seq.empty }
+    else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++ body.map(l => s"  $l") ++ Seq("}")
+  }
+
+  private def quoted(value: String): Item =
+    Seq("\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+
+  /** Compiler options, together with their arguments, e.g. `-release` and `8`. */
+  private def optionItems(options: Seq[String]): Seq[Item] =
+    options
+      .foldLeft(Seq.empty[Item]) { (items, option) =>
+        if option.startsWith("-") || items.isEmpty then items ++ Seq(quoted(option))
+        else items.init ++ Seq(items.last ++ quoted(option))
+      }
+      .distinct
+
+  // ---- convention presets ----
+
+  /** The templates in DederTypelevel.pkl or DederTpolecat.pkl. */
+  private class Preset(isTypelevel: Boolean) {
+
+    /** @param scalaVersion
+      *   None for `sv`
+      */
+    def template(scalaVersion: Option[String]): String = {
+      val module = if isTypelevel then "DederTypelevel" else "DederTpolecat"
+      scalaVersion match {
+        case None => s"$module.forVersion(sv)"
+        case Some(v) =>
+          val versionKey = if v.startsWith("3") then "3" else v.split("\\.").take(2).mkString
+          s"$module.${if isTypelevel then "typelevel" else "tpolecat"}Scala$versionKey"
+      }
+    }
+
+    private def scalacOptions(scalaVersion: String): Seq[Item] = optionItems(
+      if isTypelevel then TemplateOptionsReader.typelevelScalacOptions(scalaVersion)
+      else TemplateOptionsReader.tpolecatScalacOptions(scalaVersion)
+    )
+
+    private val javacOptions = optionItems(if isTypelevel then Seq("-encoding", "utf8", "-Xlint:all") else Seq.empty)
+
+    // in the Scala 2 templates
+    private val pluginNames = if isTypelevel then Seq("better-monadic-for", "kind-projector") else Seq.empty
+
+    /** Items that the preset doesn't have already. */
+    def missing(listing: String, scalaVersion: String, items: Seq[Item]): Seq[Item] = {
+      def without(presetItems: Seq[Item]) = {
+        val existing = presetItems.map(normalized).toSet
+        items.filterNot(i => existing.contains(normalized(i)))
+      }
+      listing match {
+        case "scalacOptions" => without(scalacOptions(scalaVersion))
+        case "javacOptions"  => without(javacOptions)
+        case "scalacPluginDeps" if scalaVersion.startsWith("2") =>
+          items.filterNot(i => pluginNames.exists(name => i.head.contains(s":$name:")))
+        case _ => items
+      }
+    }
+
+    /** Whether an option has another value in the preset. The preset can't know everything the sbt plugin does, e.g.
+      * sbt-typelevel sets `-Ykind-projector:underscores` only in builds without Scala 2.
+      */
+    def conflictsWith(scalaVersion: String, items: Seq[Item]): Boolean = {
+      val own = items.map(normalized)
+      scalacOptions(scalaVersion).map(normalized).filterNot(own.contains).exists { presetItem =>
+        optionName(presetItem).exists(name => own.exists(i => optionName(i).contains(name)))
+      }
+    }
+
+    private def normalized(item: Item): Item =
+      if item.head == "\"-encoding\"" then item.map(_.toLowerCase.replace("utf-8", "utf8")) else item
+
+    /** None for options that can have more values, e.g. warnings. `-X` and `-Y` are left out because options move from
+      * one to the other between Scala versions.
+      */
+    private def optionName(item: Item): Option[String] = {
+      val name = item.head.replace("\"", "").takeWhile(_ != ':')
+      val isAccumulated =
+        name.startsWith("-W") || name.startsWith("-Ywarn") || Set("-Xlint", "-language", "-opt", "-P").contains(name)
+      Option.when(!isAccumulated)(name.replaceFirst("^-[XY]", "-"))
     }
   }
+
+  // ---- module dependencies ----
 
   private def remapModuleDepsToPlatform(
       deps: Seq[ModuleDepRef],
@@ -1012,165 +455,45 @@ object DederPklRenderer {
       groupLookup: Map[String, ModuleGroup]
   ): Seq[ModuleDepRef] =
     deps.map { ref =>
-      groupLookup.get(ref.targetGroup) match {
-        case Some(group) if targetPlatform == "js" && group.hasJsModule =>
-          ref.copy(targetPlatform = "js")
-        case Some(group) if targetPlatform == "native" && group.hasNativeModule =>
-          ref.copy(targetPlatform = "native")
-        case _ =>
-          ref
+      val exists = groupLookup.get(ref.targetGroup).exists { g =>
+        platformsOf(g).contains(targetPlatform) && ref.targetScalaVersion.forall(hasModule(g, targetPlatform, _))
       }
+      if exists then
+        ref.copy(targetPlatform = targetPlatform)
+      else ref
     }.distinct
 
-  private def renderTestTemplate(
-      g: ModuleGroup,
-      jvmModule: ModuleDef,
-      scalaVersionCtx: Option[ScalaVersionCtx],
+  /** @param ownerVersion
+    *   Scala version of the module that has the dependency, if it has more of them (`sv`)
+    */
+  private def renderModuleDep(
+      ref: ModuleDepRef,
+      ownerVersion: Option[String],
       groupLookup: Map[String, ModuleGroup]
   ): String = {
-    val resolvedCtx = scalaVersionCtx.getOrElse(ScalaVersionCtx.Literal(jvmModule.scalaVersion))
-    val amendExpr = platformAmendExpr(g, "Test", resolvedCtx)
-    val scalaVersionLine = resolvedCtx match {
-      case ScalaVersionCtx.Placeholder    => "    scalaVersion = sv"
-      case ScalaVersionCtx.Literal(v) => s"""    scalaVersion = "$v""""
-    }
-    val testModuleDepsStr = renderModuleDepsPkl(jvmModule.testModuleDeps, indent = 6, scalaVersionCtx, groupLookup)
-    val testDepsStr =
-      if (jvmModule.testDeps.nonEmpty) renderDeps(jvmModule.testDeps, indent = 6)
-      else """    deps { "org.scalameta::munit:1.3.6" }"""
-    val testPluginDeps = diffTemplatePluginDeps(jvmModule.scalacPluginDeps, g, jvmModule.scalaVersion)
-    val testPluginDepsStr = renderPluginDeps(testPluginDeps, indent = 6)
-    s"""  testTemplate = ($amendExpr) {
-       |$scalaVersionLine
-       |$testModuleDepsStr
-       |$testDepsStr
-       |$testPluginDepsStr
-       |  }""".stripMargin
-  }
-
-  // ---- property blocks ----
-
-  private def renderScalacOptions(opts: Seq[String], indent: Int): String = {
-    if (opts.isEmpty) ""
-    else {
-      val entries = opts.map(o => s""""$o"""").mkString("\n")
-      val spaces = " " * indent
-      val inner = " " * (indent + 2)
-      s"""${spaces}scalacOptions {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
-    }
-  }
-
-  private def renderScalacOptionsSmart(
-      m: ModuleDef,
-      g: ModuleGroup,
-      indent: Int,
-      scalaVersionCtx: Option[ScalaVersionCtx]
-  ): String = {
-    if (g.usesTpolecat || g.usesTypelevel) {
-      val version = scalaVersionCtx match {
-        case Some(ScalaVersionCtx.Literal(v)) => v
-        case _                                => m.scalaVersion
+    val name = ref.targetGroup
+    val platform = normalizedPlatform(ref.targetPlatform)
+    // unknown targets are treated as if they had one Scala version
+    val target = groupLookup.get(name)
+    val builder = target.fold(Builder.Jvm)(builderFor)
+    if target.forall(_.crossScalaVersions.isEmpty) then {
+      if builder == Builder.Cross then s"$name.$platform${if ref.isTest then "_test" else ""}"
+      else s"$name.${if ref.isTest then "test" else "main"}"
+    } else {
+      val version = ref.targetScalaVersion.orElse(ownerVersion) match {
+        case v if v == ownerVersion => ownerVersion.fold("")(_ => "\\(sv)")
+        case v                      => v.getOrElse("")
       }
-      val templateSet =
-        if (g.usesTpolecat)
-          TemplateOptionsReader.tpolecatScalacOptions(version)
-        else
-          TemplateOptionsReader.typelevelScalacOptions(version)
-      val filtered = m.scalacOptions.filterNot(templateSet.contains)
-      if (filtered.isEmpty) ""
-      else renderScalacOptions(filtered, indent)
-    } else renderScalacOptions(m.scalacOptions, indent)
-  }
-
-  /** Suppress javacOptions when the typelevel template already provides them. */
-  private val javacDefaults = Set("-encoding", "utf8", "-Xlint:all")
-  private def suppressJavacOptions(opts: Seq[String], g: ModuleGroup): Boolean =
-    g.usesTypelevel && opts.nonEmpty && opts.forall(javacDefaults.contains)
-  private def suppressJavacOptionsDeltas(opts: Seq[String], deltas: Map[String, Seq[String]], g: ModuleGroup): Boolean =
-    g.usesTypelevel && (opts.nonEmpty || deltas.values.exists(_.nonEmpty)) &&
-      opts.forall(javacDefaults.contains) &&
-      deltas.values.forall(_.forall(javacDefaults.contains))
-
-  /** Typelevel Scala 2 templates already define these plugins. */
-  private val pluginDefaults = Set(
-    "com.olegpy" -> "better-monadic-for",
-    "org.typelevel" -> "kind-projector"
-  )
-  private def templateProvidedPluginCoords(g: ModuleGroup, scalaVersion: String): Set[(String, String)] =
-    if (g.usesTypelevel && scalaVersion.startsWith("2")) pluginDefaults else Set.empty
-
-  private def diffTemplatePluginDeps(deps: Seq[DepDef], g: ModuleGroup, scalaVersion: String): Seq[DepDef] = {
-    val templatePlugins = templateProvidedPluginCoords(g, scalaVersion)
-    deps.filterNot(d => templatePlugins.contains(d.organization -> d.name))
-  }
-
-  private def renderJavacOptions(opts: Seq[String], indent: Int): String = {
-    if (opts.isEmpty) ""
-    else {
-      val entries = opts.map(o => s""""$o"""").mkString("\n")
-      val spaces = " " * indent
-      val inner = " " * (indent + 2)
-      s"""${spaces}javacOptions {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
-    }
-  }
-
-  private def renderDeps(deps: Seq[DepDef], indent: Int, label: String = "deps"): String = {
-    if (deps.isEmpty) ""
-    else {
-      val entries = deps.map(d => s""""${d.formatted}"""").mkString("\n")
-      val spaces = " " * indent
-      val inner = " " * (indent + 2)
-      s"""${spaces}$label {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
-    }
-  }
-
-  private def renderPluginDeps(deps: Seq[DepDef], indent: Int): String = {
-    if (deps.isEmpty) ""
-    else {
-      val entries = deps.map(d => s""""${d.formatted}"""").mkString("\n")
-      val spaces = " " * indent
-      val inner = " " * (indent + 2)
-      s"""${spaces}scalacPluginDeps {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
-    }
-  }
-
-  private def renderModuleDepsPkl(
-      refs: Seq[ModuleDepRef],
-      indent: Int,
-      scalaVersionCtx: Option[ScalaVersionCtx] = None,
-      groupLookup: Map[String, ModuleGroup] = Map.empty
-  ): String = {
-    if (refs.isEmpty) ""
-    else {
-      val entries = scalaVersionCtx match {
-        case Some(ctx) => refs.map(r => crossDepFilter(r, groupLookup, ctx)).mkString("\n")
-        case None      => refs.map(refString).mkString("\n")
+      // see the ids in renderGroup
+      val id = builder match {
+        case Builder.Js | Builder.Native => s"$name-$platform-$version${if ref.isTest then "-test" else ""}"
+        case _                           => s"$name-$platform${if ref.isTest then "-test" else ""}-$version"
       }
-      val spaces = " " * indent
-      val inner = " " * (indent + 2)
-      s"""${spaces}moduleDeps {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
+      s"""${name}Modules.find((m) -> m.id == "$id")"""
     }
   }
 
-  private def renderSourceDirs(dirs: Seq[String], indent: Int): String = {
-    if (dirs.isEmpty) ""
-    else {
-      val entries = dirs.map(d => s""""$d"""").mkString("\n")
-      val spaces = " " * indent
-      val inner = " " * (indent + 2)
-      s"""${spaces}sources {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
-    }
-  }
-
-  private def renderResourceDirs(dirs: Seq[String], indent: Int): String = {
-    if (dirs.isEmpty) ""
-    else {
-      val entries = dirs.map(d => s""""$d"""").mkString("\n")
-      val spaces = " " * indent
-      val inner = " " * (indent + 2)
-      s"""${spaces}resources {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
-    }
-  }
+  // ---- publishing ----
 
   private def renderPublishInfoBase(p: PublishInfo): String = {
     val inner = "  "
@@ -1254,57 +577,6 @@ object DederPklRenderer {
       }
       lines += s"$spaces}"
       lines.result().mkString("\n")
-    }
-  }
-
-  private def refString(r: ModuleDepRef): String = {
-    val suffix = r.targetPlatform match {
-      case "main" if r.isTest   => ".test"
-      case "main"               => ".main"
-      case "jvm" if r.isTest    => ".jvm_test"
-      case "jvm"                => ".jvm"
-      case "js" if r.isTest     => ".js_test"
-      case "js"                 => ".js"
-      case "native" if r.isTest => ".native_test"
-      case "native"             => ".native"
-      case _                    => s".${r.targetPlatform}"
-    }
-    s"${r.targetGroup}$suffix"
-  }
-
-  private def crossDepFilter(
-      ref: ModuleDepRef,
-      groupLookup: Map[String, ModuleGroup],
-      scalaVersionCtx: ScalaVersionCtx
-  ): String = {
-    val name = ref.targetGroup
-    val targetGroup = groupLookup.getOrElse(name, null)
-    // Non-cross targets (and unknown/external targets) are declared as `local const name = ...get`
-    // (no Modules suffix). Use the direct accessor rather than nameModules.find(...).
-    if (targetGroup == null || targetGroup.crossScalaVersions.isEmpty) {
-      return refString(ref)
-    }
-    val builderType = builderTypeFor(targetGroup)
-    val plat = builderType match {
-      case "CreateScalaModules" =>
-        "-jvm"
-      case "CreateCrossModules" =>
-        ref.targetPlatform match {
-          case "main" | "jvm" => "-jvm"
-          case other          => s"-$other"
-        }
-      case other =>
-        throw new IllegalArgumentException(s"Unexpected builder type: $other")
-    }
-    val testSuffix = if (ref.isTest) "-test" else ""
-    scalaVersionCtx match {
-      case ScalaVersionCtx.Placeholder =>
-        val idPattern = s"$name$plat$testSuffix"
-        s"""${name}Modules.find((m) -> m.id == "$idPattern-\\(sv)")"""
-      case ScalaVersionCtx.Literal(ownerVersion) =>
-        val targetVersion = ref.targetScalaVersion.getOrElse(ownerVersion)
-        val idWithVersion = s"$name$plat$testSuffix-$targetVersion"
-        s"""${name}Modules.find((m) -> m.id == "$idWithVersion")"""
     }
   }
 }

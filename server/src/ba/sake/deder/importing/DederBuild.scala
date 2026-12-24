@@ -90,7 +90,9 @@ case class ModuleDef(
     resources: Seq[String],
     testResources: Seq[String],
     compileOnlyDeps: Seq[DepDef] = Seq.empty,
-    annotationProcessorDeps: Seq[DepDef] = Seq.empty
+    annotationProcessorDeps: Seq[DepDef] = Seq.empty,
+    // in addition to scalacPluginDeps
+    testScalacPluginDeps: Seq[DepDef] = Seq.empty
 )
 
 /** A dependency with its formatted Pkl string and metadata for summary. */
