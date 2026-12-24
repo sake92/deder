@@ -9,7 +9,7 @@ import ba.sake.deder.config.CredentialsParser
 import ba.sake.deder.{*, given}
 import ba.sake.deder.jvm.*
 import dependency.ScalaVersion
-import ba.sake.deder.deps.Dependency
+import ba.sake.deder.deps.{Dependency, DependencyJars}
 import java.io.File
 import javax.tools.ToolProvider
 import com.typesafe.scalalogging.StrictLogging
@@ -268,9 +268,24 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(coreTasks.sourcesTask)
     .dependsOn(coreTasks.compilerDepsTask)
     .dependsOn(coreTasks.compileClasspathTask)
+    .dependsOn(coreTasks.compileOnlyJarsTask)
+    .dependsOn(coreTasks.scalacOptionsTask)
+    .dependsOn(coreTasks.scalacPluginsTask)
     .dependsOn(coreTasks.compileTask)
     .build { ctx =>
-      val (scalaVersion, pomSettingsOpt, sources, compilerDeps, compileClasspath, _) = ctx.depResults
+      val (
+        scalaVersion,
+        pomSettingsOpt,
+        sources,
+        compilerDeps,
+        compileClasspath,
+        compileOnlyJars,
+        scalacOptions,
+        scalacPlugins,
+        _
+      ) = ctx.depResults
+      // the doc tools resolve the same types the compiler did, so they need the compile-only JARs too
+      val docClasspath = (Classpath(compileClasspath) ++ Classpath(compileOnlyJars.files)).entries
       val classesDir = DederPath(DederGlobals.classesDir(ctx.module.id))
       pomSettingsOpt.map { pomSettings =>
         os.remove.all(ctx.out)
@@ -287,18 +302,21 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
               DocGenerator.scaladoc3(
                 scalaVersion,
                 tastyFiles,
-                compileClasspath,
+                docClasspath,
                 generatedDir,
                 extraArgs = Seq.empty,
                 ctx.dependencyResolver,
                 ctx.notifications
               )
-            } else {
+            } else if sourceFiles.nonEmpty then {
               val compilerJars = ctx.dependencyResolver.fetchFiles(compilerDeps, Some(ctx.notifications))
-              DocGenerator.scaladoc2(compilerJars, sourceFiles, compileClasspath, generatedDir, extraArgs = Seq.empty)
+              val options = DocGenerator.scaladoc2Options(scalacOptions, scalacPlugins.files)
+              DocGenerator.scaladoc2(compilerJars, sourceFiles, docClasspath, generatedDir, extraArgs = options)
             }
           case _ =>
-            DocGenerator.javadoc(sourceFiles, compileClasspath, generatedDir, extraArgs = Seq.empty)
+            // a module without Java sources (only resources, say) gets an empty javadoc JAR
+            if sourceFiles.exists(_.ext == "java") then
+              DocGenerator.javadoc(sourceFiles, docClasspath, generatedDir, extraArgs = Seq.empty)
         }
 
         val resultJarPath = ctx.out / s"${pomSettings.artifactId}-javadoc.jar"
@@ -323,14 +341,61 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       (ctx.depResults._1 ++ ctx.transitiveResults.flatten.flatten).distinct
     }
 
+  // Compile-only JARs of the module and the modules it depends on: the doc tools resolve the same types the compiler did
+  private val allCompileOnlyJarsTask = TaskBuilder
+    .make[DependencyJars](
+      name = "allCompileOnlyJars",
+      transitive = true,
+      category = "Documentation",
+      internal = true
+    )
+    .withDescription("Compile-only JARs of the module and of the modules it depends on")
+    .dependsOn(coreTasks.compileOnlyJarsTask)
+    .build { ctx =>
+      DependencyJars((ctx.depResults._1.files ++ ctx.transitiveResults.flatten.flatMap(_.files)).distinct)
+    }
+
+  // Compiler plugins of the module and the modules it depends on, for Scaladoc 2
+  private val allScalacPluginsTask = TaskBuilder
+    .make[DependencyJars](
+      name = "allScalacPlugins",
+      transitive = true,
+      category = "Documentation",
+      internal = true
+    )
+    .withDescription("Scala compiler-plugin JARs of the module and of the modules it depends on")
+    .dependsOn(coreTasks.scalacPluginsTask)
+    .build { ctx =>
+      DependencyJars((ctx.depResults._1.files ++ ctx.transitiveResults.flatten.flatMap(_.files)).distinct)
+    }
+
+  // scalacOptions of the module and the modules it depends on, for Scaladoc 2, which type-checks all their sources at
+  // once. Each module's options are kept whole, an option can take a value, and the same list is added only once.
+  private val allScalacOptionsTask = TaskBuilder
+    .make[Seq[Seq[String]]](
+      name = "allScalacOptions",
+      transitive = true,
+      category = "Documentation",
+      internal = true
+    )
+    .withDescription("scalacOptions of the module and of the modules it depends on")
+    .dependsOn(coreTasks.scalacOptionsTask)
+    .build { ctx =>
+      (Seq(ctx.depResults._1) ++ ctx.transitiveResults.flatten.flatten).filter(_.nonEmpty).distinct
+    }
+
   val docSiteTask = CachedTaskBuilder
     .make[DederPath](name = "docSite", category = "Documentation")
     .withDescription("HTML API docs of the module and of the modules it depends on, in one site")
     // runClasspath: compiles them all first, and hashes their classes dirs by content
     .dependsOn(coreTasks.runClasspathTask)
     .dependsOn(allSourcesTask)
+    .dependsOn(allCompileOnlyJarsTask)
+    .dependsOn(allScalacPluginsTask)
+    .dependsOn(allScalacOptionsTask)
     .build { ctx =>
-      val (runClasspath, allSources) = ctx.depResults
+      val (runClasspath, allSources, allCompileOnlyJars, allScalacPlugins, allScalacOptions) = ctx.depResults
+      val docClasspath = (Classpath(runClasspath) ++ Classpath(allCompileOnlyJars.files)).entries
       val modules = (ctx.module +: ctx.dependentModulesTree.flatten).distinctBy(_.id)
       val scalaModules = modules.collect { case m: ScalaModule => m }
       val siteDir = ctx.out / "site"
@@ -338,14 +403,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       os.makeDir.all(siteDir)
       val sourceDirs = allSources.map(_.absPath)
       if scalaModules.isEmpty then {
-        val output = DocGenerator.javadoc(
-          DocGenerator.filesIn(sourceDirs, Set("java")),
-          runClasspath,
-          siteDir,
-          extraArgs = Seq("-doctitle", ctx.module.id)
-        )
-        if !os.exists(siteDir / "index.html") then
-          throw DederException(s"javadoc generated no docs for `${ctx.module.id}`:\n${output.trim}")
+        val javaFiles = DocGenerator.filesIn(sourceDirs, Set("java"))
+        if javaFiles.isEmpty then throw DederException(s"No Java sources to document for `${ctx.module.id}`")
+        DocGenerator.javadoc(javaFiles, docClasspath, siteDir, extraArgs = Seq("-doctitle", ctx.module.id))
       } else {
         val scalaLines = scalaModules.groupBy(m => scalaLine(m.scalaVersion))
         if scalaLines.size > 1 then
@@ -365,7 +425,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
           DocGenerator.scaladoc3(
             scalaVersion,
             tastyFiles,
-            runClasspath,
+            docClasspath,
             siteDir,
             extraArgs = Seq("-project", ctx.module.id),
             ctx.dependencyResolver,
@@ -379,9 +439,10 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
           DocGenerator.scaladoc2(
             compilerJars,
             DocGenerator.filesIn(sourceDirs, Set("scala", "java")),
-            runClasspath,
+            docClasspath,
             siteDir,
-            extraArgs = Seq("-doc-title", ctx.module.id)
+            extraArgs = Seq("-doc-title", ctx.module.id) ++
+              DocGenerator.scaladoc2Options(allScalacOptions.flatten, allScalacPlugins.files)
           )
         }
         if !os.exists(siteDir / "index.html") then
@@ -619,6 +680,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     sourcesJarTask,
     javadocJarTask,
     allSourcesTask,
+    allCompileOnlyJarsTask,
+    allScalacPluginsTask,
+    allScalacOptionsTask,
     docSiteTask,
     publishArtifactsTask,
     publishLocalTask,

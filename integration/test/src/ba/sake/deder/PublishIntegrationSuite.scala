@@ -19,7 +19,7 @@ class PublishIntegrationSuite extends BaseIntegrationSuite {
     executeDederCommand(projectPath, "shutdown")
   }
 
-  // --- shared-server tests (7 tests, no mutations to the fixture) ---
+  // --- shared-server tests (8 tests, no mutations to the fixture) ---
 
   test("deder should make publishArtifacts") {
     executeDederCommand(projectPath, "exec", "-m", "lib1", "-t", "publishArtifacts").out.text()
@@ -106,6 +106,19 @@ class PublishIntegrationSuite extends BaseIntegrationSuite {
       assertEquals(mainAttrs.getValue("Implementation-Title"), "lib1")
       assertEquals(mainAttrs.getValue("Created-By"), "Deder build tool")
       assertEquals(mainAttrs.getValue("Manifest-Version"), "1.0")
+    } finally {
+      jarFile.close()
+    }
+  }
+
+  test("javadocJar should document an API that uses compileOnlyDeps types") {
+    // javadoc without the compile-only JARs fails, and its exit code is not checked: the JAR came out empty
+    val res = executeDederCommand(projectPath, "exec", "-m", "lib6", "-t", "javadocJar")
+    assertEquals(res.exitCode, 0, res.out.text() + res.err.text())
+    val jarFile = new JarFile((projectPath / ".deder/out/lib6/javadocJar/lib6-javadoc.jar").toIO)
+    try {
+      val entries = jarFile.entries().asScala.map(_.getName).toSeq
+      assert(entries.exists(_.endsWith("com/example/lib6/Lib6.html")), s"Expected docs for Lib6, got: $entries")
     } finally {
       jarFile.close()
     }

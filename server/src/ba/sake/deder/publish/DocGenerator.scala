@@ -32,7 +32,11 @@ object DocGenerator {
       val runMethod = scaladocClass.getMethod("run", classOf[Array[String]])
       val args = Array("-d", outDir.toString, "-classpath", classpath.mkString(File.pathSeparator)) ++
         extraArgs ++ Seq("--") ++ tastyFiles.map(_.toString)
-      invokeTool(s"Scaladoc ${scalaVersion}", runMethod, scaladocClass.getConstructor().newInstance(), args)
+      val tool = s"Scaladoc ${scalaVersion}"
+      val reporter = invokeTool(tool, runMethod, scaladocClass.getConstructor().newInstance(), args)
+      // a dotty Reporter, from the Scaladoc's own class loader
+      val hasErrors = reporter.getClass.getMethod("hasErrors").invoke(reporter).asInstanceOf[Boolean]
+      if hasErrors then throw reportedErrors(tool)
     }
   }
 
@@ -49,11 +53,23 @@ object DocGenerator {
       val processMethod = scaladocClass.getMethod("process", classOf[Array[String]])
       val args = Array("-d", outDir.toString, "-classpath", classpath.mkString(File.pathSeparator)) ++
         extraArgs ++ Seq("--") ++ sourceFiles.map(_.toString)
-      invokeTool("Scaladoc", processMethod, scaladocClass.getConstructor().newInstance(), args)
+      val ok = invokeTool("Scaladoc", processMethod, scaladocClass.getConstructor().newInstance(), args)
+      if !ok.asInstanceOf[Boolean] then throw reportedErrors("Scaladoc")
     }
 
+  /** The options of `scalacOptions` that suit Scaladoc 2, which type-checks the sources like scalac does: it needs the
+    * same options and compiler plugins (macro annotations, kind-projector...). Fatal warnings are left out: Scaladoc
+    * warns about its own things, such as links it cannot resolve.
+    */
+  def scaladoc2Options(scalacOptions: Seq[String], scalacPlugins: Seq[os.Path]): Seq[String] =
+    scalacOptions.filterNot(Set("-Werror", "-Xfatal-warnings")) ++ scalacPlugins.map(p => s"-Xplugin:${p}")
+
+  // Scaladoc prints its errors to the server's stderr, so they are in the server log, not in the exception
+  private def reportedErrors(tool: String): DederException =
+    DederException(s"${tool} reported errors, see them in .deder/logs/server.log")
+
   /** Calls the tool through reflection, reporting its own error instead of an `InvocationTargetException`. */
-  private def invokeTool(tool: String, method: Method, instance: Object, args: Array[String]): Unit =
+  private def invokeTool(tool: String, method: Method, instance: Object, args: Array[String]): Object =
     try method.invoke(instance, args)
     catch
       case e: InvocationTargetException =>
@@ -64,12 +80,14 @@ object DocGenerator {
           cause
         )
 
-  /** javadoc for the `.java` sources. Returns the tool's output, for error messages. */
-  def javadoc(sourceFiles: Seq[os.Path], classpath: Seq[os.Path], outDir: os.Path, extraArgs: Seq[String]): String = {
+  /** javadoc for the `.java` sources. Doclint is off: Deder has no javadoc options to turn it off, and it would fail the
+    * build on what are only style problems in doc comments, such as HTML that is not well-formed.
+    */
+  def javadoc(sourceFiles: Seq[os.Path], classpath: Seq[os.Path], outDir: os.Path, extraArgs: Seq[String]): Unit = {
     val outStream = new java.io.ByteArrayOutputStream()
-    val args = Array("-classpath", classpath.mkString(File.pathSeparator), "-d", outDir.toString) ++
+    val args = Array("-classpath", classpath.mkString(File.pathSeparator), "-d", outDir.toString, "-Xdoclint:none") ++
       extraArgs ++ sourceFiles.filter(_.ext == "java").map(_.toString)
-    ToolProvider.getSystemDocumentationTool.run(null, outStream, outStream, args*)
-    outStream.toString
+    val exitCode = ToolProvider.getSystemDocumentationTool.run(null, outStream, outStream, args*)
+    if exitCode != 0 then throw DederException(s"javadoc failed with exit code ${exitCode}:\n${outStream.toString.trim}")
   }
 }

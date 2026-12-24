@@ -33,6 +33,10 @@ local const docs: ScalaModule = new {
 - All Scala modules in the site must be on one Scala version line (3, 2.13 or 2.12). The newest version among them
   runs Scaladoc. For cross-built modules, run `docSite` on one variant.
 - A site of only Java modules is built with javadoc.
+- The doc tools see the same classpath as the compiler, `compileOnlyDeps` included. Scaladoc for Scala 2
+  type-checks the sources, so it also gets the modules' `scalacOptions` (without `-Werror` / `-Xfatal-warnings`) and
+  compiler plugins. javadoc runs with doclint off.
+- Errors reported by Scaladoc or javadoc fail the task. Scaladoc prints its errors to `.deder/logs/server.log`.
 - The result is cached and regenerated when any of the modules changes, also when only a doc comment changes.
 
 To publish the site, copy the `site` folder to your docs hosting, e.g. GitHub Pages.

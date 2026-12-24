@@ -23,9 +23,27 @@ local const mixed: ScalaModule = new {
   moduleDeps { old }
 }
 
+// Scaladoc 2 type-checks the sources of both, so it needs lib213's compile-only JARs and compiler plugins
+local const lib213: ScalaModule = new {
+  id = "lib213"
+  scalaVersion = "2.13.18"
+  compileOnlyDeps { "org.apache.commons:commons-lang3:3.17.0" }
+  scalacPluginDeps { "org.typelevel:::kind-projector:0.13.4" }
+  // Scaladoc's own warnings must not fail it
+  scalacOptions { "-Xfatal-warnings" }
+}
+
+local const app213: ScalaModule = new {
+  id = "app213"
+  scalaVersion = "2.13.18"
+  moduleDeps { lib213 }
+}
+
 modules {
   core
   app
   old
   mixed
+  lib213
+  app213
 }

@@ -52,12 +52,23 @@ local const lib5 = new ScalaModule {
   publishLocalTo = "out/local-repo"
 }
 
+// javadoc must see compileOnlyDeps: the public API uses one of their types
+local const lib6 = new JavaModule {
+  id = "lib6"
+  root = "lib6"
+  compileOnlyDeps {
+    "org.apache.commons:commons-lang3:3.17.0"
+  }
+  pomSettings = makePomSettings("lib6")
+}
+
 modules {
   lib1
   lib2
   lib3
   lib4
   lib5
+  lib6
 }
 
 local const function makePomSettings(_artifactId: String): PomSettings = new {

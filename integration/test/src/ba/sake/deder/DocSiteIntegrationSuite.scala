@@ -25,6 +25,13 @@ class DocSiteIntegrationSuite extends BaseIntegrationSuite {
         assert(os.read(site / "core/Greeter$.html").contains("Greets someone loudly."))
       }
 
+      // Scaladoc 2 gets lib213's compile-only JARs, compiler plugins and scalacOptions
+      locally {
+        val res = executeDederCommand(projectPath, "exec", "--no-color", "-t", "docSite", "-m", "app213")
+        assert(res.exitCode == 0, res.out.text() + res.err.text())
+        assert(os.exists(projectPath / ".deder/out/app213/docSite/site/lib213/Lib213$.html"))
+      }
+
       locally {
         val res = executeDederCommand(projectPath, "exec", "--no-color", "-t", "docSite", "-m", "mixed")
         val allOut = res.out.text() + res.err.text()
