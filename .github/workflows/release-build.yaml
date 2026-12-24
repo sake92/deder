@@ -2,6 +2,7 @@ name: Build and publish release
 
 # Shared by Release and Early Access: builds the JARs and native clients of one commit and publishes them.
 # A -SNAPSHOT version publishes Maven snapshots; brew/scoop are only updated for release versions (jreleaser.yml).
+# A release candidate (X.Y.Z-rc.N) is a GitHub prerelease (jreleaser.yml) and doesn't update brew/scoop either.
 
 on:
   workflow_call:
@@ -158,7 +159,9 @@ jobs:
       - name: Release
         uses: jreleaser/release-action@v2
         with:
-          arguments: full-release
+          arguments: >-
+            full-release
+            ${{ contains(inputs.version, '-rc.') && '--exclude-packager=brew --exclude-packager=scoop' || '' }}
         env:
           JRELEASER_PROJECT_VERSION: ${{ inputs.version }}
           JRELEASER_GITHUB_TOKEN: ${{ secrets.GH_PAT }}

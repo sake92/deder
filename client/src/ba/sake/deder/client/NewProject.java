@@ -42,7 +42,8 @@ public class NewProject {
 
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_-]*");
     private static final Pattern PACKAGE = Pattern.compile("[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*");
-    private static final Pattern RELEASE = Pattern.compile("\\d+\\.\\d+\\.\\d+");
+    /** A published version: a release, or a release candidate like 1.0.0-rc.1. */
+    private static final Pattern RELEASE = Pattern.compile("\\d+\\.\\d+\\.\\d+(-rc\\.\\d+)?");
     private static final Set<String> KEYWORDS = Set.of(
             "abstract", "case", "catch", "class", "def", "do", "else", "enum", "export", "extends", "false", "final",
             "finally", "for", "given", "if", "implicit", "import", "lazy", "match", "new", "null", "object",

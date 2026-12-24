@@ -18,6 +18,9 @@ release:
     owner: sake92
     name: deder
     overwrite: true
+    # release candidates (1.0.0-rc.1) are GitHub prereleases: the client's "latest release" lookup skips them
+    prerelease:
+      pattern: '.*-rc\.\d+'
     changelog:
       formatted: ALWAYS
       preset: conventional-commits
