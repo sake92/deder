@@ -353,7 +353,8 @@ local const toolingClientModules =
       pomSettings = pom("deder-tooling-client", "Deder Tooling Protocol client")
       publish = true
       publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
-      publishTo = publishRepo
+      // not stable yet: only snapshots (early-access), never released to Maven Central
+      publishTo = new SonatypeSnapshotRepo { id = "sonatype" }
     }
     testTemplate = (template.asTest()) {
       deps {
