@@ -51,6 +51,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#4-configure-the-modules">4. Configure the modules</a></li>
           <li><a href="#5-the-workflow">5. The workflow</a></li>
           <li><a href="#6-release">6. Release</a></li>
+          <li><a href="#extend-an-expired-key">Extend an expired key</a></li>
           <li><a href="#snapshots">Snapshots</a></li>
          </ul></li>
        </ul>
@@ -128,6 +129,15 @@ deder exec -t publishLocal -m mylib  # builds and publishes to ~/.m2, without si
 git push origin v0.1.0
 </code></pre>
    <p>Deder uploads the release and Maven Central publishes it once its checks pass, usually within minutes. Check the deployment's status at <a href="https://central.sonatype.com">central.sonatype.com</a> if it doesn't show up.</p>
+   <h2 id="extend-an-expired-key">Extend an expired key<a href="#extend-an-expired-key" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><code>gpg</code> gives new keys an expiry date by default. Deder refuses to sign with an expired key, before uploading anything. Extend the key, using its fingerprint from the error message, and publish it again:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">gpg --quick-set-expire &lt;fingerprint&gt; 2y
+gpg --keyserver keyserver.ubuntu.com --send-keys &lt;fingerprint&gt;
+</code></pre>
+   <p>The expiry date is part of the exported key, so update the secret too, in every repository that uses it:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">gpg --armor --export-secret-keys &lt;fingerprint&gt; | base64 | gh secret set PGP_SECRET
+</code></pre>
+   <p>If you extended the key before but still get the error, <code>PGP_SECRET</code> is an old export: only the last step is needed.</p>
    <h2 id="snapshots">Snapshots<a href="#snapshots" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>To also publish <code>-SNAPSHOT</code> versions from <code>main</code>, see <a href="https://sake92.github.io/deder/howtos/publish-git-versions.html#workflows">Publish with Git-driven versioning</a>. Snapshots go to Sonatype's snapshot repository, which you enable for your namespace on central.sonatype.com.</p>
    <div role="group">
