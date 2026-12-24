@@ -16,6 +16,12 @@ case class CompileResult(
     inputsHash: String = ""
 ) derives JsonRW {
   def success: Boolean = errors == 0
+
+  /** False when some errors are missing from `diagnostics` (those without a source position, e.g. a broken classpath),
+    * so replaying this result from the cache would not tell the user what is wrong.
+    */
+  def hasAllErrors: Boolean =
+    diagnostics.map(_.diagnostics.count(_.severity == CompileSeverity.Error)).sum >= errors
 }
 
 // One source file's diagnostics. A list (not a Map) because tupson cannot derive JsonRW

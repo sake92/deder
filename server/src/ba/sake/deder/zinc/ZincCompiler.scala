@@ -178,20 +178,20 @@ class ZincCompiler(
     )
   }
 
-  // With a javaHome Zinc forks javac, which doesn't have the server's classes on its classpath.
+  // Like Zinc's directOrFork, but javac can be cancelled, and doesn't see the server's classes.
+  // With a javaHome javac is a separate process, which doesn't have the server's classes on its classpath.
   private def createJavaTools(
       scalaInstance: ScalaInstance,
       classpathOptions: ClasspathOptions,
       javaHome: Option[Path]
   ): JavaTools = {
-    val defaultTools = ZincJavaTools.directOrFork(scalaInstance, classpathOptions, javaHome)
     val inProcessJavac = Option.when(javaHome.isEmpty)(ToolProvider.getSystemJavaCompiler).filter(_ != null)
-    inProcessJavac match {
-      case Some(javac) =>
-        val isolatedJavac = LocalJavaCompiler(ProcessorIsolatingJavaCompiler(javac))
-        ZincJavaTools(isolatedJavac, defaultTools.javadoc)
-      case None => defaultTools
+    val javac = inProcessJavac match {
+      case Some(javac) => LocalJavaCompiler(CancellableJavac(ProcessorIsolatingJavaCompiler(javac), throwIfCancelled))
+      case None        => CancellableForkedJavac(javaHome, requestCancelled)
     }
+    val javadoc = ZincJavaTools.directOrFork(scalaInstance, classpathOptions, javaHome).javadoc
+    ZincJavaTools(javac, javadoc)
   }
 
   def compile(
@@ -351,7 +351,8 @@ class ZincCompiler(
     // Holds the fresh analysis on success; stays None if compile throws (errors) before
     // producing one, in which case we fall back to the reporter's problems below.
     var lastAnalysis: Option[CompileAnalysis] = None
-    var cancelled = false
+    var analysisStored = false
+    val startedAtMillis = System.currentTimeMillis()
     try {
       notifications.add(ServerNotification.CompileStarted(moduleId, sources))
       val compileSpan = OTEL.TRACER.spanBuilder("ZincCompiler.incrementalCompile")
@@ -365,10 +366,7 @@ class ZincCompiler(
         // The Scala 3 compiler bridge does not throw when CompileProgress.advance cancels it: it stops
         // early and Zinc returns an analysis that lists the sources as compiled but has none of the
         // classes the skipped phases would have written. Storing it would make the next compile a
-        // no-op with missing classes, so keep the previous analysis. Zinc then recompiles whatever
-        // this run deleted or overwrote, since their product stamps no longer match.
-        cancelled = true
-        reporter.printSummaryCalled = true
+        // no-op with missing classes, so keep the previous analysis.
         throw TaskCancelledException(s"Compilation of $moduleId was cancelled")
       }
       lastAnalysis = Some(newResult.analysis())
@@ -378,45 +376,42 @@ class ZincCompiler(
       try {
         val contents = AnalysisContents.create(relocatableAnalysis.write(newResult.analysis()), newResult.setup())
         analysisStore.set(contents)
+        analysisStored = true
       } finally storeSpan.end()
     } catch {
-      case e: TaskCancelledException if cancelled => throw e
-      case NonFatal(e) =>
-        if !reporter.printSummaryCalled then {
-          val problems = reporter.problems()
-          if problems.isEmpty then {
-            notifications.add(
-              ServerNotification.logError(
-                "Compilation failed but no diagnostic messages were reported by the compiler.",
-                Some(moduleId),
-                source = Some("zinc")
-              )
-            )
-            reporter.printSummaryCalled = true
-            throw e
-          }
-          val errorsCount = problems.count(_.severity == xsbti.Severity.Error)
-          val warningsCount = problems.count(_.severity == xsbti.Severity.Warn)
+      case e: (TaskCancelledException | InterruptedException) => throw e
+      // The Scala 2 compiler bridge throws when it is cancelled
+      case NonFatal(_) if requestCancelled() => throw TaskCancelledException(s"Compilation of $moduleId was cancelled")
+      // LinkageError and StackOverflowError are not NonFatal, but compiler plugins and macros do cause them
+      case e @ (NonFatal(_) | _: LinkageError | _: StackOverflowError) =>
+        // Reported errors make the result unsuccessful. Without them (e.g. a crash after some warnings, or javac
+        // failing after scalac succeeded) returning a result would count as a successful compile.
+        if !reporter.hasErrors() then {
           notifications.add(
-            ServerNotification.CompileFailed(moduleId, errorsCount, warningsCount)
+            ServerNotification.logError(
+              "Compilation failed, but the compiler reported no errors.",
+              Some(moduleId),
+              source = Some("zinc")
+            )
           )
-          reporter.printSummaryCalled = true
+          val warningsCount = reporter.problems().count(_.severity == xsbti.Severity.Warn)
+          notifications.add(ServerNotification.CompileFailed(moduleId, 0, warningsCount))
+          e match {
+            case NonFatal(_) => throw e
+            case _           => throw RuntimeException(s"Compiler crashed: $e", e)
+          }
         }
     } finally {
-      if !reporter.printSummaryCalled then {
-        val problems = reporter.problems()
-        val errorsCount = problems.count(_.severity == xsbti.Severity.Error)
-        val warningsCount = problems.count(_.severity == xsbti.Severity.Warn)
-        if errorsCount > 0 then
-          notifications.add(ServerNotification.CompileFailed(moduleId, errorsCount, warningsCount))
-        else
-          notifications.add(ServerNotification.CompileFinished(moduleId, 0, 0))
-      }
+      if !analysisStored then deleteFilesWrittenSince(classesDir, startedAtMillis)
     }
 
     val problems = reporter.problems()
     val errorsCount = problems.count(_.severity == xsbti.Severity.Error)
     val warningsCount = problems.count(_.severity == xsbti.Severity.Warn)
+    notifications.add(
+      if errorsCount > 0 then ServerNotification.CompileFailed(moduleId, errorsCount, warningsCount)
+      else ServerNotification.CompileFinished(moduleId, errorsCount, warningsCount)
+    )
 
     val diagnosticsMap: Map[DederPath, List[ba.sake.deder.CompileDiagnostic]] =
       lastAnalysis match {
@@ -438,6 +433,24 @@ class ZincCompiler(
 
     ZincCompileResult(errorsCount, warningsCount, sources.size, diagnostics)
   }
+
+  /** Deletes what a cancelled or failed run wrote, because no stored analysis describes those files. Zinc records only
+    * new class files as javac's outputs, so the next run would not record a leftover one: it would then stay after its
+    * source is deleted, or keep the code of an undone edit.
+    */
+  private def deleteFilesWrittenSince(dir: os.Path, millis: Long): Unit = {
+    // some file systems store modification times in whole seconds; deleting too much only costs a recompile
+    val since = millis / 1000 * 1000
+    if os.exists(dir) then
+      os.walk.stream.attrs(dir)
+        .collect { case (file, attrs) if attrs.isFile && attrs.mtime.toMillis >= since => file }
+        .toSeq
+        .foreach(os.remove(_))
+  }
+
+  // Only the in-process javac calls this. The setup is shared by all modules, so there is no module to mention.
+  private def throwIfCancelled(): Unit =
+    if requestCancelled() then throw TaskCancelledException("Compilation was cancelled")
 
   private def requestCancelled(): Boolean = {
     val requestId = RequestContext.current.get().requestId
@@ -466,15 +479,15 @@ class ZincCompiler(
     val cache: GlobalsCache = CompilerCache.getDefault
     // Scala 3 reads APIs from .tasty files, so deleting only .class products can leave
     // downstream compilation succeeding against a source that no longer exists.
+    // This applies to Scala 2 too: after switching a module from Scala 3, its old .tasty files must go.
     // Scala Native's .nir files (incl. per-lambda ones) must be deleted too, see [[NirFiles]].
     // Likewise Scala.js's .sjsir files: a stale one keeps a renamed test suite reachable
     // (reflective instantiation) and breaks linking once something it calls changes.
-    // Both are no-ops on modules that don't produce such files.
+    // All are no-ops on modules that don't produce such files.
     val tastyFiles = xsbti.compile.TastyFiles.instance()
     val scalaJsFiles = xsbti.compile.ScalaJSFiles.instance()
     val auxiliaryClassFiles: Array[xsbti.compile.AuxiliaryClassFiles] =
-      if scalaVersion.startsWith("3.") then Array(tastyFiles, NirFiles, scalaJsFiles)
-      else Array(NirFiles, scalaJsFiles)
+      Array(tastyFiles, NirFiles, scalaJsFiles)
     val incOptions: IncOptions = IncOptions.of().withAuxiliaryClassFiles(auxiliaryClassFiles)
 
     val compileProgress = new CompileProgress {

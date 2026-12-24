@@ -14,7 +14,6 @@ class DederZincReporter(
   private var _problems = Vector.empty[Problem]
   private var _hasErrors = false
   private var _hasWarnings = false
-  var printSummaryCalled = false
 
   override def reset(): Unit = synchronized {
     _problems = Vector.empty
@@ -26,16 +25,9 @@ class DederZincReporter(
 
   override def hasWarnings(): Boolean = synchronized { _hasWarnings }
 
-  override def printSummary(): Unit = synchronized {
-    val errorsCount = _problems.count(_.severity == Severity.Error)
-    val warningsCount = _problems.count(_.severity == Severity.Warn)
-    // Zinc calls printSummary also when compilation fails
-    notifications.add(
-      if errorsCount > 0 then ServerNotification.CompileFailed(moduleId, errorsCount, warningsCount)
-      else ServerNotification.CompileFinished(moduleId, errorsCount, warningsCount)
-    )
-    printSummaryCalled = true
-  }
+  // The Scala compiler bridge calls this after each scalac run, but javac or another incremental cycle can still fail
+  // after it, so ZincCompiler reports the outcome once, when the whole compilation ends.
+  override def printSummary(): Unit = ()
 
   override def problems(): Array[Problem] = synchronized { _problems.toArray }
 

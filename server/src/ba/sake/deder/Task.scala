@@ -181,7 +181,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
     */
   def buildSummarized[S2](
       execute: TaskExecContext[T, Deps] => T,
-      isResultSuccessful: T => Boolean = (_: T) => true
+      isResultSuccessful: T => Boolean = (_: T) => true,
+      isResultReusable: T => Boolean = (_: T) => true
   )(using Deps <:< NonEmptyTuple, Summarizable[T, S2]): Task[T, Deps, S2] =
     CachedTask(
       name,
@@ -197,7 +198,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
       isResultSuccessful = isResultSuccessful,
       internal = internal,
       cliReplayFn = cliReplayFn,
-      cacheVersion = cacheVersion
+      cacheVersion = cacheVersion,
+      isResultReusable = isResultReusable
     )
 }
 
@@ -409,7 +411,9 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
     override val isResultSuccessful: T => Boolean = (_: T) => true,
     override val internal: Boolean = false,
     val cliReplayFn: Option[(T, String, ServerNotificationsLogger) => Unit] = None,
-    val cacheVersion: Int = 0
+    val cacheVersion: Int = 0,
+    // when false, the task runs again even if its inputs did not change
+    val isResultReusable: T => Boolean = (_: T) => true
 )(using
     summarizable: Summarizable[T, S],
     ev: TaskDeps[Deps] =:= true
@@ -479,7 +483,7 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
       else None
 
     cachedResult match {
-      case Some(cached) if allDepResults.nonEmpty && inputsHash == cached.inputsHash =>
+      case Some(cached) if allDepResults.nonEmpty && inputsHash == cached.inputsHash && isResultReusable(cached.value) =>
         serverNotificationsLogger.add(
           ServerNotification.logDebug(s"Using cached result for ${name}", Some(module.id))
         )

@@ -890,6 +890,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       category = "Build"
     )
     .withDescription("Compile Scala and Java sources with Zinc")
+    // 1: a compiler crash after a warning used to be cached as a success
+    .withCacheVersion(1)
     .dependsOn(sourceFilesTask)
     // NOT generatedSourcesTask: that's THIS module's javac-annotation-processing output dir,
     // which compile creates and writes — content-hashing it as an input is self-referential
@@ -1101,7 +1103,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           inputsHash = ctx.inputsHash
         )
       },
-      isResultSuccessful = _.errors == 0
+      isResultSuccessful = _.errors == 0,
+      isResultReusable = _.hasAllErrors
     )
 
   val jvmOptionsTask = ConfigValueTask[Seq[String]](

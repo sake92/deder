@@ -30,4 +30,20 @@ class CompileResultSuite extends munit.FunSuite {
     )
     assertEquals(Hashable[CompileResult].hash(base), Hashable[CompileResult].hash(withDiag))
   }
+
+  test("hasAllErrors is false when an error has no source position to be listed under") {
+    val file = DederPath("mod-a/src/X.scala")
+    def diagnostic(severity: CompileSeverity) = CompileDiagnostic(CompileRange(0, 0, 0, 1), severity, "msg", None)
+    val result = CompileResult(
+      DederPath("mod-a/classes"),
+      errors = 1,
+      warnings = 1,
+      sourceCount = 1,
+      diagnostics = List(FileDiagnostics(file, List(diagnostic(CompileSeverity.Warning))))
+    )
+    assert(!result.hasAllErrors)
+    val listed = List(FileDiagnostics(file, List(diagnostic(CompileSeverity.Error))))
+    assert(result.copy(diagnostics = listed).hasAllErrors)
+    assert(result.copy(errors = 0, diagnostics = Nil).hasAllErrors)
+  }
 }

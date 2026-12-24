@@ -100,6 +100,27 @@ class CachedTaskMetadataSuite extends munit.FunSuite {
     }
   }
 
+  test("a result that is not reusable is computed again with the same inputs") {
+    withProject { _ =>
+      var executions = 0
+      val task = CachedTaskBuilder
+        .make[String]("producer")
+        .dependsOn(input)
+        .buildSummarized[MultiModuleResults[String]](
+          execute = { _ =>
+            executions += 1
+            if executions == 1 then "incomplete" else "complete"
+          },
+          isResultReusable = _ == "complete"
+        )
+
+      assertEquals(execute(task)._1.value, "incomplete")
+      assertEquals(execute(task)._1.value, "complete")
+      assertEquals(execute(task)._3, true)
+      assertEquals(executions, 2)
+    }
+  }
+
   test("producer version changes propagate through compile output identity to downstream cache") {
     withProject { _ =>
       def producer(version: Int) = CachedTaskBuilder
