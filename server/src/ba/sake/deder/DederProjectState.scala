@@ -34,6 +34,12 @@ import ba.sake.deder.publish.PublishTasks
 import ba.sake.deder.testing.TestResultsSummary
 import ox.*
 
+object DederProjectState {
+
+  /** How long to wait after a failed parse before checking whether the config was still being written. */
+  private val ConfigSettleMillis = 100L
+}
+
 class DederProjectState(
     coreTasks: CoreTasks,
     runTasks: RunTasks,
@@ -79,6 +85,8 @@ class DederProjectState(
   private var lastBspPluginWarnings = Seq.empty[String]
   // deder.pkl plus local .pkl files it amends/imports (transitively); a change to any of them reloads the project
   @volatile private var _configFiles: Set[os.Path] = Set(configFile)
+  // the state of the config files when they were last loaded; guarded by stateLock
+  private var loadedConfigStamps = Map.empty[os.Path, ConfigFileStamp]
 
   // Track active BSP servers for graceful teardown on CLI shutdown
   private val bspServers = new java.util.concurrent.ConcurrentLinkedQueue[ba.sake.deder.bsp.DederBspServer]()
@@ -130,10 +138,44 @@ class DederProjectState(
 
   def configFiles: Set[os.Path] = _configFiles
 
+  /** Reloads the project if a config file changed since it was last loaded. Commands call it first, because the file
+    * watcher can take a while to notice an edit. It costs only a few file stats when nothing changed.
+    */
+  def reloadProjectIfChanged(): Unit = {
+    val reloaded = stateLock.synchronized {
+      val changed = ConfigFileStamp.of(_configFiles) != loadedConfigStamps
+      if changed then reloadProjectLocked()
+      changed
+    }
+    if reloaded then afterReload()
+  }
+
   def reloadProject(): Unit = {
     reloadProjectLocked()
+    afterReload()
+  }
+
+  private def afterReload(): Unit = {
     retiredPlugins.closeIfIdle()
     buildProblems.configLoaded(stateLock.synchronized(current.left.toOption))
+  }
+
+  /** Editors can truncate a file before writing it, so a config read in between is empty or cut off. When parsing fails
+    * and the files changed meanwhile, parses them again instead of reporting an error that isn't there.
+    */
+  private def parseConfig(retriesLeft: Int = 3): (Either[String, DederProject], Set[os.Path]) = {
+    val stampsBefore = ConfigFileStamp.of(_configFiles)
+    val (config, files) = configParser.parseTrackingFiles(configFile)
+    if config.isLeft && retriesLeft > 0 && {
+        Thread.sleep(DederProjectState.ConfigSettleMillis)
+        ConfigFileStamp.of(_configFiles) != stampsBefore
+      }
+    then parseConfig(retriesLeft - 1)
+    else {
+      // stamps from before parsing: a change during parsing must count as a change
+      loadedConfigStamps = ConfigFileStamp.of(files ++ _configFiles) ++ stampsBefore
+      (config, files)
+    }
   }
 
   private def reloadProjectLocked(): Unit = stateLock.synchronized {
@@ -141,12 +183,14 @@ class DederProjectState(
       val errorMessage =
         s"No deder.pkl found at '${configFile}'. Create a deder.pkl configuration file in your project root to get started."
       logger.warn(errorMessage)
+      loadedConfigStamps = ConfigFileStamp.of(_configFiles)
       current = Left(errorMessage)
     } else
       try {
-        val (newProjectConfig, loadedConfigFiles) = configParser.parseTrackingFiles(configFile)
+        val (newProjectConfig, loadedConfigFiles) = parseConfig()
         // on failure keep the old files too: the broken import may not have been reached this time
         _configFiles = if newProjectConfig.isRight then loadedConfigFiles else _configFiles ++ loadedConfigFiles
+        loadedConfigStamps = loadedConfigStamps.filter((file, _) => _configFiles.contains(file))
         newProjectConfig match {
           case Left(errorMessage) =>
             logger.warn(s"Failed to load project config: $errorMessage")

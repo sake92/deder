@@ -33,6 +33,12 @@ class CliClientMessageHandler(
 
   def handle(message: CliClientMessage): Unit = {
     message match {
+      case _: (CliClientMessage.Modules | CliClientMessage.Tasks | CliClientMessage.Plan | CliClientMessage.Exec |
+            CliClientMessage.Clean | CliClientMessage.Plugins | CliClientMessage.Tool | CliClientMessage.Doctor) =>
+        projectState.reloadProjectIfChanged()
+      case _ =>
+    }
+    message match {
       case m: CliClientMessage.Help     => handleHelp(m)
       case m: CliClientMessage.Version  => handleVersion()
       case m: CliClientMessage.Modules  => handleModules(m)

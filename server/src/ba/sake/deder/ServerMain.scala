@@ -257,7 +257,8 @@ object ServerMain extends StrictLogging {
                   )
                 else if paths.exists(isProjectConfigFile(_, projectState)) then
                   logger.debug(s"Configuration file changed: ${paths}, reloading project...")
-                  projectState.reloadProject() // notification moved inside reloadProject()
+                  // a command may have reloaded it already
+                  projectState.reloadProjectIfChanged()
                 else if paths.exists(p => p == projectRoot / ".gitignore") then
                   logger.debug(s".gitignore changed, reloading...")
                   loadGitignore()
