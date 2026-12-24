@@ -22,13 +22,14 @@ Feedback and [contributions](CONTRIBUTING.md) are very welcome! :heart:
 ## Current status and features
 - **CLI client** with shell completions
 - **BSP client** with support for VSCode and IntelliJ
-- **explore the build** with listing modules, tasks, and execution plans (visualized as DOT graphs)
+- **explore the build** with listing modules, tasks, and execution plans (as JSON, Mermaid or DOT graphs)
 - **package** module as JAR, uber JAR, Scala.js bundle, Scala Native executable, GraalVM native executable
 - **publish** module locally to ~/.m2 and to Maven Central
 - executing **tests**
 - **REPL** (scala and jshell)
 - **watch mode** with **concurrent execution** in multiple terminals
 - **import from sbt, Maven and Scala CLI**
+- **web and TUI dashboards**, built in
 - **OTEL** tracing support
 - **plugins** support with **automatic reloading**
 
@@ -48,7 +49,6 @@ Deder has 2 components: server and client.
 Client automatically downloads correct server from [Github releases](https://github.com/sake92/deder/releases) (version is based on `amends` in your `deder.pkl` build definition).
 
 Deder server requires **JDK 21**+ (using virtual threads).
-CI also verifies Scala 3.10.1 projects on JDK 21, 25, 26, 27, and 28-ea.
 
 So you only have to install the CLI client.  
 We provide **native executables** (built with GraalVM) as a brew package on macOS/Linux and as scoop package on Windows.  
@@ -73,7 +73,7 @@ scoop install deder
 > [!NOTE]
 > Use this only if installations above fail, or you want to test latest snapshot of the client!
 
-1. download `deder-client.jar` (or a native version) from [early release](https://github.com/sake92/deder/releases/tag/early-access)
+1. download `deder-client.jar` (or a native version) from [early-access release](https://github.com/sake92/deder/releases/tag/early-access)
 1. rename it to just `deder`
 1. do `chmod +x deder`
 1. put it in `PATH`
@@ -91,6 +91,8 @@ deder exec -t assembly -m app       # build an uber JAR
 deder exec -t run -m app --watch    # run with file-watching
 deder import                        # import project from sbt, Maven or Scala CLI
 deder bsp install                   # write BSP config for IDE import
+deder tool webui                    # open the web dashboard
+deder tool tui                      # open the terminal dashboard
 deder doctor                        # diagnose setup problems
 deder shutdown                      # stop the background server
 ```
@@ -101,7 +103,7 @@ Using an AI coding agent? See [Use Deder with AI coding agents](https://sake92.g
 
 ## IDE setup
 
-Lates Metals version supports Deder import out of the box.
+The latest Metals version supports Deder import out of the box.
 
 For IntelliJ you need to run `deder bsp install` first and then open as a BSP project.
 
@@ -113,16 +115,26 @@ Supported features:
 - run tests
 
 
+## Dashboards
+
+Deder ships with two dashboards, no installation needed:
+- [web dashboard](https://sake92.github.io/deder/howtos/web-dashboard.html): `deder tool webui`
+- [TUI dashboard](https://sake92.github.io/deder/howtos/tui-dashboard.html): `deder tool tui`
+
+Both show modules, live requests, history and stats, and can run tasks.
+
+
 ## Plugins
 
 Deder supports custom tasks via a plugin API.
 See the [Plugins how-to](https://sake92.github.io/deder/howtos/plugins.html) to get started.
 
-- **web dashboard** with modules overview, running tasks, stats etc
-- **TUI** app
-- **build info** generator
-- **sources** generator
-- **protobuf/GRPC** generator
+Some of the [official plugins](https://sake92.github.io/deder-plugins/):
+- [Build Info](https://sake92.github.io/deder-plugins/plugins/build-info.html): generates a `BuildInfo` object
+- [Sourcegen](https://sake92.github.io/deder-plugins/plugins/sourcegen.html): generates sources from your Scala scripts
+- [Protobuf](https://sake92.github.io/deder-plugins/plugins/protobuf.html): generates protobuf and gRPC code
+- [OpenAPI4s](https://sake92.github.io/deder-plugins/plugins/openapi4s.html): generates Scala code from OpenAPI
+- [Spring Boot](https://sake92.github.io/deder-plugins/plugins/spring-boot.html): bundles and runs Spring Boot apps
 
 ## Adoption
 Deder is used in some of my OSS projects:
