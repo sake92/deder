@@ -107,7 +107,7 @@ echo '{"jsonrpc":"2.0","id":3,"method":"requests/output","params":{"requestId":"
    <pre><code class="language-shell hljs" data-highlighted="yes">deder doctor
 </code></pre>
    <p>It checks Java, <code>deder.pkl</code>, <code>.deder/server.properties</code>, the server process, plugins and BSP setup, and prints a hint for every problem. It exits with <code>1</code> if any check fails. See <a href="https://sake92.github.io/deder/reference/doctor.html">Doctor</a> for all checks.</p>
-   <p>If a server is stuck, <code>deder shutdown</code> stops it, the next command starts a fresh one. Server logs are in <code>.deder/logs/server.log</code>.</p>
+   <p>If a server is stuck, <code>deder shutdown</code> stops it, the next command starts a fresh one. Agents shouldn't use <code>deder shutdown --all</code> on their own: it stops the servers of all projects, including builds of other agents. Server logs are in <code>.deder/logs/server.log</code>.</p>
    <h2 id="give-your-agent-up-to-date-deder-docs-with-context7">Give your agent up-to-date Deder docs with Context7<a href="#give-your-agent-up-to-date-deder-docs-with-context7" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Agents often know little about Deder, or know an older version. <a href="https://context7.com/sake92/deder">Context7</a> serves the current Deder docs and examples to agents, together with rules for using Deder correctly (e.g. that the client and server versions may differ).</p>
    <p>Set Context7 up once for the agents on your machine (requires Node.js):</p>
@@ -131,6 +131,7 @@ For Deder docs, use Context7 library <span class="hljs-code">`/sake92/deder`</sp
 <span class="hljs-bullet">-</span> Explore the build with <span class="hljs-code">`deder modules`</span>, <span class="hljs-code">`deder tasks -m &lt;module&gt;`</span> and <span class="hljs-code">`deder plan -m &lt;module&gt; -t &lt;task&gt;`</span>, add <span class="hljs-code">`--format densejson`</span> for compact JSON.
 <span class="hljs-bullet">-</span> If the server won't start or the build behaves strangely, run <span class="hljs-code">`deder doctor`</span> and follow its hints.
   <span class="hljs-code">`deder shutdown`</span> stops a stuck server, logs are in <span class="hljs-code">`.deder/logs/server.log`</span>.
+  Never run <span class="hljs-code">`deder shutdown --all`</span> unless asked to: it also stops the servers of other projects.
 <span class="hljs-bullet">-</span> Format with <span class="hljs-code">`deder exec -t runMvnApp -m &lt;module&gt; fmt`</span>, lint with <span class="hljs-code">`deder exec -t fix -m &lt;module&gt;`</span>.
 <span class="hljs-bullet">-</span> Clean a module's cached outputs with <span class="hljs-code">`deder clean -m &lt;module&gt;`</span> (add <span class="hljs-code">`-t &lt;task&gt;`</span> for one task).
 </code></pre>
@@ -138,7 +139,24 @@ For Deder docs, use Context7 library <span class="hljs-code">`/sake92/deder`</sp
     <a role="button" href="https://sake92.github.io/deder/howtos/web-dashboard.html">⬅️ Web dashboard</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/mvn-apps.html">Run applications from Maven repositories ➡️</a>
    </div>
   </main>
-  <footer class="pico container">Deder Documentation | Deder Build Tool Documentation</footer>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
   <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
  </body>
 </html>
