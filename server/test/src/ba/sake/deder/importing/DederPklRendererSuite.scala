@@ -540,6 +540,28 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(lib213.scalacOptions.asScala.toSeq, Seq("-deprecation", "-Xsource:3"))
   }
 
+  test("versions with the same settings share them, and other platforms only add what is different") {
+    val versions = Seq("2.12.21", "2.13.18", "3.7.4")
+    def options(v: String) = Seq("-deprecation") ++ Seq(if v.startsWith("2.") then "-Xlint" else "-new-syntax")
+    def js(v: String, extra: String) =
+      emptyModule(scalaVersion = v, scalacOptions = options(v) ++ Seq(extra)).copy(scalaJsVersion = Some("1.22.0"))
+    val group = concreteCrossGroup("lib", versions, layout = DederProject.DirLayout.SBT_CROSS_FULL,
+      slices = versions.flatMap { v =>
+        Seq((v, "jvm", emptyModule(scalaVersion = v, scalacOptions = options(v))), (v, "js", js(v, "-Xjs-only")))
+      }
+    )
+    val build = DederBuild(Seq(group), Seq.empty)
+    val pkl = DederPklRenderer.render(build)
+    assertEquals("-Xlint".r.findAllIn(pkl).size, 1, pkl)
+    assertEquals("-Xjs-only".r.findAllIn(pkl).size, 1, pkl)
+    assert(pkl.contains("""when (sv.startsWith("2."))"""), pkl)
+    val mods = renderedModules(build)
+    for v <- versions do {
+      assertEquals(scalaMod(findModule(s"lib-jvm-$v", mods)).scalacOptions.asScala.toSeq, options(v))
+      assertEquals(scalaMod(findModule(s"lib-js-$v", mods)).scalacOptions.asScala.toSet, (options(v) ++ Seq("-Xjs-only")).toSet)
+    }
+  }
+
   // ---- cross-version sparse / partial platforms ----
 
   test("platforms that a Scala version does not have are left out") {

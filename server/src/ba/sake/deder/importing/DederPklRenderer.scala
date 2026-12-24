@@ -254,8 +254,10 @@ object DederPklRenderer {
 
     def renderOverrides(own: Map[String, Listings], inherited: Map[String, Listings]): Seq[String] =
       listingNames.flatMap { name =>
-        if versions.forall(v => own(v)(name).toSet == inherited(v)(name).toSet) then Seq.empty
-        else renderListing(name, versions.map(v => v -> own(v)(name)), isMultiVersion, isNew = true)
+        val added = versions.map(v => v -> own(v)(name).filterNot(inherited(v)(name).contains))
+        // items of a listing can't be removed, only the whole listing can be replaced
+        val isNew = versions.exists(v => !inherited(v)(name).forall(own(v)(name).contains))
+        renderListing(name, if isNew then versions.map(v => v -> own(v)(name)) else added, isMultiVersion, isNew)
       }
 
     def renderTemplate(property: String, base: String, body: Seq[String]): Seq[String] =
@@ -345,7 +347,7 @@ object DederPklRenderer {
     mainTemplate ++ testTemplate ++ platformTemplates
   }
 
-  /** Items that all Scala versions have, then the rest of each version in a `when`.
+  /** Items that all Scala versions have, then the rest in a `when`, shared by versions that have the same ones.
     *
     * @param isNew
     *   whether to replace the items of the template it amends, instead of adding to them
@@ -357,15 +359,23 @@ object DederPklRenderer {
       isNew: Boolean
   ): Seq[String] = {
     val common = itemsByVersion.head._2.distinct.filter(i => itemsByVersion.forall(_._2.contains(i)))
-    val whens = itemsByVersion.flatMap { (version, items) =>
-      val own = items.distinct.filterNot(common.contains).flatten
-      if own.isEmpty then Seq.empty
-      else if isMultiVersion then Seq(s"""when (sv == "$version") {""") ++ own.map(l => s"  $l") ++ Seq("}")
-      else own
+    val ownByVersion = itemsByVersion.map((version, items) => version -> items.distinct.filterNot(common.contains))
+    val whens = ownByVersion.map(_._2).distinct.filter(_.nonEmpty).flatMap { own =>
+      val versions = ownByVersion.collect { case (version, `own`) => version }
+      if isMultiVersion then
+        Seq(s"when (${versionsCondition(versions, itemsByVersion.map(_._1))}) {") ++ own.flatten.map(l => s"  $l") ++ Seq("}")
+      else own.flatten
     }
     val body = common.flatten ++ whens
     if body.isEmpty then { if isNew then Seq(s"$name = new Listing {}") else Seq.empty }
     else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++ body.map(l => s"  $l") ++ Seq("}")
+  }
+
+  /** True for `versions`, out of `allVersions`. */
+  private def versionsCondition(versions: Seq[String], allVersions: Seq[String]): String = {
+    val major = versions.head.takeWhile(_ != '.')
+    if versions.size > 1 && versions == allVersions.filter(_.startsWith(s"$major.")) then s"""sv.startsWith("$major.")"""
+    else versions.map(v => s"""sv == "$v"""").mkString(" || ")
   }
 
   private def quoted(value: String): Item =
@@ -502,29 +512,29 @@ object DederPklRenderer {
     val lines = Seq.newBuilder[String]
     lines += "local const basePomSettings = new PomSettings {"
     lines += s"${inner}groupId = \"${p.organization}\""
-    p.description.foreach(d => lines += s"""$inner description = "$d"""")
-    p.homepage.foreach(h => lines += s"""$inner url = "$h"""")
+    p.description.foreach(d => lines += s"""${inner}description = "$d"""")
+    p.homepage.foreach(h => lines += s"""${inner}url = "$h"""")
     if (p.developers.nonEmpty) {
       val devs = p.developers
-        .map(d => s"""$inner2 new PomDeveloper { id = "${d.id}"; name = "${d.name}"; email = "${d.email}" }""")
+        .map(d => s"""${inner2}new PomDeveloper { id = "${d.id}"; name = "${d.name}"; email = "${d.email}" }""")
         .mkString("\n")
       lines += s"${inner}developers {"
       lines += devs
-      lines += s"$inner }"
+      lines += s"${inner}}"
     }
     if (p.licenses.nonEmpty) {
       val lics =
-        p.licenses.map(l => s"""$inner2 new PomLicense { name = "${l.name}"; url = "${l.url}" }""").mkString("\n")
+        p.licenses.map(l => s"""${inner2}new PomLicense { name = "${l.name}"; url = "${l.url}" }""").mkString("\n")
       lines += s"${inner}licenses {"
       lines += lics
-      lines += s"$inner }"
+      lines += s"${inner}}"
     }
     p.scmInfo.foreach { scm =>
       lines += s"${inner}scm {"
-      lines += s"""$inner2 url = "${scm.browseUrl}""""
-      lines += s"""$inner2 connection = "${scm.connection}""""
-      scm.devConnection.foreach(dc => lines += s"""$inner2 developerConnection = "$dc"""")
-      lines += s"$inner }"
+      lines += s"""${inner2}url = "${scm.browseUrl}""""
+      lines += s"""${inner2}connection = "${scm.connection}""""
+      scm.devConnection.foreach(dc => lines += s"""${inner2}developerConnection = "$dc"""")
+      lines += s"${inner}}"
     }
     lines += "}"
     lines.result().mkString("\n")
@@ -548,32 +558,32 @@ object DederPklRenderer {
       lines += s"${spaces}pomSettings {"
       lines += s"${inner}groupId = \"${p.organization}\""
       lines += s"${inner}artifactId = \"${p.artifactName}\""
-      p.description.foreach(d => lines += s"""$inner description = "$d"""")
-      p.homepage.foreach(h => lines += s"""$inner url = "$h"""")
+      p.description.foreach(d => lines += s"""${inner}description = "$d"""")
+      p.homepage.foreach(h => lines += s"""${inner}url = "$h"""")
       if (p.developers.nonEmpty) {
         val devs = p.developers
-          .map(d => s"""$inner2 new PomDeveloper { id = "${d.id}"; name = "${d.name}"; email = "${d.email}" }""")
+          .map(d => s"""${inner2}new PomDeveloper { id = "${d.id}"; name = "${d.name}"; email = "${d.email}" }""")
           .mkString("\n")
         lines += s"${inner}developers {"
         lines += devs
-        lines += s"$inner }"
+        lines += s"${inner}}"
       }
       if (p.licenses.nonEmpty) {
         val lics =
-          p.licenses.map(l => s"""$inner2 new PomLicense { name = "${l.name}"; url = "${l.url}" }""").mkString("\n")
+          p.licenses.map(l => s"""${inner2}new PomLicense { name = "${l.name}"; url = "${l.url}" }""").mkString("\n")
         lines += s"${inner}licenses {"
         lines += lics
-        lines += s"$inner }"
+        lines += s"${inner}}"
       }
       p.scmInfo.foreach { scm =>
         lines += s"${inner}scm {"
-        lines += s"""$inner2 url = "${scm.browseUrl}""""
-        lines += s"""$inner2 connection = "${scm.connection}""""
-        scm.devConnection.foreach(dc => lines += s"""$inner2 developerConnection = "$dc"""")
-        lines += s"$inner }"
+        lines += s"""${inner2}url = "${scm.browseUrl}""""
+        lines += s"""${inner2}connection = "${scm.connection}""""
+        scm.devConnection.foreach(dc => lines += s"""${inner2}developerConnection = "$dc"""")
+        lines += s"${inner}}"
       }
       if (p.version.nonEmpty) {
-        lines += s"""$inner version = "${p.version}""""
+        lines += s"""${inner}version = "${p.version}""""
       }
       lines += s"$spaces}"
       lines.result().mkString("\n")

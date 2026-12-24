@@ -1,5 +1,6 @@
 package ba.sake.deder.importing.sbt
 
+import ba.sake.deder.ServerNotificationsLogger
 import munit.FunSuite
 
 class SbtImporterSuite extends FunSuite {
@@ -345,5 +346,11 @@ class SbtImporterSuite extends FunSuite {
     assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("mainClass")))
     os.write(root / "project/Build.scala", "Compile / mainClass := Some(\"x.Main\")\n", createFolders = true)
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`mainClass` and `jvmOptions`")))
+  }
+
+  test("a command that waits for input doesn't hang") {
+    assume(!scala.util.Properties.isWin, "needs `cat`")
+    val exitCode = SbtImporter.runLogged(ServerNotificationsLogger(_ => ()), Seq("cat"))
+    assertEquals(exitCode, 0)
   }
 }

@@ -726,7 +726,8 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         val pkl = DederPklRenderer.render(SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(pe)))
         val (main, test) = pkl.splitAt(pkl.indexOf("testTemplate"))
         assert(main.contains("everywhere") && !main.contains("only-tests"), pkl)
-        assert(test.contains("everywhere") && test.contains("only-tests"), pkl)
+        // added to the inherited ones
+        assert(test.contains("scalacPluginDeps {") && test.contains("only-tests") && !test.contains("everywhere"), pkl)
     }
 
     test("a projectMatrix is one cross module, in the directory with its sources") {

@@ -126,8 +126,14 @@ object SbtImporter {
       serverNotificationsLogger: ServerNotificationsLogger
   ): Seq[String] => Int = { sbtCmd =>
     ensureSbtVersion(os.pwd)
-    val sbtProc = os.spawn(sbtCmd, mergeErrIntoOut = true)
+    runLogged(serverNotificationsLogger, sbtCmd)
+  }
+
+  private[sbt] def runLogged(serverNotificationsLogger: ServerNotificationsLogger, cmd: Seq[String]): Int = {
+    val sbtProc = os.spawn(cmd, mergeErrIntoOut = true)
     try {
+      // Nobody can answer sbt's questions. When a build fails to load and `CI` is set, it waits for "(r)etry, (q)uit...".
+      sbtProc.stdin.close()
       var line = ""
       while {
         line = sbtProc.stdout.readLine()
