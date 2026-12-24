@@ -1,6 +1,7 @@
 package ba.sake.deder.importing.maven
 
-import ba.sake.deder.importing.{DeveloperDef, LicenseDef, PublishInfo, ScmDef}
+import ba.sake.deder.importing.{DeveloperDef, ImportingUtils, LicenseDef, PublishInfo, ScmDef}
+import org.codehaus.plexus.util.xml.Xpp3Dom
 
 /** A Deder build made from Maven projects: one main + test module pair per Maven module. */
 case class MavenBuild(
@@ -14,6 +15,7 @@ case class MavenModuleDef(
     root: String,
     scalaVersion: Option[String],
     javaVersion: Option[String],
+    testJavaVersion: Option[String], // when it differs from javaVersion
     javacOptions: Seq[String],
     scalacOptions: Seq[String],
     deps: Seq[String],
@@ -22,6 +24,7 @@ case class MavenModuleDef(
     jars: Seq[String],
     moduleDeps: Seq[String],
     testDeps: Seq[String],
+    testAnnotationProcessorDeps: Seq[String],
     testModuleDeps: Seq[String],
     serialTests: Boolean,
     testJvmOptions: Seq[String],
@@ -102,6 +105,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     val deps = Seq.newBuilder[String]
     val compileOnlyDeps = Seq.newBuilder[String]
     val testDeps = Seq.newBuilder[String]
+    val classpathProcessors = Seq.newBuilder[String]
+    val testClasspathProcessors = Seq.newBuilder[String]
     val jars = Seq.newBuilder[String]
     val moduleDeps = Seq.newBuilder[String]
     val testModuleDeps = Seq.newBuilder[String]
@@ -135,8 +140,15 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
               warn(s"${p.artifactId}: skipped dependency ${coords(d)}: no version")
             case Some(formatted) =>
               depsMapped += 1
+              val isProcessor = ImportingUtils.isAnnotationProcessor(d.groupId, d.artifactId)
+              if isProcessor then
+                if d.scope == "test" then testClasspathProcessors += formatted
+                else if d.scope != "runtime" then classpathProcessors += formatted
               d.scope match {
-                case "provided" => compileOnlyDeps += formatted
+                case "provided" =>
+                  compileOnlyDeps += formatted
+                  // on the test classpath in Maven, but Deder's compileOnlyDeps are only there when compiling
+                  if !isProcessor then testDeps += formatted
                 case "test"     => testDeps += formatted
                 case _          => deps += formatted // compile, runtime
               }
@@ -158,13 +170,22 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       val standardTest =
         if scalaVersion.isDefined then Set(base / "src/test/scala", base / "src/test/java") else Set(base / "src/test/java")
       val helper = p.plugin("build-helper-maven-plugin")
-      val helperMain = helper.toSeq.flatMap(_.configElements("sources", "source")).flatMap(PomDom.text)
-      val helperTest = helper.toSeq.flatMap(_.configElements("testSources", "testSource")).flatMap(PomDom.text)
+      def helperDirs(goal: String) =
+        helper.toSeq.flatMap(_.goalConfigElements(goal, "sources", "source")).flatMap(PomDom.text)
+      val helperMain = helperDirs("add-source")
+      val helperTest = helperDirs("add-test-source")
       (
         extraDirs(p.sourceDirectory.toSeq ++ helperMain, base, buildDir, standardMain),
         extraDirs(p.testSourceDirectory.toSeq ++ helperTest, base, buildDir, standardTest)
       )
     }
+
+    val configuredProcessors = compilerPlugin.toSeq.flatMap(annotationProcessors(p, _))
+    // javac doesn't look for processors on the classpath when annotationProcessorPaths are set
+    val (mainProcessors, testProcessors) =
+      if configuredProcessors.nonEmpty then (configuredProcessors, Seq.empty)
+      else (classpathProcessors.result(), testClasspathProcessors.result())
+    compilerPlugin.foreach(warnSourceFilters(p, _))
 
     MavenModuleDef(
       varName = varName,
@@ -172,17 +193,19 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       root = root,
       scalaVersion = scalaVersion,
       javaVersion = detectJavaVersion(p),
+      testJavaVersion = detectTestJavaVersion(p).filterNot(detectJavaVersion(p).contains),
       javacOptions = compilerPlugin.toSeq.flatMap(javacOptions),
       scalacOptions = scalaPlugin.toSeq.flatMap(pl => pl.configTexts("args", "arg") ++ pl.configTexts("addScalacArgs")),
       deps = deps.result().distinct,
       compileOnlyDeps = compileOnlyDeps.result().distinct,
-      annotationProcessorDeps = compilerPlugin.toSeq.flatMap(annotationProcessors(p, _)).distinct,
+      annotationProcessorDeps = mainProcessors.distinct,
       jars = jars.result().distinct,
       moduleDeps = moduleDeps.result().distinct,
       testDeps = (testDepsSeq ++ testFrameworkDeps).distinct,
+      testAnnotationProcessorDeps = testProcessors.distinct,
       testModuleDeps = testModuleDeps.result().distinct,
       // Surefire runs test classes one after another unless `parallel` is set; many Maven test suites rely on that
-      serialTests = testDepsSeq.nonEmpty && p.plugin("maven-surefire-plugin").flatMap(_.configText("parallel")).isEmpty,
+      serialTests = p.dependencies.exists(_.scope == "test") && p.plugin("maven-surefire-plugin").flatMap(_.configText("parallel")).isEmpty,
       testJvmOptions = surefireArgLine(p),
       extraSources = extraSources,
       extraTestSources = extraTestSources,
@@ -220,10 +243,27 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
   }
 
   private def detectJavaVersion(p: PomProject): Option[String] = {
-    val compiler = p.plugin("maven-compiler-plugin")
-    val fromPlugin = Seq("release", "target", "source").iterator.flatMap(k => compiler.flatMap(_.configText(k)))
-    val fromProps = Seq("maven.compiler.release", "maven.compiler.target", "maven.compiler.source").iterator
-      .flatMap(p.properties.get)
+    val configs = p.plugin("maven-compiler-plugin").toSeq.flatMap { pl =>
+      pl.configuration.toSeq ++ pl.executions.filterNot(_.goals.contains("testCompile")).flatMap(_.configuration)
+    }
+    findJavaVersion(configs, Seq("release", "target", "source"), p)
+  }
+
+  private def detectTestJavaVersion(p: PomProject): Option[String] = {
+    val compiler = p.plugin("maven-compiler-plugin").toSeq
+    val testExecutions = compiler.flatMap(_.executions).filter(_.goals.contains("testCompile")).flatMap(_.configuration)
+    findJavaVersion(testExecutions, Seq("testRelease", "release", "testTarget", "target"), p, withProperties = false)
+      .orElse(findJavaVersion(compiler.flatMap(_.configuration), Seq("testRelease", "testTarget"), p))
+  }
+
+  private def findJavaVersion(
+      configs: Seq[Xpp3Dom],
+      keys: Seq[String],
+      p: PomProject,
+      withProperties: Boolean = true
+  ): Option[String] = {
+    val fromPlugin = keys.flatMap(k => configs.flatMap(c => PomDom.childText(c, k)))
+    val fromProps = if withProperties then keys.flatMap(k => p.properties.get(s"maven.compiler.$k")) else Seq.empty
     // javac's --release takes 8, not 1.8
     (fromPlugin ++ fromProps).find(v => v.nonEmpty && !v.contains("${")).map(_.stripPrefix("1."))
   }
@@ -234,6 +274,22 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     val parameters = Option.when(compiler.configText("parameters").contains("true"))("-parameters")
     (args ++ single ++ parameters).distinct
   }
+
+  /** Deder compiles all sources in the source directories. */
+  private def warnSourceFilters(p: PomProject, compiler: PomPlugin): Unit =
+    Seq("includes" -> "include", "excludes" -> "exclude", "testIncludes" -> "testInclude", "testExcludes" -> "testExclude")
+      .foreach { (listName, elementName) =>
+        val patterns = compiler
+          .configElements(listName, elementName)
+          .flatMap(PomDom.text)
+          .distinct
+          .filterNot(p => p.endsWith("package-info.java") || p.endsWith("module-info.java"))
+        if patterns.nonEmpty then
+          warn(
+            s"${p.artifactId}: ignored $listName of maven-compiler-plugin (${patterns.mkString(", ")}): " +
+              "Deder compiles all files in the source directories"
+          )
+      }
 
   private def annotationProcessors(p: PomProject, compiler: PomPlugin): Seq[String] =
     compiler.configElements("annotationProcessorPaths", "path").flatMap { path =>

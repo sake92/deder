@@ -29,6 +29,27 @@ object ImportingUtils {
     "manifest"
   )
 
+  /** Common libraries that are annotation processors. sbt and Maven builds often have them as normal dependencies, and
+    * javac finds them on the classpath. Deder needs them in `javacAnnotationProcessorDeps`.
+    */
+  private val AnnotationProcessors = Set(
+    "com.google.auto.service" -> "auto-service",
+    "com.google.auto.value" -> "auto-value",
+    "com.google.dagger" -> "dagger-compiler",
+    "info.picocli" -> "picocli-codegen",
+    "io.micronaut" -> "micronaut-inject-java",
+    "org.hibernate" -> "hibernate-jpamodelgen",
+    "org.hibernate.orm" -> "hibernate-jpamodelgen",
+    "org.immutables" -> "value",
+    "org.mapstruct" -> "mapstruct-processor",
+    "org.openjdk.jmh" -> "jmh-generator-annprocess",
+    "org.projectlombok" -> "lombok",
+    "org.springframework.boot" -> "spring-boot-configuration-processor"
+  )
+
+  def isAnnotationProcessor(groupId: String, artifactId: String): Boolean =
+    AnnotationProcessors.contains(groupId -> artifactId)
+
   def sanitizeId(id: String): String =
     if ReservedIdentifiers.contains(id) then s"_${id}"
     else id

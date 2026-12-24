@@ -515,6 +515,8 @@ class CliClientMessageHandler(
             val importer = new Importer(serverNotificationsLogger)
             try {
               importer.doImport(cliOptions.from, moveFiles = cliOptions.moveFiles.value)
+              // don't wait for the file watcher: the next command may come before it notices the new deder.pkl
+              projectState.reloadProject()
               serverMessages.put(CliServerMessage.Exit(0))
             } catch {
               case e: Exception =>

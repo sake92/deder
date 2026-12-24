@@ -310,4 +310,27 @@ class SbtImporterSuite extends FunSuite {
     assert(regular.exists(_.name == "jsoup"))
     assert(regular.exists(_.name == "munit"))
   }
+
+  test("sbt 2 builds are rejected before running sbt") {
+    val root = os.temp.dir()
+    SbtImporter.checkSbtVersion(root)
+    assert(clue(SbtImporter.sbtExportCommand(root)).exists(_.startsWith("-Dsbt.version=1.")))
+    os.write(root / "project/build.properties", "sbt.version=1.12.0\n", createFolders = true)
+    SbtImporter.checkSbtVersion(root)
+    assert(!clue(SbtImporter.sbtExportCommand(root)).exists(_.startsWith("-Dsbt.version")))
+    os.write.over(root / "project/build.properties", "# comment\nsbt.version = 2.0.0\n")
+    val ex = intercept[IllegalStateException](SbtImporter.checkSbtVersion(root))
+    assert(clue(ex.getMessage).contains("sbt.version=2.0.0"))
+  }
+
+  test("warns about settings that can't be imported") {
+    val root = os.temp.dir()
+    os.write(root / "build.sbt", "name := \"mainClass\"\n// mainClass := None\n")
+    assertEquals(SbtImporter.unmappedSettingsWarning(root), None)
+    os.write.append(root / "build.sbt", "run / javaOptions ++= Seq(\"-Xmx1g\")\n")
+    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`javaOptions`")))
+    assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("mainClass")))
+    os.write(root / "project/Build.scala", "Compile / mainClass := Some(\"x.Main\")\n", createFolders = true)
+    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`mainClass` and `jvmOptions`")))
+  }
 }

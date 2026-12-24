@@ -49,8 +49,24 @@ case class PomDeveloper(id: Option[String], name: Option[String], email: Option[
 case class PomScm(url: Option[String], connection: Option[String], developerConnection: Option[String])
 case class PomRepository(id: String, url: String)
 
-/** A build plugin with its configuration: the plugin-level one first, then those of its executions. */
-case class PomPlugin(groupId: String, artifactId: String, configurations: Seq[Xpp3Dom]):
+case class PomExecution(goals: Seq[String], configuration: Option[Xpp3Dom])
+
+case class PomPlugin(
+    groupId: String,
+    artifactId: String,
+    configuration: Option[Xpp3Dom],
+    executions: Seq[PomExecution]
+):
+
+  /** The plugin-level configuration first, then those of its executions. */
+  def configurations: Seq[Xpp3Dom] = configuration.toSeq ++ executions.flatMap(_.configuration)
+
+  /** Elements at `path` in the configurations used by `goal`. */
+  def goalConfigElements(goal: String, path: String*): Seq[Xpp3Dom] = {
+    val goalExecutions = executions.filter(_.goals.contains(goal))
+    if goalExecutions.isEmpty then Seq.empty
+    else (configuration.toSeq ++ goalExecutions.flatMap(_.configuration)).flatMap(c => PomDom.pathAll(c, path))
+  }
 
   /** Text of the first element at `path` in any of the configurations. */
   def configText(path: String*): Option[String] =
@@ -128,10 +144,13 @@ object EffectivePom {
     )
 
   private def fromPlugin(p: Plugin): PomPlugin = {
-    val configs = (Seq(p.getConfiguration) ++ p.getExecutions.asScala.map(_.getConfiguration)).collect {
-      case dom: Xpp3Dom => dom
-    }
-    PomPlugin(opt(p.getGroupId).getOrElse("org.apache.maven.plugins"), opt(p.getArtifactId).getOrElse(""), configs)
+    def dom(configuration: Object): Option[Xpp3Dom] = Option(configuration).collect { case d: Xpp3Dom => d }
+    PomPlugin(
+      groupId = opt(p.getGroupId).getOrElse("org.apache.maven.plugins"),
+      artifactId = opt(p.getArtifactId).getOrElse(""),
+      configuration = dom(p.getConfiguration),
+      executions = p.getExecutions.asScala.toSeq.map(e => PomExecution(e.getGoals.asScala.toSeq, dom(e.getConfiguration)))
+    )
   }
 
   private def opt(s: String): Option[String] = Option(s).map(_.trim).filter(_.nonEmpty)

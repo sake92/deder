@@ -134,10 +134,11 @@ src/main/scala-3.7+/      # binary version and higher
 src/main/scala-2.13+/     # cross-compilation (always added for Scala 3)
 ```
 
-The SBT style adds two extra "binary version" directories:
+The SBT style adds extra "binary version" directories:
 
 - `X.Y+` — matches the current binary version and any higher
 - `2.13+` — for Scala 3.x targets, this enables sharing code with `2.13` cross-builds
+- `2.13-` — for Scala 2.12 and older, code for the versions before `2.13`
 
 ## Cross-platform layouts
 

@@ -88,7 +88,9 @@ case class ModuleDef(
     sources: Seq[String],
     testSources: Seq[String],
     resources: Seq[String],
-    testResources: Seq[String]
+    testResources: Seq[String],
+    compileOnlyDeps: Seq[DepDef] = Seq.empty,
+    annotationProcessorDeps: Seq[DepDef] = Seq.empty
 )
 
 /** A dependency with its formatted Pkl string and metadata for summary. */

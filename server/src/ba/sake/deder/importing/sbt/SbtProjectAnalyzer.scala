@@ -212,6 +212,14 @@ class SbtProjectAnalyzer(
       isNative: Boolean = false
   ): (ModuleDef, Int) = {
     val (compileDeps, pluginDeps, testDeps, filteredCount) = partitionDeps(pe)
+    val providedDeps = SbtProjectAnalyzer.providedDependencies(pe.externalDependencies)
+    val annotationProcessors = pe.externalDependencies.filter { d =>
+      val isMainDep = d.configurations.forall(c => !c.contains("test") && !c.contains("plugin"))
+      isMainDep && ImportingUtils.isAnnotationProcessor(d.organization, d.name)
+    }
+    // sbt has provided dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
+    val providedTestDeps =
+      if testDeps.isEmpty then Seq.empty else providedDeps.filterNot(annotationProcessors.contains).map(toDepDef)
     val moduleDeps = pe.interProjectDependencies
       .filter(ipde => ipde.configuration == "default" || ipde.configuration.contains("compile"))
       .flatMap(ipde => resolveInterProjectRef(ipde.project, dependerScalaVersion, idMap, refsByProject))
@@ -265,7 +273,7 @@ class SbtProjectAnalyzer(
       javacOptions = pe.javacOptions,
       deps = compileDeps,
       scalacPluginDeps = pluginDeps,
-      testDeps = testDeps,
+      testDeps = (testDeps ++ providedTestDeps).distinct,
       moduleDeps = moduleDeps,
       testModuleDeps = testModuleDeps,
       scalaJsVersion = Option.when(isJs)(extractScalaJsVersion(pe)),
@@ -274,7 +282,9 @@ class SbtProjectAnalyzer(
       sources = finalSourceDirs,
       testSources = finalTestSourceDirs,
       resources = finalResourceDirs,
-      testResources = finalTestResourceDirs
+      testResources = finalTestResourceDirs,
+      compileOnlyDeps = providedDeps.map(toDepDef).distinct,
+      annotationProcessorDeps = annotationProcessors.map(toDepDef).distinct
     )
     (moduleDef, filteredCount)
   }
@@ -283,7 +293,8 @@ class SbtProjectAnalyzer(
     val ignoredCount = pe.externalDependencies.count(d => isIgnoredDep(d.organization, d.name))
     val compileDeps = pe.externalDependencies
       .filterNot(d => isIgnoredDep(d.organization, d.name))
-      .filterNot(d => d.configurations.exists(c => c.contains("plugin") || c.contains("test") || c == "provided"))
+      .filterNot(d => d.configurations.exists(c => c.contains("plugin") || c.contains("test")))
+      .filterNot(SbtProjectAnalyzer.isProvidedDependency)
       .map(toDepDef)
       .distinct
     val pluginDeps = pe.externalDependencies
@@ -329,7 +340,7 @@ class SbtProjectAnalyzer(
       filteredDepCount: Int
   ): ImportSummary = {
     val concreteModules = groups.flatMap(_.concreteModules)
-    val allDeps = concreteModules.flatMap(cm => cm.module.deps ++ cm.module.scalacPluginDeps ++ cm.module.testDeps)
+    val allDeps = concreteModules.flatMap(cm => cm.module.deps ++ cm.module.compileOnlyDeps ++ cm.module.scalacPluginDeps ++ cm.module.testDeps)
     ImportSummary(
       modulesImported = concreteModules.size * 2,
       moduleGroups = groups.size,
@@ -518,6 +529,13 @@ object SbtProjectAnalyzer {
     dep.configurations.exists(_.contains("plugin"))
   }
 
+  /** Whether the dependency is in the `Provided` configuration, e.g. `provided` or `provided->default;test`. */
+  def isProvidedDependency(dep: DependencyExport): Boolean =
+    dep.configurations.exists(_.split("[;,]").exists(_.split("->").head.trim == "provided"))
+
+  def providedDependencies(deps: Seq[DependencyExport]): Seq[DependencyExport] =
+    deps.filter(isProvidedDependency).filterNot(d => isIgnoredDep(d.organization, d.name))
+
   def formatDependency(dep: DependencyExport): String = {
     val scalaColon = dep.crossVersion match {
       case "full"   => ":::"
@@ -528,7 +546,8 @@ object SbtProjectAnalyzer {
       case Some(_) => "::"
       case None    => ":"
     }
-    s"${dep.organization}$scalaColon${dep.name}$platformColon${dep.revision}"
+    val excludes = dep.excludes.map(e => s",exclude=${e.organization}%${e.name}").mkString
+    s"${dep.organization}$scalaColon${dep.name}$platformColon${dep.revision}$excludes"
   }
 
   def filterManagedDirs(dirs: Seq[String]): Seq[String] =

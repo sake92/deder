@@ -276,7 +276,9 @@ object DederPklRenderer {
       sources = intersect(allModuleDefs.map(_.sources)),
       testSources = Seq.empty,
       resources = intersect(allModuleDefs.map(_.resources)),
-      testResources = Seq.empty
+      testResources = Seq.empty,
+      compileOnlyDeps = intersectDeps(allModuleDefs.map(_.compileOnlyDeps)),
+      annotationProcessorDeps = intersectDeps(allModuleDefs.map(_.annotationProcessorDeps))
     )
   }
 
@@ -318,7 +320,10 @@ object DederPklRenderer {
           sources = m.sources.filterNot(common.sources.contains),
           testSources = Seq.empty,
           resources = m.resources.filterNot(common.resources.contains),
-          testResources = Seq.empty
+          testResources = Seq.empty,
+          compileOnlyDeps = m.compileOnlyDeps.filterNot(d => common.compileOnlyDeps.exists(_.formatted == d.formatted)),
+          annotationProcessorDeps =
+            m.annotationProcessorDeps.filterNot(d => common.annotationProcessorDeps.exists(_.formatted == d.formatted))
         )
       }
     }.toMap
@@ -368,7 +373,8 @@ object DederPklRenderer {
   private def renderDepsWithWhens(
       common: Seq[DepDef],
       deltas: Map[String, Seq[DepDef]],
-      indent: Int
+      indent: Int,
+      label: String = "deps"
   ): String = {
     val hasCommon = common.nonEmpty
     val hasAnyDelta = deltas.values.exists(_.nonEmpty)
@@ -390,7 +396,7 @@ object DederPklRenderer {
       if (commonEntries.nonEmpty) Some(commonEntries) else None,
       if (whenEntries.nonEmpty) Some(whenEntries) else None
     ).flatten.mkString("\n")
-    s"""${spaces}deps {\n$body\n$spaces}"""
+    s"""${spaces}$label {\n$body\n$spaces}"""
   }
 
   private def renderStringListWithWhens(
@@ -499,6 +505,8 @@ object DederPklRenderer {
       val scalacOptDeltas: Map[String, Seq[String]] = rawDeltas.map { (v, d) => v -> d.scalacOptions }
       val javacOptDeltas: Map[String, Seq[String]] = rawDeltas.map { (v, d) => v -> d.javacOptions }
       val depsDeltas: Map[String, Seq[DepDef]] = rawDeltas.map { (v, d) => v -> d.deps }
+      val compileOnlyDeltas: Map[String, Seq[DepDef]] = rawDeltas.map { (v, d) => v -> d.compileOnlyDeps }
+      val processorDeltas: Map[String, Seq[DepDef]] = rawDeltas.map { (v, d) => v -> d.annotationProcessorDeps }
       val pluginDiffedSlices = slices.map { slice =>
         val diffedModules = slice.modulesByPlatform.map { (platform, module) =>
           platform -> module.copy(
@@ -566,6 +574,11 @@ object DederPklRenderer {
         if (common.deps.nonEmpty || depsDeltas.values.exists(_.nonEmpty))
           Some(renderDepsWithWhens(common.deps, depsDeltas, indent = 4))
         else None,
+        Some(renderDepsWithWhens(common.compileOnlyDeps, compileOnlyDeltas, indent = 4, "compileOnlyDeps"))
+          .filter(_.nonEmpty),
+        Some(
+          renderDepsWithWhens(common.annotationProcessorDeps, processorDeltas, indent = 4, "javacAnnotationProcessorDeps")
+        ).filter(_.nonEmpty),
         if (pluginDiffedCommon.scalacPluginDeps.nonEmpty || pluginDepsDeltas.values.exists(_.nonEmpty))
           Some(renderPluginDepsWithWhens(pluginDiffedCommon.scalacPluginDeps, pluginDepsDeltas, indent = 4))
         else None,
@@ -940,6 +953,8 @@ object DederPklRenderer {
       Some(renderSourceDirs(m.sources, indent = 4)).filter(_.nonEmpty),
       Some(renderResourceDirs(m.resources, indent = 4)).filter(_.nonEmpty),
       Some(renderDeps(m.deps, indent = 4)).filter(_.nonEmpty),
+      Some(renderDeps(m.compileOnlyDeps, indent = 4, "compileOnlyDeps")).filter(_.nonEmpty),
+      Some(renderDeps(m.annotationProcessorDeps, indent = 4, "javacAnnotationProcessorDeps")).filter(_.nonEmpty),
       Some(renderPluginDeps(diffTemplatePluginDeps(m.scalacPluginDeps, g, m.scalaVersion), indent = 4)).filter(_.nonEmpty),
       Some(renderModuleDepsPkl(m.moduleDeps, indent = 4, scalaVersionCtx, groupLookup)).filter(_.nonEmpty),
       m.publish.map(p => renderPublishInfo(p, indent = 4, useBase = hasSharedPomBase)).filter(_.nonEmpty)
@@ -1099,13 +1114,13 @@ object DederPklRenderer {
     }
   }
 
-  private def renderDeps(deps: Seq[DepDef], indent: Int): String = {
+  private def renderDeps(deps: Seq[DepDef], indent: Int, label: String = "deps"): String = {
     if (deps.isEmpty) ""
     else {
       val entries = deps.map(d => s""""${d.formatted}"""").mkString("\n")
       val spaces = " " * indent
       val inner = " " * (indent + 2)
-      s"""${spaces}deps {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
+      s"""${spaces}$label {\n${entries.split("\n").map(l => inner + l).mkString("\n")}\n$spaces}"""
     }
   }
 

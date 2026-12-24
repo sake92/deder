@@ -26,15 +26,15 @@ children inherit.
 | Maven                                                                  | `deder.pkl`                                                  |
 |------------------------------------------------------------------------|--------------------------------------------------------------|
 | `compile` and `runtime` dependencies                                   | `deps`                                                       |
-| `provided` dependencies                                                | `compileOnlyDeps`                                            |
+| `provided` dependencies                                                | `compileOnlyDeps`, and `deps` of the test module             |
 | `test` dependencies                                                    | `deps` of the test module                                    |
 | `system` dependencies with a JAR inside the module                     | `jars`                                                       |
 | dependencies on other modules of the build (`test-jar` → test module)  | `moduleDeps`                                                 |
 | classifiers, types, exclusions                                         | `,classifier=`, `,type=`, `,exclude=` in the dependency      |
 | `Foo_2.13` artifacts in a Scala 2.13 module                            | `org::Foo:version`                                           |
-| `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`)                  |
+| `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`), also of the test module |
 | `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
-| `annotationProcessorPaths`                                             | `javacAnnotationProcessorDeps`                               |
+| `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps` |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
 | extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |
 | `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`                                                  |
@@ -48,7 +48,8 @@ test classes one after another, and many Maven test suites rely on it.
 
 ## What is not mapped
 
-The import warns about what it skips. Some things it leaves out without a warning:
+The import warns about what it skips, including `excludes` and `testExcludes` of `maven-compiler-plugin`: Deder compiles
+all files in the source directories, so move or delete the excluded ones. Some things it leaves out without a warning:
 
 - other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html)
   or add a task
