@@ -77,7 +77,7 @@ deder import --from maven   # explicit
      </tr>
      <tr>
       <td><code>provided</code> dependencies</td>
-      <td><code>compileOnlyDeps</code></td>
+      <td><code>compileOnlyDeps</code>, and <code>deps</code> of the test module</td>
      </tr>
      <tr>
       <td><code>test</code> dependencies</td>
@@ -101,14 +101,14 @@ deder import --from maven   # explicit
      </tr>
      <tr>
       <td><code>release</code> / <code>target</code> / <code>source</code> of <code>maven-compiler-plugin</code> or <code>maven.compiler.*</code></td>
-      <td><code>javaVersion</code> (<code>1.8</code> becomes <code>8</code>)</td>
+      <td><code>javaVersion</code> (<code>1.8</code> becomes <code>8</code>), also of the test module</td>
      </tr>
      <tr>
       <td><code>compilerArgs</code>, <code>compilerArgument</code>, <code>parameters</code></td>
       <td><code>javacOptions</code></td>
      </tr>
      <tr>
-      <td><code>annotationProcessorPaths</code></td>
+      <td><code>annotationProcessorPaths</code>, or common processors (e.g. Lombok) among the dependencies</td>
       <td><code>javacAnnotationProcessorDeps</code></td>
      </tr>
      <tr>
@@ -139,7 +139,7 @@ deder import --from maven   # explicit
    </table>
    <p>Test modules get the sbt test interface that lets Deder run JUnit tests (<code>jupiter-interface</code> for JUnit 5 and 6, <code>junit-interface</code> for JUnit 4), and <code>testParallelism = 1</code> unless Surefire is configured with <code>parallel</code>: Surefire runs test classes one after another, and many Maven test suites rely on it.</p>
    <h2 id="what-is-not-mapped">What is not mapped<a href="#what-is-not-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>The import warns about what it skips. Some things it leaves out without a warning:</p>
+   <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. Some things it leaves out without a warning:</p>
    <ul>
     <li>other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a> or add a task</li>
     <li>resource filtering and resource <code>includes</code>/<code>excludes</code>; a module root used as a resource directory is left out</li>

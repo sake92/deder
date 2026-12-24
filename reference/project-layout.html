@@ -214,10 +214,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 <span class="hljs-attribute">src</span>/main/scala-<span class="hljs-number">3</span>.<span class="hljs-number">7</span>+/      # binary version and higher
 <span class="hljs-attribute">src</span>/main/scala-<span class="hljs-number">2</span>.<span class="hljs-number">13</span>+/     # cross-compilation (always added for Scala <span class="hljs-number">3</span>)
 </code></pre>
-   <p>The SBT style adds two extra "binary version" directories:</p>
+   <p>The SBT style adds extra "binary version" directories:</p>
    <ul>
     <li><code>X.Y+</code> — matches the current binary version and any higher</li>
     <li><code>2.13+</code> — for Scala 3.x targets, this enables sharing code with <code>2.13</code> cross-builds</li>
+    <li><code>2.13-</code> — for Scala 2.12 and older, code for the versions before <code>2.13</code></li>
    </ul>
    <h2 id="cross-platform-layouts">Cross-platform layouts<a href="#cross-platform-layouts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>For projects targeting multiple platforms (JVM, JS, Native), <code>CreateCrossModules</code> supports three layout styles via the <code>layout</code> parameter.</p>
