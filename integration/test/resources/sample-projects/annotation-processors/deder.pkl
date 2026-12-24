@@ -1,0 +1,40 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const errorProneOptions: Listing<String> = new {
+  "-XDcompilePolicy=simple"
+  "--should-stop=ifError=FLOW"
+  "-Xplugin:ErrorProne"
+}
+
+// needs a newer Guava than the one in the server JAR
+local const errorProne = "com.google.errorprone:error_prone_core:2.42.0"
+
+// AnnotationProcessorsIntegrationSuite puts the exports in the server's JAVA_OPTS
+local const inProcess: JavaModule = new {
+  id = "in-process"
+  javacOptions = errorProneOptions
+  javacAnnotationProcessorDeps { errorProne }
+}
+
+local const forked: JavaModule = new {
+  id = "forked"
+  javaHome = "__JAVA_HOME__" // set by AnnotationProcessorsIntegrationSuite
+  javacOptions = (errorProneOptions) {
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED"
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED"
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED"
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED"
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED"
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED"
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED"
+    "-J--add-exports=jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED"
+    "-J--add-opens=jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED"
+    "-J--add-opens=jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED"
+  }
+  javacAnnotationProcessorDeps { errorProne }
+}
+
+modules {
+  inProcess
+  forked
+}

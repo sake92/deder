@@ -46,6 +46,8 @@ howtos:
     url: "/howtos/import-scala-cli.html"
   - label: "Adding dependencies"
     url: "/howtos/dependencies.html"
+  - label: "Use annotation processors and ErrorProne"
+    url: "/howtos/annotation-processors.html"
   - label: "Clean output artifacts"
     url: "/howtos/clean-output.html"
   - label: "Set up shell completions"

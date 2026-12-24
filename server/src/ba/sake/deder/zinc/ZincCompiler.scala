@@ -4,13 +4,16 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Path
 import java.util.Optional
+import javax.tools.ToolProvider
 import scala.concurrent.duration.*
 import com.github.blemale.scaffeine.*
 import sbt.internal.inc.{MappedFileConverter, ZincUtil}
 import sbt.internal.inc.Locate
+import sbt.internal.inc.javac.{JavaTools as ZincJavaTools, LocalJavaCompiler}
 import sbt.internal.inc.consistent.ConsistentFileAnalysisStore
 import xsbti.compile.{
   AnalysisContents,
+  ClasspathOptions,
   ClasspathOptionsUtil,
   CompileAnalysis,
   CompileOptions,
@@ -20,6 +23,7 @@ import xsbti.compile.{
   DefinesClass,
   GlobalsCache,
   IncOptions,
+  JavaTools,
   PerClasspathEntryLookup,
   PreviousResult,
   Setup
@@ -165,13 +169,29 @@ class ZincCompiler(
 
           val classpathOptions = ClasspathOptionsUtil.auto()
           val scalaCompiler = ZincUtil.scalaCompiler(scalaInstance, compilerBridgeJar.toIO, classpathOptions)
-          val compilers = ZincUtil.compilers(scalaInstance, classpathOptions, javaHome, scalac = scalaCompiler)
+          val compilers = ZincUtil.compilers(createJavaTools(scalaInstance, classpathOptions, javaHome), scalaCompiler)
 
           CachedCompilerSetup(zincClassloader, libraryClassloader, compilerClassloader,
             allJarsClassloader, compilers)
         } finally span.end()
       }
     )
+  }
+
+  // With a javaHome Zinc forks javac, which doesn't have the server's classes on its classpath.
+  private def createJavaTools(
+      scalaInstance: ScalaInstance,
+      classpathOptions: ClasspathOptions,
+      javaHome: Option[Path]
+  ): JavaTools = {
+    val defaultTools = ZincJavaTools.directOrFork(scalaInstance, classpathOptions, javaHome)
+    val inProcessJavac = Option.when(javaHome.isEmpty)(ToolProvider.getSystemJavaCompiler).filter(_ != null)
+    inProcessJavac match {
+      case Some(javac) =>
+        val isolatedJavac = LocalJavaCompiler(ProcessorIsolatingJavaCompiler(javac))
+        ZincJavaTools(isolatedJavac, defaultTools.javadoc)
+      case None => defaultTools
+    }
   }
 
   def compile(
