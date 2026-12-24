@@ -72,7 +72,7 @@ class CliClientMessageHandler(
           |  complete [options]      Generate shell completion script
           |  tool [options]          Launch a server-level tool
           |  doctor                  Diagnose common setup problems
-          |  shutdown                Shutdown the server
+          |  shutdown [options]      Shutdown the server (--all: servers of all projects)
           |
           |Use help -c <command> for more details about each command.
           |""".stripMargin
@@ -118,7 +118,13 @@ class CliClientMessageHandler(
                 CliServerMessage.Output(mainargs.Parser[DederCliCompleteOptions].helpText())
               )
             case "shutdown" =>
-              serverMessages.put(CliServerMessage.Output("Shuts down the Deder server."))
+              serverMessages.put(
+                CliServerMessage.Output(
+                  """Shuts down the Deder server of this project.
+                    |  --all        Shut down all your Deder servers, of every project, including busy ones
+                    |  --dry-run    With --all: only list the servers, don't stop them""".stripMargin
+                )
+              )
             case "doctor" =>
               serverMessages.put(
                 CliServerMessage.Output("Diagnoses common setup problems. Exits with 1 if any check fails.")

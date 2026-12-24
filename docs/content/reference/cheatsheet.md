@@ -16,6 +16,10 @@ deder doctor
 
 # shutdown server
 deder shutdown
+# shutdown all your servers, of every project, from any directory (macOS and Linux)
+# this also stops servers that are busy, list them first with --dry-run
+deder shutdown --all --dry-run
+deder shutdown --all
 
 ################ clean module output / caches
 

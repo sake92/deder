@@ -148,7 +148,8 @@ All build artifacts go under `.deder/out/<moduleId>/<taskName>/`. Cache metadata
 
 Check @CONTRIBUTING.md for technical details, how to test server, client, test-runner changes locally.  
 
-Use "deder shutdown && sleep 1" to kill the server.
+Use "deder shutdown && sleep 1" to kill the server.  
+Never run `deder shutdown --all` unless the user asks for it: it stops the servers of all projects and worktrees, including builds of other agents.
 
 You can use one of @examples/ scenarios to test changes, just make sure to revert when you finish testing.
 

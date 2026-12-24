@@ -341,9 +341,13 @@ class TabCompleterSuite extends munit.FunSuite {
   // shutdown command
   // ============================================================================
 
-  test("shutdown command completes nothing") {
+  test("shutdown command completes all flags") {
     val completer = new TabCompleter(moduleIds = moduleIds, taskIds = taskIds, toolNames = toolNames)
-    assertEquals(completer.complete("deder shutdown ", cs("deder shutdown ")).toSet, Set.empty)
+
+    assertEquals(
+      completer.complete("deder shutdown --", cs("deder shutdown --")).toSet,
+      Set("--all", "--dry-run", "--no-color")
+    )
   }
 
   // ============================================================================

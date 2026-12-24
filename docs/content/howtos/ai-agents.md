@@ -86,6 +86,7 @@ It exits with `1` if any check fails.
 See [Doctor](/reference/doctor.html) for all checks.
 
 If a server is stuck, `deder shutdown` stops it, the next command starts a fresh one.
+Agents shouldn't use `deder shutdown --all` on their own: it stops the servers of all projects, including builds of other agents.
 Server logs are in `.deder/logs/server.log`.
 
 ## Give your agent up-to-date Deder docs with Context7
@@ -128,6 +129,7 @@ For Deder docs, use Context7 library `/sake92/deder` (https://context7.com/sake9
 - Explore the build with `deder modules`, `deder tasks -m <module>` and `deder plan -m <module> -t <task>`, add `--format densejson` for compact JSON.
 - If the server won't start or the build behaves strangely, run `deder doctor` and follow its hints.
   `deder shutdown` stops a stuck server, logs are in `.deder/logs/server.log`.
+  Never run `deder shutdown --all` unless asked to: it also stops the servers of other projects.
 - Format with `deder exec -t runMvnApp -m <module> fmt`, lint with `deder exec -t fix -m <module>`.
 - Clean a module's cached outputs with `deder clean -m <module>` (add `-t <task>` for one task).
 ````

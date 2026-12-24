@@ -76,6 +76,10 @@ public class Main {
         if (args.length > 0 && args[0].equals("new")) {
             System.exit(NewProject.run(Arrays.asList(args).subList(1, args.length)));
         }
+        if (args.length > 0 && args[0].equals("shutdown")) {
+            var exitCode = ShutdownCommand.handleLocally(Arrays.asList(args).subList(1, args.length));
+            if (exitCode != null) System.exit(exitCode);
+        }
         var inProject = Files.isRegularFile(Path.of("deder.pkl"));
         if (args.length > 0 && args[0].equals("complete")) {
             var completion = Completion.handleLocally(Arrays.asList(args).subList(1, args.length), inProject);
@@ -151,7 +155,7 @@ public class Main {
         try {
             client.start();
         } catch (Exception e) {
-            if (args.length == 1 && args[0].equals("shutdown")) {
+            if (args.length > 0 && args[0].equals("shutdown")) {
                 shutdownDisconnectedServer();
                 return;
             }
@@ -206,7 +210,7 @@ public class Main {
               complete [options]      Generate shell completion script
               tool [options]          Launch a server-level tool
               doctor                  Diagnose common setup problems
-              shutdown                Shutdown the server
+              shutdown [options]      Shutdown the server (--all: servers of all projects)
 
             Use help -c <command> for more details about each command.""";
 
@@ -263,11 +267,8 @@ public class Main {
             return;
         }
         var server = process.get();
-        var args = server.info().arguments().orElse(new String[0]);
-        int n = args.length;
-        if (n < 5 || !args[n-5].equals("-cp") || !args[n-4].equals(".deder/server.jar")
-                || !args[n-3].equals("ba.sake.deder.ServerMain") || !args[n-2].equals("--root-dir")
-                || !Path.of(args[n-1]).isAbsolute() || !Files.isSameFile(Path.of(args[n-1]), Path.of("."))) {
+        var root = ShutdownCommand.serverRoot(server);
+        if (root.isEmpty() || !Files.isSameFile(root.get(), Path.of("."))) {
             throw new IOException("Cannot verify that PID " + pid + " is this project's Deder server.");
         }
         if (!server.destroy() && server.isAlive()) {
