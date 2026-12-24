@@ -134,7 +134,8 @@ class PublishIntegrationSuite extends BaseIntegrationSuite {
         val dederPklPath = p / "deder.pkl"
         val content = os.read(dederPklPath)
         os.write.over(dederPklPath, content.replace("\"out/local-repo\"", s""""${absoluteRepoDir}""""))
-        executeDederCommand(p, "exec", "-m", "lib5", "-t", "publishLocal").out.text()
+        val res = executeDederCommand(p, "exec", "-m", "lib5", "-t", "publishLocal")
+        assertEquals(res.exitCode, 0, res.out.text() + res.err.text())
         val customRepoPath = absoluteRepoDir / "com/example/lib5_3/0.0.1-SNAPSHOT"
         assert(os.exists(customRepoPath), s"Expected custom local repo at $customRepoPath")
         val files = os.list(customRepoPath).map(_.last).sorted
