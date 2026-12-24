@@ -1,7 +1,7 @@
 /// Configuration of the {{name}} plugin, used in the `plugins` of a deder.pkl.
 module {{package}}.{{className}}
 
-import "https://sake92.github.io/deder/config-api/DederPlugins.pkl" as P
+import "@deder/DederPlugins.pkl" as P
 
 class {{className}} extends P.DederPlugin {
   id = "{{name}}"

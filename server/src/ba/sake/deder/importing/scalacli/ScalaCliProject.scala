@@ -182,7 +182,7 @@ object ScalaCliProject {
       (Seq(s"local const ${varName}Test = ($varName.asTest()) {") ++ props ++ Seq("}")).mkString("\n")
     }
 
-    val header = s"""amends "https://sake92.github.io/deder/config/${DederPklRenderer.DederVersion}/DederProject.pkl""""
+    val header = DederPklRenderer.Amends
     val repos = Option.when(p.repositories.nonEmpty) {
       (Seq("repositories {") ++ p.repositories.map(r => s"  new MavenRepository { url = ${str(r)} }") ++ Seq("}"))
         .mkString("\n")

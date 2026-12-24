@@ -39,7 +39,7 @@ public class Doctor {
             "logLevel", "maxInactiveSeconds", "taskLockTimeoutSeconds", "cancelGracePeriodMs",
             "forkTestFlushIntervalMs", "compileProgressIntervalMs", "watchDebounceMillis",
             "logRolloverPattern", "logMaxHistory", "logTotalSizeCap",
-            "toolingOutputRequests", "toolingOutputMaxEntries");
+            "toolingOutputRequests", "toolingOutputMaxEntries", "pklHttpRewrites");
 
     // mirrors ServerProperties.scala requirements
     private static final Map<String, Long> INT_PROPERTIES_MIN = Map.of(
@@ -182,13 +182,13 @@ public class Doctor {
                     "Run deder from the project root, or create a project with `deder import`");
             return;
         }
-        var pklVersion = new ArtifactManager(logger).parseDederPklVersion();
+        var pklVersion = new ArtifactManager(logger).parseProjectVersion();
         var explicitVersion = serverProps.getProperty("version", "").strip();
         var localPath = serverProps.getProperty("localPath", "").strip();
         String serverVersion;
         if (!localPath.isEmpty()) serverVersion = "local build (localPath)";
         else if (!explicitVersion.isEmpty()) serverVersion = explicitVersion + " (server.properties)";
-        else serverVersion = pklVersion.map(v -> v + " (deder.pkl amends)").orElse("latest release");
+        else serverVersion = pklVersion.map(v -> v + " (PklProject)").orElse("latest release");
         add(Status.OK, "Project", "deder.pkl found, server version: " + serverVersion, null);
     }
 

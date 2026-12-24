@@ -10,27 +10,24 @@ class DederPklRendererSuite extends FunSuite {
 
   // ---- structural helpers ----
 
+  /** The PklProject the importer writes, with the Deder config package as a local dependency. */
+  private def localConfigPklProject(configPklProject: os.Path): String =
+    DederPklRenderer
+      .pklProject()
+      .replaceFirst(
+        """\{ uri = "package://sake92\.github\.io/deder/config@[^"]+" \}""",
+        s"""= import("${configPklProject.toNIO.toUri}")"""
+      )
+
   /** Renders and evaluates Pkl, returning DederProject. Resolves schema from local files. */
   private def evaluateRender(build: DederBuild): DederProject = {
     val pklText = DederPklRenderer.render(build)
-    val configDir = os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config"
-    val rewritten = pklText
-      .replaceAll(
-        """"https://sake92\.github\.io/deder/config/[^/]+/DederProject\.pkl"""",
-        s""""${(configDir / "DederProject.pkl").toNIO.toUri}""""
-      )
-      .replaceAll(
-        """"https://sake92\.github\.io/deder/config/[^/]+/DederTpolecat\.pkl"""",
-        s""""${(configDir / "DederTpolecat.pkl").toNIO.toUri}""""
-      )
-      .replaceAll(
-        """"https://sake92\.github\.io/deder/config/[^/]+/DederTypelevel\.pkl"""",
-        s""""${(configDir / "DederTypelevel.pkl").toNIO.toUri}""""
-      )
+    val configPklProject = os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "PklProject"
     val tmpDir = os.temp.dir()
     try {
       val pklFile = tmpDir / "deder.pkl"
-      os.write(pklFile, rewritten)
+      os.write(pklFile, pklText)
+      os.write(tmpDir / "PklProject", localConfigPklProject(configPklProject))
       val result = new ConfigParser(writeJson = false).parse(pklFile)
       result match {
         case Right(project) => project
@@ -600,7 +597,7 @@ class DederPklRendererSuite extends FunSuite {
     )
     val result = DederPklRenderer.render(build)
     // header check is a string assertion (format-sensitive)
-    assert(result.contains(s"""import "https://sake92.github.io/deder/config/${DederPklRenderer.DederVersion}/DederTpolecat.pkl""""))
+    assert(result.contains("""import "@deder/DederTpolecat.pkl""""))
     assert(result.contains("DederTpolecat.forVersion(sv)"))
     val mods = renderedModules(build)
     val libMod = scalaMod(findBy("lib-jvm-2.13.18", mods))
@@ -618,7 +615,7 @@ class DederPklRendererSuite extends FunSuite {
       repositories = Seq.empty
     )
     val result = DederPklRenderer.render(build)
-    assert(result.contains(s"""import "https://sake92.github.io/deder/config/${DederPklRenderer.DederVersion}/DederTypelevel.pkl""""))
+    assert(result.contains("""import "@deder/DederTypelevel.pkl""""))
     assert(result.contains("(DederTypelevel.typelevelScala"))
     val mods = renderedModules(build)
     val libMod = scalaMod(findModule("lib", mods))
@@ -982,7 +979,7 @@ class DederPklRendererSuite extends FunSuite {
   test("generates correct Pkl header with amends directive") {
     val build = singleModuleBuild()
     val result = DederPklRenderer.render(build)
-    assert(result.contains(s"""amends "https://sake92.github.io/deder/config/${DederPklRenderer.DederVersion}/DederProject.pkl""""))
+    assert(result.contains("""amends "@deder/DederProject.pkl""""))
   }
 
   // ---- TemplateOptionsReader tests (test the reader, not the renderer) ----

@@ -41,10 +41,13 @@ sudo mv deder /usr/local/bin/
 
 ## Client and server versions
 
-You only install the client. The server version is set per project, by the version in the `amends` URL of `deder.pkl`:
+You only install the client. The server version is set per project, by the version of the Deder config package in
+its [PklProject](/reference/pkl-project.html):
 
 ```pkl
-amends "https://sake92.github.io/deder/config/v0.24.0/DederProject.pkl"
+dependencies {
+  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+}
 ```
 
 The client downloads that server version and starts it.
@@ -58,5 +61,6 @@ Client version: 0.20.0
 Server version: 0.24.0
 ```
 
-This is fine. To upgrade Deder in a project, change the version in the `amends` URL and run `deder shutdown`.
+This is fine. To upgrade Deder in a project, change the version in `PklProject`: the next command restarts the server
+with the new version.
 Upgrade the client only when you want a fix or feature in the client itself.

@@ -12,16 +12,16 @@ Deder ships the compiler options of [sbt-tpolecat](https://github.com/typelevel/
 Warnings don't fail the build locally. When the `CI` environment variable is set, they do:
 `-Werror` (Scala 3, 2.13) or `-Xfatal-warnings` (2.12) is added.
 
-Use the same Deder version in the import as in `amends`.
+They are in the `deder` Pkl package, like `DederProject.pkl`.
 
 ## Add them to your modules
 
 `scalacOptionsFor` returns the options for a Scala version:
 
 ```pkl
-amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
+amends "@deder/DederProject.pkl"
 
-import "https://sake92.github.io/deder/config/early-access/DederTpolecat.pkl"
+import "@deder/DederTpolecat.pkl"
 
 local const baseModule: ScalaModule = new {
   scalaVersion = "3.7.4"

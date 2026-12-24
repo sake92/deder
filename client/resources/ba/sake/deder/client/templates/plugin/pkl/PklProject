@@ -1,0 +1,14 @@
+/// The plugin's config schema, published as a Pkl package. Users add it to the `dependencies` of their PklProject.
+amends "pkl:Project"
+
+package {
+  name = "{{name}}"
+  // change to where you publish it: users import package://<host>/<path>@<version>
+  baseUri = "package://example.com/\(name)"
+  version = "0.1.0"
+  packageZipUrl = "https://example.com/\(name)@\(version).zip"
+}
+
+dependencies {
+  ["deder"] { uri = "package://sake92.github.io/deder/config@{{dederVersion}}" }
+}

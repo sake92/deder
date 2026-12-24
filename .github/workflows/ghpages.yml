@@ -38,6 +38,10 @@ jobs:
         env: 
           FLATMARK_BASE_URL: https://sake92.github.io/deder
         run: |
+            # builds the Deder config Pkl packages: keep the version, a different one may build different zips
+            PKL_VERSION=0.32.2
+            sudo curl -fL https://github.com/apple/pkl/releases/download/${PKL_VERSION}/pkl-linux-amd64 -o /usr/local/bin/pkl
+            sudo chmod +x /usr/local/bin/pkl
             FLATMARK_VERSION=0.4.0
             curl -fL https://github.com/sake92/flatmark/releases/download/v${FLATMARK_VERSION}/flatmark_${FLATMARK_VERSION}_amd64.deb -o flatmark.deb
             sudo dpkg -i flatmark.deb

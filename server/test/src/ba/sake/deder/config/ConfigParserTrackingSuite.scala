@@ -32,7 +32,11 @@ class ConfigParserTrackingSuite extends munit.FunSuite {
     val (result, files) = ConfigParser(writeJson = false).parseTrackingFiles(dir / "deder.pkl")
     assert(result.isRight, result.left.toOption.getOrElse(""))
     val local = files.filter(_.startsWith(dir))
-    assertEquals(local, Set(dir / "deder.pkl", dir / "versions.pkl", dir / "nested" / "base.pkl"))
+    // the Pkl project files are tracked even before they exist, so creating one reloads the project
+    assertEquals(
+      local,
+      Set(dir / "deder.pkl", dir / "versions.pkl", dir / "nested" / "base.pkl", dir / "PklProject", dir / "PklProject.deps.json")
+    )
   }
 
   test("tracks imported files even when evaluation fails, so fixing them can trigger a reload") {

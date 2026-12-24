@@ -15,7 +15,7 @@ import java.util.regex.Pattern;
  * Manages server artifact resolution and downloading.
  * 
  * Responsibilities:
- * - Resolve server version from multiple sources (server.properties → deder.pkl → GitHub API)
+ * - Resolve server version from multiple sources (server.properties → PklProject → GitHub API)
  * - Ensure server.jar and test-runner.jar are available (local, cache, or direct download)
  * - Manage version cache file (.deder/server.current.version)
  * - DRY artifact download logic for both server and test-runner
@@ -37,9 +37,14 @@ public class ArtifactManager {
     /** In the version file: how clients up to v0.26.0 wrote early-access. */
     private static final String LEGACY_EARLY_ACCESS = "local";
 
-    // Pattern for parsing deder.pkl version
-    private static final Pattern DEDER_PKL_VERSION_PATTERN = Pattern.compile(
-            "amends\\s+\"https://sake92\\.github\\.io/deder/config/([^/]+)/DederProject\\.pkl\"");
+    // Patterns for parsing the Deder version from PklProject.deps.json and PklProject
+    // the remote Deder config package in PklProject.deps.json, as Pkl writes it
+    private static final Pattern DEPS_JSON_CONFIG_PATTERN = Pattern.compile(
+            "\"package://sake92\\.github\\.io/deder/config@\\d+\"\\s*:\\s*\\{\\s*\"type\"\\s*:\\s*\"remote\"\\s*,"
+                    + "\\s*\"uri\"\\s*:\\s*\"projectpackage://sake92\\.github\\.io/deder/config@([^\"]+)\"");
+    // the Deder config dependency in PklProject
+    private static final Pattern PKL_PROJECT_CONFIG_PATTERN = Pattern.compile(
+            "\"package://sake92\\.github\\.io/deder/config@([^\"#]+)\"");
 
     // Dependencies
     private ArtifactCache cache;
@@ -57,7 +62,7 @@ public class ArtifactManager {
     /**
      * Resolves the server version using three sources in priority order:
      * 1. server.properties "version" key
-     * 2. deder.pkl amends URL version segment
+     * 2. the Deder config package version in PklProject.deps.json / PklProject
      * 3. Latest stable release from GitHub
      * 
      * @param serverProps server properties
@@ -71,10 +76,10 @@ public class ArtifactManager {
             return explicitVersion;
         }
 
-        // 2. Parse from deder.pkl
-        var pklVersion = parseDederPklVersion();
+        // 2. The project's Deder config package version
+        var pklVersion = parseProjectVersion();
         if (pklVersion.isPresent()) {
-            log("Server version from deder.pkl: " + pklVersion.get());
+            log("Server version from PklProject: " + pklVersion.get());
             return pklVersion.get();
         }
 
@@ -89,11 +94,11 @@ public class ArtifactManager {
         return "early-access";
     }
 
-    /** The version set in server.properties or deder.pkl. Empty if there is none, or a localPath server is used. */
+    /** The version set in server.properties or PklProject. Empty if there is none, or a localPath server is used. */
     Optional<String> configuredVersion(Properties serverProps) {
         if (!serverProps.getProperty("localPath", "").isBlank()) return Optional.empty();
         var explicitVersion = serverProps.getProperty("version", "").strip();
-        return explicitVersion.isEmpty() ? parseDederPklVersion() : Optional.of(explicitVersion);
+        return explicitVersion.isEmpty() ? parseProjectVersion() : Optional.of(explicitVersion);
     }
 
     /** The version of .deder/server.jar, which is also the version of a running server. */
@@ -269,34 +274,60 @@ public class ArtifactManager {
     }
 
     /**
-     * Parses version from deder.pkl
-     * Finds the last non-commented "amends" line
+     * The Deder version the project uses: its Deder config package version, as a release tag (e.g. "v1.2.0").
+     * The resolved version from PklProject.deps.json wins when it satisfies PklProject (same major, at least the
+     * declared version), because a plugin may need a newer Deder than PklProject declares, and the server must match
+     * the config schema Pkl evaluates. Otherwise the server resolves PklProject anew, starting from the declared version.
      */
-    Optional<String> parseDederPklVersion() {
-        var pklFile = Path.of("deder.pkl");
-        if (!Files.exists(pklFile) || !Files.isRegularFile(pklFile)) {
-            return Optional.empty();
-        }
+    Optional<String> parseProjectVersion() {
+        var declared = Optional.<String>empty();
+        var resolved = Optional.<String>empty();
         try {
-            var content = Files.readString(pklFile, StandardCharsets.UTF_8);
-            var lines = content.split("\\r?\\n");
-            
-            // Process lines in reverse to find the LAST active amends
-            for (int i = lines.length - 1; i >= 0; i--) {
-                var line = lines[i].strip();
-                // Skip empty lines and comments
-                if (line.isEmpty() || line.startsWith("//")) {
-                    continue;
-                }
-                var matcher = DEDER_PKL_VERSION_PATTERN.matcher(line);
-                if (matcher.find()) {
-                    return Optional.of(matcher.group(1));
+            var projectFile = Path.of("PklProject");
+            if (Files.isRegularFile(projectFile)) {
+                for (var line : Files.readAllLines(projectFile, StandardCharsets.UTF_8)) {
+                    var stripped = line.strip();
+                    if (stripped.startsWith("//")) continue;
+                    var matcher = PKL_PROJECT_CONFIG_PATTERN.matcher(stripped);
+                    if (matcher.find()) {
+                        declared = Optional.of(matcher.group(1));
+                        break;
+                    }
                 }
             }
+            var depsFile = Path.of("PklProject.deps.json");
+            if (Files.isRegularFile(depsFile)) {
+                var matcher = DEPS_JSON_CONFIG_PATTERN.matcher(Files.readString(depsFile, StandardCharsets.UTF_8));
+                if (matcher.find()) resolved = Optional.of(matcher.group(1));
+            }
         } catch (IOException e) {
-            log("Could not read deder.pkl: " + e.getMessage());
+            log("Could not read the Pkl project files: " + e.getMessage());
         }
-        return Optional.empty();
+        if (resolved.isPresent() && (declared.isEmpty() || satisfies(resolved.get(), declared.get()))) {
+            return resolved.map(v -> "v" + v);
+        }
+        return declared.map(v -> "v" + v);
+    }
+
+    /** Same major version, and at least the declared one (semver order: 1.0.0-rc.2 < 1.0.0). */
+    static boolean satisfies(String resolved, String declared) {
+        var r = versionParts(resolved);
+        var d = versionParts(declared);
+        if (r == null || d == null || r[0] != d[0]) return false;
+        for (int i = 1; i < 4; i++) {
+            if (r[i] != d[i]) return r[i] > d[i];
+        }
+        return true;
+    }
+
+    /** major, minor, patch, then the rc number, with Integer.MAX_VALUE for a release. */
+    private static int[] versionParts(String version) {
+        var matcher = Pattern.compile("^(\\d+)\\.(\\d+)\\.(\\d+)(?:-rc\\.(\\d+))?$").matcher(version);
+        if (!matcher.find()) return null;
+        return new int[] {
+            Integer.parseInt(matcher.group(1)), Integer.parseInt(matcher.group(2)), Integer.parseInt(matcher.group(3)),
+            matcher.group(4) == null ? Integer.MAX_VALUE : Integer.parseInt(matcher.group(4))
+        };
     }
 
     /**

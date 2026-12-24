@@ -1,7 +1,6 @@
 module ba.sake.deder.config.DederProject
 
-// temporarily until we have proper Pkl packages
-import "https://sake92.github.io/deder/config-api/DederPlugins.pkl" as P
+import "DederPlugins.pkl" as P
 
 import "DederInternals.pkl" as I
 

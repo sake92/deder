@@ -23,7 +23,7 @@ ServiceLoader entry, and a README showing how to use it from another project.
 | Component | Role |
 |-----------|------|
 | `deder-plugin-api` | The API your plugin depends on: the `ba.sake.deder.plugin` package (`DederPlugin`, `PluginContext`, `TaskBuilder`, `TaskContext`, `CoreTasks`, ...). It depends only on `deder-config`, tupson, os-lib and commons-codec. |
-| [`DederPlugins.pkl`](https://sake92.github.io/deder/config-api/DederPlugins.pkl) | The stable base Pkl schema for plugin configs, the same for every Deder version. If your plugin needs typed config, extend `DederPlugin` in your own `.pkl` file. |
+| `DederPlugins.pkl` | The base Pkl schema for plugin configs, in the Deder config [Pkl package](/reference/pkl-project.html) (`@deder/DederPlugins.pkl`). Your plugin's schema extends `DederPlugin` and is published as a Pkl package too. |
 | Generated config bindings | Java classes generated from your plugin's Pkl schema via `pkl-codegen-java`. The [Pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html) generates them at build time. |
 
 ## Trying unreleased plugin API (snapshots)
@@ -149,14 +149,33 @@ Because the Scala standard library is shared, build your plugin with a Scala ver
 
 ## Typed plugin config
 
-### 1. Define the Pkl schema (bundled in the plugin JAR)
+### 1. Define the Pkl schema, as a Pkl package
+
+The schema lives in its own directory (e.g. `pkl/`), with a `PklProject` that publishes it as a
+[Pkl package](/reference/pkl-project.html) built on the Deder config package:
 
 ```pkl
-// MyPluginModule.pkl
+// pkl/PklProject
+amends "pkl:Project"
+
+package {
+  name = "my-plugin"
+  baseUri = "package://example.github.io/my-deder-plugin/\(name)"
+  version = "1.0.0"
+  packageZipUrl = "https://example.github.io/my-deder-plugin/\(name)@\(version).zip"
+}
+
+dependencies {
+  // the oldest Deder version the plugin supports: projects on a newer one use theirs
+  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+}
+```
+
+```pkl
+// pkl/MyPluginModule.pkl
 module com.example.MyPluginModule
 
-// the stable base class, at one URL for every Deder version
-import "https://sake92.github.io/deder/config-api/DederPlugins.pkl" as P
+import "@deder/DederPlugins.pkl" as P
 
 class MyPlugin extends P.DederPlugin {
   id = "my-plugin"
@@ -171,6 +190,11 @@ class MyPluginConfig {
 // used for parsing on the plugin side
 config: MyPluginConfig = new {}
 ```
+
+`pkl project package pkl` builds the package: host its files at the `baseUri` and `packageZipUrl`, e.g. on GitHub Pages.
+A published version must never change, because projects pin its checksum.
+The plugin JAR doesn't need the schema: Deder evaluates the user's `deder.pkl` and maps your plugin's config onto the
+generated classes.
 
 ### 2. Generate Java bindings
 
@@ -191,7 +215,7 @@ plugins {
       defaults {
         enabled = true
         javaCodegen {
-          sourceModules { "resources/MyPluginModule.pkl" }
+          sourceModules { "pkl/MyPluginModule.pkl" }
         }
       }
     }
@@ -222,16 +246,25 @@ class MyPluginImpl extends DederPlugin:
     Right(PluginSetup(Seq(myTask)))
 ```
 
-In tests, `PluginConfigEvaluator.evaluate("MyPluginModule.pkl", "config { greeting = \"Hi\" }", classOf[MyPluginModule])` evaluates config text the same way, without a server.
+In tests, `PluginConfigEvaluator.evaluate(os.pwd / "pkl/MyPluginModule.pkl", "config { greeting = \"Hi\" }", classOf[MyPluginModule])` evaluates config text the same way, without a server, inside the schema's Pkl project.
 
 ### 4. Use typed config in a `deder.pkl` (consumer project)
 
-Import your plugin's Pkl module and instantiate the typed plugin class directly:
+Add your plugin's package to the project's `PklProject`:
 
 ```pkl
-amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
+dependencies {
+  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+  ["my-plugin"] { uri = "package://example.github.io/my-deder-plugin/my-plugin@1.0.0" }
+}
+```
 
-import "https://example.github.io/myuser/my-deder-plugin/MyPluginModule.pkl" as MPM
+then import it by name and instantiate the typed plugin class directly:
+
+```pkl
+amends "@deder/DederProject.pkl"
+
+import "@my-plugin/MyPluginModule.pkl" as MPM
 
 plugins {
   new MPM.MyPlugin {
@@ -246,4 +279,5 @@ plugins {
 
 1. **Build your plugin** and publish it to your local Maven repository (`deder exec -t publishLocal`).
    With the [Pkl plugin](#2-generate-java-bindings), schema changes are picked up by the build.
-2. **Point your test project** at the local version via `deps` in `MyPluginModule.pkl`.
+2. **Point your test project** at the local version via `deps` in `MyPluginModule.pkl`, and at the local schema with a
+   local dependency in its `PklProject`: `["my-plugin"] = import("../my-deder-plugin/pkl/PklProject")`.

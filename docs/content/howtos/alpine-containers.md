@@ -30,8 +30,8 @@ small image containing only the Scala Native executable.
    ```
 
    The released native Deder client is glibc-linked, so use the JAR client in
-   the Alpine build stage. Deder reads the server version from the active
-   `amends` URL in `deder.pkl`, then downloads the matching server and
+   the Alpine build stage. Deder reads the server version from the Deder
+   config version in `PklProject`, then downloads the matching server and
    test-runner artifacts.
 
 3. Copy the linked executable into the runtime stage:

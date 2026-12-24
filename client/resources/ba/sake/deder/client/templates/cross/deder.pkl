@@ -1,4 +1,4 @@
-amends "{{dederSchemaUrl}}"
+amends "@deder/DederProject.pkl"
 
 local const scalaVersions = List("{{scala2Version}}", "{{scalaVersion}}")
 

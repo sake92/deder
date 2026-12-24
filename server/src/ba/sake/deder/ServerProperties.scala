@@ -14,7 +14,8 @@ final case class ServerProperties(
     logMaxHistory: Int,
     logTotalSizeCap: String,
     toolingOutputRequests: Int,
-    toolingOutputMaxEntries: Int
+    toolingOutputMaxEntries: Int,
+    pklHttpRewrites: String
 ) {
   require(taskLockTimeoutSeconds > 0, "taskLockTimeoutSeconds must be > 0")
   require(cancelGracePeriodMs >= 0, "cancelGracePeriodMs must be >= 0")
@@ -38,6 +39,7 @@ object ServerProperties {
     val logTotalSizeCap = props.getProperty("logTotalSizeCap", "1GB")
     val toolingOutputRequests = props.getProperty("toolingOutputRequests", "10").toInt
     val toolingOutputMaxEntries = props.getProperty("toolingOutputMaxEntries", "5000").toInt
+    val pklHttpRewrites = props.getProperty("pklHttpRewrites", "")
     ServerProperties(
       logLevel,
       maxInactiveSeconds,
@@ -50,7 +52,8 @@ object ServerProperties {
       logMaxHistory,
       logTotalSizeCap,
       toolingOutputRequests,
-      toolingOutputMaxEntries
+      toolingOutputMaxEntries,
+      pklHttpRewrites
     )
   }
 }

@@ -33,10 +33,21 @@ create the project with `sbt new <template>` and then run `deder import` in it.
 
 ## Or Write the Build File Yourself
 
-Create a `deder.pkl` file in your project root:
+Create a `PklProject` file in your project root. It declares the Deder version, as the version of the Deder config
+Pkl package (see [PklProject](/reference/pkl-project.html)):
 
 ```pkl
-amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
+amends "pkl:Project"
+
+dependencies {
+  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+}
+```
+
+and a `deder.pkl` file next to it:
+
+```pkl
+amends "@deder/DederProject.pkl"
 
 local const myModules = new CreateScalaModules {
   root = "my-module"

@@ -98,22 +98,9 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
 
       assert(os.exists(tempDir / "deder.pkl"), "deder.pkl was not created by import")
 
-      // Tweak amends to use local config (so we don't need network)
-      val dederPklContent = os.read(tempDir / "deder.pkl")
-      val tweakedContent = dederPklContent
-        .replaceFirst(
-          """amends "https://sake92\.github\.io/deder/config/[^/]+/DederProject\.pkl"""",
-          """amends "../../config/resources/ba/sake/deder/config/DederProject.pkl""""
-        )
-        .replaceAll(
-          """import "https://sake92\.github\.io/deder/config/[^/]+/DederTypelevel\.pkl"""",
-          """import "../../config/resources/ba/sake/deder/config/DederTypelevel.pkl""""
-        )
-        .replaceAll(
-          """import "https://sake92\.github\.io/deder/config/[^/]+/DederTpolecat\.pkl"""",
-          """import "../../config/resources/ba/sake/deder/config/DederTpolecat.pkl""""
-        )
-      os.write.over(tempDir / "deder.pkl", tweakedContent)
+      // use this repo's Deder config package, as a local dependency (so we don't need network)
+      assert(os.read(tempDir / "deder.pkl").startsWith("amends \"@deder/DederProject.pkl\""))
+      useLocalConfigPackage(tempDir / "PklProject")
 
       // Shutdown server so next command starts fresh
       forceShutdownServer(tempDir)
@@ -180,21 +167,9 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
       assertEquals(importRes.exitCode, 0, s"deder import failed (exit ${importRes.exitCode}):\n${importRes.err.text()}")
 
       assert(os.exists(tempDir / "deder.pkl"), "deder.pkl was not created by import")
-      val dederPklContent = os.read(tempDir / "deder.pkl")
-      val tweakedContent = dederPklContent
-        .replaceFirst(
-          """amends "https://sake92\.github\.io/deder/config/[^/]+/DederProject\.pkl"""",
-          """amends "../../config/resources/ba/sake/deder/config/DederProject.pkl""""
-        )
-        .replaceAll(
-          """import "https://sake92\.github\.io/deder/config/[^/]+/DederTypelevel\.pkl"""",
-          """import "../../config/resources/ba/sake/deder/config/DederTypelevel.pkl""""
-        )
-        .replaceAll(
-          """import "https://sake92\.github\.io/deder/config/[^/]+/DederTpolecat\.pkl"""",
-          """import "../../config/resources/ba/sake/deder/config/DederTpolecat.pkl""""
-        )
-      os.write.over(tempDir / "deder.pkl", tweakedContent)
+      // use this repo's Deder config package, as a local dependency (so we don't need network)
+      assert(os.read(tempDir / "deder.pkl").startsWith("amends \"@deder/DederProject.pkl\""))
+      useLocalConfigPackage(tempDir / "PklProject")
 
       forceShutdownServer(tempDir)
 

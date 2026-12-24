@@ -46,7 +46,7 @@ The [examples](examples) folder has working projects that show you how to use De
 ## Installation
 
 Deder has 2 components: server and client.  
-Client automatically downloads correct server from [Github releases](https://github.com/sake92/deder/releases) (version is based on `amends` in your `deder.pkl` build definition).
+Client automatically downloads correct server from [Github releases](https://github.com/sake92/deder/releases) (version is based on the Deder config package in your `PklProject`).
 
 Deder server requires **JDK 21**+ (using virtual threads).
 

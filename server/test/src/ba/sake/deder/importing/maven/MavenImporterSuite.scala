@@ -113,7 +113,7 @@ class MavenImporterSuite extends FunSuite {
     val (build, analyzer) = analyze(multiModuleXml)
     assertEquals(
       MavenPklRenderer.render(build),
-      s"""amends "https://sake92.github.io/deder/config/${DederPklRenderer.DederVersion}/DederProject.pkl"
+      s"""amends "@deder/DederProject.pkl"
          |
          |repositories {
          |  new MavenRepository { url = "https://jitpack.io" }

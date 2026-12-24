@@ -24,7 +24,7 @@ class NewProjectIntegrationSuite extends NewProjectSupport {
       assert(os.read(impl).startsWith("package com.acme.greeter"))
       assert(os.read(projectPath / "resources/META-INF/services/ba.sake.deder.plugin.DederPlugin").trim ==
         "com.acme.greeter.MyPluginImpl")
-      assert(os.read(projectPath / "resources/MyPlugin.pkl").contains("""id = "my-plugin""""))
+      assert(os.read(projectPath / "pkl/MyPlugin.pkl").contains("""id = "my-plugin""""))
 
       val res = executeDederCommand(projectPath, "exec", "--no-color", "-t", "compile")
       assert(res.exitCode == 0, res.out.text() + res.err.text())

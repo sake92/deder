@@ -68,7 +68,7 @@ plugins {
               "resources/ba/sake/deder/config/DederCredentials.pkl"
               "resources/ba/sake/deder/config/DederTpolecat.pkl"
               "resources/ba/sake/deder/config/DederTypelevel.pkl"
-              "resources/ba/sake/deder/config-api/DederPlugins.pkl"
+              "resources/ba/sake/deder/config/DederPlugins.pkl"
             }
           }
         }
