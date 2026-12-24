@@ -472,12 +472,14 @@ class SbtProjectAnalyzerSuite extends FunSuite {
     test("cross-full modules retain non-standard shared source dirs outside platform base") {
         val root = os.pwd / "tmp" / "sbt-project-analyzer-suite" / "cross-full-shared-dirs"
         val plugins = Seq("ScalaJSCrossPlugin", "ScalaNativeCrossPlugin")
-        withDirs(Seq(root / "jvm", root / "js", root / "native", root / "shared", root / "js-jvm", root / "js-native", root / "jvm-native")) {
+        withDirs(Seq(root / "jvm", root / "js", root / "native", root / "shared") ++
+            Seq("js-jvm", "js-native", "jvm-native").map(d => root / d / "src/main/scala")) {
             val jvmSources = Seq(
                 (root / "jvm" / "src" / "main" / "scala").toString,
                 (root / "shared" / "src" / "main" / "scala").toString,
                 (root / "js-jvm" / "src" / "main" / "scala").toString,
                 (root / "jvm-native" / "src" / "main" / "scala").toString,
+                (root / "jvm-native" / "src" / "main" / "scala-3").toString, // doesn't exist
             )
             val jsSources = Seq(
                 (root / "js" / "src" / "main" / "scala").toString,
@@ -651,12 +653,140 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         ))
         val pkl = DederPklRenderer.render(build)
         val expected =
-            """    compileOnlyDeps {
-              |      "com.x:common:1.0"
-              |      when (sv == "2.13.16") {
-              |        "com.x:only213:1.0"
-              |      }
-              |    }""".stripMargin
+            """        compileOnlyDeps {
+              |          "com.x:common:1.0"
+              |          when (sv == "2.13.16") {
+              |            "com.x:only213:1.0"
+              |          }
+              |        }""".stripMargin
         assert(pkl.contains(expected), pkl)
+    }
+
+    test("formats cross versions of the other Scala, and of the full Scala version") {
+        def format(crossVersion: String, scalaVersion: String, platform: Option[String] = None) =
+            SbtProjectAnalyzer.formatDependency(
+                DependencyExport("com.x", "lib", "1.0", Map.empty, None, Seq.empty, crossVersion, platform), scalaVersion)
+        assertEquals(format("for3Use2_13", "3.3.6"), "com.x:lib_2.13:1.0")
+        assertEquals(format("for3Use2_13", "3.3.6", Some("ScalaJS")), "com.x:lib_sjs1_2.13:1.0")
+        assertEquals(format("for3Use2_13", "2.12.21"), "com.x::lib:1.0")
+        assertEquals(format("for3Use2_13", "2.13.18", Some("ScalaJS")), "com.x::lib::1.0")
+        assertEquals(format("for2_13Use3", "2.13.18"), "com.x:lib_3:1.0")
+        assertEquals(format("for2_13Use3", "3.3.6"), "com.x::lib:1.0")
+        assertEquals(format("patch", "2.12.21"), "com.x:::lib:1.0")
+    }
+
+    test("a Scala.js project outside of a js directory is on the js platform") {
+        val base = (os.pwd / "dom").toString
+        val options = Seq("-P:scalajs:mapSourceURI:file:/x->https://y", "-P:scalajs:nowarnGlobalExecutionContext")
+        val js = baseModule("dom", base, "dom", externalDeps = Seq(scalajsLib), scalacOptions = options,
+            plugins = Seq("org.scalajs.sbtplugin.ScalaJSPlugin"))
+        val module = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(js)).moduleGroups.head.concreteModules.head
+        assertEquals(module.platform, "js")
+        assertEquals(module.module.scalaJsVersion, Some("1.0.0"))
+        assertEquals(module.module.scalacOptions, Seq("-P:scalajs:nowarnGlobalExecutionContext"))
+        // e.g. an sbt plugin or a linker, it only uses a library of Scala.js
+        val jvm = baseModule("tool", base, "tool", externalDeps = Seq(scalajsLib.copy(name = "scalajs-linker")))
+        assertEquals(SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(jvm)).moduleGroups.head.concreteModules.head.platform, "main")
+    }
+
+    test("generated sources are added to the modules, projects with the same files share a directory") {
+        val root = os.temp.dir()
+        def project(platform: String, version: String, content: String) = {
+            val base = root / "core" / s".$platform"
+            val managed = base / "target" / version / "src_managed/main"
+            os.write(managed / "x/Gen.scala", content, createFolders = true)
+            val pe = baseModule(s"core$platform", base.toString, "core", version)
+            pe.copy(payload = pe.payload.copy(
+                managedSourceDirs = Seq(managed.toString), managedSources = Seq((managed / "x/Gen.scala").toString)))
+        }
+        def plan(projects: ExportedProjectExportFile*) = GeneratedSources.plan(Seq((root / "core") -> projects))
+        def dirs(plan: GeneratedSources) = plan.dirs.toSeq
+            .map((k, dir) => (k.projectId, k.scalaVersion, dir.relativeTo(root / "core/src_generated/main").toString)).sorted
+
+        val perVersion = plan(project("jvm", "2.13.18", "a"), project("js", "2.13.18", "a"), project("jvm", "3.3.6", "b"))
+        assertEquals(dirs(perVersion), Seq(
+            ("corejs", "2.13.18", "scala-2.13"), ("corejvm", "2.13.18", "scala-2.13"), ("corejvm", "3.3.6", "scala-3")))
+        // the shared file is copied once
+        assertEquals(perVersion.copies.values.toSeq.map(_.relativeTo(root / "core").toString).sorted, Seq(
+            "src_generated/main/scala-2.13/x/Gen.scala", "src_generated/main/scala-3/x/Gen.scala"))
+
+        os.remove.all(root / "core")
+        assertEquals(dirs(plan(project("jvm", "2.13.18", "a"), project("jvm", "3.3.6", "a"))).map(_._3), Seq("", ""))
+        os.remove.all(root / "core")
+        assertEquals(dirs(plan(project("jvm", "3.3.6", "a"), project("js", "3.3.6", "b"))).map(_._3),
+            Seq("js-scala-3", "jvm-scala-3"))
+    }
+
+    test("compiler plugins for tests are not used in the main module") {
+        val base = (os.pwd / "dom").toString
+        def plugin(name: String, configuration: String) =
+            DependencyExport("com.x", name, "1.0", Map.empty, Some(configuration), Seq.empty, "full", None)
+        val pe = baseModule("dom", base, "dom", externalDeps = Seq(
+            plugin("everywhere", "plugin->default(compile)"), plugin("only-tests", "scala-js-test-plugin")))
+        val pkl = DederPklRenderer.render(SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(pe)))
+        val (main, test) = pkl.splitAt(pkl.indexOf("testTemplate"))
+        assert(main.contains("everywhere") && !main.contains("only-tests"), pkl)
+        // added to the inherited ones
+        assert(test.contains("scalacPluginDeps {") && test.contains("only-tests") && !test.contains("everywhere"), pkl)
+    }
+
+    test("a projectMatrix is one cross module, in the directory with its sources") {
+        val root = os.pwd / "tmp" / "sbt-project-analyzer-suite" / "matrix"
+        val nativeLib = scalanativeLib
+        withDirs(Seq(root / "lib/src/main/scala", root / "lib/src/main/scalajs", root / "lib/js-native/src/main/scala")) {
+            def row(id: String, version: String, platform: String, name: String = "lib", source: String = "lib") = {
+                val dirs = Seq("src/main/scala", s"src/main/scala$platform", "js-native/src/main/scala")
+                    .filter(d => platform != "jvm" || !d.startsWith("js-native"))
+                val (plugins, libs) = platform match {
+                    case "js"     => (Seq("org.scalajs.sbtplugin.ScalaJSPlugin"), Seq(scalajsLib))
+                    case "native" => (Seq("scala.scalanative.sbtplugin.ScalaNativePlugin"), Seq(nativeLib))
+                    case _        => (Seq.empty, Seq.empty)
+                }
+                baseModule(id, (root / ".sbt/matrix" / id).toString, name, version, plugins = plugins, externalDeps = libs,
+                    sourceDirs = dirs.map(d => (root / source / os.SubPath(d)).toString))
+            }
+            val rows = Seq(row("lib", "3.3.8", "jvm"), row("libJS", "3.3.8", "js"), row("libJS3_8", "3.8.4", "js"))
+            val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq.from(rows))
+            val group = build.moduleGroups match { case Seq(g) => g; case gs => fail(s"${gs.map(_.root)}") }
+            assertEquals(os.Path(group.root, os.pwd), root / "lib")
+            assertEquals(group.crossScalaVersions.sorted, Seq("3.3.8", "3.8.4"))
+            assertEquals(concreteModule(group, "3.3.8", "main").module.sources, Seq.empty)
+            assertEquals(concreteModule(group, "3.8.4", "js").module.sources.sorted,
+                Seq("js-native/src/main/scala", "src/main/scalajs"))
+            // JVM is only on 3.3.8
+            assert(DederPklRenderer.render(build).contains("if (sv == \"3.8.4\") List(m.js, m.js_test) else List("))
+
+            // custom axes: the same platform and Scala version twice
+            val custom = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(row("libA", "3.3.8", "jvm"), row("libB", "3.3.8", "jvm")))
+            assertEquals(custom.moduleGroups.map(_.builderVarName).sorted, Seq("libA", "libB"))
+        }
+    }
+
+    test("dependencies of custom configurations are left out") {
+        val configurations = Seq(None, Some("compile->compile;test->test"), Some("optional"), Some("javafmtRuntime"), Some("it"))
+        val deps = configurations.zipWithIndex.map((c, i) => dep("com.x", s"lib$i", c))
+        val native = DependencyExport(
+            "org.scala-native", "test-interface-sbt-defs", "0.5.12", Map.empty, None, Seq.empty, "binary", Some("ScalaNative"))
+        val pe = baseModule("lib", (os.pwd / "lib").toString, "lib", externalDeps = deps ++ Seq(native))
+        val pkl = DederPklRenderer.render(SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(pe)))
+        assertEquals(Seq("lib0", "lib2", "lib3", "lib4").filter(pkl.contains), Seq("lib0", "lib2"))
+        assert(pkl.contains("org.scala-native::test-interface-sbt-defs::0.5.12"), pkl)
+    }
+
+    test("modules can depend on another version of the same binary Scala version") {
+        def lib(version: String) = baseModule("lib", (os.pwd / "lib").toString, "lib", version)
+        def targetVersion(appVersion: String) = {
+            val app = baseModule("app", (os.pwd / "app").toString, "app", appVersion,
+                interProjectDeps = Seq(InterProjectDependencyExport("lib", "default")))
+            val build = SbtProjectAnalyzer(noopLogger).analyze(
+                IndexedSeq(lib("2.12.21"), lib("2.13.18"), lib("3.3.9"), lib("3.8.4"), app))
+            val group = build.moduleGroups.find(_.builderVarName == "app").get
+            concreteModule(group, appVersion, "main").module.moduleDeps.map(_.targetScalaVersion.get)
+        }
+        assertEquals(targetVersion("3.10.1"), Seq("3.8.4"))
+        assertEquals(targetVersion("3.7.0"), Seq("3.3.9"))
+        assertEquals(targetVersion("3.3.1"), Seq("3.3.9"))
+        assertEquals(targetVersion("2.13.16"), Seq("2.13.18"))
+        assertEquals(targetVersion("2.11.12"), Seq.empty)
     }
 }

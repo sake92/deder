@@ -262,14 +262,15 @@ class DederPklRendererSuite extends FunSuite {
     assert(test.scalacPluginDeps.asScala.toSeq.contains("org.wartremover:::wartremover:3.5.0"))
   }
 
-  test("regular test template explicitly emits compiler plugin deps") {
+  test("regular test template inherits compiler plugin deps") {
     val pluginD = dep("org.wartremover", "wartremover", "3.5.0", crossVersion = "full")
     val mod = emptyModule(scalacPluginDeps = Seq(pluginD))
     val build = singleModuleBuild(jvmMod = mod)
 
     val rendered = DederPklRenderer.render(build)
     assert(rendered.contains("""testTemplate = (template.asTest()) {"""))
-    assertEquals("scalacPluginDeps \\{".r.findAllIn(rendered).length, 2)
+    val test = scalaMod(findBy("-test", renderedModules(build)))
+    assertEquals(test.scalacPluginDeps.asScala.toSeq, Seq("org.wartremover:::wartremover:3.5.0"))
   }
 
   test("test deps appear on test module only") {
@@ -539,9 +540,31 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(lib213.scalacOptions.asScala.toSeq, Seq("-deprecation", "-Xsource:3"))
   }
 
+  test("versions with the same settings share them, and other platforms only add what is different") {
+    val versions = Seq("2.12.21", "2.13.18", "3.7.4")
+    def options(v: String) = Seq("-deprecation") ++ Seq(if v.startsWith("2.") then "-Xlint" else "-new-syntax")
+    def js(v: String, extra: String) =
+      emptyModule(scalaVersion = v, scalacOptions = options(v) ++ Seq(extra)).copy(scalaJsVersion = Some("1.22.0"))
+    val group = concreteCrossGroup("lib", versions, layout = DederProject.DirLayout.SBT_CROSS_FULL,
+      slices = versions.flatMap { v =>
+        Seq((v, "jvm", emptyModule(scalaVersion = v, scalacOptions = options(v))), (v, "js", js(v, "-Xjs-only")))
+      }
+    )
+    val build = DederBuild(Seq(group), Seq.empty)
+    val pkl = DederPklRenderer.render(build)
+    assertEquals("-Xlint".r.findAllIn(pkl).size, 1, pkl)
+    assertEquals("-Xjs-only".r.findAllIn(pkl).size, 1, pkl)
+    assert(pkl.contains("""when (sv.startsWith("2."))"""), pkl)
+    val mods = renderedModules(build)
+    for v <- versions do {
+      assertEquals(scalaMod(findModule(s"lib-jvm-$v", mods)).scalacOptions.asScala.toSeq, options(v))
+      assertEquals(scalaMod(findModule(s"lib-js-$v", mods)).scalacOptions.asScala.toSet, (options(v) ++ Seq("-Xjs-only")).toSet)
+    }
+  }
+
   // ---- cross-version sparse / partial platforms ----
 
-  test("sparse cross-version slices still produce all platforms in output") {
+  test("platforms that a Scala version does not have are left out") {
     val versions = Seq("2.12.21", "2.13.18")
     val jvm213 = emptyModule(scalaVersion = "2.13.18")
     val js212 = emptyModule(scalaVersion = "2.12.21", scalaJsVersion = Some("1.18.2"))
@@ -561,8 +584,7 @@ class DederPklRendererSuite extends FunSuite {
     val build = DederBuild(Seq(group), Seq.empty)
     val ids = renderedModuleIds(build)
     // 2 versions × 3 platforms × 2 (main+test) = 12, but jvm missing for 2.12.21 → 10?
-    // The renderer always emits all platforms in .map() — let's check
-    assertEquals(ids.length, 12) // template always emits all platforms
+    assertEquals(ids.length, 10)
   }
 
   // ---- tpolecat / typelevel template handling ----
@@ -635,31 +657,98 @@ class DederPklRendererSuite extends FunSuite {
     assert(m374.scalacOptions.asScala.toSeq.contains("-Werror"))
   }
 
-  test("typelevel placeholder helpers use positional amend calls for cross-platform templates") {
-    val testDep = dep("org.scalameta", "munit", "1.2.1", crossVersion = "binary")
-    val build = DederBuild(
-      moduleGroups = Seq(
-        ModuleGroup("core", ".", DederProject.DirLayout.SBT_CROSS_FULL, Seq("2.13.18", "3.7.4"),
-          emptyModule(scalaVersion = "3.3.5"),
-          Some(emptyModule(scalaVersion = "3.3.5", scalaJsVersion = Some("1.18.2"), testDeps = Seq(testDep))),
-          Some(emptyModule(scalaVersion = "3.3.5", scalaNativeVersion = Some("0.5.10"), testDeps = Seq(testDep))),
-          true, true, usesTpolecat = false, usesTypelevel = true)
-      ),
-      repositories = Seq.empty
-    )
+  test("typelevel: JS and Native modules have their own Scala, platform and dependency versions") {
+    val jsDep = dep("org.scalameta", "munit", "1.2.1", crossVersion = "binary", platform = Some("ScalaJS"))
+    // also with one Scala version, then the preset must not decide the versions
+    for versions <- Seq(Seq("2.13.18", "3.7.4"), Seq("2.13.18")) do {
+      val slices = versions.flatMap { v =>
+        Seq(
+          (v, "jvm", emptyModule(scalaVersion = v)),
+          (v, "js", emptyModule(scalaVersion = v, scalaJsVersion = Some("1.22.0"), testDeps = Seq(jsDep))),
+          (v, "native", emptyModule(scalaVersion = v, scalaNativeVersion = Some("0.5.10")))
+        )
+      }
+      val group = concreteCrossGroup("core", if versions.size > 1 then versions else Seq.empty, slices,
+        layout = DederProject.DirLayout.SBT_CROSS_FULL).copy(usesTypelevel = true)
+      val mods = renderedModules(DederBuild(Seq(group), Seq.empty))
+      assertEquals(mods.length, versions.size * 6)
+      for v <- versions do {
+        val js = findModule(s"core-js-$v", mods).asInstanceOf[ScalaJsModule]
+        val jsTest = findModule(s"core-js-test-$v", mods).asInstanceOf[ScalaJsTestModule]
+        val native = findModule(s"core-native-$v", mods).asInstanceOf[ScalaNativeModule]
+        assertEquals((js.scalaVersion, js.scalaJsVersion), (v, "1.22.0"))
+        assertEquals((jsTest.scalaVersion, jsTest.scalaJsVersion), (v, "1.22.0"))
+        assertEquals(jsTest.deps.asScala.toSeq, Seq("org.scalameta::munit::1.2.1"))
+        assertEquals((native.scalaVersion, native.scalaNativeVersion), (v, "0.5.10"))
+      }
+    }
+  }
 
-    val rendered = DederPklRenderer.render(build)
+  test("each Scala version and platform keeps its own options, sources, plugins and test deps") {
+    val paradise = dep("org.scalamacros", "paradise", "2.1.1", crossVersion = "full")
+    val munit = dep("org.scalameta", "munit", "1.2.1", crossVersion = "binary")
+    val testkit = dep("ch.epfl.scala", "scalafix-testkit", "0.14.7", crossVersion = "full")
+    val m212 = emptyModule(scalaVersion = "2.12.21", scalacOptions = Seq("-encoding", "UTF-8", "-release", "8"),
+      scalacPluginDeps = Seq(paradise), testDeps = Seq(munit, testkit))
+      .copy(sources = Seq("js-jvm/src"), testSources = Seq("js-jvm/test"))
+    val m3 = emptyModule(scalaVersion = "3.7.4", scalacOptions = Seq("-encoding", "UTF-8", "-java-output-version", "8"),
+      testDeps = Seq(munit)).copy(sources = Seq("js-jvm/src"))
+    def js(m: ModuleDef) = m.copy(scalaJsVersion = Some("1.22.0"), sources = Seq("js-jvm/src", "js-native/src"))
+    val group = concreteCrossGroup("core", Seq("2.12.21", "3.7.4"), layout = DederProject.DirLayout.SBT_CROSS_FULL,
+      slices = Seq(("2.12.21", "jvm", m212), ("2.12.21", "js", js(m212)), ("3.7.4", "jvm", m3), ("3.7.4", "js", js(m3))))
+    val mods = renderedModules(DederBuild(Seq(group), Seq.empty))
+    // no made up Native modules
+    assertEquals(mods.length, 8)
+    def mod(id: String) = scalaMod(findModule(id, mods))
+    def extraDirs(id: String) = mod(id).sources.asScala.toSeq.filter(d => d.startsWith("js-"))
 
-    assert(rendered.contains("""testTemplate = (DederTypelevel.testForVersion(sv)) {"""))
-    assert(rendered.contains("""jsTemplate = (DederTypelevel.jsForVersion(sv, "1.18.2")) {"""))
-    assert(rendered.contains("""jsTestTemplate = (DederTypelevel.jsTestForVersion(sv, "1.18.2")) {"""))
-    assert(rendered.contains("""nativeTemplate = (DederTypelevel.nativeForVersion(sv, "0.5.10")) {"""))
-    assert(rendered.contains("""nativeTestTemplate = (DederTypelevel.nativeTestForVersion(sv, "0.5.10")) {"""))
-    assert(!rendered.contains("""DederTypelevel.jsForVersion(sv, scalaJsVersion = "1.18.2")"""))
-    assert(!rendered.contains("""DederTypelevel.jsTestForVersion(sv, scalaJsVersion = "1.18.2")"""))
-    assert(!rendered.contains("""DederTypelevel.nativeForVersion(sv, scalaNativeVersion = "0.5.10")"""))
-    assert(!rendered.contains("""DederTypelevel.nativeTestForVersion(sv, scalaNativeVersion = "0.5.10")"""))
-    assert(rendered.contains("""local const coreModules = coreScalaVersions"""))
+    assertEquals(mod("core-jvm-2.12.21").scalacOptions.asScala.toSeq, Seq("-encoding", "UTF-8", "-release", "8"))
+    assertEquals(mod("core-js-3.7.4").scalacOptions.asScala.toSeq, Seq("-encoding", "UTF-8", "-java-output-version", "8"))
+    assertEquals(mod("core-jvm-test-2.12.21").scalacPluginDeps.size, 1)
+    assertEquals(mod("core-jvm-test-3.7.4").scalacPluginDeps.size, 0)
+    assertEquals(mod("core-jvm-test-2.12.21").deps.size, 2)
+    assertEquals(mod("core-jvm-test-3.7.4").deps.asScala.toSeq, Seq("org.scalameta::munit:1.2.1"))
+    assertEquals(extraDirs("core-jvm-2.12.21"), Seq("js-jvm/src"))
+    assertEquals(extraDirs("core-js-2.12.21"), Seq("js-jvm/src", "js-native/src"))
+    // tests don't compile the main sources again
+    assertEquals(extraDirs("core-jvm-test-2.12.21"), Seq("js-jvm/test"))
+    assertEquals(extraDirs("core-jvm-test-3.7.4"), Seq.empty)
+  }
+
+  test("a Scala.js project without other platforms is a Scala.js module, also as a dependency") {
+    for versions <- Seq(Seq("2.13.18", "3.7.4"), Seq("3.7.4")) do {
+      val crossVersions = if versions.size > 1 then versions else Seq.empty
+      def group(name: String, refs: String => Seq[ModuleDepRef], testRefs: String => Seq[ModuleDepRef]) =
+        concreteCrossGroup(name, crossVersions, versions.map { v =>
+          (v, "js", emptyModule(scalaVersion = v, scalaJsVersion = Some("1.22.0"), moduleDeps = refs(v), testModuleDeps = testRefs(v)))
+        })
+      def ref(isTest: Boolean)(v: String) = Seq(ModuleDepRef("dom", "js", Some(v), isTest = isTest))
+      val mods = renderedModules(DederBuild(
+        Seq(group("dom", _ => Seq.empty, _ => Seq.empty), group("app", ref(isTest = false), ref(isTest = true))), Seq.empty))
+      assertEquals(mods.length, versions.size * 4)
+      assert(mods.forall(m => m.isInstanceOf[ScalaJsModule] || m.isInstanceOf[ScalaJsTestModule]), mods.map(_.`type`))
+      val v = versions.last
+      val (app, appTest) = if versions.size > 1 then (s"app-js-$v", s"app-js-$v-test") else ("app", "app-test")
+      assertEquals(findModule(app, mods).moduleDeps.asScala.toSeq.map(_.id), Seq(app.replace("app", "dom")))
+      assert(findModule(appTest, mods).moduleDeps.asScala.exists(_.id == appTest.replace("app", "dom")))
+    }
+  }
+
+  test("options that clash with the preset replace its options, others are added to them") {
+    def options(own: Seq[String]) = {
+      val group = ModuleGroup("lib", ".", DederProject.DirLayout.SBT, Seq.empty,
+        emptyModule(scalaVersion = "3.7.4", scalacOptions = own), None, None, false, false,
+        usesTpolecat = false, usesTypelevel = true)
+      scalaMod(findModule("lib", renderedModules(DederBuild(Seq(group), Seq.empty)))).scalacOptions.asScala.toSeq
+    }
+    // sbt-typelevel sets this in builds that have Scala 2 too, the preset has -Ykind-projector:underscores
+    val clashing = Seq("-encoding", "UTF-8", "-Xkind-projector", "-Wunused:all")
+    assertEquals(options(clashing), clashing)
+    val added = options(Seq("-encoding", "UTF-8", "-Wunused:all", "-release", "17"))
+    assert(clue(added).contains("-Ykind-projector:underscores"))
+    assert(added.endsWith(Seq("-Wunused:all", "-release", "17")))
+    assertEquals(added.count(_ == "-encoding"), 1)
+    assert(!added.contains("UTF-8"))
   }
 
   test("typelevel cross-version falls back js/native moduleDeps from jvm deps when missing") {
@@ -714,13 +803,9 @@ class DederPklRendererSuite extends FunSuite {
     )
     val rendered = DederPklRenderer.render(DederBuild(Seq(depGroup, appGroup), Seq.empty))
 
-    assert(rendered.contains("""jsTemplate = (DederTypelevel.jsForVersion(sv, "1.18.2")) {"""))
     assert(rendered.contains("""depModules.find((m) -> m.id == "dep-js-\(sv)")"""))
-    assert(rendered.contains("""nativeTemplate = (DederTypelevel.nativeForVersion(sv, "0.5.10")) {"""))
     assert(rendered.contains("""depModules.find((m) -> m.id == "dep-native-\(sv)")"""))
-    assert(rendered.contains("""jsTestTemplate = (DederTypelevel.jsTestForVersion(sv, "1.18.2")) {"""))
     assert(rendered.contains("""depModules.find((m) -> m.id == "dep-js-test-\(sv)")"""))
-    assert(rendered.contains("""nativeTestTemplate = (DederTypelevel.nativeTestForVersion(sv, "0.5.10")) {"""))
     assert(rendered.contains("""depModules.find((m) -> m.id == "dep-native-test-\(sv)")"""))
   }
 
@@ -808,11 +893,9 @@ class DederPklRendererSuite extends FunSuite {
     )
 
     val rendered = DederPklRenderer.render(build)
-    assert(rendered.contains("""testTemplate = (DederTypelevel.typelevelScala213Test) {"""))
-    assert(!rendered.contains("""testTemplate = (DederTypelevel.typelevelScala213Test) {
-       |    scalaVersion = "2.13.15"
-       |    deps { "org.scalameta::munit:1.3.6" }
-       |    scalacPluginDeps {""".stripMargin))
+    assert(!rendered.contains("scalacPluginDeps"))
+    val test = scalaMod(findBy("-test", renderedModules(build)))
+    assertEquals(test.scalacPluginDeps.size, 2)
   }
 
   test("typelevel emits only plugins missing from template defaults") {

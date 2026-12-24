@@ -1,5 +1,6 @@
 package ba.sake.deder.importing.sbt
 
+import ba.sake.deder.ServerNotificationsLogger
 import munit.FunSuite
 
 class SbtImporterSuite extends FunSuite {
@@ -243,7 +244,7 @@ class SbtImporterSuite extends FunSuite {
       excludes = Seq.empty,
       crossVersion = "full"
     )
-    assertEquals(SbtProjectAnalyzer.formatDependency(dep), "org.wartremover:::wartremover:3.5.0")
+    assertEquals(SbtProjectAnalyzer.formatDependency(dep, "3.3.5"), "org.wartremover:::wartremover:3.5.0")
   }
 
   test("formatDependency produces correct Maven coordinate for binary crossVersion") {
@@ -256,7 +257,7 @@ class SbtImporterSuite extends FunSuite {
       excludes = Seq.empty,
       crossVersion = "binary"
     )
-    assertEquals(SbtProjectAnalyzer.formatDependency(dep), "org.scalameta::munit:1.2.1")
+    assertEquals(SbtProjectAnalyzer.formatDependency(dep, "3.3.5"), "org.scalameta::munit:1.2.1")
   }
 
   test("formatDependency produces correct Maven coordinate for Java dependency") {
@@ -269,7 +270,7 @@ class SbtImporterSuite extends FunSuite {
       excludes = Seq.empty,
       crossVersion = "none"
     )
-    assertEquals(SbtProjectAnalyzer.formatDependency(dep), "org.jsoup:jsoup:1.21.1")
+    assertEquals(SbtProjectAnalyzer.formatDependency(dep, "3.3.5"), "org.jsoup:jsoup:1.21.1")
   }
 
   test("dependencies are correctly partitioned between deps and scalacPluginDeps") {
@@ -311,22 +312,14 @@ class SbtImporterSuite extends FunSuite {
     assert(regular.exists(_.name == "munit"))
   }
 
-  test("sbt 2 builds are rejected before running sbt") {
+  test("sbt 2 runs without a background server") {
     val root = os.temp.dir()
-    SbtImporter.checkSbtVersion(root)
-    os.write(root / "project/build.properties", "sbt.version=1.12.0\n", createFolders = true)
-    SbtImporter.checkSbtVersion(root)
-    os.write.over(root / "project/build.properties", "# comment\nsbt.version = 2.0.0\n")
-    val ex = intercept[IllegalStateException](SbtImporter.checkSbtVersion(root))
-    assert(clue(ex.getMessage).contains("sbt.version=2.0.0"))
-  }
-
-  test("warns about source generators") {
-    val root = os.temp.dir()
-    os.write(root / "build.sbt", "// Compile / sourceGenerators += gen\n")
-    assertEquals(SbtImporter.sourceGeneratorsWarning(root), None)
-    os.write.append(root / "build.sbt", "Compile / sourceGenerators += gen\n")
-    assert(clue(SbtImporter.sourceGeneratorsWarning(root)).exists(_.contains("sourceGenerators")))
+    def args(sbtVersion: String) = {
+      os.write.over(root / "project/build.properties", s"# comment\nsbt.version = $sbtVersion\n", createFolders = true)
+      SbtImporter.sbtExportCommand(root).tail
+    }
+    assertEquals(args("1.13.2"), Seq("exportAllBuildStructures"))
+    assertEquals(args("2.0.12"), Seq("--server", "exportAllBuildStructures"))
   }
 
   test("sets the sbt version only when the build has none") {
@@ -345,11 +338,19 @@ class SbtImporterSuite extends FunSuite {
   test("warns about settings that can't be imported") {
     val root = os.temp.dir()
     os.write(root / "build.sbt", "name := \"mainClass\"\n// mainClass := None\n")
+    // sbt 2 makes this directory
+    os.makeDir(root / ".sbt")
     assertEquals(SbtImporter.unmappedSettingsWarning(root), None)
     os.write.append(root / "build.sbt", "run / javaOptions ++= Seq(\"-Xmx1g\")\n")
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`javaOptions`")))
     assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("mainClass")))
     os.write(root / "project/Build.scala", "Compile / mainClass := Some(\"x.Main\")\n", createFolders = true)
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`mainClass` and `jvmOptions`")))
+  }
+
+  test("a command that waits for input doesn't hang") {
+    assume(!scala.util.Properties.isWin, "needs `cat`")
+    val exitCode = SbtImporter.runLogged(ServerNotificationsLogger(_ => ()), Seq("cat"))
+    assertEquals(exitCode, 0)
   }
 }

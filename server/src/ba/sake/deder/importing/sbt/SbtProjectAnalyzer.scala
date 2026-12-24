@@ -21,16 +21,25 @@ class SbtProjectAnalyzer(
     // ---- PASS 1: group modules by cross-project root ----
 
     val grouped = exportedSbtModules
+      .map(_.atMatrixBase)
+      .map(pe => pe.copy(payload = pe.payload.copy(externalDependencies = pe.externalDependencies.filter(isOnClasspath))))
       .groupBy { pe =>
         val absPath = os.Path(pe.base)
         val last = absPath.last
-        if (Set("jvm", "js", "native", ".jvm", ".js", ".native").contains(last)) absPath / os.up
-        else absPath
+        // more matrices can have the same base
+        if pe.isFromMatrix then (absPath, Some(pe.name))
+        else if (Set("jvm", "js", "native", ".jvm", ".js", ".native").contains(last)) (absPath / os.up, None)
+        else (absPath, None)
       }
       .toSeq
-      .flatMap { case (rootPath, modules) =>
+      .flatMap { case ((rootPath, _), modules) =>
+        // a matrix can have custom axes, then there are more projects for the same platform and Scala version
+        def platformAndVersion(pe: ExportedProjectExportFile) =
+          (SbtProjectAnalyzer.isScalaJs(pe), SbtProjectAnalyzer.isScalaNative(pe), pe.exportedScalaVersion)
+        if modules.exists(_.isFromMatrix) && modules.distinctBy(platformAndVersion).size < modules.size then
+          modules.map(pe => RawGroup(rootPath, Seq(pe)))
         // plain JVM projects can live in `.js` / `.native` directories too, e.g. tests that run a linked app
-        if modules.forall(SbtProjectAnalyzer.isOnDeclaredPlatform) then Seq(RawGroup(rootPath, modules))
+        else if modules.forall(SbtProjectAnalyzer.isOnDeclaredPlatform) then Seq(RawGroup(rootPath, modules))
         else modules.groupBy(pe => os.Path(pe.base)).map(RawGroup(_, _)).toSeq
       }
 
@@ -49,7 +58,10 @@ class SbtProjectAnalyzer(
     }
 
     // Build group infos and global id mapping
-    val groupInfos = retainedGroups.map(buildGroupInfo)
+    val groupInfos = {
+      val byName = retainedGroups.groupBy(rg => buildGroupInfo(rg, useId = false).builderVarName)
+      byName.values.toSeq.flatMap(rgs => rgs.map(buildGroupInfo(_, useId = rgs.size > 1)))
+    }
     val globalIdMap: Map[(String, String), ResolvedModuleRef] = groupInfos.flatMap(_.sbtIdToRef).toMap
     val refsByProject: Map[String, Seq[(String, ResolvedModuleRef)]] =
       groupInfos.flatMap(gi => gi.concreteExports.map(ce =>
@@ -74,6 +86,12 @@ class SbtProjectAnalyzer(
       )
     )
 
+    val generatedSources = GeneratedSources.plan(sortedGroups.map { gi =>
+      val exports = gi.concreteExports.map(_.exportedModule)
+      SbtProjectAnalyzer.sourceBase(gi.layout, os.Path(exports.head.base)) -> exports
+    })
+    _generatedSourceCopies = generatedSources.copies
+
     val moduleGroups = sortedGroups.map { gi =>
       val concreteModules = gi.concreteExports.map { concreteExport =>
         val (moduleDef, filtered) = buildModuleDef(
@@ -82,6 +100,7 @@ class SbtProjectAnalyzer(
           globalIdMap,
           refsByProject,
           layout = gi.layout,
+          generatedSourceDirs = generatedSources.dirs,
           isJs = concreteExport.platform == "js",
           isNative = concreteExport.platform == "native"
         )
@@ -115,7 +134,12 @@ class SbtProjectAnalyzer(
 
   def summary(): ImportSummary = _cachedSummary
 
+  /** Generated sources to copy, from -> to. */
+  def generatedSourceCopies(): Map[os.Path, os.Path] = _generatedSourceCopies
+
   // ---- private state ----
+
+  private var _generatedSourceCopies: Map[os.Path, os.Path] = Map.empty
 
   private var _cachedSummary: ImportSummary = ImportSummary(0, 0, 0, 0, 0, Seq.empty)
 
@@ -147,7 +171,10 @@ class SbtProjectAnalyzer(
       usesTypelevel: Boolean = false
   )
 
-  private def buildGroupInfo(rg: RawGroup): GroupInfo = {
+  /** @param useId
+    *   whether to use the unique sbt id instead of the project name, for groups with the same name
+    */
+  private def buildGroupInfo(rg: RawGroup, useId: Boolean): GroupInfo = {
     val root = rg.rootPath.relativeTo(os.pwd).toString match {
       case "" => "."
       case r  => r
@@ -166,7 +193,11 @@ class SbtProjectAnalyzer(
       layout == DederProject.DirLayout.SBT_CROSS_DUMMY
 
     val concreteExports = rg.modules.map { pe =>
-      val platform = if isCross then platformRefName(pe) else "main"
+      val platform =
+        if isCross then platformRefName(pe)
+        else if SbtProjectAnalyzer.isScalaJs(pe) then "js"
+        else if SbtProjectAnalyzer.isScalaNative(pe) then "native"
+        else "main"
       ConcreteExport(
         sbtProjectId = pe.id,
         scalaVersion = pe.exportedScalaVersion,
@@ -178,7 +209,7 @@ class SbtProjectAnalyzer(
     val allScalaVersions = concreteExports.map(_.scalaVersion).distinct
     val crossScalaVersions = if allScalaVersions.size > 1 then allScalaVersions else Seq.empty
 
-    val rawName = ImportingUtils.sanitizeId(mainModule.name)
+    val rawName = ImportingUtils.sanitizeId(if useId then mainModule.id else mainModule.name)
     val baseName = if (isCross) rawName.replaceFirst("(?i)jvm$", "") else rawName
     val builderVarName = baseName.replaceAll("[.-]", "_").replaceAll("[^a-zA-Z0-9_]", "")
 
@@ -212,10 +243,16 @@ class SbtProjectAnalyzer(
       idMap: Map[(String, String), ResolvedModuleRef],
       refsByProject: Map[String, Seq[(String, ResolvedModuleRef)]],
       layout: DederProject.DirLayout,
+      generatedSourceDirs: Map[GeneratedSources.Key, os.Path],
       isJs: Boolean = false,
       isNative: Boolean = false
   ): (ModuleDef, Int) = {
     val (compileDeps, pluginDeps, testDeps, filteredCount) = partitionDeps(pe)
+    // e.g. the JUnit plugin of Scala.js
+    val testPluginDeps = pe.externalDependencies
+      .filter(d => SbtProjectAnalyzer.isTestPluginDependency(d) && !isIgnoredDep(d.organization, d.name))
+      .map(toDepDef(_, pe.scalaVersion))
+      .distinct
     val providedDeps = SbtProjectAnalyzer.providedDependencies(pe.externalDependencies)
     val annotationProcessors = pe.externalDependencies.filter { d =>
       val isMainDep = d.configurations.forall(c => !c.contains("test") && !c.contains("plugin"))
@@ -223,7 +260,15 @@ class SbtProjectAnalyzer(
     }
     // sbt has provided dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
     val providedTestDeps =
-      if testDeps.isEmpty then Seq.empty else providedDeps.filterNot(annotationProcessors.contains).map(toDepDef)
+      if testDeps.isEmpty then Seq.empty else providedDeps.filterNot(annotationProcessors.contains).map(toDepDef(_, pe.scalaVersion))
+    pe.interProjectDependencies
+      .map(_.project)
+      .distinct
+      .filter(resolveInterProjectRef(_, dependerScalaVersion, idMap, refsByProject).isEmpty)
+      .foreach { project =>
+        val message = s"${pe.id} depends on $project, which has no version for Scala $dependerScalaVersion. Left it out."
+        serverNotificationsLogger.add(ServerNotification.logWarning(message))
+      }
     val moduleDeps = pe.interProjectDependencies
       .filter(ipde => ipde.configuration == "default" || ipde.configuration.contains("compile"))
       .flatMap(ipde => resolveInterProjectRef(ipde.project, dependerScalaVersion, idMap, refsByProject))
@@ -251,10 +296,7 @@ class SbtProjectAnalyzer(
       )
     } else None
 
-    val moduleBasePath = os.Path(pe.base)
-    val sourceRelBase =
-      if (SbtProjectAnalyzer.shouldRelativizeToCrossRoot(layout, moduleBasePath.last)) moduleBasePath / os.up
-      else moduleBasePath
+    val sourceRelBase = SbtProjectAnalyzer.sourceBase(layout, os.Path(pe.base))
 
     val filteredSources = SbtProjectAnalyzer.filterManagedDirs(pe.sourceDirs)
     val filteredTestSources = SbtProjectAnalyzer.filterManagedDirs(pe.testSourceDirs)
@@ -266,20 +308,26 @@ class SbtProjectAnalyzer(
     val relResourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredResources)
     val relTestResourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredTestResources)
 
+    // only existing ones: sbt lists many directories that could exist, for each platform and Scala version
     def nonStandardDirs(dirs: Seq[String]) =
-      SbtProjectAnalyzer.filterStandardSbtDirs(dirs, layout) ++
-        SbtProjectAnalyzer.dirsMissingInCrossLayout(dirs, layout).filter(d => os.exists(sourceRelBase / os.SubPath(d)))
-    val finalSourceDirs = nonStandardDirs(relSourceDirs)
-    val finalTestSourceDirs = nonStandardDirs(relTestSourceDirs)
+      (SbtProjectAnalyzer.filterStandardSbtDirs(dirs, layout) ++
+        SbtProjectAnalyzer.dirsMissingInCrossLayout(dirs, layout)).filter(d => os.exists(sourceRelBase / os.SubPath(d)))
+    def generatedDir(isTest: Boolean) = SbtProjectAnalyzer.relativizeTo(
+      sourceRelBase,
+      generatedSourceDirs.get(GeneratedSources.Key(pe.id, pe.scalaVersion, isTest)).map(_.toString).toSeq
+    )
+    val finalSourceDirs = nonStandardDirs(relSourceDirs) ++ generatedDir(isTest = false)
+    val finalTestSourceDirs = nonStandardDirs(relTestSourceDirs) ++ generatedDir(isTest = true)
     val finalResourceDirs = nonStandardDirs(relResourceDirs)
     val finalTestResourceDirs = nonStandardDirs(relTestResourceDirs)
 
     val moduleDef = ModuleDef(
       scalaVersion = pe.scalaVersion,
-      scalacOptions = pe.scalacOptions,
+      scalacOptions = pe.scalacOptions.filterNot(SbtProjectAnalyzer.isScalaJsBuildOption),
       javacOptions = pe.javacOptions,
       deps = compileDeps,
       scalacPluginDeps = pluginDeps,
+      testScalacPluginDeps = testPluginDeps,
       testDeps = (testDeps ++ providedTestDeps).distinct,
       moduleDeps = moduleDeps,
       testModuleDeps = testModuleDeps,
@@ -290,8 +338,8 @@ class SbtProjectAnalyzer(
       testSources = finalTestSourceDirs,
       resources = finalResourceDirs,
       testResources = finalTestResourceDirs,
-      compileOnlyDeps = providedDeps.map(toDepDef).distinct,
-      annotationProcessorDeps = annotationProcessors.map(toDepDef).distinct
+      compileOnlyDeps = providedDeps.map(toDepDef(_, pe.scalaVersion)).distinct,
+      annotationProcessorDeps = annotationProcessors.map(toDepDef(_, pe.scalaVersion)).distinct
     )
     (moduleDef, filteredCount)
   }
@@ -302,18 +350,18 @@ class SbtProjectAnalyzer(
       .filterNot(d => isIgnoredDep(d.organization, d.name))
       .filterNot(d => d.configurations.exists(c => c.contains("plugin") || c.contains("test")))
       .filterNot(SbtProjectAnalyzer.isProvidedDependency)
-      .map(toDepDef)
+      .map(toDepDef(_, pe.scalaVersion))
       .distinct
     val pluginDeps = pe.externalDependencies
-      .filter(SbtProjectAnalyzer.isPluginDependency)
+      .filter(d => SbtProjectAnalyzer.isPluginDependency(d) && !SbtProjectAnalyzer.isTestPluginDependency(d))
       .filterNot(d => isIgnoredDep(d.organization, d.name))
-      .map(toDepDef)
+      .map(toDepDef(_, pe.scalaVersion))
       .distinct
     val testDeps = pe.externalDependencies
       .filterNot(d => isIgnoredDep(d.organization, d.name))
       .filter(d => d.configurations.exists(_.contains("test")))
       .filterNot(d => d.configurations.exists(_.contains("plugin")))
-      .map(toDepDef)
+      .map(toDepDef(_, pe.scalaVersion))
       .distinct
     (compileDeps, pluginDeps, testDeps, ignoredCount)
   }
@@ -326,8 +374,8 @@ class SbtProjectAnalyzer(
     pe.externalDependencies.collectFirst { case d if d.organization == "org.scala-native" && d.name.startsWith("nativelib") => d.revision }
       .getOrElse(throw new IllegalStateException(s"Missing scalaNativeVersion for Scala Native module ${pe.id}"))
 
-  private def toDepDef(d: DependencyExport): DepDef = DepDef(
-    formatted = SbtProjectAnalyzer.formatDependency(d),
+  private def toDepDef(d: DependencyExport, scalaVersion: String): DepDef = DepDef(
+    formatted = SbtProjectAnalyzer.formatDependency(d, scalaVersion),
     organization = d.organization,
     name = d.name
   )
@@ -424,7 +472,19 @@ class SbtProjectAnalyzer(
   ): Option[ResolvedModuleRef] =
     idMap.get((projectId, dependerScalaVersion)).orElse {
       refsByProject.get(projectId).flatMap { refs =>
-        Option.when(refs.size == 1)(refs.head._2)
+        // like sbt, any version that is binary compatible: the newest one that isn't newer than the module, if there is one
+        def binaryVersion(v: String) = if v.startsWith("3.") then "3" else v.split("\\.").take(2).mkString(".")
+        def ordered(v: String): Seq[Int] = v.split("[.-]").toSeq.map(_.toIntOption.getOrElse(0))
+        import scala.math.Ordering.Implicits.seqOrdering
+        val compatible = refs
+          .filter((v, _) => binaryVersion(v) == binaryVersion(dependerScalaVersion))
+          // don't guess when a project has more modules for a version
+          .filter((v, _) => refs.count(_._1 == v) == 1)
+          .sortBy((v, _) => ordered(v))
+        val (notNewer, newer) = compatible.partition { (v, _) =>
+          summon[Ordering[Seq[Int]]].lteq(ordered(v), ordered(dependerScalaVersion))
+        }
+        notNewer.lastOption.orElse(newer.headOption).map(_._2).orElse(Option.when(refs.size == 1)(refs.head._2))
       }
     }
 
@@ -524,21 +584,48 @@ object SbtProjectAnalyzer {
     ("org.scala-native", "nscplugin")
   )
 
+  /** Builds and sbt plugins can have their own configurations, e.g. `javafmtRuntime` with the jars of a formatter. */
+  private def isOnClasspath(dep: DependencyExport): Boolean =
+    dep.configurations.forall { configurations =>
+      val names = configurations.split("[;,]").map(_.split("->").head.trim.toLowerCase)
+      names.exists(n => ClasspathConfigurations.contains(n) || n.contains("plugin"))
+    }
+
+  private val ClasspathConfigurations = Set("compile", "runtime", "default", "optional", "provided", "test", "*")
+
   def isIgnoredDep(org: String, name: String): Boolean =
-    IgnoredDeps.exists { case (ignoredOrg, ignoredName) =>
+    // a library with only the interfaces, test frameworks compile against it
+    name != "test-interface-sbt-defs" && IgnoredDeps.exists { case (ignoredOrg, ignoredName) =>
       org == ignoredOrg && name.startsWith(ignoredName)
     }
 
   /** Whether the project really is a Scala.js / Scala Native one if its directory is named like that. */
   private def isOnDeclaredPlatform(pe: ExportedProjectExportFile): Boolean = {
-    def isEnabled(pluginName: String, organization: String): Boolean =
-      pe.plugins.exists(_.contains(pluginName)) || pe.externalDependencies.exists(_.organization == organization)
+    def hasDependency(organization: String) = pe.externalDependencies.exists(_.organization == organization)
     pe.platform match {
-      case ExportedPlatform.Js     => isEnabled("ScalaJSPlugin", "org.scala-js")
-      case ExportedPlatform.Native => isEnabled("ScalaNativePlugin", "org.scala-native")
+      case ExportedPlatform.Js     => pe.plugins.exists(_.contains("ScalaJSPlugin")) || hasDependency("org.scala-js")
+      case ExportedPlatform.Native =>
+        pe.plugins.exists(_.contains("ScalaNativePlugin")) || hasDependency("org.scala-native")
       case ExportedPlatform.Jvm    => true
     }
   }
+
+  /** The plugin adds this library, JVM projects that only have something else from Scala.js don't have it. */
+  private[sbt] def isScalaJs(pe: ExportedProjectExportFile): Boolean =
+    pe.plugins.exists(_.contains("ScalaJSPlugin")) &&
+      pe.externalDependencies.exists(d => d.organization == "org.scala-js" && d.name.startsWith("scalajs-library"))
+
+  private[sbt] def isScalaNative(pe: ExportedProjectExportFile): Boolean =
+    pe.plugins.exists(_.contains("ScalaNativePlugin")) &&
+      pe.externalDependencies.exists(d => d.organization == "org.scala-native" && d.name.startsWith("nativelib"))
+
+  /** `-scalajs` is added by Deder too. The source map URI has the path of this checkout and the current commit in it. */
+  private def isScalaJsBuildOption(option: String): Boolean =
+    option == "-scalajs" || option.startsWith("-P:scalajs:mapSourceURI:") || option.startsWith("-scalajs-mapSourceURI:")
+
+  /** The directory that source directories of a module are relative to. */
+  private def sourceBase(layout: DederProject.DirLayout, moduleBase: os.Path): os.Path =
+    if shouldRelativizeToCrossRoot(layout, moduleBase.last) then moduleBase / os.up else moduleBase
 
   def lastIsPlatform(s: String, platform: String): Boolean =
     s == platform || s == s".$platform"
@@ -547,6 +634,9 @@ object SbtProjectAnalyzer {
     dep.configurations.exists(_.contains("plugin"))
   }
 
+  private def isTestPluginDependency(dep: DependencyExport): Boolean =
+    dep.configurations.exists(c => c.contains("test") && c.contains("plugin"))
+
   /** Whether the dependency is in the `Provided` configuration, e.g. `provided` or `provided->default;test`. */
   def isProvidedDependency(dep: DependencyExport): Boolean =
     dep.configurations.exists(_.split("[;,]").exists(_.split("->").head.trim == "provided"))
@@ -554,19 +644,37 @@ object SbtProjectAnalyzer {
   def providedDependencies(deps: Seq[DependencyExport]): Seq[DependencyExport] =
     deps.filter(isProvidedDependency).filterNot(d => isIgnoredDep(d.organization, d.name))
 
-  def formatDependency(dep: DependencyExport): String = {
+  def formatDependency(dep: DependencyExport, scalaVersion: String): String = {
+    val binaryVersion = if scalaVersion.startsWith("3") then "3" else scalaVersion.split("\\.").take(2).mkString(".")
+    // e.g. the _2.13 artifact in a Scala 3 project
+    val otherBinaryVersion = (dep.crossVersion, binaryVersion) match {
+      case ("for3Use2_13", "3")    => Some("2.13")
+      case ("for2_13Use3", "2.13") => Some("3")
+      case _                       => None
+    }
+    if otherBinaryVersion.nonEmpty then {
+      val platformSuffix = dep.platformOpt match {
+        case Some("ScalaJS")     => "_sjs1"
+        case Some("ScalaNative") => "_native0.5"
+        case _                   => ""
+      }
+      val artifact = s"${dep.name}$platformSuffix${otherBinaryVersion.fold("")(v => s"_$v")}"
+      return s"${dep.organization}:$artifact:${dep.revision}${formatExcludes(dep)}"
+    }
     val scalaColon = dep.crossVersion match {
-      case "full"   => ":::"
-      case "binary" => "::"
-      case _        => ":"
+      case "full" | "patch"                         => ":::"
+      case "binary" | "for3Use2_13" | "for2_13Use3" => "::"
+      case _                                        => ":"
     }
     val platformColon = dep.platformOpt match {
       case Some(_) => "::"
       case None    => ":"
     }
-    val excludes = dep.excludes.map(e => s",exclude=${e.organization}%${e.name}").mkString
-    s"${dep.organization}$scalaColon${dep.name}$platformColon${dep.revision}$excludes"
+    s"${dep.organization}$scalaColon${dep.name}$platformColon${dep.revision}${formatExcludes(dep)}"
   }
+
+  private def formatExcludes(dep: DependencyExport): String =
+    dep.excludes.map(e => s",exclude=${e.organization}%${e.name}").mkString
 
   def filterManagedDirs(dirs: Seq[String]): Seq[String] =
     dirs.filterNot { d =>
@@ -584,12 +692,17 @@ object SbtProjectAnalyzer {
       } catch case _: IllegalArgumentException => None
     }
 
+  private val SbtLayoutDirPattern = """^src/(main|test)/(scala|java|resources)(-[0-9].*)?$""".r
+
   private val SbtStandardDirPattern =
     """^(shared/)?((jvm|js|native|\.jvm|\.js|\.native)/)?src/(main|test)/(scala|java|resources)(-[0-9].*)?$""".r
 
   def filterStandardSbtDirs(dirs: Seq[String], layout: DederProject.DirLayout): Seq[String] =
     if (!layout.toString.toLowerCase.startsWith("sbt")) dirs
-    else dirs.filterNot(d => SbtStandardDirPattern.findFirstIn(d).isDefined)
+    else {
+      val standardDirs = if layout == DederProject.DirLayout.SBT then SbtLayoutDirPattern else SbtStandardDirPattern
+      dirs.filterNot(d => standardDirs.findFirstIn(d).isDefined)
+    }
 
   // what the cross layouts in DederInternals.pkl add: the shared dirs, and only `src/main/scala` of a platform
   private val CrossLayoutDirPattern = (
