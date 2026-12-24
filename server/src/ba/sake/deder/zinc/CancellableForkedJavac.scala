@@ -33,8 +33,8 @@ class CancellableForkedJavac(javaHome: Option[Path], isCancelled: () => Boolean)
     val sourcePaths = sources.toSeq.map { case f: PathBasedFile => f.toPath.toAbsolutePath.toString }
     val arguments = javacOptions ++ CompilerArguments.outputOption(output) ++ sourcePaths
     ForkedJava.withArgumentFile(arguments) { argumentsFile =>
-      val command = javacExecutable +: jvmOptions :+
-        s"@${argumentsFile.getAbsolutePath.replace('\\', '/')}"
+      val argumentsFileOption = s"@${argumentsFile.getAbsolutePath.replace('\\', '/')}"
+      val command = Seq(javacExecutable) ++ jvmOptions ++ Seq(argumentsFileOption)
       val workDir = new File(".").getCanonicalFile
       val javacLogger = new JavacLogger(xlog2Log(log), reporter, workDir)
       var exitCode = -1
