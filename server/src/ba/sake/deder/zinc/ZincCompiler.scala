@@ -31,7 +31,7 @@ import xsbti.compile.{
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import sbt.internal.inc.ScalaInstance
-import ba.sake.deder.{CacheStatsRegistry, CloseUtils, DederGlobals, DederPath, FileDiagnostics, LargeStack, OTEL, RequestContext, ServerNotification, ServerNotificationsLogger, TaskCancelledException}
+import ba.sake.deder.{CacheStatsRegistry, DederGlobals, DederPath, FileDiagnostics, LargeStack, OTEL, RequestContext, ServerNotification, ServerNotificationsLogger, TaskCancelledException}
 import scala.jdk.CollectionConverters.*
 
 object ZincCompiler {
@@ -75,28 +75,17 @@ class ZincCompiler(
   // Uses a proper cache (not a single Option) because cross-compilation
   // produces different compilerJars for the same scalaVersion (JVM vs JS vs Native).
   private case class CachedCompilerSetup(
-      zincClassloader: URLClassLoader,
-      libraryClassloader: URLClassLoader,
-      compilerClassloader: URLClassLoader,
       allJarsClassloader: URLClassLoader,
       compilers: xsbti.compile.Compilers
-  ) {
-    def closeClassloaders(): Unit = {
-      CloseUtils.quietly(allJarsClassloader.close())
-      CloseUtils.quietly(compilerClassloader.close())
-      CloseUtils.quietly(libraryClassloader.close())
-      CloseUtils.quietly(zincClassloader.close())
-    }
-  }
+  )
 
+  // Evicted class loaders must not be closed: a compile that takes longer than the expiry still uses them.
+  // The garbage collector closes their JARs when nothing uses them anymore.
   private val setupCache: Cache[String, CachedCompilerSetup] =
     Scaffeine()
       .recordStats()
       .expireAfterAccess(5.minute)
       .maximumSize(20)
-      .removalListener[String, CachedCompilerSetup] { (_, setup, _) =>
-        if setup != null then setup.closeClassloaders()
-      }
       .build()
 
   cacheRegistry.register(s"zinc-setup:$scalaVersion", setupCache)
@@ -171,8 +160,7 @@ class ZincCompiler(
           val scalaCompiler = ZincUtil.scalaCompiler(scalaInstance, compilerBridgeJar.toIO, classpathOptions)
           val compilers = ZincUtil.compilers(createJavaTools(scalaInstance, classpathOptions, javaHome), scalaCompiler)
 
-          CachedCompilerSetup(zincClassloader, libraryClassloader, compilerClassloader,
-            allJarsClassloader, compilers)
+          CachedCompilerSetup(allJarsClassloader, compilers)
         } finally span.end()
       }
     )

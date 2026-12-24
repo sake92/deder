@@ -3,10 +3,12 @@ package ba.sake.deder.zinc
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit, TimeoutException}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.util.Using
-import ba.sake.deder.CacheStatsRegistry
+import ba.sake.deder.{CacheStatsRegistry, ProjectContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.deps.{Dependency, DependencyResolver}
 
 class ZincCompilerCacheSuite extends munit.FunSuite {
+
+  override val munitTimeout = scala.concurrent.duration.Duration(3, "min")
 
   test("concurrent bridge lookups can proceed before either caller creates the cached compiler") {
     val lookupsStarted = new CountDownLatch(2)
@@ -62,4 +64,54 @@ class ZincCompilerCacheSuite extends munit.FunSuite {
 
     os.remove.all(tmpDir)
   }
+
+  // The caches expire what wasn't accessed for some minutes, a slow compile can take longer. Closing its class loaders
+  // made the compiler crash with NoClassDefFoundError.
+  for (scalaVersion, compilerDep, libraryDep) <- Seq(
+      ("3.9.0", "org.scala-lang::scala3-compiler", "org.scala-lang::scala3-library"),
+      ("2.13.16", "org.scala-lang:scala-compiler", "org.scala-lang:scala-library")
+    )
+  do
+    test(s"a Scala $scalaVersion compile finishes when its compiler is evicted from the cache") {
+      val root = os.temp.dir(prefix = "deder-zinc-evicted")
+      val registry = CacheStatsRegistry()
+      val resolver = new DependencyResolver(Seq.empty, registry)
+      def fetch(dep: String) = resolver.fetchFiles(Seq(Dependency.make(s"$dep:$scalaVersion", scalaVersion)))
+      val compiler = ZincCompilersCache(registry).get(scalaVersion, resolver)
+      val evictions = new AtomicInteger()
+      val notifications = ServerNotificationsLogger {
+        case _: ServerNotification.CompileStarted =>
+          compiler.close()
+          Thread.sleep(500) // removal listeners run on another thread
+          evictions.incrementAndGet()
+        case _ =>
+      }
+      val classesDir = root / ".deder" / "out" / "mod" / "compile" / "classes"
+      os.makeDir.all(classesDir)
+      try
+        // the second one needs a new compiler, the first one is closed
+        for name <- Seq("A", "B") do {
+          os.write(root / "src" / s"$name.scala", s"class $name { def x = List(1).map(_ + 1) }", createFolders = true)
+          val result = ProjectContext.run(ProjectContext(root)) {
+            compiler.compile(
+              javaHome = None,
+              scalaVersion = scalaVersion,
+              compilerJars = fetch(compilerDep),
+              compileClasspath = fetch(libraryDep),
+              zincCacheFile = classesDir / os.up / "zinc" / "inc_compile.zip",
+              sources = os.list(root / "src"),
+              classesDir = classesDir,
+              scalacOptions = Seq.empty,
+              javacOptions = Seq.empty,
+              zincLogger = DederZincLogger(notifications, "mod"),
+              moduleId = "mod",
+              notifications = notifications
+            )
+          }
+          assertEquals(result.errors, 0)
+          assert(os.exists(classesDir / s"$name.class"))
+        }
+      finally os.remove.all(root)
+      assertEquals(evictions.get(), 2)
+    }
 }
