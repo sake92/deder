@@ -137,7 +137,7 @@ deder exec -t compile -m uber% -m ~uber-test
 <span class="hljs-meta prompt_">
 # </span><span class="language-bash">run the <span class="hljs-string">"uber"</span> module</span>
 deder exec -t run -m uber
-<span class="hljs-meta prompt_"># </span><span class="language-bash">pass arguments to the app; deder options go before them, `--` separates (optional unless args look like options)</span>
+<span class="hljs-meta prompt_"># </span><span class="language-bash">pass arguments to the app; deder options go before them, `--` separates (required <span class="hljs-keyword">if</span> the first arg looks like an option)</span>
 deder exec -t run -m uber -- --port 8080
 <span class="hljs-meta prompt_"># </span><span class="language-bash">run a specific main class</span>
 deder exec -t runMain -m uber uber.Main -- --port 8080

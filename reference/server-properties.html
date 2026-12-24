@@ -65,6 +65,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder shutdown
 deder version
 </code></pre>
+   <p>A change of the server version (<code>version</code> here, or <code>amends</code> in <code>deder.pkl</code>) doesn't need that: the next CLI command restarts the server with the new version. If another command (e.g. <code>--watch</code>) or an IDE build is using the server, or the new version can't be downloaded, the command prints a warning and uses the old server. IDE (BSP) and <code>deder api</code> connections never restart the server themselves.</p>
    <p>Run <a href="https://sake92.github.io/deder/reference/doctor.html"><code>deder doctor</code></a> to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.</p>
    <p>Available properties:</p>
    <ul>

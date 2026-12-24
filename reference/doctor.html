@@ -144,7 +144,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      </tr>
      <tr>
       <td><code>Server</code></td>
-      <td>Whether a server is running and accepts connections on <code>.deder/server-cli.sock</code>. Fails if a Deder server process holds <code>.deder/server.lock</code> but does not respond.</td>
+      <td>Whether a server is running and accepts connections on <code>.deder/server-cli.sock</code>. Fails if a Deder server process holds <code>.deder/server.lock</code> but does not respond. Warns when the running version is not the configured one.</td>
       <td>Run <code>deder shutdown</code> to stop the stuck server, and check <code>.deder/logs/server.log</code> for what happened.</td>
      </tr>
      <tr>
