@@ -77,67 +77,51 @@ class CliClientMessageHandler(
           |Use help -c <command> for more details about each command.
           |""".stripMargin
 
-      mainargs.Parser[DederCliHelpOptions].constructEither(m.args, autoPrintHelpAndExit = None) match {
-        case Left(_) =>
-          serverMessages.put(CliServerMessage.Output(defaultHelpText))
+      def fail(error: String): Unit = {
+        span.setStatus(StatusCode.ERROR)
+        span.setAttribute("error", error)
+        serverMessages.put(CliServerMessage.Log(error, LogLevel.ERROR))
+        serverMessages.put(CliServerMessage.Exit(1))
+      }
+
+      if m.args.isEmpty || m.args == Seq("--help") || m.args == Seq("-h") then {
+        serverMessages.put(CliServerMessage.Output(defaultHelpText))
+        serverMessages.put(CliServerMessage.Exit(0))
+      } else mainargs.Parser[DederCliHelpOptions].constructEither(m.args, autoPrintHelpAndExit = None) match {
+        case Left(error) => fail(error)
         case Right(cliOptions) =>
           span.setAttribute("cli.command", cliOptions.command)
-          cliOptions.command match {
-            case "version" =>
-              serverMessages.put(CliServerMessage.Output("Shows the Deder version."))
-            case "modules" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliModulesOptions].helpText())
-              )
-            case "tasks" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliTasksOptions].helpText())
-              )
-            case "plugins" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliPluginsOptions].helpText())
-              )
-            case "plan" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliPlanOptions].helpText())
-              )
-            case "exec" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliExecOptions].helpText())
-              )
-            case "clean" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliCleanOptions].helpText())
-              )
-            case "import" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliImportOptions].helpText())
-              )
-            case "complete" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliCompleteOptions].helpText())
-              )
+          val commandHelp = cliOptions.command match {
+            case "version" => "Shows the Deder version."
+            case "modules" => mainargs.Parser[DederCliModulesOptions].helpText()
+            case "tasks" => mainargs.Parser[DederCliTasksOptions].helpText()
+            case "plugins" => mainargs.Parser[DederCliPluginsOptions].helpText()
+            case "plan" => mainargs.Parser[DederCliPlanOptions].helpText()
+            case "exec" => mainargs.Parser[DederCliExecOptions].helpText()
+            case "clean" => mainargs.Parser[DederCliCleanOptions].helpText()
+            case "import" => mainargs.Parser[DederCliImportOptions].helpText()
+            case "complete" => mainargs.Parser[DederCliCompleteOptions].helpText()
             case "shutdown" =>
-              serverMessages.put(
-                CliServerMessage.Output(
-                  """Shuts down the Deder server of this project.
-                    |  --all        Shut down all your Deder servers, of every project, including busy ones
-                    |  --dry-run    With --all: only list the servers, don't stop them""".stripMargin
-                )
-              )
-            case "doctor" =>
-              serverMessages.put(
-                CliServerMessage.Output("Diagnoses common setup problems. Exits with 1 if any check fails.")
-              )
-            case "tool" =>
-              serverMessages.put(
-                CliServerMessage.Output(mainargs.Parser[DederCliToolOptions].helpText())
-              )
-            case _ =>
-              serverMessages.put(CliServerMessage.Output(defaultHelpText))
+              """Shuts down the Deder server of this project.
+                |  --all        Shut down all your Deder servers, of every project, including busy ones
+                |  --dry-run    With --all: only list the servers, don't stop them""".stripMargin
+            case "doctor" => "Diagnoses common setup problems. Exits with 1 if any check fails."
+            case "tool" => mainargs.Parser[DederCliToolOptions].helpText()
+            case "bsp" =>
+              """Starts the BSP server for this project, used by IDEs.
+                |  bsp install    Generate BSP configuration for this project""".stripMargin
+            case "api"  => "Connects stdin/stdout to the Deder Tooling Protocol (JSON-RPC, one message per line)."
+            case "new"  => "Creates a new project from a template. Run 'deder new --help' for its options."
+            case "help" => defaultHelpText
+            case _      => ""
+          }
+          if commandHelp.isEmpty then
+            fail(s"Unknown command '${cliOptions.command}'. Run 'deder help' to see available commands.")
+          else {
+            serverMessages.put(CliServerMessage.Output(commandHelp))
+            serverMessages.put(CliServerMessage.Exit(0))
           }
       }
-      serverMessages.put(CliServerMessage.Exit(0))
     }
 
   private def handleVersion(): Unit =
@@ -412,7 +396,7 @@ class CliClientMessageHandler(
 
   private def handleExec(m: CliClientMessage.Exec): Unit =
     if !ifHelpThenShow(m.args, mainargs.Parser[DederCliExecOptions].helpText()) then
-      mainargs.Parser[DederCliExecOptions].constructEither(m.args, autoPrintHelpAndExit = None) match {
+      CliClientMessageHandler.parseExecOptions(m.args) match {
         case Left(error) =>
           withCliSpan("exec") { span =>
             span.setStatus(StatusCode.ERROR)
@@ -605,7 +589,13 @@ class CliClientMessageHandler(
           case "--" +: rest => (None, rest) // deder tool -- --port 8080
           case name +: rest if !name.startsWith("-") => (Some(name), rest)
           case other => (None, other)
-        projectState.readState(useLastGood = true) match {
+        if toolName.isEmpty && m.args.headOption.exists(a => a.startsWith("-") && a != "--") then
+          val error = s"Unknown option '${m.args.head}'. Usage: deder tool <name> -- <tool arguments>"
+          span.setStatus(StatusCode.ERROR)
+          span.setAttribute("error", error)
+          serverMessages.put(CliServerMessage.Log(error, LogLevel.ERROR))
+          serverMessages.put(CliServerMessage.Exit(1))
+        else projectState.readState(useLastGood = true) match {
           case Left(error) =>
             span.setStatus(StatusCode.ERROR)
             span.setAttribute("error", error)
@@ -696,6 +686,27 @@ object CliClientMessageHandler {
   // keep in sync with DederCliExecOptions
   private val execOptions =
     Set("-t", "--task", "-m", "--modules", "-l", "--log-level", "-f", "--format", "-w", "--watch", "--no-color")
+
+  /** Parses exec options. mainargs stops at the first argument it doesn't know and passes the rest to the task, so a
+    * mistyped option (`--wacth`) would be silently ignored: fail instead. Task args that look like options go after `--`.
+    */
+  private[cli] def parseExecOptions(args: Seq[String]): Either[String, DederCliExecOptions] =
+    mainargs.Parser[DederCliExecOptions].constructEither(args, autoPrintHelpAndExit = None).flatMap { options =>
+      options.args.value.headOption.filter(arg => arg.startsWith("-") && arg != "-" && arg != "--") match {
+        case None => Right(options)
+        case Some(arg) =>
+          val name = arg.takeWhile(_ != '=')
+          // short options are all one letter apart, a suggestion would be a random guess
+          val suggestion =
+            if name.startsWith("--") then
+              StringUtils.recommend(name, execOptions.toSeq.filter(_.startsWith("--")).sorted).headOption
+            else None
+          Left(
+            s"Unknown option '$arg'." + suggestion.fold("")(s => s" Did you mean '$s'?") +
+              s" To pass it to the task, put it after `--`: deder exec -t ${options.task} -- $arg"
+          )
+      }
+    }
 
   /** Deder exec options that ended up among the task args (mainargs passes everything after the first task arg to
     * the task). Args after an explicit `--` are meant for the task and not checked.

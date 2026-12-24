@@ -1,7 +1,24 @@
 package ba.sake.deder.cli
 
 class MisplacedExecOptionsSuite extends munit.FunSuite {
-  import CliClientMessageHandler.misplacedExecOptions
+  import CliClientMessageHandler.{misplacedExecOptions, parseExecOptions}
+
+  test("rejects unknown options before task args") {
+    val typo = parseExecOptions(Seq("-t", "compile", "--wacth"))
+    assert(typo.left.exists(_.contains("Unknown option '--wacth'. Did you mean '--watch'?")), typo)
+    // everything after the typo would be ignored too
+    assert(parseExecOptions(Seq("--wacth", "-t", "compile")).isLeft)
+    val appOption = parseExecOptions(Seq("-t", "run", "--port", "8080"))
+    assert(appOption.left.exists(_.contains("deder exec -t run -- --port")), appOption)
+  }
+
+  test("accepts task args") {
+    def taskArgs(args: String*) = parseExecOptions(args).map(_.args.value)
+    assertEquals(taskArgs("-t", "compile", "--watch"), Right(Seq.empty))
+    assertEquals(taskArgs("-t", "run", "--", "--port", "8080"), Right(Seq("--", "--port", "8080")))
+    assertEquals(taskArgs("-t", "runMain", "app.Main", "--port"), Right(Seq("app.Main", "--port")))
+    assertEquals(taskArgs("-t", "test", "~my.Suite"), Right(Seq("~my.Suite")))
+  }
 
   test("finds deder exec options among task args") {
     assertEquals(misplacedExecOptions(Seq("nope.Suite", "--format", "json")), Seq("--format"))

@@ -72,6 +72,14 @@ public class Main {
                 System.exit(1);
             }
         }
+        // `help -c nope`, also outside a project
+        if (args.length == 3 && args[0].equals("help") && (args[1].equals("-c") || args[1].equals("--command"))) {
+            var unknownCommandError = DederCliClient.unknownCommandError(args[2]);
+            if (unknownCommandError != null) {
+                System.err.println(unknownCommandError);
+                System.exit(1);
+            }
+        }
         // creates a new project in a subdirectory, no server or .deder/ needed
         if (args.length > 0 && args[0].equals("new")) {
             System.exit(NewProject.run(Arrays.asList(args).subList(1, args.length)));

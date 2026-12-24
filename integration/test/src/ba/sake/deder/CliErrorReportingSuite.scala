@@ -56,6 +56,25 @@ class CliErrorReportingSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("mistyped options and help topics fail") {
+    withTestProject(multiProjectPath) { projectPath =>
+      for (command, expected) <- Seq(
+          Seq("exec", "-t", "compile", "--wacth") -> "Did you mean '--watch'?",
+          Seq("tool", "--lsit") -> "Unknown option '--lsit'",
+          Seq("help", "-c", "nope") -> "Unknown command 'nope'",
+          Seq("help", "--comand", "exec") -> "--comand"
+        )
+      do {
+        val res = executeDederCommand(projectPath, command*)
+        val err = res.err.text()
+        assertEquals(res.exitCode, 1, s"${command.mkString(" ")}: $err")
+        assert(err.contains(expected), s"${command.mkString(" ")}: $err")
+      }
+      for topic <- Seq("exec", "bsp", "new") do
+        assertEquals(executeDederCommand(projectPath, "help", "-c", topic).exitCode, 0, topic)
+    }
+  }
+
   test("version, help and unknown commands work outside a project without creating .deder") {
     val dir = os.temp.dir(prefix = "deder-no-project")
     try {
@@ -67,6 +86,9 @@ class CliErrorReportingSuite extends BaseIntegrationSuite {
       val help = executeDederCommand(dir, "help")
       assertEquals(help.exitCode, 0, help.err.text())
       assert(help.out.text().contains("Available commands:"), help.out.text())
+
+      val unknownTopic = executeDederCommand(dir, "help", "-c", "nope")
+      assertEquals(unknownTopic.exitCode, 1, unknownTopic.err.text())
 
       val unknown = executeDederCommand(dir, "versoin")
       assertEquals(unknown.exitCode, 1, unknown.err.text())

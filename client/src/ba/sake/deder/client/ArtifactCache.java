@@ -425,6 +425,7 @@ public class ArtifactCache {
 		}
 
 		Instant startTime = Instant.now();
+		boolean waitingLogged = false;
 
 		// Try to create lock file atomically
 		while (Duration.between(startTime, Instant.now()).compareTo(LOCK_WAIT_TIMEOUT) < 0) {
@@ -470,7 +471,10 @@ public class ArtifactCache {
 					continue; // Will retry acquiring lock
 				}
 
-				log("Another process is downloading version " + version + ", waiting...");
+				if (!waitingLogged) {
+					log("Another process is downloading version " + version + ", waiting...");
+					waitingLogged = true;
+				}
 
 				// Wait a bit and try again
 				Thread.sleep(LOCK_POLL_INTERVAL.toMillis());
