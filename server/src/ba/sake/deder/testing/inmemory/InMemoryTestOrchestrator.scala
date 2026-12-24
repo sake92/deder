@@ -8,8 +8,9 @@ import ba.sake.deder.testing.*
 
 /** Runs tests in-process using a cached classloader, avoiding the overhead of creating a new
   * URLClassLoader on every test run. The classloader is keyed by the concatenated classpath string
-  * and shared across modules with identical classpaths. Entries expire after 5 minutes of inactivity
-  * and are closed on eviction via the removal listener.
+  * and shared across modules with identical classpaths. Entries expire after 5 minutes of inactivity.
+  * Evicted classloaders must not be closed: tests that take longer than the expiry still use them. The garbage
+  * collector closes their JARs when nothing uses them anymore.
   */
 class InMemoryTestOrchestrator(cacheRegistry: CacheStatsRegistry):
 
@@ -18,9 +19,6 @@ class InMemoryTestOrchestrator(cacheRegistry: CacheStatsRegistry):
       .recordStats()
       .expireAfterAccess(5.minute)
       .maximumSize(20)
-      .removalListener[String, URLClassLoader] { (_, cl, _) =>
-        if cl != null then CloseUtils.quietly(cl.close())
-      }
       .build()
 
   cacheRegistry.register("test-classloaders", classLoaderCache)

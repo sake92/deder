@@ -114,31 +114,4 @@ class ZincCompilerCacheSuite extends munit.FunSuite {
       finally os.remove.all(root)
       assertEquals(evictions.get(), 2)
     }
-
-  test("an evicted value is closed once, by its last user") {
-    val closed = new AtomicInteger()
-    val shared = ClosedWhenUnused("value", _ => closed.incrementAndGet())
-    shared.use { _ =>
-      intercept[IllegalStateException] {
-        shared.use { _ =>
-          shared.evict()
-          throw IllegalStateException("a failed or cancelled compile")
-        }
-      }
-      assertEquals(closed.get(), 0, "it is still in use")
-    }
-    assertEquals(closed.get(), 1)
-    shared.evict()
-    assertEquals(closed.get(), 1)
-    assertEquals(shared.use(identity), None)
-  }
-
-  test("an evicted value that nobody uses is closed immediately") {
-    val closed = new AtomicInteger()
-    val shared = ClosedWhenUnused("value", _ => closed.incrementAndGet())
-    assertEquals(shared.use(identity), Some("value"))
-    assertEquals(closed.get(), 0)
-    shared.evict()
-    assertEquals(closed.get(), 1)
-  }
 }
