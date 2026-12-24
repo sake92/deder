@@ -1,4 +1,4 @@
-amends "https://sake92.github.io/deder/config/early-access/DederProject.pkl"
+amends "https://sake92.github.io/deder/config/v0.26.0/DederProject.pkl"
 
 import "https://sake92.github.io/deder-plugins/config/deder-openapi4s/early-access/Openapi4sPlugin.pkl" as OpenApi4s
 import "https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl" as PklP
@@ -27,7 +27,7 @@ local const versions = new {
   mavenResolver = "2.0.27"
   methanol = "1.9.0"
   munit = "1.3.6"
-  openapi4s = "0.10.1-SNAPSHOT"
+  openapi4s = "0.11.0"
   openTelemetry = "1.68.0"
   osLib = "0.11.10"
   ox = "1.1.2"
@@ -44,7 +44,7 @@ local const versions = new {
   zinc = "1.13.0"
 }
 
-// deder-plugins and openapi4s snapshots are published to Sonatype Central Snapshots
+// deder-plugins snapshots are published to Sonatype Central Snapshots
 repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
 }
@@ -54,25 +54,24 @@ plugins {
   new PklP.PklPlugin {
     version = versions.dederPlugins
     config {
-      // sourceModules is set in defaults, not in modules["config"]: Deder v0.25.0 passes plugin configs on as
-      // PCF text, which turns `new Listing` on an override's nullable field into a Dynamic and fails the plugin.
-      // Fixed after v0.25.0: move it into modules["config"] once this file amends a newer version.
       defaults {
         // same generator version as the pkl-config-java runtime
         pklVersion = versions.pkl
-        javaCodegen {
-          // DederInternals.pkl is only imported by DederProject.pkl and needs no classes
-          sourceModules {
-            "resources/ba/sake/deder/config/DederProject.pkl"
-            "resources/ba/sake/deder/config/DederCredentials.pkl"
-            "resources/ba/sake/deder/config/DederTpolecat.pkl"
-            "resources/ba/sake/deder/config/DederTypelevel.pkl"
-            "resources/ba/sake/deder/config-api/DederPlugins.pkl"
-          }
-        }
       }
       modules {
-        ["config"] { enabled = true }
+        ["config"] {
+          enabled = true
+          javaCodegen {
+            // DederInternals.pkl is only imported by DederProject.pkl and needs no classes
+            sourceModules = new Listing {
+              "resources/ba/sake/deder/config/DederProject.pkl"
+              "resources/ba/sake/deder/config/DederCredentials.pkl"
+              "resources/ba/sake/deder/config/DederTpolecat.pkl"
+              "resources/ba/sake/deder/config/DederTypelevel.pkl"
+              "resources/ba/sake/deder/config-api/DederPlugins.pkl"
+            }
+          }
+        }
       }
     }
   }
@@ -86,11 +85,8 @@ plugins {
         enabled = false
         input = "../tooling-protocol/openrpc.json"
         version = versions.openapi4s
-        // A newer server may send enum values the client doesn't know: parse them as `Unknown`. Only the client needs
-        // it, but it is set here, not in modules["tooling-client"]: Deder v0.25.0 passes plugin configs on as PCF
-        // text, which turns `new Listing` on an override's nullable field into a Dynamic and fails the plugin.
-        // Fixed after v0.25.0: move it into modules["tooling-client"] once this file amends a newer version.
-        extraArgs { "--enumFallback" }
+        // `@fallback` cases in enums: an older peer parses values it doesn't know as `Unknown`
+        extraArgs = new Listing { "--enumFallback" }
       }
       modules {
         ["tooling-client"] {

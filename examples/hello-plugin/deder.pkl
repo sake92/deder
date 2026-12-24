@@ -28,7 +28,7 @@ modules {
     scalaVersion = "3.9.0"
     resources { "resources" }
     deps {
-      "ba.sake::deder-plugin-api:0.25.0"
+      "ba.sake::deder-plugin-api:0.26.0"
       "com.lihaoyi:os-lib_2.13:0.3.0"
     }
     pomSettings {
