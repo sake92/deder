@@ -89,13 +89,13 @@ class ZincCompiler(
     }
   }
 
-  private val setupCache: Cache[String, CachedCompilerSetup] =
+  private val setupCache: Cache[String, ClosedWhenUnused[CachedCompilerSetup]] =
     Scaffeine()
       .recordStats()
       .expireAfterAccess(5.minute)
       .maximumSize(20)
-      .removalListener[String, CachedCompilerSetup] { (_, setup, _) =>
-        if setup != null then setup.closeClassloaders()
+      .removalListener[String, ClosedWhenUnused[CachedCompilerSetup]] { (_, setup, _) =>
+        if setup != null then setup.evict()
       }
       .build()
 
@@ -119,12 +119,25 @@ class ZincCompiler(
   ): String =
     s"${compilerJars.map(_.toString).sorted.hashCode};${scalaLibraryJars.map(_.toString).sorted.hashCode};${javaHome.map(_.toString).getOrElse("")}"
 
+  @annotation.tailrec
+  private def withSetup[T](
+      javaHome: Option[Path],
+      scalaVersion: String,
+      compilerJars: Seq[os.Path],
+      scalaLibraryJars: Seq[os.Path]
+  )(f: CachedCompilerSetup => T): T =
+    getOrCreateSetup(javaHome, scalaVersion, compilerJars, scalaLibraryJars).use(f) match {
+      case Some(result) => result
+      // evicted and closed just before it was used
+      case None => withSetup(javaHome, scalaVersion, compilerJars, scalaLibraryJars)(f)
+    }
+
   private def getOrCreateSetup(
       javaHome: Option[Path],
       scalaVersion: String,
       compilerJars: Seq[os.Path],
       scalaLibraryJars: Seq[os.Path]
-  ): CachedCompilerSetup = {
+  ): ClosedWhenUnused[CachedCompilerSetup] = {
     val key = compilerSetupKey(compilerJars, scalaLibraryJars, javaHome)
     setupCache.get(
       key,
@@ -171,8 +184,9 @@ class ZincCompiler(
           val scalaCompiler = ZincUtil.scalaCompiler(scalaInstance, compilerBridgeJar.toIO, classpathOptions)
           val compilers = ZincUtil.compilers(createJavaTools(scalaInstance, classpathOptions, javaHome), scalaCompiler)
 
-          CachedCompilerSetup(zincClassloader, libraryClassloader, compilerClassloader,
+          val setup = CachedCompilerSetup(zincClassloader, libraryClassloader, compilerClassloader,
             allJarsClassloader, compilers)
+          ClosedWhenUnused(setup, _.closeClassloaders())
         } finally span.end()
       }
     )
@@ -226,26 +240,26 @@ class ZincCompiler(
       p.last.endsWith(".jar")
     }
 
-    val setup = getOrCreateSetup(javaHome, scalaVersion, compilerJars, scalaLibraryJars)
-
-    val oldClassloader = Thread.currentThread().getContextClassLoader
-    Thread.currentThread().setContextClassLoader(setup.allJarsClassloader)
-    try {
-      doCompile(
-        compileClasspath = compileClasspath,
-        compilers = setup.compilers,
-        zincCacheFile = zincCacheFile,
-        sources = sources,
-        classesDir = classesDir,
-        scalacOptions = scalacOptions,
-        javacOptions = javacOptions,
-        compileOrder = compileOrder,
-        zincLogger = zincLogger,
-        moduleId = moduleId,
-        notifications = notifications
-      )
-    } finally {
-      Thread.currentThread().setContextClassLoader(oldClassloader)
+    withSetup(javaHome, scalaVersion, compilerJars, scalaLibraryJars) { setup =>
+      val oldClassloader = Thread.currentThread().getContextClassLoader
+      Thread.currentThread().setContextClassLoader(setup.allJarsClassloader)
+      try {
+        doCompile(
+          compileClasspath = compileClasspath,
+          compilers = setup.compilers,
+          zincCacheFile = zincCacheFile,
+          sources = sources,
+          classesDir = classesDir,
+          scalacOptions = scalacOptions,
+          javacOptions = javacOptions,
+          compileOrder = compileOrder,
+          zincLogger = zincLogger,
+          moduleId = moduleId,
+          notifications = notifications
+        )
+      } finally {
+        Thread.currentThread().setContextClassLoader(oldClassloader)
+      }
     }
   }
 
