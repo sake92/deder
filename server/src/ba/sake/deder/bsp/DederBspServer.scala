@@ -873,33 +873,23 @@ class DederBspServer(
           taskId = Some(taskId),
           moduleId = Some(moduleId)
         )
-        executeTask(
-          serverNotificationsLogger,
-          moduleId,
-          coreTasks.mainClassTask,
-          originId = params.getOriginId
-        ) match {
-          case Some(mainClass) =>
-            val args = Option(params.getArguments).map(_.asScala.toSeq).getOrElse(Seq.empty)
-            val runCmd =
-              tryExecuteTask(serverNotificationsLogger, moduleId, runTasks.runTask, args = args)(Seq.empty)
-            if runCmd.isEmpty then {
-              logger.error(s"Failed to run module ${moduleId} via BSP")
-              runSucceeded = false
-              RunResult(StatusCode.ERROR)
-            } else {
-              val wd = Option(params.getWorkingDirectory)
-                .map(uri => os.Path(java.nio.file.Path.of(new java.net.URI(uri))))
-                .getOrElse(os.pwd)
-              val runRes =
-                os.proc(runCmd).call(cwd = wd, stdin = os.Pipe, stdout = os.Pipe, stderr = os.Pipe, check = false)
-              val status = if runRes.exitCode == 0 then StatusCode.OK else StatusCode.ERROR
-              if status != StatusCode.OK then runSucceeded = false
-              RunResult(status)
-            }
-          case None =>
-            runSucceeded = false
-            throw DederException(s"Module ${moduleId} does not have a mainClass set in deder.pkl")
+        // it finds the main class itself when `mainClass` is not set
+        val args = Option(params.getArguments).map(_.asScala.toSeq).getOrElse(Seq.empty)
+        val runCmd =
+          tryExecuteTask(serverNotificationsLogger, moduleId, runTasks.runTask, args = args)(Seq.empty)
+        if runCmd.isEmpty then {
+          logger.error(s"Failed to run module ${moduleId} via BSP")
+          runSucceeded = false
+          RunResult(StatusCode.ERROR)
+        } else {
+          val wd = Option(params.getWorkingDirectory)
+            .map(uri => os.Path(java.nio.file.Path.of(new java.net.URI(uri))))
+            .getOrElse(os.pwd)
+          val runRes =
+            os.proc(runCmd).call(cwd = wd, stdin = os.Pipe, stdout = os.Pipe, stderr = os.Pipe, check = false)
+          val status = if runRes.exitCode == 0 then StatusCode.OK else StatusCode.ERROR
+          if status != StatusCode.OK then runSucceeded = false
+          RunResult(status)
         }
       }
       result.setOriginId(params.getOriginId)

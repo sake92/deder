@@ -54,6 +54,12 @@ object PomGenerator {
       d.setArtifactId(coursierDep.module.name)
       d.setVersion(coursierDep.version)
       d.setScope(coursierDep.userParamsMap.getOrElse("scope", Seq.empty).headOption.flatten.orNull)
+      coursierDep.exclude.toSeq.map(m => (m.organization, m.name)).sorted.foreach { (organization, name) =>
+        val exclusion = new org.apache.maven.model.Exclusion()
+        exclusion.setGroupId(organization)
+        exclusion.setArtifactId(name)
+        d.addExclusion(exclusion)
+      }
       mavenDependencies.add(d)
     }
     moduleDepsPomSettings.foreach { moduleDep =>

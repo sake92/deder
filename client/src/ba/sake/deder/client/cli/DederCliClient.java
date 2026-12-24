@@ -45,6 +45,17 @@ public class DederCliClient implements DederClient {
             "version", "clean", "modules", "tasks", "plugins", "plan", "exec", "shutdown", "tool", "doctor",
             "import", "new", "complete", "help", "bsp", "api");
 
+    /** Error message for an unknown argument of the commands that take none, or null. */
+    public static String unexpectedArgumentError(String[] args) {
+        if (args.length == 0 || !(args[0].equals("version") || args[0].equals("doctor"))) return null;
+        for (var i = 1; i < args.length; i++) {
+            if (!java.util.List.of("--help", "-h", "--no-color").contains(args[i])) {
+                return "Unknown argument '" + args[i] + "' for '" + args[0] + "'.";
+            }
+        }
+        return null;
+    }
+
     /** Error message for an unknown command (with a suggestion when one is close), or null if the command is known. */
     public static String unknownCommandError(String command) {
         if (COMMANDS.contains(command) || command.equals("--help") || command.equals("-h")) {

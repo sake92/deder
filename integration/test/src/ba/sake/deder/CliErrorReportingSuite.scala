@@ -60,6 +60,8 @@ class CliErrorReportingSuite extends BaseIntegrationSuite {
     withTestProject(multiProjectPath) { projectPath =>
       for (command, expected) <- Seq(
           Seq("exec", "-t", "compile", "--wacth") -> "Did you mean '--watch'?",
+          Seq("version", "--x") -> "Unknown argument '--x'",
+          Seq("doctor", "--x") -> "Unknown argument '--x'",
           Seq("tool", "--lsit") -> "Unknown option '--lsit'",
           Seq("help", "-c", "nope") -> "Unknown command 'nope'",
           Seq("help", "--comand", "exec") -> "--comand"

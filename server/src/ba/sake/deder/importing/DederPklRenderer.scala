@@ -1083,7 +1083,7 @@ object DederPklRenderer {
   }
 
   /** Suppress javacOptions when the typelevel template already provides them. */
-  private val javacDefaults = Set("-encoding:utf8", "-Xlint:all")
+  private val javacDefaults = Set("-encoding", "utf8", "-Xlint:all")
   private def suppressJavacOptions(opts: Seq[String], g: ModuleGroup): Boolean =
     g.usesTypelevel && opts.nonEmpty && opts.forall(javacDefaults.contains)
   private def suppressJavacOptionsDeltas(opts: Seq[String], deltas: Map[String, Seq[String]], g: ModuleGroup): Boolean =

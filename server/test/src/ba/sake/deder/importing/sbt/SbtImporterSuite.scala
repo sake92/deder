@@ -314,13 +314,32 @@ class SbtImporterSuite extends FunSuite {
   test("sbt 2 builds are rejected before running sbt") {
     val root = os.temp.dir()
     SbtImporter.checkSbtVersion(root)
-    assert(clue(SbtImporter.sbtExportCommand(root)).exists(_.startsWith("-Dsbt.version=1.")))
     os.write(root / "project/build.properties", "sbt.version=1.12.0\n", createFolders = true)
     SbtImporter.checkSbtVersion(root)
-    assert(!clue(SbtImporter.sbtExportCommand(root)).exists(_.startsWith("-Dsbt.version")))
     os.write.over(root / "project/build.properties", "# comment\nsbt.version = 2.0.0\n")
     val ex = intercept[IllegalStateException](SbtImporter.checkSbtVersion(root))
     assert(clue(ex.getMessage).contains("sbt.version=2.0.0"))
+  }
+
+  test("warns about source generators") {
+    val root = os.temp.dir()
+    os.write(root / "build.sbt", "// Compile / sourceGenerators += gen\n")
+    assertEquals(SbtImporter.sourceGeneratorsWarning(root), None)
+    os.write.append(root / "build.sbt", "Compile / sourceGenerators += gen\n")
+    assert(clue(SbtImporter.sourceGeneratorsWarning(root)).exists(_.contains("sourceGenerators")))
+  }
+
+  test("sets the sbt version only when the build has none") {
+    val root = os.temp.dir()
+    val buildProperties = root / "project/build.properties"
+    SbtImporter.ensureSbtVersion(root)
+    assert(clue(os.read(buildProperties)).startsWith("sbt.version=1."))
+    os.write.over(buildProperties, "sbt.version=1.9.0")
+    SbtImporter.ensureSbtVersion(root)
+    assertEquals(os.read(buildProperties), "sbt.version=1.9.0")
+    os.write.over(buildProperties, "other=1")
+    SbtImporter.ensureSbtVersion(root)
+    assert(clue(os.read(buildProperties)).startsWith("other=1\nsbt.version=1."))
   }
 
   test("warns about settings that can't be imported") {

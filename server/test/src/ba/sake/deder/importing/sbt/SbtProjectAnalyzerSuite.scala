@@ -211,6 +211,24 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         }
     }
 
+    test("plain JVM projects in platform-named directories are separate modules") {
+        val root = os.pwd / "target" / "sbt-project-analyzer-suite" / "app-tests"
+        val analyzer = new SbtProjectAnalyzer(noopLogger)
+        withDirs(Seq(root / ".jvm", root / ".js", root / ".native")) {
+            val build = analyzer.analyze(IndexedSeq(
+                baseModule("appTestsJVM", s"$root/.jvm", "appTestsJVM"),
+                baseModule("appTestsJS", s"$root/.js", "appTestsJS"),
+                baseModule("appTestsNative", s"$root/.native", "appTestsNative"),
+            ))
+
+            assertEquals(
+                build.moduleGroups.flatMap(g => g.concreteModules.map(cm => (g.builderVarName, cm.platform))).sorted,
+                Seq(("appTestsJS", "main"), ("appTestsJVM", "main"), ("appTestsNative", "main"))
+            )
+            assert(build.moduleGroups.flatMap(_.concreteModules).forall(_.module.scalaJsVersion.isEmpty))
+        }
+    }
+
     test("resolves inter-project deps to the matching scala-version slice") {
         val lib213 = baseModule("lib", (os.pwd / "lib").toString, "lib", scalaVersion = "2.13.15")
         val lib3 = baseModule("lib", (os.pwd / "lib").toString, "lib", scalaVersion = "3.3.5")
@@ -568,6 +586,28 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         val result = SbtProjectAnalyzer.filterStandardSbtDirs(input,
             ba.sake.deder.config.DederProject.DirLayout.SBT_CROSS_FULL)
         assertEquals(result, Seq("custom/shared/src/main/scala"))
+    }
+
+    test("dirsMissingInCrossLayout finds the platform dirs that the layout leaves out") {
+        val missing = Seq(
+            "jvm/src/main/java",
+            "jvm/src/main/resources",
+            "jvm/src/main/scala-2.13",
+            ".js/src/test/scala-3",
+            "shared/src/main/java",
+        )
+        val covered = Seq(
+            "shared/src/main/scala",
+            "shared/src/main/scala-2.13+",
+            "shared/src/main/resources",
+            "src/main/scala-3",
+            "src/main/java",
+            "jvm/src/main/scala",
+            ".jvm/src/test/scala",
+        )
+        import ba.sake.deder.config.DederProject.DirLayout
+        assertEquals(SbtProjectAnalyzer.dirsMissingInCrossLayout(missing ++ covered, DirLayout.SBT_CROSS_FULL), missing)
+        assertEquals(SbtProjectAnalyzer.dirsMissingInCrossLayout(missing ++ covered, DirLayout.SBT), Seq.empty)
     }
 
     test("filterStandardSbtDirs does not filter anything for non-sbt layout") {

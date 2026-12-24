@@ -165,15 +165,19 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       category = "REPL"
     )
     .withDescription("Dependencies needed by the module REPL")
+    .withCacheVersion(1) // added scala3-library
     .dependsOn(scalaVersionTask)
     .build { ctx =>
       val scalaVersion = ctx.depResults._1
       ctx.module match {
         case _: ScalaModule =>
           if scalaVersion.startsWith("3.") then
-            // scala3-repl is a separate artifact only from 3.8+; older 3.x include the REPL in scala3-compiler
-            val minorVersion = scalaVersion.split("\\.").lift(1).flatMap(_.toIntOption).getOrElse(0)
-            if minorVersion >= 8 then Seq(Dependency.make(s"org.scala-lang::scala3-repl:${scalaVersion}", scalaVersion))
+            if RunTasks.hasSeparateRepl(scalaVersion) then
+              Seq(
+                Dependency.make(s"org.scala-lang::scala3-repl:${scalaVersion}", scalaVersion),
+                // since 3.9 scala3-repl excludes the Scala library
+                Dependency.make(s"org.scala-lang::scala3-library:${scalaVersion}", scalaVersion)
+              )
             else Seq(Dependency.make(s"org.scala-lang::scala3-compiler:${scalaVersion}", scalaVersion))
           else
             Seq(
@@ -223,7 +227,11 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       }
       val cmd = ctx.module match {
         case _: ScalaModule =>
-          val userClasspath = runClasspath.map(_.toString).mkString(File.pathSeparator)
+          // on startup the Scala 2 REPL binds `$intp`, and since 3.8 the Scala 3 one imports pprint:
+          // their classes must be on this classpath too
+          val startupJars =
+            if scalaVersion.startsWith("2.") || RunTasks.hasSeparateRepl(scalaVersion) then replJars.files else Seq.empty
+          val userClasspath = (runClasspath ++ startupJars).distinct.map(_.toString).mkString(File.pathSeparator)
           val mainClass =
             if scalaVersion.startsWith("3.") then "dotty.tools.repl.Main"
             else "scala.tools.nsc.MainGenericRunner"
@@ -252,6 +260,10 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
 }
 
 object RunTasks {
+
+  /** scala3-repl is a separate artifact only from 3.8+; older 3.x include the REPL in scala3-compiler. */
+  private def hasSeparateRepl(scalaVersion: String): Boolean =
+    scalaVersion.startsWith("3.") && scalaVersion.split("\\.").lift(1).flatMap(_.toIntOption).exists(_ >= 8)
 
   /** Arguments for the app: the first `--` is a separator and dropped (`Main -- --port 8080` gives `--port 8080`),
     * like for test tasks. A further `--` is passed to the app as is.

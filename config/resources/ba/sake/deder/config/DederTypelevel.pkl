@@ -94,7 +94,8 @@ local function mkBaseMain(version: P.ScalaBinaryVersion, mode: String): P.ScalaM
   scalacOptions = mkScalacOptions(version, mode)
   compileOrder = "java-then-scala"
   javacOptions {
-    "-encoding:utf8"
+    "-encoding"
+    "utf8"
     "-Xlint:all"
   }
   when (version != "3") {

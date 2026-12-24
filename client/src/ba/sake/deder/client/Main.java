@@ -72,6 +72,11 @@ public class Main {
                 System.exit(1);
             }
         }
+        var unexpectedArgumentError = DederCliClient.unexpectedArgumentError(args);
+        if (unexpectedArgumentError != null) {
+            System.err.println(unexpectedArgumentError);
+            System.exit(1);
+        }
         // `help -c nope`, also outside a project
         if (args.length == 3 && args[0].equals("help") && (args[1].equals("-c") || args[1].equals("--command"))) {
             var unknownCommandError = DederCliClient.unknownCommandError(args[2]);

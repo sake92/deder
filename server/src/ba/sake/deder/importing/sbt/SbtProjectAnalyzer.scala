@@ -27,8 +27,12 @@ class SbtProjectAnalyzer(
         if (Set("jvm", "js", "native", ".jvm", ".js", ".native").contains(last)) absPath / os.up
         else absPath
       }
-      .map { case (rootPath, modules) => RawGroup(rootPath, modules) }
       .toSeq
+      .flatMap { case (rootPath, modules) =>
+        // plain JVM projects can live in `.js` / `.native` directories too, e.g. tests that run a linked app
+        if modules.forall(SbtProjectAnalyzer.isOnDeclaredPlatform) then Seq(RawGroup(rootPath, modules))
+        else modules.groupBy(pe => os.Path(pe.base)).map(RawGroup(_, _)).toSeq
+      }
 
     val (retainedGroups, skippedGroups) = skipAggregateOnlyRootGroups(grouped)
     skippedGroups.foreach { case (rawGroup, reasons) =>
@@ -262,10 +266,13 @@ class SbtProjectAnalyzer(
     val relResourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredResources)
     val relTestResourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredTestResources)
 
-    val finalSourceDirs = SbtProjectAnalyzer.filterStandardSbtDirs(relSourceDirs, layout)
-    val finalTestSourceDirs = SbtProjectAnalyzer.filterStandardSbtDirs(relTestSourceDirs, layout)
-    val finalResourceDirs = SbtProjectAnalyzer.filterStandardSbtDirs(relResourceDirs, layout)
-    val finalTestResourceDirs = SbtProjectAnalyzer.filterStandardSbtDirs(relTestResourceDirs, layout)
+    def nonStandardDirs(dirs: Seq[String]) =
+      SbtProjectAnalyzer.filterStandardSbtDirs(dirs, layout) ++
+        SbtProjectAnalyzer.dirsMissingInCrossLayout(dirs, layout).filter(d => os.exists(sourceRelBase / os.SubPath(d)))
+    val finalSourceDirs = nonStandardDirs(relSourceDirs)
+    val finalTestSourceDirs = nonStandardDirs(relTestSourceDirs)
+    val finalResourceDirs = nonStandardDirs(relResourceDirs)
+    val finalTestResourceDirs = nonStandardDirs(relTestResourceDirs)
 
     val moduleDef = ModuleDef(
       scalaVersion = pe.scalaVersion,
@@ -522,6 +529,17 @@ object SbtProjectAnalyzer {
       org == ignoredOrg && name.startsWith(ignoredName)
     }
 
+  /** Whether the project really is a Scala.js / Scala Native one if its directory is named like that. */
+  private def isOnDeclaredPlatform(pe: ExportedProjectExportFile): Boolean = {
+    def isEnabled(pluginName: String, organization: String): Boolean =
+      pe.plugins.exists(_.contains(pluginName)) || pe.externalDependencies.exists(_.organization == organization)
+    pe.platform match {
+      case ExportedPlatform.Js     => isEnabled("ScalaJSPlugin", "org.scala-js")
+      case ExportedPlatform.Native => isEnabled("ScalaNativePlugin", "org.scala-native")
+      case ExportedPlatform.Jvm    => true
+    }
+  }
+
   def lastIsPlatform(s: String, platform: String): Boolean =
     s == platform || s == s".$platform"
 
@@ -572,6 +590,20 @@ object SbtProjectAnalyzer {
   def filterStandardSbtDirs(dirs: Seq[String], layout: DederProject.DirLayout): Seq[String] =
     if (!layout.toString.toLowerCase.startsWith("sbt")) dirs
     else dirs.filterNot(d => SbtStandardDirPattern.findFirstIn(d).isDefined)
+
+  // what the cross layouts in DederInternals.pkl add: the shared dirs, and only `src/main/scala` of a platform
+  private val CrossLayoutDirPattern = (
+    """^((shared/)?src/(main|test)/(scala(-[0-9].*)?|resources)|src/(main|test)/java""" +
+      """|\.?(jvm|js|native)/src/(main|test)/scala)$"""
+  ).r
+
+  /** Standard sbt directories that the cross layouts leave out, e.g. `jvm/src/main/java` or `jvm/src/main/resources`. */
+  def dirsMissingInCrossLayout(dirs: Seq[String], layout: DederProject.DirLayout): Seq[String] =
+    if !layout.toString.toLowerCase.startsWith("sbt") || layout == DederProject.DirLayout.SBT then Seq.empty
+    else
+      dirs.filter { d =>
+        SbtStandardDirPattern.findFirstIn(d).isDefined && CrossLayoutDirPattern.findFirstIn(d).isEmpty
+      }
 
   def shouldRelativizeToCrossRoot(layout: DederProject.DirLayout, moduleBaseLastSegment: String): Boolean = {
     val isSbtCrossLayout = layout == DederProject.DirLayout.SBT_CROSS_FULL ||

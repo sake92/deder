@@ -9,6 +9,7 @@ import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.tooling.generated.models as dtp
+import ba.sake.deder.zinc.DiagnosticConversion
 
 /** Output and events of recent requests, from every caller, for `requests/output` of the Deder Tooling Protocol.
   *
@@ -104,7 +105,7 @@ object RequestOutputs {
             now,
             moduleId,
             severity,
-            message = problem.message(),
+            message = DiagnosticConversion.withoutColors(problem.message()),
             path = diagnosticPath(pos),
             line = pos.line().toScala.map(_.longValue),
             column = pos.pointer().toScala.map(_.longValue + 1)

@@ -30,6 +30,11 @@ class DiagnosticConversionSuite extends munit.FunSuite {
       override def position(): Position = p
     }
 
+  test("removes ANSI colors from messages") {
+    val p = problem(pos(java.io.File("Foo.scala"), 1, 1, 1, 2), "Found: (\u001b[32m\"\"\u001b[0m : String)", XSeverity.Error, "")
+    assertEquals(DiagnosticConversion.toDiagnostic(p).message, "Found: (\"\" : String)")
+  }
+
   test("converts a warning problem with 1->0 indexed range") {
     val root = os.temp.dir()
     val srcAbs = root / "src" / "Foo.scala"

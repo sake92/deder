@@ -23,7 +23,7 @@ class SbtImporter(
     val pklContent = DederPklRenderer.render(build)
     val summary = analyzer.summary()
     summary.log(serverNotificationsLogger)
-    SbtImporter.unmappedSettingsWarning(os.pwd).foreach { warning =>
+    (SbtImporter.unmappedSettingsWarning(os.pwd) ++ SbtImporter.sourceGeneratorsWarning(os.pwd)).foreach { warning =>
       serverNotificationsLogger.add(ServerNotification.logWarning(warning))
     }
     pklContent
@@ -34,7 +34,7 @@ class SbtImporter(
     if os.exists(exportDir) then os.remove.all(exportDir)
     os.makeDir.all(exportDir)
 
-    val sbtCmd = SbtImporter.sbtExportCommand(os.pwd)
+    val sbtCmd = SbtImporter.sbtExportCommand
     val exportBuildStructurePluginSource =
       s"""addSbtPlugin("ba.sake" % "sbt-build-extract" % "$sbtExportBuildVersion")
          |libraryDependencies += "ba.sake" %% "sbt-build-extract-core" % "$sbtExportBuildVersion"
@@ -82,10 +82,20 @@ object SbtImporter {
       )
     }
 
-  private[sbt] def sbtExportCommand(projectRoot: os.Path): Seq[String] = {
+  /** Sets the sbt version of builds that don't have one, as sbt itself does. It has to be in the file, not only in
+    * `-Dsbt.version`: without it the launcher of sbt 2 also starts a background sbt server, which keeps running.
+    */
+  private[sbt] def ensureSbtVersion(projectRoot: os.Path): Unit =
+    if configuredSbtVersion(projectRoot).isEmpty then {
+      val buildProperties = projectRoot / "project/build.properties"
+      val existing = if os.exists(buildProperties) then os.read(buildProperties) else ""
+      val separator = if existing.isEmpty || existing.endsWith("\n") then "" else "\n"
+      os.write.over(buildProperties, s"$existing${separator}sbt.version=$DefaultSbtVersion\n", createFolders = true)
+    }
+
+  private[sbt] def sbtExportCommand: Seq[String] = {
     val executable = if scala.util.Properties.isWin then "sbt.bat" else "sbt"
-    val version = Option.when(configuredSbtVersion(projectRoot).isEmpty)(s"-Dsbt.version=$DefaultSbtVersion")
-    Seq(executable) ++ version ++ Seq("exportAllBuildStructures")
+    Seq(executable, "exportAllBuildStructures")
   }
 
   // sbt setting -> property in deder.pkl
@@ -93,10 +103,7 @@ object SbtImporter {
 
   /** Settings that sbt-build-extract doesn't export. Looks for them in the build files, so the user knows to set them. */
   private[sbt] def unmappedSettingsWarning(projectRoot: os.Path): Option[String] = {
-    def filesIn(dir: os.Path, ext: String) = if os.exists(dir) then os.list(dir).filter(_.ext == ext) else Seq.empty
-    val buildCode = (filesIn(projectRoot, "sbt") ++ filesIn(projectRoot / "project", "scala"))
-      .flatMap(os.read.lines(_))
-      .map(_.replaceFirst("//.*", ""))
+    val buildCode = buildCodeLines(projectRoot)
     val used = unmappedSettings.filter((setting, _) => buildCode.exists(_.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=).*")))
     Option.when(used.nonEmpty) {
       val settings = used.map((setting, _) => s"`$setting`").mkString(" and ")
@@ -105,9 +112,24 @@ object SbtImporter {
     }
   }
 
+  /** Generated sources are left out, so modules that need them don't compile until they are generated some other way. */
+  private[sbt] def sourceGeneratorsWarning(projectRoot: os.Path): Option[String] =
+    Option.when(buildCodeLines(projectRoot).exists(_.contains("sourceGenerators"))) {
+      "The sbt build uses `sourceGenerators`, which can't be imported. Modules that need the generated sources won't " +
+        "compile until you generate them in Deder, e.g. with a plugin."
+    }
+
+  private def buildCodeLines(projectRoot: os.Path): Seq[String] = {
+    def filesIn(dir: os.Path, ext: String) = if os.exists(dir) then os.list(dir).filter(_.ext == ext) else Seq.empty
+    (filesIn(projectRoot, "sbt") ++ filesIn(projectRoot / "project", "scala"))
+      .flatMap(os.read.lines(_))
+      .map(_.replaceFirst("//.*", ""))
+  }
+
   private[sbt] def runSbtExportCommand(
       serverNotificationsLogger: ServerNotificationsLogger
   ): Seq[String] => Int = { sbtCmd =>
+    ensureSbtVersion(os.pwd)
     val sbtProc = os.spawn(sbtCmd, mergeErrIntoOut = true)
     try {
       var line = ""

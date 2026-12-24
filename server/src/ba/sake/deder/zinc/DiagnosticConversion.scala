@@ -20,8 +20,12 @@ object DiagnosticConversion {
       case XSeverity.Info  => CompileSeverity.Info
     }
     val code = Option(p.category()).filter(_.nonEmpty)
-    CompileDiagnostic(CompileRange(startLine, startChar, endLine, endChar), severity, p.message(), code)
+    CompileDiagnostic(CompileRange(startLine, startChar, endLine, endChar), severity, withoutColors(p.message()), code)
   }
+
+  /** Scala 3 highlights code in messages with ANSI colors, which editors show as garbage. */
+  def withoutColors(message: String): String =
+    message.replaceAll("\u001b\\[[0-9;]*m", "")
 
   /** Group problems (that have a source file) by source file, converting to DederPath keys.
     * Every file in `allSources` is present as a key; clean files map to Nil.
