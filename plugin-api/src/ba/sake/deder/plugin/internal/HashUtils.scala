@@ -1,9 +1,9 @@
 package ba.sake.deder.plugin.internal
 
 import java.nio.charset.StandardCharsets
+import java.util.HexFormat
 import scala.util.Using
 import org.apache.commons.codec.digest.Blake3
-import org.apache.commons.codec.binary.Hex
 
 /** Internal: may change in any release, do not use it in plugins.
   *
@@ -21,7 +21,7 @@ private[deder] object HashUtils {
   }
 
   def hashStr(bytes: Array[Byte]): String =
-    new String(Hex.encodeHex(hash(bytes)))
+    HexFormat.of().formatHex(hash(bytes))
 
   def hashStr(inputStream: java.io.InputStream): String = {
     val hasher = Blake3.initHash()
@@ -32,7 +32,7 @@ private[deder] object HashUtils {
     }
     val hashBytes = Array.ofDim[Byte](32)
     hasher.doFinalize(hashBytes)
-    new String(Hex.encodeHex(hashBytes))
+    HexFormat.of().formatHex(hashBytes)
   }
 
   def hashStr(data: String): String =
