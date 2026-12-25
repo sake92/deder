@@ -4,7 +4,7 @@ import munit.FunSuite
 
 class PklPackagesSuite extends FunSuite {
 
-  private val configPklProject = os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "PklProject"
+  private val configPklProject = LocalConfigPackage.pklProject
 
   private def remoteConfig(version: String) =
     s""""package://sake92.github.io/deder/config@${version.takeWhile(_ != '.')}": {
@@ -14,7 +14,7 @@ class PklPackagesSuite extends FunSuite {
        |}""".stripMargin
 
   private def withDepsFile(entries: String*)(test: os.Path => Unit): Unit = {
-    val dir = os.temp.dir()
+    val dir = LocalConfigPackage.tempProjectDir()
     try {
       os.write(dir / "PklProject.deps.json", s"""{"schemaVersion": 1, "resolvedDependencies": {${entries.mkString(",")}}}""")
       test(dir)
@@ -78,7 +78,7 @@ class PklPackagesSuite extends FunSuite {
   }
 
   test("check: no lock file, no problems") {
-    val dir = os.temp.dir()
+    val dir = LocalConfigPackage.tempProjectDir()
     try assertEquals(PklProjectChecks.check(dir, Some("0.27.0")), Seq.empty)
     finally os.remove.all(dir)
   }
@@ -99,7 +99,7 @@ class PklPackagesSuite extends FunSuite {
   }
 
   test("a project with a PklProject resolves its dependencies, and keeps an up-to-date lock file") {
-    val dir = os.temp.dir()
+    val dir = LocalConfigPackage.tempProjectDir()
     try {
       os.write(
         dir / "PklProject",
@@ -141,7 +141,7 @@ class PklPackagesSuite extends FunSuite {
   }
 
   test("deder.pkl that uses @deder without a PklProject explains what is missing") {
-    val dir = os.temp.dir()
+    val dir = LocalConfigPackage.tempProjectDir()
     try {
       os.write(dir / "deder.pkl", """amends "@deder/DederProject.pkl"""")
       val parsed = new ConfigParser(writeJson = false).parse(dir / "deder.pkl")
@@ -151,7 +151,7 @@ class PklPackagesSuite extends FunSuite {
   }
 
   test("PluginConfigEvaluator evaluates config against a plugin schema that imports @deder") {
-    val dir = os.temp.dir()
+    val dir = LocalConfigPackage.tempProjectDir()
     try {
       os.write(
         dir / "pkl/PklProject",

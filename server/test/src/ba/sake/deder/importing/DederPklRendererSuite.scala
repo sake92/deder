@@ -3,7 +3,7 @@ package ba.sake.deder.importing
 import munit.FunSuite
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.*
-import ba.sake.deder.config.ConfigParser
+import ba.sake.deder.config.{ConfigParser, LocalConfigPackage}
 import scala.jdk.CollectionConverters.*
 
 class DederPklRendererSuite extends FunSuite {
@@ -22,8 +22,8 @@ class DederPklRendererSuite extends FunSuite {
   /** Renders and evaluates Pkl, returning DederProject. Resolves schema from local files. */
   private def evaluateRender(build: DederBuild): DederProject = {
     val pklText = DederPklRenderer.render(build)
-    val configPklProject = os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "PklProject"
-    val tmpDir = os.temp.dir()
+    val configPklProject = LocalConfigPackage.pklProject
+    val tmpDir = LocalConfigPackage.tempProjectDir()
     try {
       val pklFile = tmpDir / "deder.pkl"
       os.write(pklFile, pklText)
