@@ -65,7 +65,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
     }
   }
 
-  test("plugin with a task name clashing with a built-in task is rejected, project still loads") {
+  test("exec fails when a plugin task name clashes with a built-in task, project still loads") {
     val tempParent = os.pwd / "tmp" / s"hello-plugin-clash-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
@@ -98,51 +98,92 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
       )
 
       val compileRes = executeDederCommand(consumerPath, "exec", "-m", "app", "-t", "compile")
-      assertEquals(
-        compileRes.exitCode,
-        0,
-        s"compile failed: stderr=${compileRes.err.text()}\nstdout=${compileRes.out.text()}"
-      )
       val compileOut = compileRes.out.text() + compileRes.err.text()
-      assert(
-        compileOut.contains(s"Plugin 'hello' not loaded: $clashError (see 'deder plugins')"),
-        s"Expected plugin warning on exec, got: $compileOut"
-      )
+      assertEquals(compileRes.exitCode, 1, compileOut)
+      assert(compileOut.contains(s"Plugin 'hello' not loaded: $clashError (see 'deder plugins')"), compileOut)
     } finally {
       executeDederCommand(pluginPath, "shutdown")
       executeDederCommand(consumerPath, "shutdown")
     }
   }
 
-  test("plugin with unresolvable deps is rejected, project still loads") {
+  test("exec fails when plugin deps don't resolve, and works when they do, without a config change") {
     val tempParent = os.pwd / "tmp" / s"hello-plugin-bad-deps-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
-    val pluginModule = pluginPath / "resources/HelloPluginModule.pkl"
-    val original = os.read(pluginModule)
-    assert(original.contains("deder-hello-plugin:it-test-version"), original)
-    os.write.over(
-      pluginModule,
-      original.replace("deder-hello-plugin:it-test-version", "deder-hello-plugin-nonexistent:9.9.9")
-    )
+    def rewrite(file: os.Path): Unit = {
+      val text = os.read(file)
+      assert(text.contains("deder-hello-plugin"), text)
+      os.write.over(file, text.replace("deder-hello-plugin", "deder-hello-plugin-late"))
+    }
+    // its own artifact, which isn't published yet
+    rewrite(pluginPath / "deder.pkl")
+    rewrite(pluginPath / "resources/HelloPluginModule.pkl")
+    os.remove.all(os.Path(sys.env("DEDER_TMP_M2_REPO")) / "ba/sake/deder-hello-plugin-late_3")
 
     try {
       val depsError =
-        "failed to resolve plugin deps: Error downloading ba.sake:deder-hello-plugin-nonexistent_3:9.9.9"
+        "failed to resolve plugin deps: Error downloading ba.sake:deder-hello-plugin-late_3:it-test-version"
       val pluginsRes = executeDederCommand(consumerPath, "plugins")
       assert(
         pluginsRes.out.text().contains(s"hello (error: $depsError)"),
         s"stdout=${pluginsRes.out.text()}\nstderr=${pluginsRes.err.text()}"
       )
+      assertEquals(executeDederCommand(consumerPath, "modules").exitCode, 0)
 
-      val compileRes = executeDederCommand(consumerPath, "exec", "-m", "app", "-t", "compile")
-      val compileOut = compileRes.out.text() + compileRes.err.text()
-      assertEquals(compileRes.exitCode, 0, compileOut)
-      assert(
-        compileOut.contains(s"Plugin 'hello' not loaded: $depsError (see 'deder plugins')"),
-        s"Expected plugin warning on exec, got: $compileOut"
-      )
+      // "hello" is a task of the plugin: the error must be about the plugin, not about an unknown task
+      for args <- Seq(Seq("-t", "compile"), Seq("-t", "hello"), Seq("-t", "compile", "--watch")) do {
+        val res = executeDederCommand(consumerPath, Seq("exec") ++ args*)
+        val out = res.out.text() + res.err.text()
+        assertEquals(res.exitCode, 1, out)
+        assert(out.contains(s"Plugin 'hello' not loaded: $depsError (see 'deder plugins')"), out)
+      }
+      assert(!os.exists(consumerPath / ".deder/out/app/compile"), "compile was run")
+
+      val publishRes = executeDederCommand(pluginPath, "exec", "-m", "hello-plugin", "-t", "publishLocal")
+      assertEquals(publishRes.exitCode, 0, publishRes.out.text() + publishRes.err.text())
+      val helloRes = executeDederCommand(consumerPath, "exec", "-t", "hello")
+      assertEquals(helloRes.exitCode, 0, helloRes.out.text() + helloRes.err.text())
     } finally {
+      executeDederCommand(pluginPath, "shutdown")
+      executeDederCommand(consumerPath, "shutdown")
+    }
+  }
+
+  test("a running watch shows a plugin error and continues when the plugin loads again") {
+    val tempParent = os.pwd / "tmp" / s"hello-plugin-watch-${System.currentTimeMillis()}"
+    val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
+    val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
+    val dederPkl = consumerPath / "deder.pkl"
+    val original = os.read(dederPkl)
+    val watchOut = consumerPath / "watch.txt"
+    def awaitOutput(what: String)(condition: String => Boolean): Unit = {
+      val deadline = System.currentTimeMillis() + 60_000
+      def out = if os.exists(watchOut) then os.read(watchOut) else ""
+      while !condition(out) && System.currentTimeMillis() < deadline do Thread.sleep(200)
+      assert(condition(out), s"$what:\n$out")
+    }
+
+    try {
+      val publishRes = executeDederCommand(pluginPath, "exec", "-m", "hello-plugin", "-t", "publishLocal")
+      assertEquals(publishRes.exitCode, 0, publishRes.out.text() + publishRes.err.text())
+
+      val watch = os
+        .proc("java", "-jar", dederClientPath, "exec", "-t", "hello", "--watch")
+        .spawn(cwd = consumerPath, stdout = watchOut, mergeErrIntoOut = true)
+      try {
+        awaitOutput("watch didn't start")(_.contains("in watch mode"))
+        val broken = original.replace("new HPM.HelloPlugin {", "new HPM.HelloPlugin {\n    deps = new Listing { \"ba.sake::nope:9.9.9\" }")
+        assert(broken != original)
+        os.write.over(dederPkl, broken)
+        awaitOutput("no plugin error")(_.contains("Plugin 'hello' not loaded"))
+        assert(watch.isAlive(), "the watch ended")
+
+        os.write.over(dederPkl, original.replace("Hello from typed config!", "Hello again!"))
+        awaitOutput("the watch didn't continue")(_.contains("Hello again!"))
+      } finally watch.destroy()
+    } finally {
+      executeDederCommand(pluginPath, "shutdown")
       executeDederCommand(consumerPath, "shutdown")
     }
   }
