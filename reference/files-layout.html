@@ -105,6 +105,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </table>
    <p>Set the <code>DEDER_CACHE</code> environment variable to use another directory, e.g. one your CI caches between runs. <code>deder doctor</code> prints the directory in use.</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">&lt;cache directory&gt;/
+├── pkl/          # Pkl packages: the Deder config schema and plugin schemas, see PklProject reference
 └── artifacts/
     ├── v0.5.1/
     │   ├── deder-server.jar

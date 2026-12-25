@@ -53,7 +53,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#compatibility">Compatibility</a></li>
           <li><a href="#typed-plugin-config">Typed plugin config</a>
            <ul>
-            <li><a href="#1-define-the-pkl-schema-bundled-in-the-plugin-jar">1. Define the Pkl schema (bundled in the plugin JAR)</a></li>
+            <li><a href="#1-define-the-pkl-schema-as-a-pkl-package">1. Define the Pkl schema, as a Pkl package</a></li>
             <li><a href="#2-generate-java-bindings">2. Generate Java bindings</a></li>
             <li><a href="#3-read-config-in-init-function">3. Read config in init function</a></li>
             <li><a href="#4-use-typed-config-in-a-dederpkl-consumer-project">4. Use typed config in a deder.pkl (consumer project)</a></li>
@@ -91,8 +91,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <td>The API your plugin depends on: the <code>ba.sake.deder.plugin</code> package (<code>DederPlugin</code>, <code>PluginContext</code>, <code>TaskBuilder</code>, <code>TaskContext</code>, <code>CoreTasks</code>, ...). It depends only on <code>deder-config</code>, tupson, os-lib and commons-codec.</td>
      </tr>
      <tr>
-      <td><a href="https://sake92.github.io/deder/config-api/DederPlugins.pkl"><code>DederPlugins.pkl</code></a></td>
-      <td>The stable base Pkl schema for plugin configs, the same for every Deder version. If your plugin needs typed config, extend <code>DederPlugin</code> in your own <code>.pkl</code> file.</td>
+      <td><code>DederPlugins.pkl</code></td>
+      <td>The base Pkl schema for plugin configs, in the Deder config <a href="https://sake92.github.io/deder/reference/pkl-project.html">Pkl package</a> (<code>@deder/DederPlugins.pkl</code>). Your plugin's schema extends <code>DederPlugin</code> and is published as a Pkl package too.</td>
      </tr>
      <tr>
       <td>Generated config bindings</td>
@@ -220,12 +220,27 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>A plugin runs in its own classloader. It shares only these with the server: <code>deder-plugin-api</code>, <code>deder-config</code>, the Scala standard library, tupson (with jsoniter-scala core, which its derived codecs use), os-lib (with geny) and Pkl. Those always come at the server's versions. Every other dependency of the plugin comes from the plugin's own JARs, at the version the plugin asked for, even when the server bundles another version of it (e.g. scala-xml or scala-parser-combinators), and the server's other libraries and internals are not visible to it. When <code>deder.pkl</code> changes, plugins are loaded again; the previous ones are closed once the requests that started before the change have finished.</p>
    <p>Because the Scala standard library is shared, build your plugin with a Scala version no newer than the server's (currently the 3.9 LTS line). Scala 3 is only backward compatible: a plugin compiled with a newer Scala can call library methods the server's older Scala library does not have, which fails with <code>NoSuchMethodError</code> when the plugin runs.</p>
    <h2 id="typed-plugin-config">Typed plugin config<a href="#typed-plugin-config" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <h3 id="1-define-the-pkl-schema-bundled-in-the-plugin-jar">1. Define the Pkl schema (bundled in the plugin JAR)<a href="#1-define-the-pkl-schema-bundled-in-the-plugin-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// MyPluginModule.pkl</span>
+   <h3 id="1-define-the-pkl-schema-as-a-pkl-package">1. Define the Pkl schema, as a Pkl package<a href="#1-define-the-pkl-schema-as-a-pkl-package" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>The schema lives in its own directory (e.g. <code>pkl/</code>), with a <code>PklProject</code> that publishes it as a <a href="https://sake92.github.io/deder/reference/pkl-project.html">Pkl package</a> built on the Deder config package:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// pkl/PklProject</span>
+<span class="hljs-meta">amends <span class="hljs-string">"pkl:Project"</span></span>
+
+<span class="hljs-property">package</span> {
+  <span class="hljs-property">name</span> = <span class="hljs-string">"my-plugin"</span>
+  <span class="hljs-property">baseUri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/example/my-deder-plugin/<span class="hljs-subst">\(name)</span>"</span>
+  <span class="hljs-property">version</span> = <span class="hljs-string">"1.0.0"</span>
+  <span class="hljs-property">packageZipUrl</span> = <span class="hljs-string">"https://github.com/example/my-deder-plugin/releases/download/<span class="hljs-subst">\(name)</span>@<span class="hljs-subst">\(version)</span>/<span class="hljs-subst">\(name)</span>@<span class="hljs-subst">\(version)</span>.zip"</span>
+}
+
+<span class="hljs-property">dependencies</span> {
+  <span class="hljs-comment">// the oldest Deder version the plugin supports: projects on a newer one use theirs</span>
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+}
+</code></pre>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// pkl/MyPluginModule.pkl</span>
 <span class="hljs-meta">module com.example.MyPluginModule</span>
 
-<span class="hljs-comment">// the stable base class, at one URL for every Deder version</span>
-<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder/config-api/DederPlugins.pkl"</span> <span class="hljs-keyword">as</span> P</span>
+<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@deder/DederPlugins.pkl"</span> <span class="hljs-keyword">as</span> P</span>
 
 <span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MyPlugin</span> <span class="hljs-title">extends</span> <span class="hljs-title">P</span>.<span class="hljs-title">DederPlugin</span> </span>{
   <span class="hljs-property">id</span> = <span class="hljs-string">"my-plugin"</span>
@@ -240,6 +255,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 <span class="hljs-comment">// used for parsing on the plugin side</span>
 <span class="hljs-property">config</span>: <span class="hljs-type"><span class="hljs-type">MyPluginConfig</span> </span>= <span class="hljs-property">new</span> {}
 </code></pre>
+   <p><code>pkl project package pkl</code> builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own packages: upload the built files to a release tagged <code>&lt;name&gt;@&lt;version&gt;</code> (e.g. <code>my-plugin@0.1.0</code>). <code>pkg.pkl-lang.org/github.com/&lt;owner&gt;/&lt;repo&gt;/&lt;name&gt;@&lt;version&gt;</code> redirects to it. Any HTTPS host works too: the metadata must be at <code>https://&lt;baseUri without package://&gt;@&lt;version&gt;</code> and the zip at <code>packageZipUrl</code>. A published version must never change, because projects pin its checksum. The plugin JAR doesn't need the schema: Deder evaluates the user's <code>deder.pkl</code> and maps your plugin's config onto the generated classes.</p>
    <h3 id="2-generate-java-bindings">2. Generate Java bindings<a href="#2-generate-java-bindings" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>Let the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generate the Java config classes at build time, in your plugin's <code>deder.pkl</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl"</span> <span class="hljs-keyword">as</span> PklP</span>
@@ -255,7 +271,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <span class="hljs-property">defaults</span> {
         <span class="hljs-property">enabled</span> = <span class="hljs-literal">true</span>
         <span class="hljs-property">javaCodegen</span> {
-          <span class="hljs-property">sourceModules</span> { <span class="hljs-string">"resources/MyPluginModule.pkl"</span> }
+          <span class="hljs-property">sourceModules</span> { <span class="hljs-string">"pkl/MyPluginModule.pkl"</span> }
         }
       }
     }
@@ -280,12 +296,18 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       }
     <span class="hljs-type">Right</span>(<span class="hljs-type">PluginSetup</span>(<span class="hljs-type">Seq</span>(myTask)))
 </code></pre>
-   <p>In tests, <code>PluginConfigEvaluator.evaluate("MyPluginModule.pkl", "config { greeting = \"Hi\" }", classOf[MyPluginModule])</code> evaluates config text the same way, without a server.</p>
+   <p>In tests, <code>PluginConfigEvaluator.evaluate(os.pwd / "pkl/MyPluginModule.pkl", "config { greeting = \"Hi\" }", classOf[MyPluginModule])</code> evaluates config text the same way, without a server, inside the schema's Pkl project.</p>
    <h3 id="4-use-typed-config-in-a-dederpkl-consumer-project">4. Use typed config in a <code>deder.pkl</code> (consumer project)<a href="#4-use-typed-config-in-a-dederpkl-consumer-project" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <p>Import your plugin's Pkl module and instantiate the typed plugin class directly:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederProject.pkl"</span></span>
+   <p>Add your plugin's package to the project's <code>PklProject</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+  [<span class="hljs-string">"my-plugin"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://example.github.io/my-deder-plugin/my-plugin@1.0.0"</span> }
+}
+</code></pre>
+   <p>then import it by name and instantiate the typed plugin class directly:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"@deder/DederProject.pkl"</span></span>
 
-<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://example.github.io/myuser/my-deder-plugin/MyPluginModule.pkl"</span> <span class="hljs-keyword">as</span> MPM</span>
+<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@my-plugin/MyPluginModule.pkl"</span> <span class="hljs-keyword">as</span> MPM</span>
 
 <span class="hljs-property">plugins</span> {
   <span class="hljs-keyword">new</span> MPM.<span class="hljs-property">MyPlugin</span> {
@@ -298,7 +320,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h2 id="local-development-workflow">Local development workflow<a href="#local-development-workflow" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ol>
     <li><strong>Build your plugin</strong> and publish it to your local Maven repository (<code>deder exec -t publishLocal</code>). With the <a href="#2-generate-java-bindings">Pkl plugin</a>, schema changes are picked up by the build.</li>
-    <li><strong>Point your test project</strong> at the local version via <code>deps</code> in <code>MyPluginModule.pkl</code>.</li>
+    <li><strong>Point your test project</strong> at the local version via <code>deps</code> in <code>MyPluginModule.pkl</code>, and at the local schema with a local dependency in its <code>PklProject</code>: <code>["my-plugin"] = import("../my-deder-plugin/pkl/PklProject")</code>.</li>
    </ol>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/doc-site.html">⬅️ API docs site</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/otel.html">OTEL tracing/logging/metrics ➡️</a>

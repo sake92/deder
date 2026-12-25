@@ -59,12 +59,12 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h1 id="recommended-scalacoptions">Recommended scalacOptions<a href="#recommended-scalacoptions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
    <p>Deder ships the compiler options of <a href="https://github.com/typelevel/sbt-tpolecat">sbt-tpolecat</a> and <a href="https://github.com/typelevel/sbt-typelevel">sbt-typelevel</a> for Scala 2.12, 2.13 and 3, in two Pkl modules: <code>DederTpolecat.pkl</code> and <code>DederTypelevel.pkl</code>. Both enable many warnings (unused imports, value discard, ...).</p>
    <p>Warnings don't fail the build locally. When the <code>CI</code> environment variable is set, they do: <code>-Werror</code> (Scala 3, 2.13) or <code>-Xfatal-warnings</code> (2.12) is added.</p>
-   <p>Use the same Deder version in the import as in <code>amends</code>.</p>
+   <p>They are in the <code>deder</code> Pkl package, like <code>DederProject.pkl</code>.</p>
    <h2 id="add-them-to-your-modules">Add them to your modules<a href="#add-them-to-your-modules" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>scalacOptionsFor</code> returns the options for a Scala version:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederProject.pkl"</span></span>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"@deder/DederProject.pkl"</span></span>
 
-<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederTpolecat.pkl"</span></span>
+<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@deder/DederTpolecat.pkl"</span></span>
 
 <span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">baseModule</span>: <span class="hljs-type"><span class="hljs-type">ScalaModule</span> </span>= <span class="hljs-property">new</span> {
   <span class="hljs-property">scalaVersion</span> = <span class="hljs-string">"3.7.4"</span>

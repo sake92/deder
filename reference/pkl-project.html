@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Untitled | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#pklproject-and-pkl-packages">PklProject and Pkl packages</a>
+         <ul>
+          <li><a href="#migrating-from-amends-urls">Migrating from amends URLs</a></li>
+          <li><a href="#the-deder-version">The Deder version</a></li>
+          <li><a href="#the-lock-file">The lock file</a></li>
+          <li><a href="#caching-and-offline-builds">Caching and offline builds</a></li>
+          <li><a href="#plugins">Plugins</a></li>
+          <li><a href="#mirrors-and-proxies">Mirrors and proxies</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="pklproject-and-pkl-packages">PklProject and Pkl packages<a href="#pklproject-and-pkl-packages" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>Deder's config schema is published as a <a href="https://pkl-lang.org/main/current/language-reference/index.html#projects">Pkl package</a>, and so are the config schemas of plugins. A project declares the packages it uses in a <code>PklProject</code> file, next to <code>deder.pkl</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"pkl:Project"</span></span>
+
+<span class="hljs-property">dependencies</span> {
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+}
+</code></pre>
+   <p>and <code>deder.pkl</code> imports them by name, without URLs or versions:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"@deder/DederProject.pkl"</span></span>
+</code></pre>
+   <p><code>deder new</code> and <code>deder import</code> create both files. This is Pkl's own project mechanism, so the <code>pkl</code> CLI and Pkl editor plugins understand it too.</p>
+   <h2 id="migrating-from-amends-urls">Migrating from <code>amends</code> URLs<a href="#migrating-from-amends-urls" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder 0.27 and older read the schema from a URL. To move a project to the packages:</p>
+   <ol>
+    <li>Create <code>PklProject</code> next to <code>deder.pkl</code>, as above, with the Deder version you upgrade to.</li>
+    <li>In <code>deder.pkl</code>, replace <code>amends "https://sake92.github.io/deder/config/&lt;version&gt;/DederProject.pkl"</code> with <code>amends "@deder/DederProject.pkl"</code>, and the same for other imports from that URL (<code>@deder/DederTpolecat.pkl</code>, ...).</li>
+    <li>Add the packages of your plugins to <code>PklProject</code> and import them by name, see <a href="#plugins">Plugins</a>. Plugins need a version built on the Deder config package.</li>
+   </ol>
+   <h2 id="the-deder-version">The Deder version<a href="#the-deder-version" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The version of the <code>deder</code> package is the Deder version of the project: the client downloads and starts that server. To upgrade Deder, change it in <code>PklProject</code>; the next CLI command restarts the server with the new version. <code>version</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html">.deder/server.properties</a> overrides it, e.g. <code>version=early-access</code>.</p>
+   <h2 id="the-lock-file">The lock file<a href="#the-lock-file" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder resolves the dependencies into <code>PklProject.deps.json</code>, Pkl's lock file, with the exact versions and the checksums of the packages. Commit both files. Deder resolves again when you change the dependencies in <code>PklProject</code>, or when the lock file no longer satisfies them. You don't need the <code>pkl</code> CLI for that.</p>
+   <p>Within one major version, Pkl picks the newest version any package asks for: if your project declares <code>deder/config@0.28.0</code> and a plugin was built on <code>0.29.0</code>, the project uses <code>0.29.0</code>. Different major versions are separate packages. A plugin built for another major Deder version fails with an error that names it.</p>
+   <h2 id="caching-and-offline-builds">Caching and offline builds<a href="#caching-and-offline-builds" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Packages are downloaded once and cached in <code>pkl/</code> of Deder's <a href="https://sake92.github.io/deder/reference/files-layout.html#global-cache">global cache directory</a>, shared by all projects. They are immutable: a version never changes once published, so the cache is never refreshed. Once the lock file is resolved and its packages are cached, Deder needs no network for the config, also after a restart.</p>
+   <p>Resolving again (after changing <code>PklProject</code>) needs the network, because Pkl looks up the available versions.</p>
+   <h2 id="plugins">Plugins<a href="#plugins" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>A plugin publishes its config schema as a Pkl package that depends on <code>deder/config</code>. Add it to <code>PklProject</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+  [<span class="hljs-string">"build-info"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/build-info@0.8.0"</span> }
+}
+</code></pre>
+   <p>and import it by name in <code>deder.pkl</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@build-info/BuildInfoPlugin.pkl"</span> <span class="hljs-keyword">as</span> BI</span>
+</code></pre>
+   <p>Import plugin schemas only by name. An absolute <code>import "package://..."</code> bypasses the resolution, and Deder's plugin types then come from two versions of the package, which Pkl reports as a type mismatch.</p>
+   <p>A plugin you develop locally is a local dependency, by the path of its <code>PklProject</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
+  [<span class="hljs-string">"my-plugin"</span>] = <span class="hljs-keyword">import</span>(<span class="hljs-string">"../my-plugin/pkl/PklProject"</span>)
+}
+</code></pre>
+   <p>See <a href="https://sake92.github.io/deder/howtos/plugins.html">Plugins</a> for writing one.</p>
+   <h2 id="mirrors-and-proxies">Mirrors and proxies<a href="#mirrors-and-proxies" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><code>pklHttpRewrites</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html">.deder/server.properties</a> rewrites the URLs Pkl downloads packages from, e.g. to a mirror. Deder's packages (and plugin packages) are fetched from two hosts: the package metadata from <code>pkg.pkl-lang.org</code>, which redirects to the GitHub release that has it, and the package zip from <code>github.com</code>. A mirror needs both:</p>
+   <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">pklHttpRewrites</span>=<span class="hljs-string">https://pkg.pkl-lang.org/=https://mirror.example.com/pkl/,https://github.com/=https://mirror.example.com/github/</span>
+</code></pre>
+   <p>Packages are checked against their SHA-256 checksums (the zip's is in the metadata, the metadata's in <code>PklProject.deps.json</code>), so a mirror has to serve the files byte for byte.</p>
+  </main>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

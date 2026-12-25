@@ -69,7 +69,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       -t nativeLink \
       -m app</span>
 </code></pre>
-     <p>The released native Deder client is glibc-linked, so use the JAR client in the Alpine build stage. Deder reads the server version from the active <code>amends</code> URL in <code>deder.pkl</code>, then downloads the matching server and test-runner artifacts.</p>
+     <p>The released native Deder client is glibc-linked, so use the JAR client in the Alpine build stage. Deder reads the server version from the Deder config version in <code>PklProject</code>, then downloads the matching server and test-runner artifacts.</p>
     </li>
     <li>
      <p>Copy the linked executable into the runtime stage:</p>

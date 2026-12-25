@@ -65,11 +65,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder shutdown
 deder version
 </code></pre>
-   <p>A change of the server version (<code>version</code> here, or <code>amends</code> in <code>deder.pkl</code>) doesn't need that: the next CLI command restarts the server with the new version. If another command (e.g. <code>--watch</code>) or an IDE build is using the server, or the new version can't be downloaded, the command prints a warning and uses the old server. IDE (BSP) and <code>deder api</code> connections never restart the server themselves.</p>
+   <p>A change of the server version (<code>version</code> here, or the Deder config version in <code>PklProject</code>) doesn't need that: the next CLI command restarts the server with the new version. If another command (e.g. <code>--watch</code>) or an IDE build is using the server, or the new version can't be downloaded, the command prints a warning and uses the old server. IDE (BSP) and <code>deder api</code> connections never restart the server themselves.</p>
    <p>Run <a href="https://sake92.github.io/deder/reference/doctor.html"><code>deder doctor</code></a> to validate this file: it flags unknown (e.g. misspelled) properties and values the server would reject, without starting the server.</p>
    <p>Available properties:</p>
    <ul>
-    <li><code>version</code> - server version to download and run, e.g. <code>v0.24.0</code> or <code>early-access</code>. Overrides the version from the <code>amends</code> URL in <code>deder.pkl</code>. It doesn't have to match the client version.</li>
+    <li><code>version</code> - server version to download and run, e.g. <code>v0.24.0</code> or <code>early-access</code>. Overrides the version of the Deder config package in <a href="https://sake92.github.io/deder/reference/pkl-project.html">PklProject</a>. It doesn't have to match the client version.</li>
     <li><code>logLevel</code> - log level used for server log at <code>.deder/logs/server.log</code>, one of <code>ERROR</code>, <code>WARN</code>, <code>INFO</code>, <code>DEBUG</code>, <code>TRACE</code>. Defaults to <code>INFO</code></li>
     <li><code>maxInactiveSeconds</code> - max number of seconds server is inactive before it shuts down automatically</li>
     <li><code>JAVA_OPTS</code> - java options passed to server java process</li>
@@ -84,11 +84,12 @@ deder version
     <li><code>logRolloverPattern</code> - Logback date pattern for rolled log file naming (see <a href="https://logback.qos.ch/manual/appenders.html#TimeBasedRollingPolicy">Logback docs</a>). Controls rollover frequency: <code>%d{yyyy-MM-dd-HH}</code> = hourly (default), <code>%d{yyyy-MM-dd}</code> = daily, <code>%d{yyyy-MM-dd_HH-mm}</code> = per-minute, etc. Defaults to <code>%d{yyyy-MM-dd-HH}</code>. The pattern is always placed under <code>.deder/logs/</code>. A plain date pattern is wrapped into a file name, e.g. <code>%d{yyyy-MM-dd-HH}</code> gives <code>.deder/logs/server.2026-12-01-16.log</code>; a pattern that already ends in <code>.log</code>, <code>.gz</code> or <code>.zip</code> (e.g. <code>server-%d{yyyy-MM-dd}.log.gz</code>, which also compresses) is used as is.</li>
     <li><code>logMaxHistory</code> - maximum number of days to retain rolled log files. Defaults to <code>7</code>.</li>
     <li><code>logTotalSizeCap</code> - maximum total size of all archived log files. Supports <code>KB</code>, <code>MB</code>, <code>GB</code> suffixes. Defaults to <code>1GB</code>.</li>
+    <li><code>pklHttpRewrites</code> - rewrites the URLs Pkl downloads packages from, as comma-separated <code>from=to</code> URL prefixes, e.g. <code>https://pkg.pkl-lang.org/=https://mirror.example.com/pkl/,https://github.com/=https://mirror.example.com/github/</code> for a mirror. See <a href="https://sake92.github.io/deder/reference/pkl-project.html">PklProject</a>.</li>
     <li><code>toolingOutputRequests</code> - how many finished requests keep their output in memory for the <a href="https://sake92.github.io/deder/reference/tooling-protocol.html">Tooling Protocol</a> (<code>requests/output</code>). Requests in flight always keep theirs. Defaults to <code>10</code>.</li>
     <li><code>toolingOutputMaxEntries</code> - output entries kept per request for the Tooling Protocol; older ones are dropped. Defaults to <code>5000</code>.</li>
    </ul>
    <div role="group">
-    <a role="button" href="https://sake92.github.io/deder/reference/files-layout.html">⬅️ Files layout</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/doctor.html">Doctor ➡️</a>
+    <a role="button" href="https://sake92.github.io/deder/reference/files-layout.html">⬅️ Files layout</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/pkl-project.html">PklProject and Pkl packages ➡️</a>
    </div>
   </main>
   <footer class="pico container site-footer">

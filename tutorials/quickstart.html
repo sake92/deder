@@ -75,8 +75,15 @@ deder new --list                   <span class="hljs-comment"># list the templat
    <p>The code goes in package <code>myapp</code> (the name without <code>-</code> and <code>_</code>), or the one you pass with <code>--package com.example.app</code>.</p>
    <p>To import an existing sbt, <a href="https://sake92.github.io/deder/howtos/import-maven.html">Maven</a> or <a href="https://sake92.github.io/deder/howtos/import-scala-cli.html">Scala CLI</a> project instead, run <code>deder import</code> in it. To start from an sbt (giter8) template, create the project with <code>sbt new &lt;template&gt;</code> and then run <code>deder import</code> in it.</p>
    <h2 id="or-write-the-build-file-yourself">Or Write the Build File Yourself<a href="#or-write-the-build-file-yourself" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Create a <code>deder.pkl</code> file in your project root:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"https://sake92.github.io/deder/config/early-access/DederProject.pkl"</span></span>
+   <p>Create a <code>PklProject</code> file in your project root. It declares the Deder version, as the version of the Deder config Pkl package (see <a href="https://sake92.github.io/deder/reference/pkl-project.html">PklProject</a>):</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"pkl:Project"</span></span>
+
+<span class="hljs-property">dependencies</span> {
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+}
+</code></pre>
+   <p>and a <code>deder.pkl</code> file next to it:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"@deder/DederProject.pkl"</span></span>
 
 <span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">myModules</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">CreateScalaModules</span> {
   <span class="hljs-property">root</span> = <span class="hljs-string">"my-module"</span>
