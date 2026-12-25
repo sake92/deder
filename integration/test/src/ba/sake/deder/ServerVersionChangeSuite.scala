@@ -114,4 +114,19 @@ class ServerVersionChangeSuite extends BaseIntegrationSuite {
       assertEquals(serverPid(project), oldPid)
     }
   }
+
+  test("a version that doesn't exist gives a clear error, and going back to the previous one works") {
+    withRunningServer { project =>
+      assertEquals(deder(project, "shutdown").exitCode, 0)
+      setVersion(project, "v0.0.0-missing")
+      val missing = deder(project, "version")
+      assertEquals(missing.exitCode, 1)
+      assert(missing.err.text().contains("Deder v0.0.0-missing not found"), missing.err.text())
+      assert(!missing.err.text().contains("\tat "), missing.err.text())
+
+      setVersion(project, "v0.0.1")
+      val back = deder(project, "version")
+      assertEquals(back.exitCode, 0, back.err.text())
+    }
+  }
 }

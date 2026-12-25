@@ -222,6 +222,8 @@ public class ArtifactManager {
         log("Downloading " + fileName + " from: " + url);
         System.err.println("Downloading " + fileName + " from GitHub...");
         
+        // a failed download must not replace a working JAR: .deder/server.current.version still says it is up to date
+        var tempPath = targetPath.resolveSibling(targetPath.getFileName() + ".tmp");
         try (var client = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
                 .followRedirects(HttpClient.Redirect.NORMAL)
@@ -234,16 +236,22 @@ public class ArtifactManager {
                     .build();
             
             var response = client.send(request,
-                    HttpResponse.BodyHandlers.ofFile(targetPath,
+                    HttpResponse.BodyHandlers.ofFile(tempPath,
                             StandardOpenOption.WRITE,
                             StandardOpenOption.CREATE,
                             StandardOpenOption.TRUNCATE_EXISTING));
             
-            if (response.statusCode() == 200) {
-                log("Downloaded to: " + response.body());
-            } else {
-                throw new RuntimeException("HTTP " + response.statusCode() + " for " + url);
+            if (response.statusCode() == 404) {
+                throw new IOException("Deder " + version + " not found (HTTP 404 for " + url + ").\n"
+                        + "Check the version in deder.pkl (`amends`) or .deder/server.properties (`version`).");
             }
+            if (response.statusCode() != 200) {
+                throw new IOException("HTTP " + response.statusCode() + " for " + url);
+            }
+            Files.move(tempPath, targetPath, StandardCopyOption.REPLACE_EXISTING);
+            log("Downloaded to: " + targetPath);
+        } finally {
+            Files.deleteIfExists(tempPath);
         }
     }
 

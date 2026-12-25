@@ -33,4 +33,42 @@ class ConfigReloadIntegrationSuite extends BaseIntegrationSuite {
       }
     }
   }
+
+  // it used to hang when at least as many tasks were watched as there are carrier threads (CPU cores)
+  test("a config edit while many tasks are watched doesn't hang the server") {
+    withTestProject("sample-projects/multi") { projectPath =>
+      val pkl = projectPath / "deder.pkl"
+      val props = projectPath / ".deder/server.properties"
+      val oneCpu = "-XX:ActiveProcessorCount=1"
+      os.write.append(props, s"\nJAVA_OPTS=$oneCpu\n")
+      val watchOut = projectPath / "watch.log"
+      val watch = os
+        .proc("java", "-jar", dederClientPath, "exec", "-t", "compile", "--watch")
+        .spawn(cwd = projectPath, stdout = watchOut, mergeErrIntoOut = true)
+      try {
+        val deadline = System.currentTimeMillis() + 120_000
+        while !(os.exists(watchOut) && os.read(watchOut).contains("in watch mode")) do {
+          assert(watch.isAlive() && System.currentTimeMillis() < deadline, os.read(watchOut))
+          Thread.sleep(200)
+        }
+        for i <- 1 to 3 do {
+          os.write.append(pkl, s"\n// edit $i\n")
+          val res = os
+            .proc("java", "-jar", dederClientPath, "modules")
+            .call(cwd = projectPath, check = false, stderr = os.Pipe, timeout = 30_000)
+          assertEquals(res.exitCode, 0, s"round $i: ${res.err.text()}")
+        }
+      } finally {
+        watch.destroy()
+        // a hung server can't be shut down normally
+        if !isResponsive(projectPath) then
+          ProcessHandle.of(os.read(projectPath / ".deder/server.lock").trim.toLong).ifPresent(p => { p.destroyForcibly(); () })
+      }
+    }
+  }
+
+  private def isResponsive(projectPath: os.Path): Boolean =
+    os.proc("java", "-jar", dederClientPath, "modules")
+      .call(cwd = projectPath, check = false, stderr = os.Pipe, timeout = 10_000)
+      .exitCode == 0
 }

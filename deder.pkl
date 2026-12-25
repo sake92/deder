@@ -1,7 +1,7 @@
 amends "https://sake92.github.io/deder/config/v0.26.0/DederProject.pkl"
 
-import "https://sake92.github.io/deder-plugins/config/deder-openapi4s/early-access/Openapi4sPlugin.pkl" as OpenApi4s
-import "https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl" as PklP
+import "https://sake92.github.io/deder-plugins/config/deder-openapi4s/v0.8.0/Openapi4sPlugin.pkl" as OpenApi4s
+import "https://sake92.github.io/deder-plugins/config/deder-pkl/v0.8.0/PklPlugin.pkl" as PklP
 
 // Keep Scala on the LTS line; do not upgrade to a non-LTS release.
 // The `deder new` templates have their own versions: client/resources/ba/sake/deder/client/templates/versions.properties
@@ -15,7 +15,7 @@ local const versions = new {
   commonsCodec = "1.23.0"
   coursierDependency = "0.3.4"
   coursierInterface = "1.0.31"
-  dederPlugins = "0.7.1-SNAPSHOT"
+  dederPlugins = "0.8.0"
   ekser = "0.1.0"
   fansi = "0.5.1"
   jarjarAbrams = "1.18.1"

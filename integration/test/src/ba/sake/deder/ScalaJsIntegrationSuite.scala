@@ -97,11 +97,11 @@ class ScalaJsIntegrationSuite extends BaseIntegrationSuite {
       val res = executeDederCommand(projectPath, "exec", "-t", "test")
       val outText = res.out.text()
       assert(
-        outText.contains("Tests: 1 passed, 1 failed, 1 skipped, 3 total"),
-        s"Expected test output to contain 'Tests: 1 passed, 1 failed, 1 skipped, 3 total', got: ${outText}"
+        outText.contains("Tests: 1 failed, 1 skipped, 1 passed"),
+        s"Expected test output to contain 'Tests: 1 failed, 1 skipped, 1 passed', got: ${outText}"
       )
       // tests are grouped by their suite, so the Re-run hint selects the failing test
-      assert(outText.contains("Suites: 1 passed, 1 failed, 2 total"), s"Expected 2 suites, got: ${outText}")
+      assert(outText.contains("Suites: 1 failed, 1 passed"), s"Expected 2 suites, got: ${outText}")
       val rerun = """deder exec -t test -m frontend-test "ba.sake.deder.scalajstest.JsTestSuite2#failing test""""
       assert(outText.contains(rerun), s"Expected Re-run hint '$rerun', got: ${outText}")
       assertEquals(res.exitCode, 1, s"Expected exit code 1, got ${res.exitCode}")

@@ -37,13 +37,12 @@ object TestResultsSummary {
         if summary.success then "✅ PASSED"
         else if summary.failures.exists(_.cancelled) then "🚫 CANCELLED"
         else "🔴 FAILED"
-      val suitesStr = renderCounts(summary.suitesPassed, summary.suitesFailed, 0, summary.suitesTotal)
-      val testsStr = renderTestCounts(
-        summary.testsPassed,
-        summary.testsFailed,
-        summary.testsErrors,
-        summary.testsSkipped,
-        summary.testsTotal
+      val suitesStr = renderCounts(passed = summary.suitesPassed, failed = summary.suitesFailed)
+      val testsStr = renderCounts(
+        passed = summary.testsPassed,
+        failed = summary.testsFailed,
+        errors = summary.testsErrors,
+        skipped = summary.testsSkipped
       )
       val timeStr = Duration.ofMillis(summary.duration).toPrettyString
       val summaryLine = s"$statusIcon  Suites: $suitesStr  │  Tests: $testsStr  │  $timeStr"
@@ -94,31 +93,15 @@ object TestResultsSummary {
     }
   }
 
-  private def renderCounts(passed: Int, failed: Int, skipped: Int, total: Int): String = {
+  /** Most important first, without zeros, e.g. "2 failed, 1 skipped, 3 passed". */
+  private def renderCounts(passed: Int, failed: Int, errors: Int = 0, skipped: Int = 0): String = {
     val parts = Seq(
-      Option.when(passed > 0)(s"$passed passed"),
-      Option.when(failed > 0)(s"$failed failed"),
-      Option.when(skipped > 0)(s"$skipped skipped")
-    ).flatten
-    if parts.size == 1 && passed == total then parts.head
-    else (parts.appended(s"$total total")).mkString(", ")
-  }
-
-  private def renderTestCounts(
-      passed: Int,
-      failed: Int,
-      errors: Int,
-      skipped: Int,
-      total: Int
-  ): String = {
-    val parts = Seq(
-      Option.when(passed > 0)(s"$passed passed"),
       Option.when(failed > 0)(s"$failed failed"),
       Option.when(errors > 0)(s"$errors errored"),
-      Option.when(skipped > 0)(s"$skipped skipped")
+      Option.when(skipped > 0)(s"$skipped skipped"),
+      Option.when(passed > 0)(s"$passed passed")
     ).flatten
-    if parts.size == 1 && passed == total then parts.head
-    else (parts.appended(s"$total total")).mkString(", ")
+    if parts.isEmpty then "0 passed" else parts.mkString(", ")
   }
 
   private def renderFailureCounts(failed: Int, errors: Int): String = {

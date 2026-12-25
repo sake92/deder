@@ -51,7 +51,7 @@ import ba.sake.deder.plugin.*
 class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
-  // Called on every (re)load. Return what the plugin adds to the build, or Left(error) to skip the plugin.
+  // Called on every (re)load. Return what the plugin adds to the build, or Left(error) if it can't be used.
   override def init(ctx: PluginContext): Either[String, PluginSetup] =
     val myTask = TaskBuilder[String]("myTask") // the result type needs a JsonRW
       .withDescription("Does something")
@@ -68,6 +68,10 @@ Register the implementation via `META-INF/services/ba.sake.deder.plugin.DederPlu
 To ship a standalone CLI or app with your plugin, users declare it under `tools` in `deder.pkl` and run it with `deder tool <name>`: tools are separate processes and need no plugin API.
 
 If your plugin owns resources (thread pools, connections, etc.), override `close()` to release them when the plugin is being reloaded/unloaded and when server shuts down.
+
+If a configured plugin can't be loaded (its dependencies don't resolve, `init` returns `Left`, a task name clashes...), `deder exec` fails with the plugin's error and runs nothing, whichever task or module you select.
+The next `deder exec` tries to load it again. Commands like `deder plugins`, `modules`, `tasks`, `clean` and `doctor` still work, and so does the IDE, which shows the error.
+A running `--watch` shows the error and continues when the plugin loads again.
 
 `PluginContext` gives you the plugin config, the built-in tasks you can depend on, the full `DederProject` and the project root.
 In a task, `TaskContext` gives you the module, the results of the task's dependencies, its output directory (`out`), a logger, and helpers to fetch dependencies or run a process in the client.

@@ -8,8 +8,8 @@ import java.net.UnixDomainSocketAddress
 import java.nio.channels.{AsynchronousCloseException, ServerSocketChannel, SocketChannel}
 import java.nio.file.{Files, Path, Paths}
 import java.nio.channels.Channels
-import org.eclipse.lsp4j.jsonrpc.Launcher
-import org.eclipse.lsp4j.jsonrpc.messages.Message
+import org.eclipse.lsp4j.jsonrpc.{Launcher, MessageConsumer}
+import org.eclipse.lsp4j.jsonrpc.messages.{Either as JEither, Message, NotificationMessage, RequestMessage, ResponseMessage}
 import ch.epfl.scala.bsp4j.*
 import com.typesafe.scalalogging.StrictLogging
 import com.google.gson.{Gson, JsonParser, TypeAdapter, TypeAdapterFactory}
@@ -43,6 +43,7 @@ class DederBspProxyServer(
       while true do {
         var clientChannel: SocketChannel = null
         var localServer: DederBspServer = null
+        var output: UninterruptibleOutputStream = null
         try {
           clientChannel = serverChannel.accept()
           localServer = new DederBspServer(
@@ -53,13 +54,15 @@ class DederBspProxyServer(
             projectState,
             () => clientChannel.close()
           )
-          val os = Channels.newOutputStream(clientChannel)
+          output = UninterruptibleOutputStream(Channels.newOutputStream(clientChannel))
+          val cancelIds = CancelIdTranslator()
           val is = Channels.newInputStream(clientChannel)
           val launcher = new Launcher.Builder[BuildClient]()
-            .setOutput(os)
+            .setOutput(output)
             .setInput(is)
             .setLocalService(localServer)
             .setRemoteInterface(classOf[BuildClient])
+            .wrapMessages(cancelIds.wrap)
             .configureGson { gsonBuilder =>
               gsonBuilder.registerTypeAdapterFactory(new TraceContextExtractorFactory())
             }
@@ -69,7 +72,9 @@ class DederBspProxyServer(
           launcher.startListening().get() // listen until BSP session is over
         } finally {
           projectState.unregisterBspServer(localServer)
+          if localServer != null then localServer.stopRunningApps()
           if clientChannel != null && clientChannel.isOpen then clientChannel.close()
+          if output != null then output.close()
         }
       }
     } catch {
@@ -87,6 +92,38 @@ class DederBspProxyServer(
     // Deleting here would race with a new server process that already rebound to the socket.
   }
 
+}
+
+/** Clients cancel a request by its JSON-RPC id (e.g. lsp4j when a future is cancelled), but the server tracks the work of
+  * a request by its originId. lsp4j can't cancel it either, because `$/cancelRequest` is a method of [[CancelExtension]].
+  */
+private[bsp] class CancelIdTranslator {
+
+  private val originIds = new java.util.concurrent.ConcurrentHashMap[String, String]()
+
+  def wrap(consumer: MessageConsumer): MessageConsumer = { message =>
+    message match {
+      case request: RequestMessage =>
+        val originId = request.getParams match {
+          case p: CompileParams => p.getOriginId
+          case p: TestParams    => p.getOriginId
+          case p: RunParams     => p.getOriginId
+          case _                => null
+        }
+        if originId != null then originIds.put(request.getId, originId)
+      case response: ResponseMessage if response.getId != null =>
+        originIds.remove(response.getId)
+      case notification: NotificationMessage =>
+        notification.getParams match {
+          case p: CancelRequestParams =>
+            val id = if p.getId.isLeft then p.getId.getLeft else p.getId.getRight.toString
+            Option(originIds.get(id)).foreach(originId => p.setId(JEither.forLeft(originId)))
+          case _ =>
+        }
+      case _ =>
+    }
+    consumer.consume(message)
+  }
 }
 
 /** Gson TypeAdapterFactory that extracts W3C traceparent from incoming BSP messages. Metals injects `_traceparent` into
