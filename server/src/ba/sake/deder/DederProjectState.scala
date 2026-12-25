@@ -5,6 +5,7 @@ import java.time.format.{DateTimeFormatter, FormatStyle}
 import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
+import java.util.concurrent.locks.ReentrantLock
 import java.util.concurrent.{ScheduledFuture, TimeUnit}
 import scala.collection.mutable.ArrayBuffer
 import scala.util.control.NonFatal
@@ -60,12 +61,13 @@ class DederProjectState(
   private val taskLockTimeoutEnabled = taskLockTimeoutSeconds > 0
 
   @volatile private var shutdownStarted = false
-  @volatile private var prevConfigModules: Seq[DederProject.DederModule] = Seq.empty
 
   private val configParser = ConfigParser(writeJson = true)
   private val baseTasks = tasksRegistry.all
 
-  private val stateLock = new AnyRef
+  // Not a monitor: on JDK 21 a virtual thread blocked on `synchronized` keeps its carrier thread, so enough waiting
+  // requests would leave none for the one that holds the lock.
+  private val stateLock = new ReentrantLock()
   private var current: Either[String, DederProjectStateData] = Left("Project state is uninitialized")
   // used for BSP
   private var lastGood: Either[String, DederProjectStateData] = Left("Project state is uninitialized")
@@ -106,7 +108,7 @@ class DederProjectState(
     forkUserDiscard { runProjectRootChecker() }
 
   def readState(useLastGood: Boolean): Either[String, DederProjectStateData] =
-    stateLock.synchronized {
+    withStateLock {
       if useLastGood then
         lastGood match {
           case Left(_)      => current // current has latest error message!
@@ -116,11 +118,11 @@ class DederProjectState(
     }
 
   private def readCurrentOrLastGood: Either[String, DederProjectStateData] =
-    stateLock.synchronized { current.orElse(lastGood) }
+    withStateLock { current.orElse(lastGood) }
 
   /** Tells the user when an operation falls back to the last valid config because the current one has errors. */
   private def warnIfUsingLastGood(onOutput: String => Unit): Unit =
-    stateLock.synchronized(current.left.toOption).foreach { err =>
+    withStateLock(current.left.toOption).foreach { err =>
       onOutput(s"⚠️  deder.pkl has errors, using the last valid configuration:\n$err")
     }
 
@@ -142,22 +144,39 @@ class DederProjectState(
     * watcher can take a while to notice an edit. It costs only a few file stats when nothing changed.
     */
   def reloadProjectIfChanged(): Unit = {
-    val reloaded = stateLock.synchronized {
-      val changed = ConfigFileStamp.of(_configFiles) != loadedConfigStamps
-      if changed then reloadProjectLocked()
-      changed
+    val reloaded = withStateLock {
+      Option.when(ConfigFileStamp.of(_configFiles) != loadedConfigStamps)(reloadProjectLocked())
     }
-    if reloaded then afterReload()
+    reloaded.foreach(afterReload)
   }
 
   def reloadProject(): Unit = {
-    reloadProjectLocked()
-    afterReload()
+    afterReload(reloadProjectLocked())
   }
 
-  private def afterReload(): Unit = {
+  /** Must be called without holding the stateLock: it runs tasks, which need the state too.
+    *
+    * @param previousModules
+    *   modules before the reload, None if the new config has errors
+    */
+  private def afterReload(previousModules: Option[Seq[DederProject.DederModule]]): Unit = {
+    previousModules.foreach { modules =>
+      try {
+        triggerConfigWatchedTasks()
+        notifyBspClientsOfConfigChange(modules)
+        notifyBspClientsOfPluginErrors()
+      } catch {
+        case NonFatal(e) => logger.warn(s"Error after project load: ${e.getMessage}", e)
+      }
+    }
     retiredPlugins.closeIfIdle()
-    buildProblems.configLoaded(stateLock.synchronized(current.left.toOption))
+    buildProblems.configLoaded(withStateLock(current.left.toOption))
+  }
+
+  private def withStateLock[T](f: => T): T = {
+    stateLock.lock()
+    try f
+    finally stateLock.unlock()
   }
 
   /** Editors can truncate a file before writing it, so a config read in between is empty or cut off. When parsing fails
@@ -178,13 +197,17 @@ class DederProjectState(
     }
   }
 
-  private def reloadProjectLocked(): Unit = stateLock.synchronized {
+  /** Returns the modules before the reload, or None if the new config has errors. */
+  private def reloadProjectLocked(): Option[Seq[DederProject.DederModule]] = withStateLock(loadProject())
+
+  private def loadProject(): Option[Seq[DederProject.DederModule]] = {
     if !os.exists(configFile) || !os.isFile(configFile) then {
       val errorMessage =
         s"No deder.pkl found at '${configFile}'. Create a deder.pkl configuration file in your project root to get started."
       logger.warn(errorMessage)
       loadedConfigStamps = ConfigFileStamp.of(_configFiles)
       current = Left(errorMessage)
+      None
     } else
       try {
         val (newProjectConfig, loadedConfigFiles) = parseConfig()
@@ -195,6 +218,7 @@ class DederProjectState(
           case Left(errorMessage) =>
             logger.warn(s"Failed to load project config: $errorMessage")
             current = Left(errorMessage)
+            None
           case Right(newConfig) =>
             val userRepoUrls = newConfig.repositories.asScala.map(_.url).toSeq
             val assembledRepos =
@@ -203,7 +227,7 @@ class DederProjectState(
                 case e: IllegalArgumentException =>
                   logger.warn(s"Invalid repository configuration: ${e.getMessage}")
                   current = Left(e.getMessage)
-                  return
+                  return None
             val dependencyResolver = new DependencyResolver(assembledRepos, internals.registry)
 
             // Load plugin tasks before TasksResolver so they are included in the execution graph.
@@ -246,7 +270,7 @@ class DederProjectState(
               ExecutionPlanner(tasksResolver.taskInstancesGraph, tasksResolver.taskInstancesPerModule)
 
             // Capture old modules BEFORE overwriting state (for config-change diff)
-            prevConfigModules =
+            val previousModules =
               readState(useLastGood = true).map(_.projectConfig.modules.asScala.toSeq).getOrElse(Seq.empty)
 
             val goodProjectStateData =
@@ -260,15 +284,14 @@ class DederProjectState(
               if newConfig.maxConcurrentTestForks <= 0 then cpus else newConfig.maxConcurrentTestForks.toInt
             DederGlobals.setCompileSemaphore(activeCompilers)
             DederGlobals.setTestForkSemaphore(concurrentForks)
-            triggerConfigWatchedTasks()
-            notifyBspClientsOfConfigChange()
-            notifyBspClientsOfPluginErrors()
+            Some(previousModules)
         }
       } catch {
         case NonFatal(e) =>
           val errorMessage = s"Error during project load: ${e.getMessage}"
           logger.warn(errorMessage)
           current = Left(errorMessage)
+          None
       }
   }
 
@@ -1166,9 +1189,9 @@ class DederProjectState(
     }
   }
 
-  private def notifyBspClientsOfConfigChange(): Unit = {
+  private def notifyBspClientsOfConfigChange(previousModules: Seq[DederProject.DederModule]): Unit = {
     val newModules = readState(useLastGood = true).map(_.projectConfig.modules.asScala.toSeq).getOrElse(Seq.empty)
-    bspServers.iterator().asScala.foreach(_.notifyBuildTargetsChanged(prevConfigModules, newModules))
+    bspServers.iterator().asScala.foreach(_.notifyBuildTargetsChanged(previousModules, newModules))
   }
 
 }
