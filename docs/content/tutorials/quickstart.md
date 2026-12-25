@@ -40,7 +40,7 @@ Pkl package (see [PklProject](/reference/pkl-project.html)):
 amends "pkl:Project"
 
 dependencies {
-  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0" }
 }
 ```
 

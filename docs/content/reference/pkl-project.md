@@ -7,7 +7,7 @@ and so are the config schemas of plugins. A project declares the packages it use
 amends "pkl:Project"
 
 dependencies {
-  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0" }
 }
 ```
 
@@ -22,7 +22,7 @@ editor plugins understand it too.
 
 ## Migrating from `amends` URLs
 
-Deder 0.26 and older read the schema from a URL. To move a project to the packages:
+Deder 0.27 and older read the schema from a URL. To move a project to the packages:
 
 1. Create `PklProject` next to `deder.pkl`, as above, with the Deder version you upgrade to.
 2. In `deder.pkl`, replace `amends "https://sake92.github.io/deder/config/<version>/DederProject.pkl"` with
@@ -42,8 +42,8 @@ Deder resolves the dependencies into `PklProject.deps.json`, Pkl's lock file, wi
 the packages. Commit both files. Deder resolves again when you change the dependencies in `PklProject`, or when the lock
 file no longer satisfies them. You don't need the `pkl` CLI for that.
 
-Within one major version, Pkl picks the newest version any package asks for: if your project declares `deder/config@0.27.0`
-and a plugin was built on `0.28.0`, the project uses `0.28.0`. Different major versions are separate packages. A plugin
+Within one major version, Pkl picks the newest version any package asks for: if your project declares `deder/config@0.28.0`
+and a plugin was built on `0.29.0`, the project uses `0.29.0`. Different major versions are separate packages. A plugin
 built for another major Deder version fails with an error that names it.
 
 ## Caching and offline builds
@@ -60,7 +60,7 @@ A plugin publishes its config schema as a Pkl package that depends on `deder/con
 
 ```pkl
 dependencies {
-  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0" }
   ["build-info"] { uri = "package://sake92.github.io/deder-plugins/build-info@0.8.0" }
 }
 ```

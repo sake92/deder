@@ -12,7 +12,7 @@ package {
   name = "config"
   baseUri = "package://pkg.pkl-lang.org/github.com/\(repo)/\(name)"
   // the default is for local dependencies (Deder development): keep it on the major version of the published packages
-  version = read?("env:DEDER_PKL_VERSION") ?? "0.27.0"
+  version = read?("env:DEDER_PKL_VERSION") ?? "0.28.0"
   packageZipUrl = "https://github.com/\(repo)/releases/download/\(name)@\(version)/\(name)@\(version).zip"
   description = "Deder build tool config schema"
   website = "https://sake92.github.io/deder"

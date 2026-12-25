@@ -22,7 +22,7 @@ for tag in $(git tag --sort=-creatordate | grep '^v'); do
   done
 done
 
-# The unversioned plugin API schema, imported by plugins of Deder 0.26 and older: from the last tag that has it
+# The unversioned plugin API schema, imported by plugins of Deder 0.27 and older: from the last tag that has it
 for tag in $(git tag --sort=-creatordate | grep '^v'); do
   if git cat-file -e "$tag:config/resources/ba/sake/deder/config-api/DederPlugins.pkl" 2>/dev/null; then
     git show "$tag:config/resources/ba/sake/deder/config-api/DederPlugins.pkl" > docs/static/config-api/DederPlugins.pkl

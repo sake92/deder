@@ -171,7 +171,7 @@ package {
 
 dependencies {
   // the oldest Deder version the plugin supports: projects on a newer one use theirs
-  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0" }
 }
 ```
 
@@ -261,7 +261,7 @@ Add your plugin's package to the project's `PklProject`:
 
 ```pkl
 dependencies {
-  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0" }
   ["my-plugin"] { uri = "package://example.github.io/my-deder-plugin/my-plugin@1.0.0" }
 }
 ```
