@@ -64,7 +64,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"pkl:Project"</span></span>
 
 <span class="hljs-property">dependencies</span> {
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
 }
 </code></pre>
    <p>and <code>deder.pkl</code> imports them by name, without URLs or versions:</p>
@@ -89,7 +89,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h2 id="plugins">Plugins<a href="#plugins" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>A plugin publishes its config schema as a Pkl package that depends on <code>deder/config</code>. Add it to <code>PklProject</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
   [<span class="hljs-string">"build-info"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/build-info@0.8.0"</span> }
 }
 </code></pre>
@@ -104,8 +104,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <p>See <a href="https://sake92.github.io/deder/howtos/plugins.html">Plugins</a> for writing one.</p>
    <h2 id="mirrors-and-proxies">Mirrors and proxies<a href="#mirrors-and-proxies" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p><code>pklHttpRewrites</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html">.deder/server.properties</a> rewrites the URLs Pkl downloads packages from, e.g. to a mirror. Deder's packages (and plugin packages) are fetched from two hosts: the package metadata from <code>pkg.pkl-lang.org</code>, which redirects to the GitHub release that has it, and the package zip from <code>github.com</code>. A mirror needs both:</p>
-   <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">pklHttpRewrites</span>=<span class="hljs-string">https://pkg.pkl-lang.org/=https://mirror.example.com/pkl/,https://github.com/=https://mirror.example.com/github/</span>
+   <p><code>pklHttpRewrites</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html">.deder/server.properties</a> rewrites the URLs Pkl downloads packages from, e.g. to a mirror. Deder's config package is fetched from two hosts: the package metadata from <code>sake92.github.io</code> (GitHub Pages) and the package zip from <code>github.com</code> (a GitHub release). A mirror needs both, plus the hosts of the plugin packages you use (e.g. <code>pkg.pkl-lang.org</code>):</p>
+   <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">pklHttpRewrites</span>=<span class="hljs-string">https://sake92.github.io/=https://mirror.example.com/pages/,https://github.com/=https://mirror.example.com/github/</span>
 </code></pre>
    <p>Packages are checked against their SHA-256 checksums (the zip's is in the metadata, the metadata's in <code>PklProject.deps.json</code>), so a mirror has to serve the files byte for byte.</p>
   </main>

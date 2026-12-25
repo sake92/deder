@@ -234,7 +234,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 
 <span class="hljs-property">dependencies</span> {
   <span class="hljs-comment">// the oldest Deder version the plugin supports: projects on a newer one use theirs</span>
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
 }
 </code></pre>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// pkl/MyPluginModule.pkl</span>
@@ -255,7 +255,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 <span class="hljs-comment">// used for parsing on the plugin side</span>
 <span class="hljs-property">config</span>: <span class="hljs-type"><span class="hljs-type">MyPluginConfig</span> </span>= <span class="hljs-property">new</span> {}
 </code></pre>
-   <p><code>pkl project package pkl</code> builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own packages: upload the built files to a release tagged <code>&lt;name&gt;@&lt;version&gt;</code> (e.g. <code>my-plugin@0.1.0</code>). <code>pkg.pkl-lang.org/github.com/&lt;owner&gt;/&lt;repo&gt;/&lt;name&gt;@&lt;version&gt;</code> redirects to it. Any HTTPS host works too: the metadata must be at <code>https://&lt;baseUri without package://&gt;@&lt;version&gt;</code> and the zip at <code>packageZipUrl</code>. A published version must never change, because projects pin its checksum. The plugin JAR doesn't need the schema: Deder evaluates the user's <code>deder.pkl</code> and maps your plugin's config onto the generated classes.</p>
+   <p><code>pkl project package pkl</code> builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own packages: upload the built files to a release tagged <code>&lt;name&gt;@&lt;version&gt;</code> (e.g. <code>my-plugin@0.1.0</code>). <code>pkg.pkl-lang.org/github.com/&lt;owner&gt;/&lt;repo&gt;/&lt;name&gt;@&lt;version&gt;</code> redirects to it, but only for <code>X.Y.Z</code> versions, not pre-releases like <code>1.0.0-rc.1</code>. Any HTTPS host works too: the metadata must be at <code>https://&lt;baseUri without package://&gt;@&lt;version&gt;</code> and the zip at <code>packageZipUrl</code>. Deder itself serves the metadata from GitHub Pages and the zip from a GitHub release. A published version must never change, because projects pin its checksum. The plugin JAR doesn't need the schema: Deder evaluates the user's <code>deder.pkl</code> and maps your plugin's config onto the generated classes.</p>
    <h3 id="2-generate-java-bindings">2. Generate Java bindings<a href="#2-generate-java-bindings" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>Let the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generate the Java config classes at build time, in your plugin's <code>deder.pkl</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl"</span> <span class="hljs-keyword">as</span> PklP</span>
@@ -300,7 +300,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h3 id="4-use-typed-config-in-a-dederpkl-consumer-project">4. Use typed config in a <code>deder.pkl</code> (consumer project)<a href="#4-use-typed-config-in-a-dederpkl-consumer-project" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>Add your plugin's package to the project's <code>PklProject</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.28.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
   [<span class="hljs-string">"my-plugin"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://example.github.io/my-deder-plugin/my-plugin@1.0.0"</span> }
 }
 </code></pre>
