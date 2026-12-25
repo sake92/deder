@@ -47,7 +47,7 @@ object PluginConfigEvaluator {
   /** Amends `schemaFile` (a plugin's schema module in a Pkl project, e.g. `pkl/MyPlugin.pkl` next to a `PklProject`)
     * with `configText`, and converts the result to `clazz`. The enclosing Pkl project is applied, so the schema can
     * import its dependencies as `@deder/...`. A missing `PklProject.deps.json` is resolved, like `pkl project resolve`.
-    * Packages are read from Deder's package cache, `~/.deder/cache/pkl`.
+    * Packages are read from Deder's package cache, `pkl/` in its global cache directory.
     */
   def evaluate[T](schemaFile: os.Path, configText: String, clazz: Class[T]): T = {
     val projectFile = Iterator
@@ -57,8 +57,7 @@ object PluginConfigEvaluator {
       .find(os.exists)
       .getOrElse(throw IllegalArgumentException(s"No PklProject found in $schemaFile or its parent directories"))
     val evaluatorBuilder = ConfigEvaluatorBuilder.preconfigured()
-    val cacheDir = Option(System.getProperty("deder.pklCacheDir")).map(os.Path(_))
-      .getOrElse(os.home / ".deder" / "cache" / "pkl")
+    val cacheDir = internal.DederCacheDir.pklPackages
     val project = Project.loadFromPath(projectFile.toNIO)
     val depsFile = projectFile / os.up / "PklProject.deps.json"
     if !os.exists(depsFile) then resolve(project, depsFile, cacheDir)

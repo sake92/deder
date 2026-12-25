@@ -38,13 +38,18 @@ public class ArtifactManager {
     private static final String LEGACY_EARLY_ACCESS = "local";
 
     // Patterns for parsing the Deder version from PklProject.deps.json and PklProject
+    // the Deder config package, without scheme and version, as a regex
+    private static final String CONFIG_PACKAGE = "pkg\\.pkl-lang\\.org/github\\.com/sake92/deder/config";
     // the remote Deder config package in PklProject.deps.json, as Pkl writes it
     private static final Pattern DEPS_JSON_CONFIG_PATTERN = Pattern.compile(
-            "\"package://sake92\\.github\\.io/deder/config@\\d+\"\\s*:\\s*\\{\\s*\"type\"\\s*:\\s*\"remote\"\\s*,"
-                    + "\\s*\"uri\"\\s*:\\s*\"projectpackage://sake92\\.github\\.io/deder/config@([^\"]+)\"");
+            "\"package://" + CONFIG_PACKAGE + "@\\d+\"\\s*:\\s*\\{\\s*\"type\"\\s*:\\s*\"remote\"\\s*,"
+                    + "\\s*\"uri\"\\s*:\\s*\"projectpackage://" + CONFIG_PACKAGE + "@([^\"]+)\"");
     // the Deder config dependency in PklProject
     private static final Pattern PKL_PROJECT_CONFIG_PATTERN = Pattern.compile(
-            "\"package://sake92\\.github\\.io/deder/config@([^\"#]+)\"");
+            "\"package://" + CONFIG_PACKAGE + "@([^\"#]+)\"");
+    // projects of Deder 0.27 and older, without PklProject: amends "https://sake92.github.io/deder/config/v0.27.0/DederProject.pkl"
+    private static final Pattern LEGACY_AMENDS_PATTERN = Pattern.compile(
+            "^amends\\s+\"https://sake92\\.github\\.io/deder/config/([^/\"]+)/DederProject\\.pkl\"");
 
     // Dependencies
     private ArtifactCache cache;
@@ -243,7 +248,7 @@ public class ArtifactManager {
             
             if (response.statusCode() == 404) {
                 throw new IOException("Deder " + version + " not found (HTTP 404 for " + url + ").\n"
-                        + "Check the version in deder.pkl (`amends`) or .deder/server.properties (`version`).");
+                        + "Check the Deder version in PklProject (`deder/config@...`; deder.pkl's `amends` for projects without one) or .deder/server.properties (`version`).");
             }
             if (response.statusCode() != 200) {
                 throw new IOException("HTTP " + response.statusCode() + " for " + url);
@@ -314,7 +319,27 @@ public class ArtifactManager {
         if (resolved.isPresent() && (declared.isEmpty() || satisfies(resolved.get(), declared.get()))) {
             return resolved.map(v -> "v" + v);
         }
-        return declared.map(v -> "v" + v);
+        if (declared.isPresent()) return declared.map(v -> "v" + v);
+        return parseLegacyAmendsVersion();
+    }
+
+    /**
+     * A project of Deder 0.27 or older has no PklProject: its version is in deder.pkl's amends URL. Keeps such
+     * projects on the Deder version they were written for, instead of the latest release.
+     */
+    Optional<String> parseLegacyAmendsVersion() {
+        if (Files.isRegularFile(Path.of("PklProject"))) return Optional.empty();
+        try {
+            var pklFile = Path.of("deder.pkl");
+            if (!Files.isRegularFile(pklFile)) return Optional.empty();
+            for (var line : Files.readAllLines(pklFile, StandardCharsets.UTF_8)) {
+                var matcher = LEGACY_AMENDS_PATTERN.matcher(line.strip());
+                if (matcher.find()) return Optional.of(matcher.group(1));
+            }
+        } catch (IOException e) {
+            log("Could not read deder.pkl: " + e.getMessage());
+        }
+        return Optional.empty();
     }
 
     /** Same major version, and at least the declared one (semver order: 1.0.0-rc.2 < 1.0.0). */

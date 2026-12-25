@@ -13,7 +13,7 @@ import org.pkl.core.packages.{PackageResolver, PackageUri}
 import org.pkl.core.project.{Project, ProjectDependenciesResolver}
 
 /** The one place where the server configures Pkl evaluators:
-  *   - packages (`package://`) are cached on disk in `~/.deder/cache/pkl`, so they are downloaded once and then work
+  *   - packages (`package://`) are cached on disk in `pkl/` of Deder's global cache directory, so they are downloaded once and then work
   *     offline
   *   - the `PklProject` next to `deder.pkl` is applied, so `deder.pkl` imports its dependencies as `@name/...`. Its
   *     lock file `PklProject.deps.json` is resolved automatically when it doesn't satisfy `PklProject`, like
@@ -25,12 +25,8 @@ object PklEvaluators extends StrictLogging {
   val ProjectFileName = "PklProject"
   val DepsFileName = "PklProject.deps.json"
 
-  /** Overridable with system property `deder.pklCacheDir`, for tests against rewritten (fake) package hosts: packages
-    * are cached by their original URI, so a fake package would shadow the real one in the shared cache.
-    */
-  val cacheDir: os.Path = Option(System.getProperty("deder.pklCacheDir"))
-    .map(os.Path(_))
-    .getOrElse(os.home / ".deder" / "cache" / "pkl")
+  /** `pkl/` in Deder's global cache directory, see [[ba.sake.deder.plugin.internal.DederCacheDir]]. */
+  val cacheDir: os.Path = ba.sake.deder.plugin.internal.DederCacheDir.pklPackages
 
   @volatile private var httpRewrites: Seq[(URI, URI)] = Seq.empty
 

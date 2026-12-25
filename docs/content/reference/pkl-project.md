@@ -48,7 +48,7 @@ built for another major Deder version fails with an error that names it.
 
 ## Caching and offline builds
 
-Packages are downloaded once and cached in `~/.deder/cache/pkl/`, shared by all projects. They are immutable: a version
+Packages are downloaded once and cached in `pkl/` of Deder's [global cache directory](/reference/files-layout.html#global-cache), shared by all projects. They are immutable: a version
 never changes once published, so the cache is never refreshed. Once the lock file is resolved and its packages are
 cached, Deder needs no network for the config, also after a restart.
 
