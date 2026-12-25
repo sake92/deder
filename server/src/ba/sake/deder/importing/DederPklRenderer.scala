@@ -24,7 +24,7 @@ object DederPklRenderer {
         |amends "pkl:Project"
         |
         |dependencies {
-        |  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@$configVersion" }
+        |  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@$configVersion" }
         |}
         |""".stripMargin
 

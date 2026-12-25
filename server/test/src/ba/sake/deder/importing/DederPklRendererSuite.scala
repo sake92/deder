@@ -15,7 +15,7 @@ class DederPklRendererSuite extends FunSuite {
     DederPklRenderer
       .pklProject()
       .replaceFirst(
-        """\{ uri = "package://pkg\.pkl-lang\.org/github\.com/sake92/deder/config@[^"]+" \}""",
+        """\{ uri = "package://sake92\.github\.io/deder/pkl/config@[^"]+" \}""",
         s"""= import("${configPklProject.toNIO.toUri}")"""
       )
 

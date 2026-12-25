@@ -13,7 +13,7 @@ object PklErrorHints {
          |Hint: imports like `@deder/DederProject.pkl` need a PklProject file next to deder.pkl, declaring the dependencies:
          |  amends "pkl:Project"
          |  dependencies {
-         |    ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@<version>" }
+         |    ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@<version>" }
          |  }""".stripMargin
     else if message.contains("ba.sake.deder.config.DederPlugins#DederPlugin") then
       """

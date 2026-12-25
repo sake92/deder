@@ -3,7 +3,7 @@ name: Build and publish release
 # Shared by Release and Early Access: builds the JARs and native clients of one commit and publishes them.
 # A -SNAPSHOT version publishes Maven snapshots; brew/scoop are only updated for release versions (jreleaser.yml).
 # A release candidate (X.Y.Z-rc.N) is a GitHub prerelease (jreleaser.yml) and doesn't update brew/scoop either.
-# Releases and release candidates also publish the Deder config Pkl package, as the GitHub release config@<version>.
+# The Deder config Pkl package is published by release.yaml (metadata on GitHub Pages, zip as the GitHub release config@<version>).
 
 on:
   workflow_call:
@@ -177,43 +177,3 @@ jobs:
           path: |
             out/jreleaser/trace.log
             out/jreleaser/output.properties
-
-  # The Deder config schema as the Pkl package package://pkg.pkl-lang.org/github.com/sake92/deder/config@<version>:
-  # pkg.pkl-lang.org redirects it to the assets of the GitHub release `config@<version>`, like Pkl's own packages.
-  # Only for releases and release candidates: a package version can't change once published, users' lock files pin it.
-  pkl-package:
-    needs: [github-release]
-    if: ${{ !endsWith(inputs.version, '-SNAPSHOT') }}
-    runs-on: ubuntu-latest
-    env:
-      PKL_VERSION: 0.32.2
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.sha }}
-      - name: Install Pkl
-        run: |
-          curl -fL "https://github.com/apple/pkl/releases/download/$PKL_VERSION/pkl-linux-amd64" -o "$RUNNER_TEMP/pkl"
-          chmod +x "$RUNNER_TEMP/pkl"
-      # also runs the package's checks, and fails if this version is published with different contents
-      - name: Package
-        run: DEDER_PKL_VERSION="$VERSION" "$RUNNER_TEMP/pkl" project package --output-path pkl-package config/resources/ba/sake/deder/config
-      - name: Publish
-        run: |
-          tag="config@$VERSION"
-          if ! gh release view "$tag" > /dev/null 2>&1; then
-            gh release create "$tag" --target "${{ inputs.sha }}" --latest=false \
-              ${{ contains(inputs.version, '-rc.') && '--prerelease' || '' }} \
-              --title "Deder config $VERSION (Pkl package)" \
-              --notes "The Deder config schema of [Deder $VERSION](https://github.com/${{ github.repository }}/releases/tag/v$VERSION), as the Pkl package \`package://pkg.pkl-lang.org/github.com/${{ github.repository }}/config@$VERSION\`. See https://sake92.github.io/deder/reference/pkl-project.html"
-          fi
-          # a re-run only uploads what is missing: published assets are never replaced
-          existing=$(gh release view "$tag" --json assets -q '.assets[].name')
-          for f in pkl-package/*; do
-            if grep -qxF "$(basename "$f")" <<< "$existing"; then
-              echo "$(basename "$f") already published"
-            else
-              gh release upload "$tag" "$f"
-            fi
-          done
