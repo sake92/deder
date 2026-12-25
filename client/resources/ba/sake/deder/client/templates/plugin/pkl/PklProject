@@ -3,12 +3,14 @@ amends "pkl:Project"
 
 package {
   name = "{{name}}"
-  // change to where you publish it: users import package://<host>/<path>@<version>
+  // change to where you publish it. For a GitHub release tagged `<name>@<version>`, with the files of `pkl project package`:
+  //   baseUri = "package://pkg.pkl-lang.org/github.com/<owner>/<repo>/\(name)"
+  //   packageZipUrl = "https://github.com/<owner>/<repo>/releases/download/\(name)@\(version)/\(name)@\(version).zip"
   baseUri = "package://example.com/\(name)"
   version = "0.1.0"
   packageZipUrl = "https://example.com/\(name)@\(version).zip"
 }
 
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/config@{{dederVersion}}" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@{{dederVersion}}" }
 }

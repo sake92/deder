@@ -6,15 +6,15 @@ import ba.sake.tupson.{*, given}
 /** Checks of the resolved Pkl dependencies (`PklProject.deps.json`) that Pkl itself reports badly or not at all. */
 object PklProjectChecks {
 
-  /** The Deder config package: `package://sake92.github.io/deder/config@<version>`. */
-  val ConfigPackagePath = "sake92.github.io/deder/config"
+  /** The Deder config package: `package://pkg.pkl-lang.org/github.com/sake92/deder/config@<version>`. */
+  val ConfigPackagePath = "pkg.pkl-lang.org/github.com/sake92/deder/config"
 
   private case class ResolvedDependency(uri: String, path: Option[String] = None) derives JsonRW
   private case class DepsFile(resolvedDependencies: Map[String, ResolvedDependency]) derives JsonRW
   private case class PackageMetadata(dependencies: Map[String, PackageMetadataDependency] = Map.empty) derives JsonRW
   private case class PackageMetadataDependency(uri: String) derives JsonRW
 
-  /** A resolved package: `uri` without scheme and version, e.g. `sake92.github.io/deder/config`. */
+  /** A resolved package: `uri` without scheme and version, e.g. `pkg.pkl-lang.org/github.com/sake92/deder/config`. */
   case class Resolved(path: String, version: String, local: Boolean)
 
   def resolved(depsFile: os.Path): Seq[Resolved] =

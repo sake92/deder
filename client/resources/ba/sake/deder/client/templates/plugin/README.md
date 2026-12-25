@@ -12,7 +12,7 @@ To use it in another project, add its Pkl schema to that project's `PklProject`
 
 ```pkl
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/config@{{dederVersion}}" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@{{dederVersion}}" }
   ["{{name}}"] = import("../{{name}}/pkl/PklProject")
 }
 ```

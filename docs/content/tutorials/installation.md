@@ -46,7 +46,7 @@ its [PklProject](/reference/pkl-project.html):
 
 ```pkl
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
 }
 ```
 

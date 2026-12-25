@@ -164,14 +164,14 @@ amends "pkl:Project"
 
 package {
   name = "my-plugin"
-  baseUri = "package://example.github.io/my-deder-plugin/\(name)"
+  baseUri = "package://pkg.pkl-lang.org/github.com/example/my-deder-plugin/\(name)"
   version = "1.0.0"
-  packageZipUrl = "https://example.github.io/my-deder-plugin/\(name)@\(version).zip"
+  packageZipUrl = "https://github.com/example/my-deder-plugin/releases/download/\(name)@\(version)/\(name)@\(version).zip"
 }
 
 dependencies {
   // the oldest Deder version the plugin supports: projects on a newer one use theirs
-  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
 }
 ```
 
@@ -195,7 +195,10 @@ class MyPluginConfig {
 config: MyPluginConfig = new {}
 ```
 
-`pkl project package pkl` builds the package: host its files at the `baseUri` and `packageZipUrl`, e.g. on GitHub Pages.
+`pkl project package pkl` builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own
+packages: upload the built files to a release tagged `<name>@<version>` (e.g. `my-plugin@0.1.0`).
+`pkg.pkl-lang.org/github.com/<owner>/<repo>/<name>@<version>` redirects to it. Any HTTPS host works too: the metadata must
+be at `https://<baseUri without package://>@<version>` and the zip at `packageZipUrl`.
 A published version must never change, because projects pin its checksum.
 The plugin JAR doesn't need the schema: Deder evaluates the user's `deder.pkl` and maps your plugin's config onto the
 generated classes.
@@ -258,7 +261,7 @@ Add your plugin's package to the project's `PklProject`:
 
 ```pkl
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
   ["my-plugin"] { uri = "package://example.github.io/my-deder-plugin/my-plugin@1.0.0" }
 }
 ```

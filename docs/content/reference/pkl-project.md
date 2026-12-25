@@ -7,7 +7,7 @@ and so are the config schemas of plugins. A project declares the packages it use
 amends "pkl:Project"
 
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
 }
 ```
 
@@ -60,7 +60,7 @@ A plugin publishes its config schema as a Pkl package that depends on `deder/con
 
 ```pkl
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/config@0.27.0" }
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0" }
   ["build-info"] { uri = "package://sake92.github.io/deder-plugins/build-info@0.8.0" }
 }
 ```
@@ -87,8 +87,13 @@ See [Plugins](/howtos/plugins.html) for writing one.
 ## Mirrors and proxies
 
 `pklHttpRewrites` in [.deder/server.properties](/reference/server-properties.html) rewrites the URLs Pkl downloads
-packages from, e.g. to a mirror:
+packages from, e.g. to a mirror. Deder's packages (and plugin packages) are fetched from two hosts: the package
+metadata from `pkg.pkl-lang.org`, which redirects to the GitHub release that has it, and the package zip from
+`github.com`. A mirror needs both:
 
 ```properties
-pklHttpRewrites=https://sake92.github.io/=https://mirror.example.com/sake92/
+pklHttpRewrites=https://pkg.pkl-lang.org/=https://mirror.example.com/pkl/,https://github.com/=https://mirror.example.com/github/
 ```
+
+Packages are checked against their SHA-256 checksums (the zip's is in the metadata, the metadata's in
+`PklProject.deps.json`), so a mirror has to serve the files byte for byte.

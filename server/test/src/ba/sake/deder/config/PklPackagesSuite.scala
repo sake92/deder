@@ -7,9 +7,9 @@ class PklPackagesSuite extends FunSuite {
   private val configPklProject = LocalConfigPackage.pklProject
 
   private def remoteConfig(version: String) =
-    s""""package://sake92.github.io/deder/config@${version.takeWhile(_ != '.')}": {
+    s""""package://pkg.pkl-lang.org/github.com/sake92/deder/config@${version.takeWhile(_ != '.')}": {
        |  "type": "remote",
-       |  "uri": "projectpackage://sake92.github.io/deder/config@$version",
+       |  "uri": "projectpackage://pkg.pkl-lang.org/github.com/sake92/deder/config@$version",
        |  "checksums": { "sha256": "abc" }
        |}""".stripMargin
 
@@ -59,9 +59,9 @@ class PklPackagesSuite extends FunSuite {
 
   test("check: a local Deder config dependency skips the version check") {
     val local =
-      s""""package://sake92.github.io/deder/config@0": {
+      s""""package://pkg.pkl-lang.org/github.com/sake92/deder/config@0": {
          |  "type": "local",
-         |  "uri": "projectpackage://sake92.github.io/deder/config@0.27.0",
+         |  "uri": "projectpackage://pkg.pkl-lang.org/github.com/sake92/deder/config@0.27.0",
          |  "path": "../deder/config/resources/ba/sake/deder/config"
          |}""".stripMargin
     withDepsFile(local) { dir =>
