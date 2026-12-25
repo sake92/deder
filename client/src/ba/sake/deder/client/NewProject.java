@@ -33,8 +33,8 @@ public class NewProject {
             new Template("cross", "Library cross-built for Scala 2.13 and 3, on JVM, Scala.js and Scala Native",
                     List.of("deder.pkl", "README.md", "core/src/Greeting.scala", "core/test/src/GreetingSuite.scala")),
             new Template("plugin", "Deder plugin that adds a task",
-                    List.of("deder.pkl", "README.md", "src/{{className}}Impl.scala", "resources/{{className}}.pkl",
-                            "resources/META-INF/services/ba.sake.deder.plugin.DederPlugin")));
+                    List.of("deder.pkl", "README.md", "src/{{className}}Impl.scala", "pkl/{{className}}.pkl",
+                            "pkl/PklProject", "resources/META-INF/services/ba.sake.deder.plugin.DederPlugin")));
 
     static final String DEFAULT_TEMPLATE = "hello";
 
@@ -138,6 +138,7 @@ public class NewProject {
                 Files.createDirectories(target.getParent());
                 Files.writeString(target, content);
             }
+            Files.writeString(targetDir.resolve("PklProject"), render(readResource("PklProject"), values));
             Files.writeString(targetDir.resolve(".gitignore"), readResource("gitignore"));
         } catch (IOException e) {
             return fail("Could not create the project: " + e.getMessage());
@@ -164,7 +165,7 @@ public class NewProject {
     }
 
     /** Values for {{placeholders}}. The Deder version comes from the client: a release client creates projects
-     * for its own release, other builds (early-access, local) use the early-access schema. */
+     * for its own release, other builds (early-access, local) use the last release, from versions.properties. */
     static Map<String, String> placeholderValues(String name, String pkg) throws IOException {
         var versions = new Properties();
         try (var in = resource("versions.properties")) {
@@ -176,10 +177,8 @@ public class NewProject {
         }
         var clientVersion = DederCliClient.clientVersion();
         var isRelease = RELEASE.matcher(clientVersion).matches();
-        values.put("dederSchemaUrl", "https://sake92.github.io/deder/config/"
-                + (isRelease ? "v" + clientVersion : "early-access") + "/DederProject.pkl");
         if (isRelease) {
-            values.put("dederPluginApiVersion", clientVersion);
+            values.put("dederVersion", clientVersion);
         }
         values.put("name", name);
         values.put("package", pkg);

@@ -47,6 +47,7 @@ Set the `DEDER_CACHE` environment variable to use another directory, e.g. one yo
 
 ```shell
 <cache directory>/
+├── pkl/          # Pkl packages: the Deder config schema and plugin schemas, see PklProject reference
 └── artifacts/
     ├── v0.5.1/
     │   ├── deder-server.jar

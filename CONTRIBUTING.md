@@ -102,8 +102,10 @@ This publishes the `config` and `plugin-api` modules locally.
 
 ### Config schemas and bindings
 
-The Pkl schemas live in `config/resources/ba/sake/deder/config/` (and `config-api/` next to it), where the server
-reads them as classpath resources. The Java classes for them are generated at build time by the
+The Pkl schemas live in `config/resources/ba/sake/deder/config/`, where the server reads them as classpath resources.
+They are also published as the Pkl package `deder/config` (see its `PklProject`); to try schema changes in another
+project without publishing, use a local dependency in its `PklProject`:
+`["deder"] = import("/path/to/deder/config/resources/ba/sake/deder/config/PklProject")`. The Java classes for them are generated at build time by the
 [deder-pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html), so there is nothing to regenerate
 or commit: edit the schema and build. Run the schema tests with `pkl test config/test/DederProjectTest.pkl`.
 

@@ -12,11 +12,10 @@ trait NewProjectSupport extends BaseIntegrationSuite {
     assert(res.out.text().contains(s"Created $name from the $template template"), res.out.text())
     val projectPath = parent / name
 
-    // the template amends the published schema: use this repo's, like the staged sample projects
-    val schema = (os.pwd / "config/resources/ba/sake/deder/config/DederProject.pkl").relativeTo(projectPath)
-    val lines = os.read.lines(projectPath / "deder.pkl")
-    assert(lines.head.startsWith("amends \"https://sake92.github.io/deder/config/"), lines.head)
-    os.write.over(projectPath / "deder.pkl", (Seq(s"""amends "$schema"""") ++ lines.tail).mkString("\n"))
+    // the template depends on the published Deder config package: use this repo's, as a local dependency
+    assert(os.read(projectPath / "deder.pkl").startsWith("amends \"@deder/DederProject.pkl\""))
+    useLocalConfigPackage(projectPath / "PklProject")
+    if os.exists(projectPath / "pkl/PklProject") then useLocalConfigPackage(projectPath / "pkl/PklProject")
     os.write.over(
       projectPath / ".deder/server.properties",
       s"localPath=$dederServerPath\ntestRunnerLocalPath=$dederTestRunnerPath\nmaxConnectSeconds=300\n",
@@ -25,4 +24,5 @@ trait NewProjectSupport extends BaseIntegrationSuite {
     try testCode(projectPath)
     finally executeDederCommand(projectPath, "shutdown")
   }
+
 }

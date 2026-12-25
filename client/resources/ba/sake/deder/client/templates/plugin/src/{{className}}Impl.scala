@@ -3,7 +3,7 @@ package {{package}}
 import ba.sake.deder.plugin.*
 
 class {{className}}Impl extends DederPlugin {
-  // must match `id` in resources/{{className}}.pkl
+  // must match `id` in pkl/{{className}}.pkl
   def id: String = "{{name}}"
 
   // called whenever the plugin is (re)loaded

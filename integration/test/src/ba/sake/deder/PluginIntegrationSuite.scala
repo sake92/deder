@@ -8,9 +8,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
 
   private def stageSiblingProject(parentDir: os.Path, projectName: String): os.Path = {
     val stagedPath = parentDir / projectName
-    // Copy project files without rewriting deder.pkl.
-    // Don't use stageTestProject because it rewrites the amends to a local path.
-    // We need the original HTTP amends to match the HelloPluginModule.pkl import type.
+    // Copy project files without rewriting deder.pkl: the consumer imports the plugin's schema by a relative path
     val sourceDir = testResourceDir / os.RelPath(s"sample-projects/$projectName")
     os.makeDir.all(stagedPath)
     for entry <- os.list(sourceDir) if entry.last != ".deder" do

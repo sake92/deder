@@ -1,0 +1,7 @@
+/// The Pkl packages this project uses: the Deder config schema, and the config schemas of plugins.
+/// Deder resolves them into PklProject.deps.json, the lock file: commit both.
+amends "pkl:Project"
+
+dependencies {
+  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@{{dederVersion}}" }
+}

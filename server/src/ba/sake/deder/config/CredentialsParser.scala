@@ -7,7 +7,7 @@ import org.pkl.core.{ModuleSource, PklException}
 object CredentialsParser {
 
   def parse(credentialsFile: os.Path): Either[String, DederCredentials] = try {
-    Using.resource(ConfigEvaluator.preconfigured) { evaluator =>
+    Using.resource(PklEvaluators.configBuilder(None).build) { evaluator =>
       val config = evaluator.evaluate(ModuleSource.file(credentialsFile.toIO))
       Right(config.as(classOf[DederCredentials]))
     }

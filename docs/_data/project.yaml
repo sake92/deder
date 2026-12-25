@@ -26,6 +26,8 @@ references:
     url: "/reference/files-layout.html"
   - label: "Server Properties"
     url: "/reference/server-properties.html"
+  - label: "PklProject and Pkl packages"
+    url: "/reference/pkl-project.html"
   - label: "Doctor"
     url: "/reference/doctor.html"
   - label: "Project layout"

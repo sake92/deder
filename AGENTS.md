@@ -35,7 +35,8 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 - **`client/`** — Pure Java CLI client. Sends JSON messages over Unix socket, receives streamed responses. GraalVM native-image compatible.
 - **`server/`** — Scala 3 server (`ba.sake.deder`). Long-running daemon with file watching, concurrent task execution, Zinc compilation, and BSP support.
 - **`config/`** — the Pkl config schemas, in `config/resources/ba/sake/deder/config/` (bundled as classpath resources, read via `modulepath:/ba/sake/deder/config/...`), and the Java classes generated from them at build time by the [deder-pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html) (configured in `deder.pkl`). `config/test/` holds the `pkl test` suites.
-  - `config/resources/ba/sake/deder/config-api/DederPlugins.pkl` is published at one unversioned URL (`https://sake92.github.io/deder/config-api/DederPlugins.pkl`) that every Deder version and every plugin schema imports, so a plugin works with any Deder version. A change to it reaches all of them as soon as the docs deploy: keep it backward compatible.
+  - The schemas are published as the Pkl package `package://pkg.pkl-lang.org/github.com/sake92/deder/config@<version>` (`config/resources/ba/sake/deder/config/PklProject`); the release workflow (`release-build.yaml`, job `pkl-package`) publishes it for releases and release candidates as the assets of the GitHub release `config@<version>`, where pkg.pkl-lang.org redirects to. A published version is never replaced: users' lock files pin its checksum. Users declare it in their project's `PklProject` and `amends "@deder/DederProject.pkl"`; plugin schemas depend on it too (`@deder/DederPlugins.pkl`). Pkl resolves one version per major, so from 1.0 a schema change in a minor release must be backward compatible (only additions with defaults, `@Deprecated`).
+  - The server evaluates config through `config/PklEvaluators.scala` (project dependencies, resolving `PklProject.deps.json`, the cache in `pkl/` of the global cache directory, `plugin.internal.DederCacheDir`, the same as the client's, `pklHttpRewrites`), and `PklProjectChecks` checks that the resolved config version matches the server.
 - **`plugin-api/`** — the stable plugin API, published as `deder-plugin-api` (see "Plugin API" below). Also holds `internal.HashUtils`, the one hashing implementation used by the server and plugins.
 - **`deder-common/`** — only what the server and the forked test JVMs (`test-runner/`) share: the forked-test protocol and runner, `WildcardUtils` and a few small utilities. Not published; anything server-only belongs in `server/`.
 - **`test-runner/`** — shaded JAR that runs tests in forked JVMs, inside users' test classpaths, so keep its dependencies minimal.
@@ -110,7 +111,7 @@ The core abstraction is `Task[T, Deps]` (`server/src/ba/sake/deder/Task.scala`).
 3. `TasksExecutor` runs stages concurrently using a fixed thread pool, with per-`TaskInstance` locking
 
 ### Configuration
-- Project config: `deder.pkl` (amends the published `DederProject.pkl`; its source is `config/resources/ba/sake/deder/config/DederProject.pkl`)
+- Project config: `deder.pkl` (`amends "@deder/DederProject.pkl"`, from the Deder config Pkl package declared in `PklProject`; its source is `config/resources/ba/sake/deder/config/DederProject.pkl`)
 - Server config: `.deder/server.properties` (logLevel, maxInactiveSeconds, bspEnabled)
 - Config classes are **generated Java code** (`.deder/out/config/pklJavaCodegen/`) — modify the schema in `config/resources/ba/sake/deder/config/` and they are regenerated on the next build
 

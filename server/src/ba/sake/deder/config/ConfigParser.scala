@@ -18,10 +18,10 @@ class ConfigParser(writeJson: Boolean) {
 
 
   def parse(configFile: os.Path): Either[String, DederProject] =
-    parse(ModuleSource.file(configFile.toIO))
+    parse(ModuleSource.file(configFile.toIO), Some(configFile / os.up))
 
-  def parse(moduleSource: ModuleSource): Either[String, DederProject] =
-    Using.resource(ConfigEvaluator.preconfigured)(evaluate(_, moduleSource))
+  def parse(moduleSource: ModuleSource, projectDir: Option[os.Path] = None): Either[String, DederProject] =
+    withEvaluator(projectDir, PklEvaluators.configBuilder(projectDir))(evaluate(_, moduleSource, projectDir))
 
   /** Like [[parse]], but also returns the local `.pkl` files the config was loaded from: `configFile` plus every `file:`
     * module it amends/imports, transitively. Recorded even when evaluation fails, so that fixing an error in an imported
@@ -29,14 +29,32 @@ class ConfigParser(writeJson: Boolean) {
     */
   def parseTrackingFiles(configFile: os.Path): (Either[String, DederProject], Set[os.Path]) = {
     val files = ConcurrentHashMap.newKeySet[os.Path]()
-    val builder = ConfigEvaluatorBuilder.preconfigured()
-    val evaluatorBuilder = builder.getEvaluatorBuilder
-    evaluatorBuilder.setModuleKeyFactories(
-      evaluatorBuilder.getModuleKeyFactories.asScala.map(recordingFileModules(_, files)).asJava
-    )
-    val result = Using.resource(builder.build)(evaluate(_, ModuleSource.file(configFile.toIO)))
-    (result, files.asScala.toSet + configFile)
+    val projectDir = configFile / os.up
+    val result = withEvaluator(Some(projectDir), {
+      val builder = PklEvaluators.configBuilder(Some(projectDir))
+      val evaluatorBuilder = builder.getEvaluatorBuilder
+      evaluatorBuilder.setModuleKeyFactories(
+        evaluatorBuilder.getModuleKeyFactories.asScala.map(recordingFileModules(_, files)).asJava
+      )
+      builder
+    })(evaluate(_, ModuleSource.file(configFile.toIO), Some(projectDir)))
+    // the Pkl project files even when missing, so creating PklProject reloads too
+    val pklProjectFiles = Set(projectDir / PklEvaluators.ProjectFileName, projectDir / PklEvaluators.DepsFileName)
+    (result, files.asScala.toSet ++ Set(configFile) ++ pklProjectFiles)
   }
+
+  /** Builds the evaluator (which loads and resolves the Pkl project) and checks the resolved dependencies first. */
+  private def withEvaluator(projectDir: Option[os.Path], builder: => ConfigEvaluatorBuilder)(
+      run: ConfigEvaluator => Either[String, DederProject]
+  ): Either[String, DederProject] =
+    try {
+      val b = builder
+      val problems = projectDir.toSeq.flatMap(PklProjectChecks.check(_, Option(DederGlobals.version)))
+      if problems.nonEmpty then Left(problems.mkString("\n"))
+      else Using.resource(b.build)(run)
+    } catch {
+      case e: PklException => Left(s"Failed to load the Pkl project (PklProject): ${e.getMessage}")
+    }
 
   private def recordingFileModules(factory: ModuleKeyFactory, files: java.util.Set[os.Path]): ModuleKeyFactory =
     new ModuleKeyFactory {
@@ -48,7 +66,11 @@ class ConfigParser(writeJson: Boolean) {
       override def close(): Unit = factory.close()
     }
 
-  private def evaluate(configEvaluator: ConfigEvaluator, moduleSource: ModuleSource): Either[String, DederProject] = try {
+  private def evaluate(
+      configEvaluator: ConfigEvaluator,
+      moduleSource: ModuleSource,
+      projectDir: Option[os.Path]
+  ): Either[String, DederProject] = try {
     locally {
       val config = configEvaluator.evaluate(moduleSource)
       val dederProject = config.as(classOf[DederProject])
@@ -58,7 +80,7 @@ class ConfigParser(writeJson: Boolean) {
       else
         Right {
           if writeJson then
-            Using.resource(EvaluatorBuilder.preconfigured.setOutputFormat(OutputFormat.JSON).build) { evaluator =>
+            Using.resource(PklEvaluators.builder(projectDir).setOutputFormat(OutputFormat.JSON).build) { evaluator =>
               val text = evaluator.evaluateOutputText(moduleSource)
               val jsonFile = DederGlobals.projectRootDir / ".deder/out/project.json"
               os.makeDir.all(jsonFile / os.up)
@@ -69,10 +91,10 @@ class ConfigParser(writeJson: Boolean) {
     }
   } catch {
     case pklException: PklException =>
-      Left(s"Failed to parse config file: ${pklException.getMessage}")
+      Left(s"Failed to parse config file: ${pklException.getMessage}${PklErrorHints.hint(pklException, projectDir)}")
     case e: Throwable if causedByStackOverflow(e) =>
       // e.g. a moduleDeps cycle makes the config an infinite object graph, converting it to Java never ends
-      val reason = findModuleDepsCycle(moduleSource) match {
+      val reason = findModuleDepsCycle(moduleSource, projectDir) match {
         case Some(cycle) => s"Cyclic moduleDeps: ${cycle.mkString(" -> ")}"
         case None        => "infinite recursion while evaluating the config (StackOverflowError)"
       }
@@ -82,7 +104,7 @@ class ConfigParser(writeJson: Boolean) {
       val serverVersion = Option(DederGlobals.version).filter(_.nonEmpty).getOrElse("unknown")
       Left(
         s"""Failed to parse config file: it does not match the config schema of this Deder server (version $serverVersion).
-           |Check that deder.pkl amends the DederProject.pkl of the same Deder version as the server.
+           |Check that PklProject depends on `deder/config` of the same Deder version as the server.
            |If you just changed the version, run 'deder shutdown' so the next command starts the new server.
            |${e.getMessage}""".stripMargin
       )
@@ -94,10 +116,13 @@ class ConfigParser(writeJson: Boolean) {
   /** Evaluates only module ids and their moduleDeps ids (finite even when modules form a cycle) and returns the first
     * cycle found, e.g. Seq("a", "b", "a").
     */
-  private[config] def findModuleDepsCycle(moduleSource: ModuleSource): Option[Seq[String]] = try {
+  private[config] def findModuleDepsCycle(
+      moduleSource: ModuleSource,
+      projectDir: Option[os.Path] = None
+  ): Option[Seq[String]] = try {
     val expr =
       """modules.toList().map((m) -> m.id + "=" + m.moduleDeps.toList().map((d) -> d.id).join(",")).join("\n")"""
-    val text = Using.resource(EvaluatorBuilder.preconfigured().build())(_.evaluateExpressionString(moduleSource, expr))
+    val text = Using.resource(PklEvaluators.builder(projectDir).build())(_.evaluateExpressionString(moduleSource, expr))
     val deps: Seq[(String, Seq[String])] = text.linesIterator.filter(_.nonEmpty).toSeq.map { line =>
       val (id, rest) = line.splitAt(line.lastIndexOf('='))
       id -> rest.drop(1).split(',').toSeq.filter(_.nonEmpty)

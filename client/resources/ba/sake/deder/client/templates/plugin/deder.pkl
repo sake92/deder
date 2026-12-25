@@ -1,4 +1,4 @@
-amends "{{dederSchemaUrl}}"
+amends "@deder/DederProject.pkl"
 
 modules {
   new ScalaModule {
@@ -8,7 +8,7 @@ modules {
     scalaVersion = "{{scalaVersion}}"
     resources { "resources" }
     deps {
-      "ba.sake::deder-plugin-api:{{dederPluginApiVersion}}"
+      "ba.sake::deder-plugin-api:{{dederVersion}}"
     }
     pomSettings {
       groupId = "com.example" // change to your own

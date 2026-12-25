@@ -8,8 +8,7 @@ import ba.sake.deder.importing.{DederPklRenderer, PklStrings, PublishInfo}
 object MavenPklRenderer {
 
   def render(build: MavenBuild): String = {
-    val header =
-      s"""amends "https://sake92.github.io/deder/config/${DederPklRenderer.DederVersion}/DederProject.pkl""""
+    val header = DederPklRenderer.Amends
     val repos = Option.when(build.repositories.nonEmpty) {
       val entries = build.repositories.map(url => s"new MavenRepository { url = ${str(url)} }")
       block("repositories", entries).mkString("\n")

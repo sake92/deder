@@ -73,4 +73,15 @@ trait BaseIntegrationSuite extends munit.FunSuite {
    // println(s"Executing command: ${cmd.mkString(" ")} in $projectPath")
     os.proc(cmd).call(cwd = projectPath, env = env, stderr = os.Pipe, check = false)
   }
+
+  /** Points the Deder config dependency of a generated PklProject at this repo's config package, as a local dependency,
+    * so the test needs no published package.
+    */
+  protected def useLocalConfigPackage(pklProject: os.Path): Unit = {
+    val content = os.read(pklProject)
+    val remote = """\["deder"\] \{ uri = "package://pkg\.pkl-lang\.org/github\.com/sake92/deder/config@[^"]+" \}""".r
+    assert(remote.findFirstIn(content).isDefined, content)
+    val local = os.pwd / "config/resources/ba/sake/deder/config/PklProject"
+    os.write.over(pklProject, remote.replaceFirstIn(content, s"""["deder"] = import("${local.toNIO.toUri}")"""))
+  }
 }

@@ -79,6 +79,7 @@ object ServerMain extends StrictLogging {
       DederGlobals.setForkTestFlushIntervalMs(cfg.forkTestFlushIntervalMs)
       DederGlobals.setCompileProgressIntervalMs(cfg.compileProgressIntervalMs)
       LoggingUtils.configureLogging(cfg)
+      ba.sake.deder.config.PklEvaluators.setHttpRewrites(cfg.pklHttpRewrites)
 
       val watchDebounceMs = cfg.watchDebounceMillis
 

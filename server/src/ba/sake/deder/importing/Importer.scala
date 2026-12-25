@@ -48,6 +48,21 @@ class Importer(
     }
     os.write.over(targetPath, pklContent)
 
+    // deder.pkl amends the Deder config package, declared in PklProject; an existing one is kept as is
+    val pklProjectPath = DederGlobals.projectRootDir / "PklProject"
+    if !os.exists(pklProjectPath) then {
+      os.write(pklProjectPath, DederPklRenderer.pklProject())
+      serverNotificationsLogger.add(
+        ServerNotification.logInfo(s"Created PklProject, with the Deder config package ${DederPklRenderer.ConfigVersion}")
+      )
+      if !DederPklRenderer.IsRelease then
+        serverNotificationsLogger.add(
+          ServerNotification.logWarning(
+            s"This Deder server (${DederGlobals.version}) is not a release: check the Deder config version in PklProject"
+          )
+        )
+    }
+
     serverNotificationsLogger.add(ServerNotification.logInfo(s"Build import from '${resolvedFrom.cliName}' succeeded."))
   }
 }

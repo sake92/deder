@@ -4,10 +4,29 @@ import ba.sake.deder.config.DederProject
 import ba.sake.deder.DederGlobals
 
 object DederPklRenderer {
-  val DederVersion: String = Option(DederGlobals.version).filter(_.nonEmpty) match {
-    case Some(ver) if !ver.contains("-SNAPSHOT") => s"v$ver"
-    case _                                       => "early-access"
-  }
+  /** The `amends` of an imported deder.pkl: the Deder config package declared in PklProject. */
+  val Amends: String = """amends "@deder/DederProject.pkl""""
+
+  /** Whether this server is a release (or a release candidate), so it has a published Deder config package. */
+  val IsRelease: Boolean = Option(DederGlobals.version).exists(_.matches("""\d+\.\d+\.\d+(-rc\.\d+)?"""))
+
+  /** The version of the Deder config package for an imported project: this server's version. An early-access or local
+    * server has no package of its own, so that is a guess, and the import warns about it.
+    */
+  val ConfigVersion: String =
+    if IsRelease then DederGlobals.version
+    else Option(DederGlobals.version).map(_.stripSuffix("-SNAPSHOT")).filter(_.matches("""\d+\.\d+\.\d+""")).getOrElse("0.0.0")
+
+  /** A PklProject that depends on the Deder config package. */
+  def pklProject(configVersion: String = ConfigVersion): String =
+    s"""|/// The Pkl packages this project uses: the Deder config schema, and the config schemas of plugins.
+        |/// Deder resolves them into PklProject.deps.json, the lock file: commit both.
+        |amends "pkl:Project"
+        |
+        |dependencies {
+        |  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@$configVersion" }
+        |}
+        |""".stripMargin
 
   private enum Builder(val pklName: String):
     case Jvm extends Builder("CreateScalaModules")
@@ -34,7 +53,7 @@ object DederPklRenderer {
   )
 
   def render(build: DederBuild): String = {
-    val header = s"""amends "https://sake92.github.io/deder/config/${DederVersion}/DederProject.pkl""""
+    val header = Amends
     val repos = renderRepositories(build.repositories)
     val groupLookup = build.moduleGroups.map(g => g.builderVarName -> g).toMap
 
@@ -44,10 +63,10 @@ object DederPklRenderer {
     val helperImport: Option[String] = {
       val imports = Seq(
         Option.when(needsTypelevelImport)(
-          s"""import "https://sake92.github.io/deder/config/${DederVersion}/DederTypelevel.pkl""""
+          """import "@deder/DederTypelevel.pkl""""
         ),
         Option.when(needsTpolecatImport)(
-          s"""import "https://sake92.github.io/deder/config/${DederVersion}/DederTpolecat.pkl""""
+          """import "@deder/DederTpolecat.pkl""""
         )
       ).flatten
       Option.when(imports.nonEmpty)(imports.mkString("\n"))
