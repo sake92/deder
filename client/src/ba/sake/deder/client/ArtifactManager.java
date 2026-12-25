@@ -39,7 +39,7 @@ public class ArtifactManager {
 
     // Patterns for parsing the Deder version from PklProject.deps.json and PklProject
     // the Deder config package, without scheme and version, as a regex
-    private static final String CONFIG_PACKAGE = "pkg\\.pkl-lang\\.org/github\\.com/sake92/deder/config";
+    private static final String CONFIG_PACKAGE = "sake92\\.github\\.io/deder/pkl/config";
     // the remote Deder config package in PklProject.deps.json, as Pkl writes it
     private static final Pattern DEPS_JSON_CONFIG_PATTERN = Pattern.compile(
             "\"package://" + CONFIG_PACKAGE + "@\\d+\"\\s*:\\s*\\{\\s*\"type\"\\s*:\\s*\"remote\"\\s*,"

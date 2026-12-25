@@ -3,7 +3,8 @@ amends "pkl:Project"
 
 package {
   name = "{{name}}"
-  // change to where you publish it. For a GitHub release tagged `<name>@<version>`, with the files of `pkl project package`:
+  // change to where you publish it. For a GitHub release tagged `<name>@<version>`, with the files of `pkl project package`
+  // (pkg.pkl-lang.org redirects only X.Y.Z versions there, not pre-releases like 1.0.0-rc.1):
   //   baseUri = "package://pkg.pkl-lang.org/github.com/<owner>/<repo>/\(name)"
   //   packageZipUrl = "https://github.com/<owner>/<repo>/releases/download/\(name)@\(version)/\(name)@\(version).zip"
   baseUri = "package://example.com/\(name)"
@@ -12,5 +13,5 @@ package {
 }
 
 dependencies {
-  ["deder"] { uri = "package://pkg.pkl-lang.org/github.com/sake92/deder/config@{{dederVersion}}" }
+  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@{{dederVersion}}" }
 }

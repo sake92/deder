@@ -15,12 +15,11 @@ jobs:
     name: Precheck
     runs-on: ubuntu-latest
     outputs:
-      VERSION: ${{ steps.vars.outputs.VERSION }}
-      SHA: ${{ steps.vars.outputs.SHA }}
+      VERSION: ${{ steps.commit.outputs.VERSION }}
+      SHA: ${{ steps.commit.outputs.SHA }}
     steps:
       - uses: actions/checkout@v5
       - name: Version
-        id: vars
         env:
           VERSION: ${{ inputs.version }}
         run: |
@@ -34,8 +33,40 @@ jobs:
             echo "::error::Tag v$VERSION already exists"
             exit 1
           fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      # The Deder config schema as the Pkl package package://sake92.github.io/deder/pkl/config@<version>. Its files are
+      # split: the metadata is committed to docs/static/pkl/ (GitHub Pages serves it at the package URI), the zip goes
+      # to the GitHub release config@<version> (job pkl-package). pkg.pkl-lang.org can't be used: it only redirects
+      # X.Y.Z versions to GitHub releases, not X.Y.Z-rc.N.
+      # A package version can't change once published, users' lock files pin its checksum.
+      - name: Pkl package
+        env:
+          PKL_VERSION: 0.32.2
+        run: |
+          if [ -e "docs/static/pkl/config@$VERSION" ]; then
+            echo "::error::Pkl package config@$VERSION is already published (docs/static/pkl/config@$VERSION)"
+            exit 1
+          fi
+          curl -fL "https://github.com/apple/pkl/releases/download/$PKL_VERSION/pkl-linux-amd64" -o "$RUNNER_TEMP/pkl"
+          chmod +x "$RUNNER_TEMP/pkl"
+          # also runs the package's checks
+          DEDER_PKL_VERSION="$VERSION" "$RUNNER_TEMP/pkl" project package --output-path "$RUNNER_TEMP/pkl-package" config/resources/ba/sake/deder/config
+          mkdir -p docs/static/pkl
+          cp "$RUNNER_TEMP/pkl-package/config@$VERSION" docs/static/pkl/
+      - name: Upload Pkl package zip
+        uses: actions/upload-artifact@v7
+        with:
+          name: pkl-package
+          path: |
+            ${{ runner.temp }}/pkl-package/config@*.zip
+            ${{ runner.temp }}/pkl-package/config@*.zip.sha256
+          if-no-files-found: error
+      - name: Commit
+        id: commit
+        run: |
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git config --global user.name "GitHub Action"
+          git add "docs/static/pkl/config@$VERSION"
           git commit -a --allow-empty -m "Releasing version $VERSION"
           git push origin main
           echo "VERSION=$VERSION" >> "$GITHUB_OUTPUT"
@@ -49,3 +80,35 @@ jobs:
       version: ${{ needs.precheck.outputs.VERSION }}
       sha: ${{ needs.precheck.outputs.SHA }}
       maven-modules: -m config -m plugin-api
+
+  # The zip of the config Pkl package, as the GitHub release config@<version>; its metadata is already on main (precheck).
+  # A re-run only uploads what is missing: published assets are never replaced.
+  pkl-package:
+    needs: [precheck, release]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.precheck.outputs.VERSION }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: pkl-package
+          path: pkl-package
+      - name: Publish
+        run: |
+          tag="config@$VERSION"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --target "${{ needs.precheck.outputs.SHA }}" --latest=false \
+              ${{ contains(needs.precheck.outputs.VERSION, '-rc.') && '--prerelease' || '' }} \
+              --title "Deder config $VERSION (Pkl package)" \
+              --notes "The zip of the Pkl package \`package://sake92.github.io/deder/pkl/config@$VERSION\`, the Deder config schema of [Deder $VERSION](https://github.com/$GH_REPO/releases/tag/v$VERSION). See https://sake92.github.io/deder/reference/pkl-project.html"
+          fi
+          existing=$(gh release view "$tag" --json assets -q '.assets[].name')
+          for f in pkl-package/*; do
+            if grep -qxF "$(basename "$f")" <<< "$existing"; then
+              echo "$(basename "$f") already published"
+            else
+              gh release upload "$tag" "$f"
+            fi
+          done

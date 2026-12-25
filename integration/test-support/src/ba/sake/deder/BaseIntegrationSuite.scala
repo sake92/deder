@@ -79,7 +79,7 @@ trait BaseIntegrationSuite extends munit.FunSuite {
     */
   protected def useLocalConfigPackage(pklProject: os.Path): Unit = {
     val content = os.read(pklProject)
-    val remote = """\["deder"\] \{ uri = "package://pkg\.pkl-lang\.org/github\.com/sake92/deder/config@[^"]+" \}""".r
+    val remote = """\["deder"\] \{ uri = "package://sake92\.github\.io/deder/pkl/config@[^"]+" \}""".r
     assert(remote.findFirstIn(content).isDefined, content)
     val local = os.pwd / "config/resources/ba/sake/deder/config/PklProject"
     os.write.over(pklProject, remote.replaceFirstIn(content, s"""["deder"] = import("${local.toNIO.toUri}")"""))
