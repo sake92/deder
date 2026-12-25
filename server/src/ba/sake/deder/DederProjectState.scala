@@ -295,6 +295,9 @@ class DederProjectState(
       }
   }
 
+  // requests waiting for task locks, so that a cancel can wake them up
+  private val lockWaiters = java.util.concurrent.ConcurrentHashMap[String, Thread]()
+
   // CLI requests whose output buffer executeCLI finishes (after the summary), not executeTasks
   private val cliOwnedRequests = java.util.concurrent.ConcurrentHashMap.newKeySet[String]()
 
@@ -615,6 +618,11 @@ class DederProjectState(
     val requestStartNanos = System.nanoTime()
     val requestStartInstant = java.time.Instant.now()
     internals.recordRequestStarted(requestId, callerType, taskName, moduleIds, requestStartInstant)
+    // from the start, so that a request can be cancelled while it waits for locks too
+    val cancelToken = new AtomicBoolean(false)
+    DederGlobals.cancellationTokens.put(requestId, cancelToken)
+    def throwIfCancelled(): Unit =
+      if cancelToken.get() then throw TaskCancelledException(s"Request for task '${taskName}' was cancelled")
     try {
       inFlightRequests.incrementAndGet()
       if shutdownStarted then throw TaskEvaluationException("Cannot execute tasks - server is shutting down")
@@ -637,7 +645,9 @@ class DederProjectState(
       internals.transitionToAcquiringLocks(requestId, allTaskInstances.size)
       val acquiredLocks = ArrayBuffer.empty[TaskInstance]
       try {
+        lockWaiters.put(requestId, Thread.currentThread())
         allTaskInstances.foreach { taskInstance =>
+          throwIfCancelled()
           internals.updateLockBlocking(requestId, taskInstance.id)
           // fork a background thread that periodically reports "waiting for lock" to the CLI
           val cancelled = new AtomicBoolean(false)
@@ -664,14 +674,15 @@ class DederProjectState(
                   s"Timed out waiting for lock on task '${taskInstance.id}' after ${taskLockTimeoutSeconds}s. " +
                     s"The lock is held by another in-flight request. Consider increasing 'taskLockTimeoutSeconds' in .deder/server.properties."
                 )
-            else taskInstance.lock.lock()
+            else taskInstance.lock.lockInterruptibly()
           finally
             cancelled.set(true)
             progressThread.interrupt()
           acquiredLocks += taskInstance
           internals.updateLockAcquired(requestId, taskInstance.id)
         }
-        DederGlobals.cancellationTokens.put(requestId, new AtomicBoolean(false))
+        stopWaitingForLocks(requestId, cancelToken)
+        throwIfCancelled()
         val allTaskIds = tasksExecStages.flatten.map(_.id)
         internals.transitionToExecuting(requestId, tasksExecStages.size, allTaskIds)
         val TasksExecutor.Results(results, targetDurations) = tasksExecutor.execute(
@@ -727,17 +738,32 @@ class DederProjectState(
         )
         results
       } finally {
+        stopWaitingForLocks(requestId, cancelToken)
         internals.transitionToCompleted(requestId)
         acquiredLocks.reverse.foreach { taskInstance =>
           taskInstance.lock.unlock()
           internals.releaseLockHolder(requestId, taskInstance.id)
         }
-        DederGlobals.cancellationTokens.remove(requestId)
+        DederGlobals.cancellationTokens.remove(requestId, cancelToken)
         // Cancel any pending interrupt — the request completed cooperatively
         Option(DederGlobals.interruptFutures.remove(requestId)).foreach(_.cancel(false))
         DederGlobals.runningTaskThreads.remove(requestId)
       }
     } catch {
+      case e: (TaskCancelledException | InterruptedException) if cancelToken.get() =>
+        val errMsg = s"Request for task '${taskName}' was cancelled"
+        logger.info(errMsg)
+        internals.recordRequestCompleted(
+          requestId,
+          taskName,
+          success = false,
+          Duration.ofNanos(System.nanoTime() - requestStartNanos),
+          callerType,
+          error = Some(errMsg),
+          cancelled = true
+        )
+        if !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
+        throw TaskEvaluationException(errMsg, e)
       case NonFatal(e) =>
         val duration = Duration.ofNanos(System.nanoTime() - requestStartNanos)
         val errMsg = ErrorMessages.describe(e)
@@ -754,16 +780,23 @@ class DederProjectState(
         if !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
         throw TaskEvaluationException(s"Error during execution of task '${taskName}': $errMsg", e)
     } finally {
+      DederGlobals.cancellationTokens.remove(requestId, cancelToken)
       inFlightRequests.decrementAndGet()
       lastRequestEndedAt.set(Instant.now())
       retiredPlugins.closeIfIdle()
     }
+
+  private def stopWaitingForLocks(requestId: String, cancelToken: AtomicBoolean): Unit =
+    // a cancel may have interrupted this thread after it got the last lock
+    if lockWaiters.remove(requestId) != null && cancelToken.get() then Thread.interrupted()
 
   def cancelRequest(requestId: String): Unit = {
     val token = DederGlobals.cancellationTokens.get(requestId)
     logger.debug(s"Cancelling request ${requestId} with token ${token}")
     if token != null then {
       token.set(true) // Phase 1: cooperative cancellation
+      // atomic with stopWaitingForLocks: the thread is never interrupted once it has stopped waiting
+      lockWaiters.computeIfPresent(requestId, (_, thread) => { thread.interrupt(); thread })
 
       // Phase 2: schedule forceful thread interrupt after grace period
       if cancelGracePeriodMs > 0 then {

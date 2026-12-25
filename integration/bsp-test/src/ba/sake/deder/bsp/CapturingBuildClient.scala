@@ -11,6 +11,7 @@ class CapturingBuildClient extends BuildClient {
   val taskFinishes = new ConcurrentLinkedQueue[TaskFinishParams]()
   val diagnostics = new ConcurrentLinkedQueue[PublishDiagnosticsParams]()
   val taskProgresses = new ConcurrentLinkedQueue[TaskProgressParams]()
+  val runOutput = new ConcurrentLinkedQueue[PrintParams]()
   val didChangeNotifications = new ConcurrentLinkedQueue[DidChangeBuildTarget]()
 
   def clear(): Unit =
@@ -19,6 +20,7 @@ class CapturingBuildClient extends BuildClient {
     diagnostics.clear()
     taskProgresses.clear()
     didChangeNotifications.clear()
+    runOutput.clear()
 
   def awaitTaskStart(
       timeout: FiniteDuration = 15.seconds,
@@ -68,6 +70,9 @@ class CapturingBuildClient extends BuildClient {
   ): Option[DidChangeBuildTarget] =
     pollUntil(timeout)(didChangeNotifications.asScala.find(predicate))
 
+  def awaitRunOutput(text: String, timeout: FiniteDuration = 60.seconds): Option[PrintParams] =
+    pollUntil(timeout)(runOutput.asScala.find(_.getMessage.contains(text)))
+
   private def pollUntil[T](timeout: FiniteDuration)(check: => Option[T]): Option[T] =
     val deadline = System.currentTimeMillis() + timeout.toMillis
     while System.currentTimeMillis() < deadline do
@@ -83,7 +88,7 @@ class CapturingBuildClient extends BuildClient {
   override def onBuildTargetDidChange(p: DidChangeBuildTarget): Unit = didChangeNotifications.add(p)
   override def onBuildShowMessage(p: ShowMessageParams): Unit = ()
   override def onBuildLogMessage(p: LogMessageParams): Unit = ()
-  override def onRunPrintStdout(p: PrintParams): Unit = ()
-  override def onRunPrintStderr(p: PrintParams): Unit = ()
+  override def onRunPrintStdout(p: PrintParams): Unit = runOutput.add(p)
+  override def onRunPrintStderr(p: PrintParams): Unit = runOutput.add(p)
 }
 

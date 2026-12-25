@@ -314,4 +314,64 @@ class ConcurrencySuite extends munit.FunSuite {
     backgroundExecutor.shutdown()
   }
 
+  test("a request that waits for a lock can be cancelled, and doesn't run its tasks") {
+    val tasksRegistry = TasksRegistry(coreTasks.all)
+    val started = java.util.concurrent.CountDownLatch(1)
+    val finish = java.util.concurrent.CountDownLatch(1)
+    val runs = java.util.concurrent.atomic.AtomicInteger(0)
+    val slowTask = TaskBuilder
+      .make[String](name = "slowTask", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ =>
+        runs.incrementAndGet()
+        started.countDown()
+        finish.await()
+        ""
+      }
+    tasksRegistry.add(slowTask)
+    val state = ProjectContext.run(activeProjectContext) {
+      DederProjectState(
+        coreTasks,
+        runTasks,
+        publishTasks,
+        scalaJsTasks,
+        scalaNativeTasks,
+        graalvmNativeImageTasks,
+        tasksRegistry,
+        Int.MaxValue,
+        0,
+        0L,
+        () => (),
+        configFile = testProjectDir / "deder.pkl",
+        internals = noopInternals
+      )
+    }
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(2)
+    def submit(requestId: String) = pool.submit(() =>
+      ProjectContext.run(activeProjectContext) {
+        val logger = new ServerNotificationsLogger(_ => ())
+        state.executeTasks(requestId, CallerType.Cli, Seq("common"), "slowTask", Seq.empty, false, logger, false)
+      }
+    )
+    try {
+      val holder = submit("holder")
+      started.await()
+      val waiting = submit("waiting")
+      while !DederGlobals.cancellationTokens.containsKey("waiting") do Thread.sleep(10)
+      Thread.sleep(200) // let it reach the lock
+      state.cancelRequest("waiting")
+      val error = intercept[java.util.concurrent.ExecutionException] {
+        waiting.get(5, java.util.concurrent.TimeUnit.SECONDS)
+      }
+      assert(error.getCause.getMessage.contains("was cancelled"), error.getCause.getMessage)
+      assert(!DederGlobals.cancellationTokens.containsKey("waiting"))
+      finish.countDown()
+      holder.get(10, java.util.concurrent.TimeUnit.SECONDS)
+      assertEquals(runs.get(), 1)
+      submit("next").get(10, java.util.concurrent.TimeUnit.SECONDS)
+      assertEquals(runs.get(), 2, "the locks must be free again")
+    } finally {
+      finish.countDown()
+      pool.shutdownNow()
+    }
+  }
 }

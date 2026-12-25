@@ -52,17 +52,60 @@ class DederBspServer(
   // the only way a BSP client clears stale IDE markers.
   private val lastPublishedDiagnosticFiles = new ConcurrentHashMap[String, Set[String]]
 
+  // Compile, test and run requests that haven't finished. A request can execute tasks of many modules, and
+  // `projectState.cancelRequest` stops only the current one.
+  private val activeRequests = ConcurrentHashMap.newKeySet[ActiveRequest]()
+
+  private class ActiveRequest(val originId: String) {
+    @volatile var cancelled = false
+    def cancel(): Unit = cancelled = true
+  }
+
+  private class RunningApp(originId: String) extends ActiveRequest(originId) {
+    @volatile private var process: Option[os.SubProcess] = None
+
+    def start(spawn: => os.SubProcess): Option[os.SubProcess] = synchronized {
+      if !cancelled then process = Some(spawn)
+      process
+    }
+
+    override def cancel(): Unit = synchronized {
+      cancelled = true
+      process.foreach { p =>
+        p.wrapped.descendants().forEach(d => { d.destroy(); () })
+        p.wrapped.destroy()
+      }
+    }
+  }
+
   private case class InFlightCompilation(
       modulesBeingCompiled: Set[String],
       primaryOriginId: String,
       compileFuture: CompletableFuture[CompileResult],
       pendingRequests: ConcurrentLinkedQueue[PendingRequest]
-  )
+  ) {
+    private var finished = false
+
+    /** False if the compilation has just finished: nobody would answer the request any more. */
+    def addPending(request: PendingRequest): Boolean = synchronized {
+      if !finished then pendingRequests.add(request)
+      !finished
+    }
+
+    def finish(): Seq[PendingRequest] = synchronized {
+      finished = true
+      val pending = pendingRequests.asScala.toSeq
+      pendingRequests.clear()
+      pending
+    }
+  }
 
   private case class PendingRequest(
-      originId: String,
+      params: CompileParams,
       resultFuture: CompletableFuture[CompileResult]
-  )
+  ) {
+    def originId: String = params.getOriginId
+  }
 
   // Java JSON-RPC callbacks and CompletableFuture workers do not inherit Ox fork locals.
   private val projectContext = ProjectContext.requireCurrent
@@ -87,6 +130,8 @@ class DederBspServer(
       }
     }
 
+    activeRequests.asScala.filter(_.originId == originId).foreach(_.cancel())
+
     // Also try to cancel the primary in-flight compilation
     projectState.cancelRequest(originId)
   }
@@ -98,6 +143,8 @@ class DederBspServer(
       moduleId: Option[String] = None,
       onCompileResult: (Int, Int) => Unit = (_, _) => ()
   ) = {
+    // required by the protocol, also when a compile was triggered by another request
+    val notificationTaskId = taskId.getOrElse(TaskId(s"task-${UUID.randomUUID}"))
     ServerNotificationsLogger { sn =>
       sn match {
         case n: ServerNotification.Log =>
@@ -118,7 +165,7 @@ class DederBspServer(
           val targetId = resolveModule(cs.moduleId).map(buildTargetId)
           val isRelevantCompileNotification = moduleId.contains(cs.moduleId)
           if isRelevantCompileNotification then {
-            val taskStartParams = TaskStartParams(taskId.orNull)
+            val taskStartParams = TaskStartParams(notificationTaskId)
             taskStartParams.setEventTime(System.currentTimeMillis())
             taskStartParams.setOriginId(originId.orNull)
             taskStartParams.setMessage(s"Compiling ${cs.moduleId} ...")
@@ -132,7 +179,7 @@ class DederBspServer(
           val targetId = resolveModule(tp.moduleId).map(buildTargetId)
           val isRelevantCompileNotification = moduleId.contains(tp.moduleId)
           if isRelevantCompileNotification then {
-            val params = TaskProgressParams(taskId.orNull)
+            val params = TaskProgressParams(notificationTaskId)
             params.setOriginId(originId.orNull)
             params.setEventTime(System.currentTimeMillis())
             params.setDataKind("compile-progress")
@@ -152,7 +199,7 @@ class DederBspServer(
           if isRelevantCompileNotification then {
             onCompileResult(cf.errors, cf.warnings)
             val status = if cf.errors == 0 then StatusCode.OK else StatusCode.ERROR
-            val taskFinishParams = TaskFinishParams(taskId.orNull, status)
+            val taskFinishParams = TaskFinishParams(notificationTaskId, status)
             taskFinishParams.setEventTime(System.currentTimeMillis())
             taskFinishParams.setOriginId(originId.orNull)
             taskFinishParams.setMessage(s"Finished compiling ${cf.moduleId}")
@@ -165,7 +212,7 @@ class DederBspServer(
           val isRelevantCompileNotification = moduleId.contains(cf.moduleId)
           if isRelevantCompileNotification then {
             onCompileResult(cf.errors, cf.warnings)
-            val taskFinishParams = TaskFinishParams(taskId.orNull, StatusCode.ERROR)
+            val taskFinishParams = TaskFinishParams(notificationTaskId, StatusCode.ERROR)
             taskFinishParams.setEventTime(System.currentTimeMillis())
             taskFinishParams.setOriginId(originId.orNull)
             taskFinishParams.setMessage(s"Finished compiling ${cf.moduleId}")
@@ -343,7 +390,7 @@ class DederBspServer(
       params: CompileParams,
       requestedModules: Set[String]
   ): CompletableFuture[CompileResult] =
-    javaFuture("buildTargetCompile", Option(params.getOriginId)) {
+    cancellableFuture("buildTargetCompile", ActiveRequest(params.getOriginId)) { request =>
       logger.debug(s"buildTargetCompile for params: ${params}")
       ensureRunning()
       val taskId = TaskId(s"compile-${UUID.randomUUID}")
@@ -354,7 +401,9 @@ class DederBspServer(
       client.onBuildTaskStart(taskStartParams)
       var allCompileSucceeded = true
       withLastGoodState(_ => allCompileSucceeded = false) { projectStateData =>
-        resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).foreach { case (_, module) =>
+        for (_, module) <- resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq)
+          if !request.cancelled
+        do {
           val moduleId = module.id
           val subtaskId = TaskId(s"compile-${moduleId}-${UUID.randomUUID}")
           subtaskId.setParents(List(taskId.getId).asJava)
@@ -407,12 +456,8 @@ class DederBspServer(
           if compileResult.errors > 0 then allCompileSucceeded = false
         }
       }
-      // Check if the request was cancelled while we were compiling
-      val wasCancelled = Option(params.getOriginId)
-        .flatMap(oid => Option(DederGlobals.cancellationTokens.get(oid)))
-        .exists(_.get())
       val status =
-        if wasCancelled then StatusCode.CANCELLED
+        if request.cancelled then StatusCode.CANCELLED
         else if allCompileSucceeded then StatusCode.OK
         else StatusCode.ERROR
       val taskFinishParams = TaskFinishParams(taskId, status)
@@ -431,18 +476,22 @@ class DederBspServer(
       inFlight: InFlightCompilation
   ): Unit =
     compileFuture.whenComplete { (result, ex) =>
-      val pending = inFlight.pendingRequests.asScala.toSeq
-      inFlight.pendingRequests.clear()
-      pending.foreach { pr =>
+      inFlight.modulesBeingCompiled.foreach { modId =>
+        inFlightCompilations.remove(modId, inFlight)
+      }
+      inFlight.finish().foreach { pr =>
         if ex != null then pr.resultFuture.completeExceptionally(ex)
+        else if result.getStatusCode == StatusCode.CANCELLED && running.get then
+          // only the other request was cancelled, this one still needs a compilation
+          buildTargetCompile(pr.params).whenComplete { (res, err) =>
+            if err != null then pr.resultFuture.completeExceptionally(err)
+            else pr.resultFuture.complete(res)
+          }
         else {
           val copy = new CompileResult(result.getStatusCode)
           copy.setOriginId(pr.originId)
           pr.resultFuture.complete(copy)
         }
-      }
-      inFlight.modulesBeingCompiled.foreach { modId =>
-        inFlightCompilations.remove(modId, inFlight)
       }
     }
 
@@ -492,8 +541,8 @@ class DederBspServer(
       // All in-flight entries covering these modules point to the same InFlightCompilation object
       val inFlight = activeEntries.head
       val pendingFuture = new CompletableFuture[CompileResult]()
-      inFlight.pendingRequests.add(PendingRequest(params.getOriginId, pendingFuture))
-      pendingFuture
+      if inFlight.addPending(PendingRequest(params, pendingFuture)) then pendingFuture
+      else buildTargetCompile(params)
     } else {
       // Scenario B-prime: Partial overlap — proceed normally (will block on TaskInstance locks)
       val compileFuture = createCompileFuture(params, requestedModules)
@@ -856,55 +905,93 @@ class DederBspServer(
     }
 
   override def buildTargetRun(params: RunParams): CompletableFuture[RunResult] =
-    javaFuture("buildTargetRun", Option(params.getOriginId)) {
+    cancellableFuture("buildTargetRun", RunningApp(params.getOriginId)) { app =>
       logger.debug(s"buildTargetRun for params ${params}")
       ensureRunning()
+      val targetModuleId = params.getTarget.moduleId
       val taskId = TaskId(s"run-${UUID.randomUUID}")
       val taskStartParams = TaskStartParams(taskId)
       taskStartParams.setEventTime(System.currentTimeMillis())
       taskStartParams.setOriginId(params.getOriginId)
-      taskStartParams.setMessage(s"Running ${params.getTarget.moduleId}")
+      taskStartParams.setMessage(s"Running ${targetModuleId}")
       client.onBuildTaskStart(taskStartParams)
-      var runSucceeded = true
-      val result = withLastGoodState(_ => { runSucceeded = false; RunResult(StatusCode.ERROR) }) { projectStateData =>
-        val moduleId = resolveVisibleTarget(projectStateData, params.getTarget).id
-        val serverNotificationsLogger = makeServerNotificationsLogger(
-          originId = Option(params.getOriginId),
-          taskId = Some(taskId),
-          moduleId = Some(moduleId)
-        )
-        // it finds the main class itself when `mainClass` is not set
-        val args = Option(params.getArguments).map(_.asScala.toSeq).getOrElse(Seq.empty)
-        val runCmd =
-          tryExecuteTask(serverNotificationsLogger, moduleId, runTasks.runTask, args = args)(Seq.empty)
-        if runCmd.isEmpty then {
-          logger.error(s"Failed to run module ${moduleId} via BSP")
-          runSucceeded = false
-          RunResult(StatusCode.ERROR)
-        } else {
-          val wd = Option(params.getWorkingDirectory)
-            .map(uri => os.Path(java.nio.file.Path.of(new java.net.URI(uri))))
-            .getOrElse(os.pwd)
-          val runRes =
-            os.proc(runCmd).call(cwd = wd, stdin = os.Pipe, stdout = os.Pipe, stderr = os.Pipe, check = false)
-          val status = if runRes.exitCode == 0 then StatusCode.OK else StatusCode.ERROR
-          if status != StatusCode.OK then runSucceeded = false
-          RunResult(status)
-        }
-      }
-      result.setOriginId(params.getOriginId)
-      val runStatus = if runSucceeded then StatusCode.OK else StatusCode.ERROR
-      val taskFinishParams = TaskFinishParams(taskId, runStatus)
+      val status = withLastGoodState(_ => StatusCode.ERROR)(runApp(params, app, taskId, _))
+      val taskFinishParams = TaskFinishParams(taskId, status)
       taskFinishParams.setEventTime(System.currentTimeMillis())
       taskFinishParams.setOriginId(params.getOriginId)
-      taskFinishParams.setMessage(s"Finished running ${moduleId}")
+      taskFinishParams.setMessage(s"Finished running ${targetModuleId}")
       client.onBuildTaskFinish(taskFinishParams)
+      val result = RunResult(status)
+      result.setOriginId(params.getOriginId)
       logger.debug(s"buildTargetRun for params ${params} return: ${result}")
       result
     }
 
+  private def runApp(
+      params: RunParams,
+      app: RunningApp,
+      taskId: TaskId,
+      projectStateData: DederProjectStateData
+  ): StatusCode = {
+    val module = resolveVisibleTarget(projectStateData, params.getTarget)
+    // its own id: when the compilation finishes, the app is only about to start
+    val compileTaskId = TaskId(s"compile-${module.id}-${UUID.randomUUID}")
+    compileTaskId.setParents(List(taskId.getId).asJava)
+    val serverNotificationsLogger = makeServerNotificationsLogger(
+      originId = Option(params.getOriginId),
+      taskId = Some(compileTaskId),
+      moduleId = Some(module.id)
+    )
+    val selected = BspSelections.mainClass(params)
+    val appArgs = selected.map(_.arguments).filter(_.nonEmpty).getOrElse(BspSelections.seq(params.getArguments))
+    // `--`: the arguments are for the app, even if one of them is a `--`
+    val (task, args) = selected match {
+      case Some(main) => (runTasks.runMainTask, Seq(main.className, "--") ++ appArgs)
+      // it finds the main class itself when `mainClass` is not set
+      case None => (runTasks.runTask, Seq("--") ++ appArgs)
+    }
+    val runCmd =
+      try executeTask(serverNotificationsLogger, module.id, task, args, params.getOriginId)
+      catch {
+        case e: TaskEvaluationException =>
+          if !app.cancelled then client.onBuildShowMessage(ShowMessageParams(MessageType.ERROR, e.getMessage))
+          Seq.empty
+      }
+    if runCmd.isEmpty then {
+      logger.error(s"Failed to run module ${module.id} via BSP")
+      if app.cancelled then StatusCode.CANCELLED else StatusCode.ERROR
+    } else {
+      val wd = Option(params.getWorkingDirectory)
+        .map(uri => os.Path(java.nio.file.Path.of(new java.net.URI(uri))))
+        .getOrElse(os.pwd)
+      val env = moduleForkEnv(module) ++
+        Option(params.getEnvironmentVariables).map(_.asScala.toMap).getOrElse(Map.empty) ++
+        selected.map(_.env).getOrElse(Map.empty)
+      val cmd = runCmd.take(1) ++ selected.map(_.jvmOptions).getOrElse(Seq.empty) ++ runCmd.drop(1)
+      def print(send: PrintParams => Unit) = os.ProcessOutput.Readlines { line =>
+        val printParams = PrintParams(params.getOriginId, line + "\n")
+        printParams.setTask(taskId)
+        send(printParams)
+      }
+      val process = app.start(
+        os.proc(cmd)
+          .spawn(
+            cwd = wd,
+            env = env,
+            stdin = "",
+            stdout = print(client.onRunPrintStdout),
+            stderr = print(client.onRunPrintStderr)
+          )
+      )
+      process.foreach(_.join())
+      if app.cancelled then StatusCode.CANCELLED
+      else if process.exists(_.exitCode() == 0) then StatusCode.OK
+      else StatusCode.ERROR
+    }
+  }
+
   override def buildTargetTest(params: TestParams): CompletableFuture[TestResult] =
-    javaFuture("buildTargetTest", Option(params.getOriginId)) {
+    cancellableFuture("buildTargetTest", ActiveRequest(params.getOriginId)) { request =>
       logger.debug(s"buildTargetTest for params ${params}")
       ensureRunning()
       val targets = params.getTargets.asScala
@@ -924,7 +1011,16 @@ class DederBspServer(
           throw DederException(
             s"Targets are not testable: ${untestableTargets.map((targetId, _) => targetId.moduleId).mkString(", ")}"
           )
-        resolvedTargets.foreach { case (_, module) =>
+        val selection = BspSelections.tests(params)
+        val frameworkArgs = BspSelections.seq(params.getArguments) match {
+          case Seq() => Seq.empty
+          case args  => Seq("--") ++ args
+        }
+        for
+          (targetId, module) <- resolvedTargets
+          selectors <- selection.selectorsFor(targetId)
+          if !request.cancelled
+        do {
           val moduleId = module.id
           try {
             val module = projectStateData.tasksResolver.modulesMap(moduleId)
@@ -941,12 +1037,21 @@ class DederBspServer(
                 taskId = Some(subtaskId),
                 moduleId = Some(moduleId)
               )
-            val testRes = executeTask(serverNotificationsLogger, moduleId, testTask, originId = params.getOriginId)
+            val testRes = executeTask(
+              serverNotificationsLogger,
+              moduleId,
+              testTask,
+              args = selectors ++ frameworkArgs,
+              originId = params.getOriginId
+            )
             if !testRes.success then allTestsSucceeded = false
           } catch case e: TaskEvaluationException => allTestsSucceeded = false
         }
       }
-      val status = if allTestsSucceeded then StatusCode.OK else StatusCode.ERROR
+      val status =
+        if request.cancelled then StatusCode.CANCELLED
+        else if allTestsSucceeded then StatusCode.OK
+        else StatusCode.ERROR
       val taskFinishParams = TaskFinishParams(taskId, status)
       taskFinishParams.setEventTime(System.currentTimeMillis())
       taskFinishParams.setOriginId(params.getOriginId)
@@ -986,6 +1091,7 @@ class DederBspServer(
   override def onBuildExit(): Unit = ProjectContext.run(projectContext) {
     traced("onBuildExit") {
       logger.debug(s"onBuildExit")
+      stopRunningApps()
       onExit() // just closes the unix socket connection
     }
   }
@@ -1080,7 +1186,12 @@ class DederBspServer(
     stale.size
   }
 
+  /** Apps started by the client don't outlive its session. */
+  def stopRunningApps(): Unit =
+    activeRequests.asScala.collect { case app: RunningApp => app }.foreach(_.cancel())
+
   private def cancelInFlightCompilationsOnShutdown(): Unit = {
+    activeRequests.forEach(_.cancel())
     val inFlightSnapshot = inFlightCompilations.values().asScala.toSet
     inFlightSnapshot.foreach { inFlight =>
       Option(inFlight.primaryOriginId).filter(_.nonEmpty).foreach(projectState.cancelRequest)
@@ -1346,6 +1457,16 @@ class DederBspServer(
           }
         }
     }
+  }
+
+  private def cancellableFuture[T, R <: ActiveRequest](spanName: String, request: R)(
+      thunk: R => T
+  ): CompletableFuture[T] = {
+    // registered right away: the request can be cancelled before a worker thread picks it up
+    activeRequests.add(request)
+    val future = javaFuture(spanName, Option(request.originId))(thunk(request))
+    future.whenComplete((_, _) => { activeRequests.remove(request); () })
+    future
   }
 
   private def javaFuture[T](spanName: String, originId: Option[String] = None)(thunk: => T): CompletableFuture[T] = {
