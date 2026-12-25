@@ -16,8 +16,8 @@ trait DederPlugin {
   /** Called on every (re)load of the project.
     *
     * @return
-    *   `Left(error)` to skip the plugin (the error is reported, other plugins still load), or `Right(setup)` with what
-    *   the plugin adds to the build, e.g. `Right(PluginSetup(tasks))`.
+    *   `Left(error)` if the plugin can't be used (`deder exec` then fails with the error), or `Right(setup)` with what the
+    *   plugin adds to the build, e.g. `Right(PluginSetup(tasks))`.
     */
   def init(ctx: PluginContext): Either[String, PluginSetup] = Right(PluginSetup.empty)
 

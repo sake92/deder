@@ -196,7 +196,7 @@ class DederProjectInternalsImpl private (
       try
         state.executeTasks(
           requestId, caller, resolvedModuleIds, taskName, args,
-          watch = false, logger, useLastGood = false)
+          watch = false, logger, useLastGood = false, requirePlugins = true)
       catch {
         case NonFatal(e) => return TaskInvokeResult(Nil, None, Some(Option(e.getMessage).getOrElse(e.toString)))
       }

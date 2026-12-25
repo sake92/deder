@@ -85,6 +85,8 @@ class DederProjectState(
   // last plugin warnings sent to BSP clients; only changes are re-sent, so saving deder.pkl doesn't re-popup.
   // Must be declared before the `reloadProject()` call below (constructor initialization order).
   private var lastBspPluginWarnings = Seq.empty[String]
+  @volatile private var lastWatchPluginErrors = Seq.empty[String]
+  @volatile private var pluginsLoadedNanos = System.nanoTime()
   // deder.pkl plus local .pkl files it amends/imports (transitively); a change to any of them reloads the project
   @volatile private var _configFiles: Set[os.Path] = Set(configFile)
   // the state of the config files when they were last loaded; guarded by stateLock
@@ -261,6 +263,7 @@ class DederProjectState(
               loadedMap.getOrElse(id, LoadedPluginInfo(id, Seq.empty, Some(errorMap.getOrElse(id, "Not loaded"))))
             }
             internals.setLoadedPlugins(allPluginInfo)
+            pluginsLoadedNanos = System.nanoTime()
 
             // Add plugin tasks to the same registry the adapter points to
             for task <- loadedPlugins.flatMap(_.tasks) do effectiveRegistry.add(task.asInstanceOf[Task[?, ?, ?]])
@@ -341,13 +344,14 @@ class DederProjectState(
       watch: Boolean
   ): Unit = try {
     val ctx = RequestContext.current.get()
+    // a rerun in watch mode must not reload: a reload triggers reruns
+    if startWatch || !watch then retryFailedPlugins()
     val state = readState(useLastGood) match
       case Left(err) => throw TaskEvaluationException(s"Project state is not available: ${err}")
       case Right(s)  => s
 
-    // surface plugin load failures here, otherwise they're only visible in the log and `deder plugins`
-    for warning <- pluginLoadWarnings do
-      serverNotificationsLogger.add(ServerNotification.logWarning(warning, source = Some("server-cli")))
+    // before looking up the task: it can be a task of the plugin
+    failIfPluginsNotLoaded()
 
     val allModuleIds = state.tasksResolver.allModules.map(_.id)
     val selectedModuleIds =
@@ -521,6 +525,10 @@ class DederProjectState(
       // nothing was executed, so there is no request to record; also ends a --watch request
       serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server-cli")))
       serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
+    case e: PluginsNotLoadedException =>
+      serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server-cli")))
+      // a running watch goes on: it reruns when the plugins load again
+      if startWatch || !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
     case NonFatal(e) =>
       serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server-cli")))
       if !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
@@ -581,7 +589,11 @@ class DederProjectState(
     } finally span.end()
   }
 
-  // execute a single task on many modules
+  /** Executes a single task on many modules.
+    *
+    * @param requirePlugins
+    *   fail if a configured plugin isn't loaded. The IDE and internal lookups work without it.
+    */
   def executeTasks(
       requestId: String,
       callerType: CallerType,
@@ -590,7 +602,8 @@ class DederProjectState(
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
-      useLastGood: Boolean
+      useLastGood: Boolean,
+      requirePlugins: Boolean = false
   ): Seq[TaskExecResult] =
     try
       executeTasksImpl(
@@ -601,7 +614,8 @@ class DederProjectState(
         args,
         watch,
         internals.outputs.capture(requestId, serverNotificationsLogger),
-        useLastGood
+        useLastGood,
+        requirePlugins
       )
     finally if !cliOwnedRequests.contains(requestId) then internals.outputs.finish(requestId)
 
@@ -613,7 +627,8 @@ class DederProjectState(
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
-      useLastGood: Boolean
+      useLastGood: Boolean,
+      requirePlugins: Boolean
   ): Seq[TaskExecResult] =
     val requestStartNanos = System.nanoTime()
     val requestStartInstant = java.time.Instant.now()
@@ -630,6 +645,7 @@ class DederProjectState(
       val state = readState(useLastGood) match
         case Left(err) => throw TaskEvaluationException(s"Project state is not available: ${err}")
         case Right(s)  => s
+      if requirePlugins then failIfPluginsNotLoaded()
 
       val tasksExecStages = state.executionPlanner.getExecStages(moduleIds, taskName)
       val tasksExecutor =
@@ -1076,7 +1092,8 @@ class DederProjectState(
                   watchedTask.args,
                   true, // tell client we are in watch mode
                   watchedTask.serverNotificationsLogger,
-                  watchedTask.useLastGood
+                  watchedTask.useLastGood,
+                  requirePlugins = true
                 )
               }
             catch
@@ -1089,7 +1106,18 @@ class DederProjectState(
 
   private def triggerConfigWatchedTasks(): Unit = {
     val snapshot = watchedTasksLock.synchronized { watchedTasks }
-    snapshot.foreach { watchedTask =>
+    val previousPluginErrors = lastWatchPluginErrors
+    lastWatchPluginErrors = pluginLoadWarnings
+    if lastWatchPluginErrors.isEmpty then rerunConfigWatchedTasks(snapshot, rerunAll = previousPluginErrors.nonEmpty)
+    else if lastWatchPluginErrors != previousPluginErrors then
+      // once per client, it can watch many modules
+      snapshot.map(_.serverNotificationsLogger).distinct.foreach {
+        _.add(ServerNotification.logError(pluginsNotLoadedMessage, source = Some("server-cli")))
+      }
+  }
+
+  private def rerunConfigWatchedTasks(tasks: Seq[WatchedTaskData], rerunAll: Boolean): Unit =
+    tasks.foreach { watchedTask =>
       logger.debug(
         s"Checking if watched task is affected: ${watchedTask.taskInstance} by ${watchedTask.affectingConfigValueTasks}"
       )
@@ -1101,7 +1129,7 @@ class DederProjectState(
         case _                     => Set.empty
       }
       val taskInstancesToCheck = watchedTaskAffected ++ watchedTask.affectingConfigValueTasks
-      val affected = taskInstancesToCheck.exists { taskInstance =>
+      val affected = rerunAll || taskInstancesToCheck.exists { taskInstance =>
         val (_, changed, _) = taskInstance.task match {
           case configValueTask: ConfigValueTask[?] =>
             executeTask(
@@ -1148,7 +1176,6 @@ class DederProjectState(
           })
       }
     }
-  }
 
   def removeWatchedTasks(clientId: String): Unit = {
     logger.debug(s"Removing watched tasks for client ${clientId}")
@@ -1209,10 +1236,22 @@ class DederProjectState(
   }
 
   /** Notify connected BSP clients that `deder.pkl` was reloaded; each server diffs old vs new modules. */
-  /** One warning per configured plugin that failed to load, e.g. for the CLI exec output and BSP clients. */
+  /** One message per configured plugin that failed to load, for the CLI and BSP clients. */
   def pluginLoadWarnings: Seq[String] =
     for plugin <- internals.loadedPlugins; error <- plugin.error.toSeq
     yield s"Plugin '${plugin.id}' not loaded: ${error} (see 'deder plugins')"
+
+  private def pluginsNotLoadedMessage: String =
+    (pluginLoadWarnings ++ Seq("No tasks were run. Fix the plugin, or remove it from deder.pkl.")).mkString("\n")
+
+  private def failIfPluginsNotLoaded(): Unit =
+    if pluginLoadWarnings.nonEmpty then throw PluginsNotLoadedException(pluginsNotLoadedMessage)
+
+  /** A plugin can load now without a config change, e.g. because the network is back or it was published locally. */
+  private def retryFailedPlugins(): Unit = {
+    val justLoaded = System.nanoTime() - pluginsLoadedNanos < TimeUnit.SECONDS.toNanos(1)
+    if pluginLoadWarnings.nonEmpty && !justLoaded then reloadProject()
+  }
 
   private def notifyBspClientsOfPluginErrors(): Unit = {
     val warnings = pluginLoadWarnings
@@ -1249,3 +1288,5 @@ case class WatchedTaskData(
 
 /** The modules or task selected by a CLI request match nothing. */
 private final class InvalidSelectionException(message: String) extends DederException(message)
+
+private final class PluginsNotLoadedException(message: String) extends DederException(message)
