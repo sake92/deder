@@ -185,7 +185,15 @@ public class Main {
                 return;
             }
             // the timer starts AFTER server process is launched, not before
-            var startedConnectingAt = startServer(isBspClient, isApiClient, serverProps, maxConnectDuration);
+            Instant startedConnectingAt;
+            try {
+                startedConnectingAt = startServer(isBspClient, isApiClient, serverProps, maxConnectDuration);
+            } catch (IOException startError) {
+                log("Could not start the server: " + startError);
+                System.err.println("Could not start the server: " + startError.getMessage());
+                System.exit(1);
+                return;
+            }
             var connected = false;
             while (!connected && java.time.Duration.between(startedConnectingAt, Instant.now()).getSeconds() 
                     < maxConnectDuration.getSeconds()) {
