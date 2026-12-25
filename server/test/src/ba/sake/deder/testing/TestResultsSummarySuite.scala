@@ -84,6 +84,26 @@ class TestResultsSummarySuite extends munit.FunSuite {
     assert(output.contains("""deder exec -t test -m app-test "example.MySuite#returns value" "example.MySuite#throws unexpectedly""""))
   }
 
+  test("lists failures first and leaves out zero counts") {
+    def summaryLine(results: DederTestResults): String = {
+      val summary = summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(
+        resultsMap = Seq("app-test" -> results),
+        failures = Seq.empty,
+        totalDuration = Duration.ofSeconds(1)
+      )
+      summon[PlainTextWritable[TestResultsSummary]].write(summary).linesIterator.find(_.contains("Tests:")).get
+    }
+
+    val mixed = summaryLine(DederTestResults(total = 7, passed = 3, failed = 2, errors = 1, skipped = 1, duration = 5))
+    assert(mixed.contains("Tests: 2 failed, 1 errored, 1 skipped, 3 passed  │"), mixed)
+
+    val passing = summaryLine(DederTestResults(total = 3, passed = 3, failed = 0, errors = 0, skipped = 0, duration = 5))
+    assert(passing.contains("Tests: 3 passed  │"), passing)
+
+    val empty = summaryLine(DederTestResults.empty)
+    assert(empty.contains("Suites: 0 passed  │  Tests: 0 passed  │"), empty)
+  }
+
   test("uses the suite name for suite-level failures and omits reruns on success") {
     val suiteName = "example.SuiteLevelFailure"
     val failedResults = DederTestResults(
