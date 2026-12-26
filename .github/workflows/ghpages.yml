@@ -32,7 +32,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          # after a release: main, not the run's head_sha, which is the commit the release started from. The release
+          # pushes its "Releasing version" commit (with the config Pkl package metadata in docs/static/pkl/) on top of it.
+          ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
           fetch-depth: 0
       - name: Build
         env: 
