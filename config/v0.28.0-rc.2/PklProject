@@ -1,0 +1,22 @@
+/// The Deder config schema, published as the Pkl package `package://sake92.github.io/deder/pkl/config@<version>`.
+/// Its version is the Deder version (semver, no "v" prefix), passed by the release workflow.
+///
+/// The release workflow (.github/workflows/release.yaml) splits the package files: the metadata (`config@<version>`)
+/// is committed to docs/static/pkl/ and served by GitHub Pages at the package URI, the zip is an asset of the GitHub
+/// release `config@<version>`. (pkg.pkl-lang.org only redirects X.Y.Z versions to GitHub releases, not X.Y.Z-rc.N.)
+amends "pkl:Project"
+
+local repo = "sake92/deder"
+
+package {
+  name = "config"
+  baseUri = "package://sake92.github.io/deder/pkl/\(name)"
+  // the default is for local dependencies (Deder development): keep it on the major version of the published packages
+  version = read?("env:DEDER_PKL_VERSION") ?? "0.28.0"
+  packageZipUrl = "https://github.com/\(repo)/releases/download/\(name)@\(version)/\(name)@\(version).zip"
+  description = "Deder build tool config schema"
+  website = "https://sake92.github.io/deder"
+  sourceCode = "https://github.com/\(repo)/tree/v\(version)/config/resources/ba/sake/deder/config"
+  sourceCodeUrlScheme = "https://github.com/\(repo)/blob/v\(version)/config/resources/ba/sake/deder/config%{path}#L%{line}-L%{endLine}"
+  license = "Apache-2.0"
+}
