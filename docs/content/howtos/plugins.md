@@ -92,9 +92,10 @@ Every option of `TaskBuilder` is a `withX` method, and you finish with `build` o
 | `build(taskCtx => ...)` | A task that runs on every invocation. |
 | `buildCached(taskCtx => ...)` | A task that runs again only when dependency results or args change, otherwise its stored result is reused. Needs at least one `dependsOn`: without one it does not compile. |
 
-Besides regular tasks, `TaskBuilder` has three special kinds:
+Besides regular tasks, `TaskBuilder` has four special kinds:
 
 - `TaskBuilder.sourceFiles(name)` lists files the plugin reads (e.g. `.proto` files). It runs on every build and, in watch mode, on every change. It returns a `SourceFilesTaskBuilder`, which has no `dependsOn`: such a task cannot wait for other tasks.
+- `TaskBuilder.configValue[T](name)` returns a value from the plugin's config. Deder does not track the config a task reads directly, so make a cached task depend on such a task: it then runs again when the value changes, also in watch mode when `deder.pkl` changes. The value is printed and stored on disk, so return a hash if it can hold secrets. It returns a `ConfigValueTaskBuilder`, which has no `dependsOn`.
 - `TaskBuilder.sourceGenerator(name)` returns a directory of generated sources; the module compiles them.
 - `TaskBuilder.resourceGenerator(name)` returns a directory of generated resources; they are added to the module's resources.
 

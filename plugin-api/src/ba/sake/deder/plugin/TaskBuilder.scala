@@ -111,6 +111,32 @@ final class SourceFilesTaskBuilder private[plugin] (spec: TaskSpec[Seq[os.Path]]
     PluginTask.of(spec, execute)
 }
 
+/** Builds a config value task, see [[TaskBuilder.configValue]]. It has no `dependsOn`: Deder runs it when `deder.pkl`
+  * changes to see if the config changed, so it cannot wait for other tasks.
+  */
+final class ConfigValueTaskBuilder[T] private[plugin] (spec: TaskSpec[T]) {
+
+  /** Shown in `deder tasks`. */
+  def withDescription(description: String): ConfigValueTaskBuilder[T] =
+    new ConfigValueTaskBuilder(spec.copy(description = description))
+
+  /** Groups the task in `deder tasks`. */
+  def withCategory(category: String): ConfigValueTaskBuilder[T] =
+    new ConfigValueTaskBuilder(spec.copy(category = category))
+
+  /** Module types the task exists for. Empty (the default) means all module types. */
+  def withSupportedModuleTypes(moduleTypes: Set[ModuleType]): ConfigValueTaskBuilder[T] =
+    new ConfigValueTaskBuilder(spec.copy(supportedModuleTypes = moduleTypes))
+
+  /** Decides per module whether the task exists for it. Enabled for all modules by default. */
+  def withEnabled(enabled: DederModule => Boolean): ConfigValueTaskBuilder[T] =
+    new ConfigValueTaskBuilder(spec.copy(enabled = enabled))
+
+  /** Returns the config value. It is printed and stored on disk, so return a hash of values that can hold secrets. */
+  def build(execute: TaskContext[EmptyTuple] { type Result = T } => T): PluginTask[T] =
+    PluginTask.of(spec, execute)
+}
+
 object TaskBuilder {
 
   /** A regular task. */
@@ -122,6 +148,13 @@ object TaskBuilder {
     */
   def sourceFiles(name: String): SourceFilesTaskBuilder =
     new SourceFilesTaskBuilder(TaskSpec.initial[Seq[os.Path]](name, TaskSpec.Kind.SourceFiles))
+
+  /** Reads a value from the config, usually the plugin's config for the module. Deder does not track the config a task
+    * reads directly, so a cached task should depend on such a task: it runs again when the value changes, also in watch
+    * mode when `deder.pkl` changes. It cannot have dependencies.
+    */
+  def configValue[T](name: String)(using JsonRW[T], Hashable[T]): ConfigValueTaskBuilder[T] =
+    new ConfigValueTaskBuilder(TaskSpec.initial[T](name, TaskSpec.Kind.ConfigValue))
 
   /** Generates sources into the returned directory; the module compiles them together with its own sources. */
   def sourceGenerator(name: String): TaskBuilder[os.Path, EmptyTuple] =

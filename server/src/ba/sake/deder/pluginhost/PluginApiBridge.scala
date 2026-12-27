@@ -237,6 +237,20 @@ final class PluginTaskConverter(pluginId: String) {
         )
         Converted(task, v => PluginApiConversions.paths(v.asInstanceOf[Seq[DederPath]]))
 
+      case TaskSpec.Kind.ConfigValue =>
+        given JsonRW[Any] = spec.jsonRW
+        given api.Hashable[Any] = spec.hashable.asInstanceOf[api.Hashable[Any]]
+        val task = ConfigValueTask[Any](
+          name = spec.name,
+          execute = ctx => spec.execute(apiContext(ctx)),
+          supportedModuleTypes = spec.supportedModuleTypes,
+          enabled = enabled,
+          description = spec.description,
+          category = spec.category,
+          plainText = PluginResultPlainText
+        )
+        Converted(task, identity)
+
       case TaskSpec.Kind.SourceGenerator | TaskSpec.Kind.ResourceGenerator =>
         val kind =
           if spec.kind == TaskSpec.Kind.SourceGenerator then TaskKind.SourceGenerator else TaskKind.ResourceGenerator
