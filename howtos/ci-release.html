@@ -106,10 +106,10 @@ deder exec -t publishLocal -m mylib  # builds and publishes to ~/.m2, without si
   <span class="hljs-attr">publish:</span>
     <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
     <span class="hljs-attr">env:</span>
-      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_SONATYPE_PGP_SECRET:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_SONATYPE_PGP_PASSPHRASE:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.SONATYPE_USERNAME</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.SONATYPE_PASSWORD</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PGP_SECRET:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.PGP_SECRET</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PGP_PASSPHRASE:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.PGP_PASSPHRASE</span> <span class="hljs-string">}}</span>
     <span class="hljs-attr">steps:</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v5</span>
         <span class="hljs-attr">with:</span>

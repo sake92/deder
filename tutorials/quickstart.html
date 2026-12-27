@@ -99,7 +99,7 @@ deder new --list                   <span class="hljs-comment"># list the templat
 }.<span class="hljs-property">get</span>
 
 <span class="hljs-property">modules</span> {
-  ...<span class="hljs-property">myModules</span>
+  ...<span class="hljs-property">myModules</span>.<span class="hljs-property">all</span>
 }
 </code></pre>
    <p>This assumes you have a project folder structure like this (the <a href="https://sake92.github.io/deder/reference/project-layout.html#flat-style-default">flat-style layout</a>):</p>
@@ -136,7 +136,7 @@ deder <span class="hljs-built_in">exec</span> -t run -m my-module
 deder <span class="hljs-built_in">exec</span> -t compile -m my-module --watch
 
 <span class="hljs-comment"># Run tests</span>
-deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> -m my-test-module
+deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> -m my-module-test
 </code></pre>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/tutorials/installation.html">⬅️ Installation</a> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/packaging.html">Packaging ➡️</a>

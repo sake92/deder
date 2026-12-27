@@ -67,15 +67,16 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 │   ├── mylibrary     # module name
 │   │   ├── assembly
 │   │    ....         # assembly task files
-│   │   ├── classes
-│   │   │   └── ba
-│   │   │   └── ...   # class files etc.
+│   │   ├── compile
+│   │   │   └── classes
+│   │   │       └── ...   # class files etc.
 ├── server.jar        # the server JAR file
 ├── test-runner.jar   # the test-runner JAR file
 ├── server.properties # server config file, can be edited and commited to git
 ├── server.lock       # server lock file, only one is allowed to run at a time
 ├── server-cli.sock   # unix domain socket for CLI clients
 ├── server-bsp.sock   # unix domain socket for BSP clients
+├── server-tooling.sock  # unix domain socket for the Tooling Protocol (dashboards, `deder api`)
 └── server.current.version  # cached version tag for this project
 
 </code></pre>

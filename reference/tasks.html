@@ -74,7 +74,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </blockquote>
    <hr>
    <h2 id="build">Build<a href="#build" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>These tasks compile source code and manage the compile output directory.</p>
+   <p>These tasks compile source code.</p>
    <table>
     <thead>
      <tr>
@@ -87,17 +87,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td><code>compile</code></td>
       <td>all</td>
-      <td>Invokes Zinc to compile Scala/Java sources. Always runs (Zinc handles incremental compilation internally).</td>
-     </tr>
-     <tr>
-      <td><code>classes</code></td>
-      <td>all</td>
-      <td>Returns the class output directory for the module. Always runs.</td>
-     </tr>
-     <tr>
-      <td><code>semanticdb</code></td>
-      <td>all</td>
-      <td>Returns the SemanticDB output directory for the module. Always runs.</td>
+      <td>Compiles Scala/Java sources with Zinc, incrementally. Also writes SemanticDB files when <code>semanticdbEnabled</code> is set. Cached.</td>
      </tr>
     </tbody>
    </table>
@@ -122,11 +112,6 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <td><code>sourceFiles</code></td>
       <td>all</td>
       <td>Returns all <code>.scala</code>/<code>.java</code> source files found under the source roots. Cached.</td>
-     </tr>
-     <tr>
-      <td><code>generatedSources</code></td>
-      <td>all</td>
-      <td>Returns the directory for annotation-processor-generated sources.</td>
      </tr>
      <tr>
       <td><code>resources</code></td>
@@ -206,6 +191,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <td><code>jars</code></td>
       <td>all</td>
       <td>Returns the local JAR files declared in <code>jars</code>, relative to the module root. Watched in watch mode.</td>
+     </tr>
+     <tr>
+      <td><code>depsTree</code></td>
+      <td>all</td>
+      <td>Shows the resolved dependency tree with JAR sizes and version conflicts, see the <a href="https://sake92.github.io/deder/reference/cheatsheet.html#dependency-tree-analysis">Cheatsheet</a>. Cached.</td>
      </tr>
      <tr>
       <td><code>depsUpdates</code></td>
@@ -321,7 +311,7 @@ deder exec -t test -m mymodule-test com.example.FooSuite#test1  # single test
      <tr>
       <td><code>runClasspath</code></td>
       <td>all</td>
-      <td>Resolves the full runtime classpath. Cached.</td>
+      <td>Resolves the full runtime classpath. Not cached (resolution is memoized).</td>
      </tr>
      <tr>
       <td><code>mainClasses</code></td>

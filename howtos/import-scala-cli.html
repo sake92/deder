@@ -60,7 +60,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder import                    # autodetects project.scala
 deder import --from scala-cli   # explicit
 </code></pre>
-   <p>Deder runs <code>scala-cli --power export --json</code> (or <code>scala</code>, which is Scala CLI since Scala 3.5), so Scala CLI must be installed. It writes <code>deder.pkl</code>, with a module named after the project directory and a <code>&lt;name&gt;-test</code> module, and backs up an existing <code>deder.pkl</code> to <code>deder.pkl.bak1</code>, <code>.bak2</code>, ...</p>
+   <p>Deder runs <code>scala-cli --power export --json</code> (or <code>scala</code>, which is Scala CLI since Scala 3.5), so Scala CLI must be installed. It writes <code>PklProject</code> and <code>deder.pkl</code>, with a module named after the project directory and a <code>&lt;name&gt;-test</code> module, and backs up an existing <code>deder.pkl</code> to <code>deder.pkl.bak1</code>, <code>.bak2</code>, ...</p>
    <h2 id="main-and-test-code-in-separate-directories">Main and test code in separate directories<a href="#main-and-test-code-in-separate-directories" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Deder's <code>sources</code> are whole directories, while Scala CLI tells tests apart by file name (<code>Foo.test.scala</code>) or by a <code>test</code> directory. So the imported build expects main code in <code>src/</code> and tests in <code>test/</code>, a layout Scala CLI also understands.</p>
    <p>If the code isn't laid out like that, <code>deder import</code> lists the files it would move, and stops:</p>

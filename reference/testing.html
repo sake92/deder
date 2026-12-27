@@ -158,7 +158,7 @@ deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">tes
 }
 </code></pre>
    <p>Safe to increase only when all tests in the module avoid JVM-global mutable state (static fields, <code>System.setProperty</code>, security providers, default locale/timezone, shared ports, shared temp files).</p>
-   <p>Valid range: <code>1</code>–<code>256</code>.</p>
+   <p>Valid range: <code>0</code>–<code>256</code>, <code>0</code> (default) = all CPU cores.</p>
    <h3 id="multi-fork-parallelism-maxtestforks">Multi-fork parallelism (<code>maxTestForks</code>)<a href="#multi-fork-parallelism-maxtestforks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p><code>maxTestForks</code> spawns multiple forked JVMs for the same module. Test classes are distributed across forks upfront using <strong>LPT (Longest-Processing-Time) bin packing</strong>: the slowest known class is placed first, spreading work as evenly as possible. Effective fork count is <code>min(maxTestForks, discoveredTestClasses)</code> — Deder never spawns an empty fork.</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">testTemplate</span> = (template.<span class="hljs-property">asTest</span>()) {
@@ -166,7 +166,7 @@ deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">tes
 }
 </code></pre>
    <p>Multi-fork and <code>testParallelism</code> compose: each of the N forks independently runs up to <code>testParallelism</code> classes in parallel.</p>
-   <p>Valid range: <code>1</code>–<code>64</code>.</p>
+   <p>Valid range: <code>0</code>–<code>64</code>, <code>0</code> (default) = all CPU cores.</p>
    <h3 id="server-wide-fork-cap-maxconcurrenttestforks">Server-wide fork cap (<code>maxConcurrentTestForks</code>)<a href="#server-wide-fork-cap-maxconcurrenttestforks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>The <code>maxConcurrentTestForks</code> field in <code>deder.pkl</code> caps the total number of live forked JVMs across <strong>all</strong> concurrent test tasks. Per-module <code>maxTestForks</code> is capped by this value.</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">maxConcurrentTestForks</span> = <span class="hljs-number">16</span>   <span class="hljs-comment">// 0 = auto-detect (Runtime.availableProcessors())</span>

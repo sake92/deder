@@ -170,8 +170,8 @@ deder exec -t publish
   <span class="hljs-comment"># ...</span>
   <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">publish</span>
     <span class="hljs-attr">env:</span>
-      <span class="hljs-attr">DEDER_GITHUB_USERNAME:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_GITHUB_PASSWORD:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_GITHUB_USERNAME:</span> <span class="hljs-string">${{</span> <span class="hljs-string">github.actor</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_GITHUB_PASSWORD:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.GITHUB_TOKEN</span> <span class="hljs-string">}}</span>
 </code></pre>
    <p>From your machine, use a personal access token (classic) with the <code>write:packages</code> scope: GitHub Packages does not accept fine-grained tokens for Maven. If you use the GitHub CLI, <code>gh auth refresh -s write:packages</code> adds the scope, and <code>gh auth token</code> prints the token.</p>
    <h3 id="using-the-published-artifacts">Using the published artifacts<a href="#using-the-published-artifacts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>

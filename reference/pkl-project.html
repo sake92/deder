@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="">
-  <title> Untitled | Deder Documentation </title>
+  <title> PklProject and Pkl packages | Deder Documentation </title>
   <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
@@ -90,7 +90,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>A plugin publishes its config schema as a Pkl package that depends on <code>deder/config</code>. Add it to <code>PklProject</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
   [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
-  [<span class="hljs-string">"build-info"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/build-info@0.8.0"</span> }
+  [<span class="hljs-string">"build-info"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/build-info@0.9.0"</span> }
 }
 </code></pre>
    <p>and import it by name in <code>deder.pkl</code>:</p>
@@ -108,6 +108,9 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">pklHttpRewrites</span>=<span class="hljs-string">https://sake92.github.io/=https://mirror.example.com/pages/,https://github.com/=https://mirror.example.com/github/</span>
 </code></pre>
    <p>Packages are checked against their SHA-256 checksums (the zip's is in the metadata, the metadata's in <code>PklProject.deps.json</code>), so a mirror has to serve the files byte for byte.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/reference/server-properties.html">⬅️ Server Properties</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/doctor.html">Doctor ➡️</a>
+   </div>
   </main>
   <footer class="pico container site-footer">
    <div class="site-footer__identity">

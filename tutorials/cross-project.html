@@ -63,39 +63,37 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <p>To start from a working project, run <code>deder new my-app -t cross</code>: it creates the build, some code and a test.</p>
    </blockquote>
    <p>Create a <code>deder.pkl</code> file in your project root:</p>
-   <pre><code class="language-ts hljs language-typescript" data-highlighted="yes">amends <span class="hljs-string">"@deder/DederProject.pkl"</span>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"@deder/DederProject.pkl"</span></span>
 
-local <span class="hljs-keyword">const</span> scalaVersions = <span class="hljs-title class_">List</span>(<span class="hljs-string">"2.13.18"</span>, <span class="hljs-string">"3.7.4"</span>)
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">scalaVersions</span> = List(<span class="hljs-string">"2.13.18"</span>, <span class="hljs-string">"3.7.4"</span>)
 
-local <span class="hljs-keyword">const</span> <span class="hljs-attr">commonModules</span>: <span class="hljs-title class_">List</span>&lt;<span class="hljs-title class_">ScalaModule</span>&gt; =
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">commonModules</span>: <span class="hljs-type"><span class="hljs-type">List</span>&lt;<span class="hljs-type">ScalaModule</span>&gt; </span>=
   scalaVersions
-    .<span class="hljs-title function_">map</span>((sv) -&gt;
-        <span class="hljs-keyword">new</span> <span class="hljs-title class_">CreateCrossModules</span> {
-          root = <span class="hljs-string">"common"</span>
-          template = <span class="hljs-keyword">new</span> {
-            scalaVersion = sv
+    .<span class="hljs-property">map</span>((sv) -&gt;
+        <span class="hljs-keyword">new</span> <span class="hljs-property">CreateCrossModules</span> {
+          <span class="hljs-property">root</span> = <span class="hljs-string">"common"</span>
+          <span class="hljs-property">template</span> = <span class="hljs-property">new</span> {
+            <span class="hljs-property">scalaVersion</span> = sv
           }
-          jsTemplate = (template.<span class="hljs-title function_">asJs</span>()) {
-            scalaJsVersion = <span class="hljs-string">"1.22.0"</span>
+          <span class="hljs-property">jsTemplate</span> = (template.<span class="hljs-property">asJs</span>()) {
+            <span class="hljs-property">scalaJsVersion</span> = <span class="hljs-string">"1.22.0"</span>
           }
-          nativeTemplate = (template.<span class="hljs-title function_">asNative</span>()) {
-            scalaNativeVersion = <span class="hljs-string">"0.5.10"</span>
+          <span class="hljs-property">nativeTemplate</span> = (template.<span class="hljs-property">asNative</span>()) {
+            <span class="hljs-property">scalaNativeVersion</span> = <span class="hljs-string">"0.5.10"</span>
           }
         }
       .<span class="hljs-property">get</span>
       .<span class="hljs-property">all</span>
     )
-    .<span class="hljs-title function_">flatten</span>()
+    .<span class="hljs-property">flatten</span>()
 
-modules {
-  ...commonModules
+<span class="hljs-property">modules</span> {
+  ...<span class="hljs-property">commonModules</span>
 }
 </code></pre>
    <p>This might seem a bit verbose, but it is very flexible.
     <br>
-    The <code>CreateCrossModules</code> helper creates 3 modules for each scala version: one for JVM, one for JS, and one for Native.
-    <br>
-    Then the <code>scalaVersions</code> list specifies which scala versions you want to support. We loop through the <code>scalaVersions</code> list and create modules for each version, and then flatten the result to get a single list of modules.</p>
+    The <code>CreateCrossModules</code> helper creates 6 modules for each scala version: a main and a test module for each of JVM, JS and Native. Then the <code>scalaVersions</code> list specifies which scala versions you want to support. We loop through the <code>scalaVersions</code> list and create modules for each version, and then flatten the result to get a single list of modules.</p>
    <p>For BSP/IDE import, Deder exposes only the latest Scala version of each platform family by default, so large cross-version builds stay manageable in Metals and IntelliJ. If you want to override that projection, set <code>bspVisible</code> on a module or helper template:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">template</span> = <span class="hljs-property">new</span> {
   <span class="hljs-property">scalaVersion</span> = sv
@@ -111,19 +109,23 @@ modules {
    <pre><code class="language-shell hljs" data-highlighted="yes"><span class="hljs-meta prompt_">$ </span><span class="language-bash">deder modules</span>
 common-js-2.13.18
 common-js-3.7.4
+common-js-test-2.13.18
+common-js-test-3.7.4
 common-jvm-2.13.18
 common-jvm-3.7.4
 common-jvm-test-2.13.18
 common-jvm-test-3.7.4
 common-native-2.13.18
 common-native-3.7.4
+common-native-test-2.13.18
+common-native-test-3.7.4
 </code></pre>
    <hr>
    <p>You can even filter the <code>commonModules</code> list, if you want to remove some modules.
     <br>
-    For example, if Scala Native is not ready for Scala 3.7.4, you can filter it out like this:</p>
+    For example, if Scala Native is not ready for Scala 3.7.4, you can filter out its main and test modules like this:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">modules</span> {
-  ...<span class="hljs-property">commonModules</span>.<span class="hljs-property">filter</span>((m) -&gt; !m.<span class="hljs-property">id</span>.<span class="hljs-property">endsWith</span>(<span class="hljs-string">"-native-3.7.4"</span>))
+  ...<span class="hljs-property">commonModules</span>.<span class="hljs-property">filter</span>((m) -&gt; !(m.<span class="hljs-property">id</span>.<span class="hljs-property">contains</span>(<span class="hljs-string">"-native-"</span>) &amp;&amp; m.<span class="hljs-property">id</span>.<span class="hljs-property">endsWith</span>(<span class="hljs-string">"-3.7.4"</span>)))
 }
 </code></pre>
    <div role="group">

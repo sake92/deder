@@ -155,7 +155,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>Test resources: <code>{root}/test/resources/</code></li>
    </ul>
    <h2 id="maven--sbt-style-maven-sbt">Maven / SBT style (<code>maven</code>, <code>sbt</code>)<a href="#maven--sbt-style-maven-sbt" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Both layouts follow the <code>src/main/...</code> and <code>src/test/...</code> convention used by Maven, Gradle, and SBT. The directory structure is identical; the difference is whether version-specific source directories are added (see <a href="#version-specific-source-directories">below</a>).</p>
+   <p>Both layouts follow the <code>src/main/...</code> and <code>src/test/...</code> convention used by Maven, Gradle, and SBT. The directory structure is identical; the difference is how version-specific source directories are named (see <a href="#version-specific-source-directories">below</a>).</p>
    <pre><code class="language- hljs language-nix" data-highlighted="yes">my-module<span class="hljs-symbol">/</span>
 ├── src<span class="hljs-symbol">/</span>
 │   ├── main<span class="hljs-symbol">/</span>
@@ -201,10 +201,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language- hljs language-nix" data-highlighted="yes">my-module<span class="hljs-symbol">/</span>
 └── src<span class="hljs-symbol">/</span>
     └── main<span class="hljs-symbol">/</span>
-        └── scala<span class="hljs-symbol">/</span>
-            ├── scala-<span class="hljs-number">3</span><span class="hljs-symbol">/</span>                  ← version-specific (deder style)
-            ├── scala-<span class="hljs-number">3.7</span><span class="hljs-symbol">/</span>
-            └── scala-<span class="hljs-number">3.7</span>.<span class="hljs-number">4</span><span class="hljs-symbol">/</span>
+        ├── scala<span class="hljs-symbol">/</span>
+        ├── scala-<span class="hljs-number">3</span><span class="hljs-symbol">/</span>                      ← version-specific (deder style)
+        ├── scala-<span class="hljs-number">3.7</span><span class="hljs-symbol">/</span>
+        └── scala-<span class="hljs-number">3.7</span>.<span class="hljs-number">4</span><span class="hljs-symbol">/</span>
 </code></pre>
    <h3 id="sbt-style-versionstyle--sbt">SBT style (<code>versionStyle = "sbt"</code>)<a href="#sbt-style-versionstyle--sbt" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>Used by all <code>sbt*</code> layouts. For Scala version <code>3.7.4</code>:</p>
@@ -221,7 +221,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li><code>2.13-</code> — for Scala 2.12 and older, code for the versions before <code>2.13</code></li>
    </ul>
    <h2 id="cross-platform-layouts">Cross-platform layouts<a href="#cross-platform-layouts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>For projects targeting multiple platforms (JVM, JS, Native), <code>CreateCrossModules</code> supports three layout styles via the <code>layout</code> parameter.</p>
+   <p>For projects targeting multiple platforms (JVM, JS, Native), <code>CreateCrossModules</code> supports three sbt-style layouts via the <code>layout</code> parameter. With the <code>default</code> layout, shared code is in <code>src/</code> and platform-specific code in <code>src-jvm/</code>, <code>src-js/</code> and <code>src-native/</code>.</p>
    <h3 id="sbt-cross-full"><code>sbt-cross-full</code><a href="#sbt-cross-full" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>Shared sources go under a <code>shared/</code> prefix, platform-specific sources under <code>jvm/</code>, <code>js/</code>, <code>native/</code>:</p>
    <pre><code class="language- hljs language-nix" data-highlighted="yes">my-module<span class="hljs-symbol">/</span>
@@ -230,10 +230,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 │   │   ├── main<span class="hljs-symbol">/</span>
 │   │   │   ├── scala<span class="hljs-symbol">/</span>                   ← shared across all platforms
 │   │   │   ├── scala-<span class="hljs-number">3</span><span class="hljs-symbol">/</span>                 ← version-specific (sbt style)
-│   │   │   └── scala-<span class="hljs-number">3.7</span><span class="hljs-symbol">/</span>
+│   │   │   ├── scala-<span class="hljs-number">3.7</span><span class="hljs-symbol">/</span>
+│   │   │   └── resources<span class="hljs-symbol">/</span>               ← shared resources
 │   │   └── test<span class="hljs-symbol">/</span>
 │   │       └── scala<span class="hljs-symbol">/</span>                   ← shared test sources
-│   └── resources<span class="hljs-symbol">/</span>                       ← shared resources
 ├── jvm<span class="hljs-symbol">/</span>
 │   └── src<span class="hljs-symbol">/</span>
 │       ├── main<span class="hljs-symbol">/</span>

@@ -60,7 +60,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder import                # autodetects pom.xml
 deder import --from maven   # explicit
 </code></pre>
-   <p>Deder runs <code>mvn help:effective-pom</code> (or the project's <code>./mvnw</code> if there is one), so Maven must be installed and able to resolve the build, including parent POMs and BOMs. It writes <code>deder.pkl</code> and backs up an existing one to <code>deder.pkl.bak1</code>, <code>.bak2</code>, ...</p>
+   <p>Deder runs <code>mvn help:effective-pom</code> (or the project's <code>./mvnw</code> if there is one), so Maven must be installed and able to resolve the build, including parent POMs and BOMs. It writes <code>deder.pkl</code> and <code>PklProject</code>, and backs up an existing <code>deder.pkl</code> to <code>deder.pkl.bak1</code>, <code>.bak2</code>, ...</p>
    <p>Each Maven module with sources (any packaging but <code>pom</code>) becomes a <code>CreateJavaModules</code>, or a <code>CreateScalaModules</code> when it depends on <code>scala-library</code>/<code>scala3-library</code>, with <code>layout = "maven"</code>: a main module with the Maven <code>artifactId</code> as its id, and a <code>&lt;artifactId&gt;-test</code> module. Parent and aggregator POMs only contribute what their children inherit.</p>
    <h2 id="what-is-mapped">What is mapped<a href="#what-is-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <table>

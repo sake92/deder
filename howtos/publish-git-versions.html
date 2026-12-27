@@ -168,8 +168,8 @@ DEDER_VERSION_SNAPSHOT=true deder exec -t version -m mylib  # 0.7.2-SNAPSHOT
     <span class="hljs-attr">if:</span> <span class="hljs-string">github.event_name</span> <span class="hljs-string">==</span> <span class="hljs-string">'push'</span> <span class="hljs-string">&amp;&amp;</span> <span class="hljs-string">github.ref</span> <span class="hljs-string">==</span> <span class="hljs-string">'refs/heads/main'</span>
     <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
     <span class="hljs-attr">env:</span>
-      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.SONATYPE_USERNAME</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.SONATYPE_PASSWORD</span> <span class="hljs-string">}}</span>
     <span class="hljs-attr">steps:</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v5</span>
         <span class="hljs-attr">with:</span>
@@ -192,10 +192,10 @@ DEDER_VERSION_SNAPSHOT=true deder exec -t version -m mylib  # 0.7.2-SNAPSHOT
   <span class="hljs-attr">publish:</span>
     <span class="hljs-attr">runs-on:</span> <span class="hljs-string">ubuntu-latest</span>
     <span class="hljs-attr">env:</span>
-      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_SONATYPE_PGP_SECRET:</span> <span class="hljs-string">$</span>
-      <span class="hljs-attr">DEDER_SONATYPE_PGP_PASSPHRASE:</span> <span class="hljs-string">$</span>
+      <span class="hljs-attr">DEDER_SONATYPE_USERNAME:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.SONATYPE_USERNAME</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PASSWORD:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.SONATYPE_PASSWORD</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PGP_SECRET:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.PGP_SECRET</span> <span class="hljs-string">}}</span>
+      <span class="hljs-attr">DEDER_SONATYPE_PGP_PASSPHRASE:</span> <span class="hljs-string">${{</span> <span class="hljs-string">secrets.PGP_PASSPHRASE</span> <span class="hljs-string">}}</span>
     <span class="hljs-attr">steps:</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">actions/checkout@v5</span>
         <span class="hljs-attr">with:</span>

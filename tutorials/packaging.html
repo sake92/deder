@@ -46,7 +46,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#packaging-tutorial">Packaging Tutorial</a>
          <ul>
           <li><a href="#packaging-a-jar">Packaging a JAR</a></li>
-          <li><a href="#packaging-an-assemby-jar-uber-jar">Packaging an assemby JAR (uber JAR)</a></li>
+          <li><a href="#packaging-an-assembly-jar-uber-jar">Packaging an assembly JAR (uber JAR)</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -89,19 +89,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <br>
     You should see <code>Hello world!</code> printed in console.</p>
    <h2 id="packaging-a-jar">Packaging a JAR<a href="#packaging-a-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>If we try to run the <code>jar</code> task we will get an error:</p>
-   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t jar -m myapp
-[info] Executing 'jar' task on module: myapp
-[error] POM settings are not set for myapp
-</code></pre>
-   <p>Let's add just the minimal <code>pomSettings</code> so we can build it, add this inside <code>template</code> block:</p>
-   <pre><code class="language- hljs language-pkl" data-highlighted="yes"><span class="hljs-property">pomSettings</span> {
-  <span class="hljs-property">groupId</span> = <span class="hljs-string">"com.example"</span>
-  <span class="hljs-property">artifactId</span> = <span class="hljs-string">"myapp"</span>
-  <span class="hljs-property">name</span> = <span class="hljs-string">"myapp"</span>
-}
-</code></pre>
-   <p>then run this:</p>
+   <p>Run the <code>jar</code> task:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t jar -m myapp
 <span class="hljs-meta prompt_"># </span><span class="language-bash">will <span class="hljs-built_in">print</span></span>
 <span class="hljs-meta prompt_"># </span><span class="language-bash">[myapp]</span>
@@ -116,7 +104,7 @@ Caused by: java.lang.NoClassDefFoundError: scala/util/CommandLineParser$ParseErr
     <br>
     It does not go recursively through your module deps and add those JARs..</p>
    <p>The <code>jar</code> task is used as part of publishing process. A <code>pom.xml</code> file will be distributed together with it, so that users of your jar (usually a library) know which dependencies it needs. Then the build tool will download those and add to the classpath (you don't need to worry about this too much)</p>
-   <h2 id="packaging-an-assemby-jar-uber-jar">Packaging an assemby JAR (uber JAR)<a href="#packaging-an-assemby-jar-uber-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <h2 id="packaging-an-assembly-jar-uber-jar">Packaging an assembly JAR (uber JAR)<a href="#packaging-an-assembly-jar-uber-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>If you build an <em>assembly JAR</em>, you will be able to run it:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t assembly -m myapp
 <span class="hljs-meta prompt_"># </span><span class="language-bash">will <span class="hljs-built_in">print</span></span>
@@ -131,8 +119,8 @@ java -jar .deder/out/myapp/assembly/out.jar
     It will also:</p>
    <ul>
     <li>resolve the dependencies and add them to final JAR</li>
-    <li>add you module classes to final JAR</li>
-    <li>add a <code>META-INF/MANIFETS.MF</code> file with <code>Main-Class</code> entry, so you dont have to specify the main class on CLI</li>
+    <li>add your module classes to final JAR</li>
+    <li>add a <code>META-INF/MANIFEST.MF</code> file with <code>Main-Class</code> entry, so you don't have to specify the main class on CLI</li>
    </ul>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/tutorials/quickstart.html">⬅️ Quickstart</a> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/publishing.html">Publishing ➡️</a>

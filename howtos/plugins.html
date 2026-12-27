@@ -106,7 +106,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepository</span> { <span class="hljs-property">url</span> = <span class="hljs-string">"https://central.sonatype.com/repository/maven-snapshots/"</span> }
 }
 </code></pre>
-   <p>and depend on the snapshot version, e.g. <code>"ba.sake::deder-plugin-api:0.23.1-SNAPSHOT"</code>. For the next patch version after the latest release, check the <a href="https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml">snapshots repository</a>. Run the consumer project on the early-access server, so it matches the API your plugin was built against.</p>
+   <p>and depend on the snapshot version, e.g. <code>"ba.sake::deder-plugin-api:0.28.1-SNAPSHOT"</code>. For the next patch version after the latest release, check the <a href="https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml">snapshots repository</a>. Run the consumer project on the early-access server, so it matches the API your plugin was built against.</p>
    <h2 id="implementing-dederplugin">Implementing <code>DederPlugin</code><a href="#implementing-dederplugin" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.plugin.*
 
@@ -255,15 +255,16 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 <span class="hljs-comment">// used for parsing on the plugin side</span>
 <span class="hljs-property">config</span>: <span class="hljs-type"><span class="hljs-type">MyPluginConfig</span> </span>= <span class="hljs-property">new</span> {}
 </code></pre>
-   <p><code>pkl project package pkl</code> builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own packages: upload the built files to a release tagged <code>&lt;name&gt;@&lt;version&gt;</code> (e.g. <code>my-plugin@0.1.0</code>). <code>pkg.pkl-lang.org/github.com/&lt;owner&gt;/&lt;repo&gt;/&lt;name&gt;@&lt;version&gt;</code> redirects to it, but only for <code>X.Y.Z</code> versions, not pre-releases like <code>1.0.0-rc.1</code>. Any HTTPS host works too: the metadata must be at <code>https://&lt;baseUri without package://&gt;@&lt;version&gt;</code> and the zip at <code>packageZipUrl</code>. Deder itself serves the metadata from GitHub Pages and the zip from a GitHub release. A published version must never change, because projects pin its checksum. The plugin JAR doesn't need the schema: Deder evaluates the user's <code>deder.pkl</code> and maps your plugin's config onto the generated classes.</p>
+   <p><code>pkl project package pkl</code> builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own packages: upload the built files to a release tagged <code>&lt;name&gt;@&lt;version&gt;</code> (e.g. <code>my-plugin@1.0.0</code>). <code>pkg.pkl-lang.org/github.com/&lt;owner&gt;/&lt;repo&gt;/&lt;name&gt;@&lt;version&gt;</code> redirects to it, but only for <code>X.Y.Z</code> versions, not pre-releases like <code>1.0.0-rc.1</code>. Any HTTPS host works too: the metadata must be at <code>https://&lt;baseUri without package://&gt;@&lt;version&gt;</code> and the zip at <code>packageZipUrl</code>. Deder itself serves the metadata from GitHub Pages and the zip from a GitHub release. A published version must never change, because projects pin its checksum. The plugin JAR doesn't need the schema: Deder evaluates the user's <code>deder.pkl</code> and maps your plugin's config onto the generated classes.</p>
    <h3 id="2-generate-java-bindings">2. Generate Java bindings<a href="#2-generate-java-bindings" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <p>Let the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generate the Java config classes at build time, in your plugin's <code>deder.pkl</code>:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl"</span> <span class="hljs-keyword">as</span> PklP</span>
-
-<span class="hljs-comment">// the Pkl plugin is published to Sonatype Central Snapshots</span>
-<span class="hljs-property">repositories</span> {
-  <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepository</span> { <span class="hljs-property">url</span> = <span class="hljs-string">"https://central.sonatype.com/repository/maven-snapshots/"</span> }
+   <p>Let the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generate the Java config classes at build time, at your plugin project's root. Add it to the root <code>PklProject</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
+  [<span class="hljs-string">"pkl"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/pkl@0.9.0"</span> }
 }
+</code></pre>
+   <p>and to <code>deder.pkl</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@pkl/PklPlugin.pkl"</span> <span class="hljs-keyword">as</span> PklP</span>
 
 <span class="hljs-property">plugins</span> {
   <span class="hljs-keyword">new</span> PklP.<span class="hljs-property">PklPlugin</span> {
@@ -278,7 +279,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   }
 }
 </code></pre>
-   <p>The classes are regenerated whenever the schema changes, so there is nothing to regenerate by hand or commit. See <a href="https://github.com/sake92/deder/tree/main/examples/hello-plugin"><code>examples/hello-plugin</code></a> for a complete plugin.</p>
+   <p>The classes are regenerated whenever the schema changes, so there is nothing to regenerate by hand or commit. Commit <code>pkl/PklProject.deps.json</code> (create it with <code>pkl project resolve pkl</code>): the generator needs it to resolve <code>@deder/DederPlugins.pkl</code>. See the <a href="https://github.com/sake92/deder-plugins">deder-plugins repo</a> for complete plugins.</p>
    <h3 id="3-read-config-in-init-function">3. Read config in <code>init</code> function<a href="#3-read-config-in-init-function" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.plugin.*
 
@@ -301,7 +302,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>Add your plugin's package to the project's <code>PklProject</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
   [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
-  [<span class="hljs-string">"my-plugin"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://example.github.io/my-deder-plugin/my-plugin@1.0.0"</span> }
+  [<span class="hljs-string">"my-plugin"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/example/my-deder-plugin/my-plugin@1.0.0"</span> }
 }
 </code></pre>
    <p>then import it by name and instantiate the typed plugin class directly:</p>
