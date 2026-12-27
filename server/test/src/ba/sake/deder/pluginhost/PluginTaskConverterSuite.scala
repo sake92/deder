@@ -121,6 +121,37 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     }
   }
 
+  test("config value tasks become watched config tasks") {
+    withProject { _ =>
+      val moduleType = project.modules.get(0).`type`
+      val config = api.TaskBuilder
+        .configValue[String]("myConfig")
+        .withSupportedModuleTypes(Set(moduleType))
+        .withDescription("My config")
+        .withCategory("Mine")
+        .build(ctx => s"config of ${ctx.module.id}")
+      val internal = PluginTaskConverter("test").convert(config)
+
+      assert(internal.isInstanceOf[ConfigValueTask[?]], internal)
+      assertEquals(internal.featureTags, Seq(FeatureTag.ConfigAware))
+      assertEquals(internal.supportedModuleTypes, Set(moduleType))
+      assertEquals((internal.description, internal.category), ("My config", "Mine"))
+      val value = execute(internal, Seq.empty)._1
+      assertEquals(value, s"config of ${project.modules.get(0).id}")
+      // the value is shown when the task is run directly
+      val summary = MultiModuleResults(Map("m" -> value), Seq.empty, 0L)
+      val plainText = internal.summarizable.plainTextW.asInstanceOf[PlainTextWritable[Any]].write(summary)
+      assert(plainText.contains(value.toString), plainText)
+    }
+  }
+
+  test("a config value task with dependencies does not compile") {
+    val errors = compileErrors(
+      """api.TaskBuilder.configValue[String]("c").dependsOn(api.TaskBuilder[String]("x").build(_ => ""))"""
+    )
+    assert(errors.contains("dependsOn is not a member of"), errors)
+  }
+
   test("cached tasks reuse their result while dependency results are unchanged") {
     withProject { _ =>
       var executions = 0

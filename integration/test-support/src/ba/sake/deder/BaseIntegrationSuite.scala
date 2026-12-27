@@ -50,6 +50,24 @@ trait BaseIntegrationSuite extends munit.FunSuite {
     tempDir
   }
 
+  /** Stages a project next to others in `parentDir`, without rewriting its deder.pkl: a plugin's consumer imports the
+    * plugin's schema by a relative path.
+    */
+  protected def stageSiblingProject(parentDir: os.Path, projectName: String): os.Path = {
+    val stagedPath = parentDir / projectName
+    val sourceDir = testResourceDir / os.RelPath(s"sample-projects/$projectName")
+    os.makeDir.all(stagedPath)
+    for entry <- os.list(sourceDir) if entry.last != ".deder" do
+      os.copy(entry, stagedPath / entry.last, createFolders = true, replaceExisting = true)
+
+    os.write.over(
+      stagedPath / ".deder/server.properties",
+      s"localPath=$dederServerPath\ntestRunnerLocalPath=$dederTestRunnerPath\nmaxConnectSeconds=300\n",
+      createFolders = true
+    )
+    stagedPath
+  }
+
   def withTestProject(
       testProjectPath: os.RelPath,
       serverProperties: Map[String, String] = Map.empty

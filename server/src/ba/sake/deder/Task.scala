@@ -559,7 +559,9 @@ class ConfigValueTask[T: JsonRW: Hashable](
     enabled: PartialFunction[DederModule, Boolean] = { case _ => true },
     description: String = "",
     category: String = "",
-    override val internal: Boolean = false
+    override val internal: Boolean = false,
+    // shows the value when the task is run directly
+    plainText: PlainTextWritable[T] = PlainTextWritable.default[T]
 ) extends TaskImpl[T, EmptyTuple, MultiModuleResults[T]](
       name,
       execute,
@@ -571,8 +573,20 @@ class ConfigValueTask[T: JsonRW: Hashable](
       description,
       category,
       internal = internal
+    )(using
+      summon[JsonRW[T]],
+      summon[Hashable[T]],
+      ConfigValueTask.summarizable(plainText),
+      summon[TaskDeps[EmptyTuple] =:= true]
     ) {
   override def toString(): String = s"ConfigValueTask($name)"
+}
+
+object ConfigValueTask {
+  private def summarizable[T: JsonRW](plainText: PlainTextWritable[T]): Summarizable[T, MultiModuleResults[T]] = {
+    given PlainTextWritable[T] = plainText
+    summon[Summarizable[T, MultiModuleResults[T]]]
+  }
 }
 
 /** Aggregator task: at DAG-build time, depends on every registered task with matching `collectKind` for the current

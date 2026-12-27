@@ -44,6 +44,6 @@ private[deder] object TaskSpec {
     )
 
   enum Kind {
-    case Standard, SourceFiles, SourceGenerator, ResourceGenerator
+    case Standard, SourceFiles, ConfigValue, SourceGenerator, ResourceGenerator
   }
 }

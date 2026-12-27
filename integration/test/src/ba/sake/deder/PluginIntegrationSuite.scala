@@ -6,22 +6,6 @@ import scala.util.Using
 
 class PluginIntegrationSuite extends BaseIntegrationSuite {
 
-  private def stageSiblingProject(parentDir: os.Path, projectName: String): os.Path = {
-    val stagedPath = parentDir / projectName
-    // Copy project files without rewriting deder.pkl: the consumer imports the plugin's schema by a relative path
-    val sourceDir = testResourceDir / os.RelPath(s"sample-projects/$projectName")
-    os.makeDir.all(stagedPath)
-    for entry <- os.list(sourceDir) if entry.last != ".deder" do
-      os.copy(entry, stagedPath / entry.last, createFolders = true, replaceExisting = true)
-
-    os.write.over(
-      stagedPath / ".deder/server.properties",
-      s"localPath=$dederServerPath\ntestRunnerLocalPath=$dederTestRunnerPath\nmaxConnectSeconds=300\n",
-      createFolders = true
-    )
-    stagedPath
-  }
-
   test("deder should publish hello-plugin to ./tmp/m2 and load its typed task in consumer") {
     val tempParent = os.pwd / "tmp" / s"hello-plugin-sync-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
@@ -56,7 +40,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
         0,
         s"plugins failed: exit=${pluginsRes.exitCode}\nstderr=${pluginsRes.err.text()}\nstdout=${pluginsRes.out.text()}"
       )
-      assert(pluginsRes.out.text().contains("hello (generatedResource, hello)"), pluginsRes.out.text())
+      assert(pluginsRes.out.text().contains("hello (cachedHello, generatedResource, hello, helloConfig)"), pluginsRes.out.text())
     } finally {
       executeDederCommand(pluginPath, "shutdown")
       executeDederCommand(consumerPath, "shutdown")

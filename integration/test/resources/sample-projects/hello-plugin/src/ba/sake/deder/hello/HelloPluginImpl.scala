@@ -15,6 +15,17 @@ class HelloPluginImpl extends DederPlugin {
         greeting
       }
 
+    val helloConfigTask = TaskBuilder
+      .configValue[String]("helloConfig")
+      .build(_ => greeting)
+
+    val cachedHelloTask = TaskBuilder[String]("cachedHello")
+      .dependsOn(helloConfigTask)
+      .buildCached { taskCtx =>
+        val Tuple1(configuredGreeting) = taskCtx.depResults
+        s"Cached: $configuredGreeting"
+      }
+
     val generatedResourceTask = TaskBuilder
       .resourceGenerator("generatedResource")
       .build { taskCtx =>
@@ -24,6 +35,6 @@ class HelloPluginImpl extends DederPlugin {
         taskCtx.out
       }
 
-    Right(PluginSetup(Seq(helloTask, generatedResourceTask)))
+    Right(PluginSetup(Seq(helloTask, helloConfigTask, cachedHelloTask, generatedResourceTask)))
   }
 }
