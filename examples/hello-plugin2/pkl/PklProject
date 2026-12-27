@@ -1,0 +1,13 @@
+/// The plugin's config schema as a Pkl package. The example is not published, projects use it as a local dependency.
+amends "pkl:Project"
+
+package {
+  name = "hello-plugin2"
+  baseUri = "package://example.com/\(name)"
+  version = "0.0.1"
+  packageZipUrl = "https://example.com/\(name)@\(version).zip"
+}
+
+dependencies {
+  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.28.0" }
+}
