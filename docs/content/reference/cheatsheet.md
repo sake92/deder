@@ -69,6 +69,10 @@ deder tasks
 # supports --format json|mermaid|dot
 deder plan -m common -t compileClasspath
 
+################
+# list configured plugins and their load status
+deder plugins
+
 
 ################ run tasks
 # by default executes compile on all modules

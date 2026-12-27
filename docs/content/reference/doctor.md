@@ -35,10 +35,10 @@ Example output:
 
 ```
 Client checks:
-[INFO] Client: 0.24.0 (Mac OS X aarch64)
+[INFO] Client: 0.28.0 (Mac OS X aarch64)
 [ OK ] Java: openjdk version "21.0.5" 2024-10-15
 [INFO] Cache: /Users/me/Library/Caches/Deder
-[ OK ] Project: deder.pkl found, server version: 0.24.0 (deder.pkl amends)
+[ OK ] Project: deder.pkl found, server version: 0.28.0 (PklProject)
 [WARN] server.properties: Unknown property 'logLvl', it is ignored
        -> Did you mean 'logLevel'?
 [INFO] Server: not running, it will be started for the server-side checks
@@ -64,7 +64,7 @@ Client checks:
 | Check       | What it checks                                                                                                                                       | How to fix                                                                                                                                           |
 |-------------|-------------------------------------------------------------------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------|
 | `Server`    | Prints the server version, PID and the JVM it runs on.                                                                                               | -                                                                                                                                                    |
-| `Versions`  | Compares client and server versions. They don't have to match, so a difference is only a warning.                                                    | If something misbehaves, update the client or the `amends` version in `deder.pkl`.                                                                  |
+| `Versions`  | Compares client and server versions. They don't have to match, so a difference is only a warning.                                                    | If something misbehaves, update the client or the Deder version in `PklProject`.                                                                  |
 | `deder.pkl` | Evaluates `deder.pkl` and shows the number of modules, or the Pkl evaluation error.                                                                  | Fix the config. The server reloads it automatically on save.                                                                                        |
 | `Plugins`   | Every configured plugin loaded, with its number of tasks, or the error it failed with.                                                              | See the error, or `.deder/logs/server.log`. See [Plugins](/howtos/plugins.html).                                                                   |
 | `BSP`       | Whether BSP is enabled in `deder.pkl`. Warns when it is disabled but `.bsp/deder-bsp.json` exists, because the IDE then cannot connect. `bspEnabled` defaults to `false` when the `CI` environment variable is set. | Set `bspEnabled = true` and restart the server with `deder shutdown`.                                                                               |

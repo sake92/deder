@@ -147,6 +147,7 @@ publishTo = new MavenRepo {
 ```
 
 In GitHub Actions, the workflow's `GITHUB_TOKEN` can publish to its own repository:
+{% raw %}
 ```yaml
 permissions:
   contents: read
@@ -158,6 +159,7 @@ steps:
       DEDER_GITHUB_USERNAME: ${{ github.actor }}
       DEDER_GITHUB_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
 ```
+{% endraw %}
 
 From your machine, use a personal access token (classic) with the `write:packages` scope:
 GitHub Packages does not accept fine-grained tokens for Maven.

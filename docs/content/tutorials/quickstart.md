@@ -63,7 +63,7 @@ local const myModules = new CreateScalaModules {
 }.get
 
 modules {
-  ...myModules
+  ...myModules.all
 }
 ```
 
@@ -112,5 +112,5 @@ deder exec -t run -m my-module
 deder exec -t compile -m my-module --watch
 
 # Run tests
-deder exec -t test -m my-test-module
+deder exec -t test -m my-module-test
 ```

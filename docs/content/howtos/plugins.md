@@ -38,7 +38,7 @@ repositories {
 }
 ```
 
-and depend on the snapshot version, e.g. `"ba.sake::deder-plugin-api:0.23.1-SNAPSHOT"`.
+and depend on the snapshot version, e.g. `"ba.sake::deder-plugin-api:0.28.1-SNAPSHOT"`.
 For the next patch version after the latest release, check the
 [snapshots repository](https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml).
 Run the consumer project on the early-access server, so it matches the API your plugin was built against.
@@ -196,7 +196,7 @@ config: MyPluginConfig = new {}
 ```
 
 `pkl project package pkl` builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own
-packages: upload the built files to a release tagged `<name>@<version>` (e.g. `my-plugin@0.1.0`).
+packages: upload the built files to a release tagged `<name>@<version>` (e.g. `my-plugin@1.0.0`).
 `pkg.pkl-lang.org/github.com/<owner>/<repo>/<name>@<version>` redirects to it, but only for `X.Y.Z` versions, not
 pre-releases like `1.0.0-rc.1`. Any HTTPS host works too: the metadata must be at
 `https://<baseUri without package://>@<version>` and the zip at `packageZipUrl`. Deder itself serves the metadata from
@@ -208,15 +208,19 @@ generated classes.
 ### 2. Generate Java bindings
 
 Let the [Pkl plugin](https://sake92.github.io/deder-plugins/plugins/pkl.html) generate the Java config classes at build time,
-in your plugin's `deder.pkl`:
+at your plugin project's root. Add it to the root `PklProject`:
 
 ```pkl
-import "https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl" as PklP
-
-// the Pkl plugin is published to Sonatype Central Snapshots
-repositories {
-  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
+dependencies {
+  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.28.0" }
+  ["pkl"] { uri = "package://sake92.github.io/deder-plugins/pkl/pkl@0.9.0" }
 }
+```
+
+and to `deder.pkl`:
+
+```pkl
+import "@pkl/PklPlugin.pkl" as PklP
 
 plugins {
   new PklP.PklPlugin {
@@ -233,7 +237,8 @@ plugins {
 ```
 
 The classes are regenerated whenever the schema changes, so there is nothing to regenerate by hand or commit.
-See [`examples/hello-plugin`](https://github.com/sake92/deder/tree/main/examples/hello-plugin) for a complete plugin.
+Commit `pkl/PklProject.deps.json` (create it with `pkl project resolve pkl`): the generator needs it to resolve `@deder/DederPlugins.pkl`.
+See the [deder-plugins repo](https://github.com/sake92/deder-plugins) for complete plugins.
 
 ### 3. Read config in `init` function
 
@@ -264,7 +269,7 @@ Add your plugin's package to the project's `PklProject`:
 ```pkl
 dependencies {
   ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.28.0" }
-  ["my-plugin"] { uri = "package://example.github.io/my-deder-plugin/my-plugin@1.0.0" }
+  ["my-plugin"] { uri = "package://pkg.pkl-lang.org/github.com/example/my-deder-plugin/my-plugin@1.0.0" }
 }
 ```
 

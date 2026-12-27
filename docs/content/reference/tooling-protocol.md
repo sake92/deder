@@ -5,7 +5,7 @@ description: Design of the Deder Tooling Protocol, the server API for dashboards
 
 # {{ page.title }}
 
-> **Status: new.** Method names and shapes may still change until the first release that ships it.
+> Available since Deder 0.25. See [Compatibility](#compatibility) for what can change between versions.
 
 The Deder Tooling Protocol (DTP) lets tools see and control **everything the Deder server is doing**: every request in
 flight, whether it came from a CLI, an IDE (BSP) or another tool, their progress and output, task statistics, caches and

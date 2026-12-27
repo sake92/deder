@@ -71,6 +71,7 @@ deder exec -t publishLocal -m mylib  # builds and publishes to ~/.m2, without si
 
 Save as `.github/workflows/release.yaml`:
 
+{% raw %}
 ```yaml
 name: Release
 on:
@@ -98,6 +99,7 @@ jobs:
       - run: deder exec -t test
       - run: deder exec -t publish -m mylib
 ```
+{% endraw %}
 
 Replace `mylib` with your publishable modules, e.g. `-m mylib -m mylib-extras`, or `-m mylib%`.
 

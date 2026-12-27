@@ -13,7 +13,7 @@ deder import --from scala-cli   # explicit
 ```
 
 Deder runs `scala-cli --power export --json` (or `scala`, which is Scala CLI since Scala 3.5), so Scala CLI must be
-installed. It writes `deder.pkl`, with a module named after the project directory and a `<name>-test` module, and
+installed. It writes `PklProject` and `deder.pkl`, with a module named after the project directory and a `<name>-test` module, and
 backs up an existing `deder.pkl` to `deder.pkl.bak1`, `.bak2`, ...
 
 ## Main and test code in separate directories
