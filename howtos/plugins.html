@@ -176,9 +176,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      </tr>
     </tbody>
    </table>
-   <p>Besides regular tasks, <code>TaskBuilder</code> has three special kinds:</p>
+   <p>Besides regular tasks, <code>TaskBuilder</code> has four special kinds:</p>
    <ul>
     <li><code>TaskBuilder.sourceFiles(name)</code> lists files the plugin reads (e.g. <code>.proto</code> files). It runs on every build and, in watch mode, on every change. It returns a <code>SourceFilesTaskBuilder</code>, which has no <code>dependsOn</code>: such a task cannot wait for other tasks.</li>
+    <li><code>TaskBuilder.configValue[T](name)</code> returns a value from the plugin's config. Deder does not track the config a task reads directly, so make a cached task depend on such a task: it then runs again when the value changes, also in watch mode when <code>deder.pkl</code> changes. The value is printed and stored on disk, so return a hash if it can hold secrets. It returns a <code>ConfigValueTaskBuilder</code>, which has no <code>dependsOn</code>.</li>
     <li><code>TaskBuilder.sourceGenerator(name)</code> returns a directory of generated sources; the module compiles them.</li>
     <li><code>TaskBuilder.resourceGenerator(name)</code> returns a directory of generated resources; they are added to the module's resources.</li>
    </ul>
