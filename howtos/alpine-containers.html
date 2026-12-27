@@ -84,7 +84,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 docker build -t deder-scalanative-example .
 docker run --rm deder-scalanative-example
 </code></pre>
-   <p>The example uses the version from its <code>deder.pkl</code> config URL by default. To override both the client and server versions, set <code>DEDER_VERSION</code>. The Dockerfile then writes that version to <code>.deder/server.properties</code>:</p>
+   <p>The example uses the Deder version from its <code>PklProject</code> by default. To override both the client and server versions, set <code>DEDER_VERSION</code>. The Dockerfile then writes that version to <code>.deder/server.properties</code>:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">docker build \
   --build-arg DEDER_VERSION=v0.22.2 \
   -t deder-scalanative-example .
