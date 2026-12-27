@@ -12,7 +12,7 @@ WORKDIR /src/examples/scalanative
 COPY . .
 
 RUN mkdir -p /opt/deder \
-    && version="${DEDER_VERSION:-$(sed -n 's#^amends "https://sake92.github.io/deder/config/\([^/]*\)/DederProject.pkl"#\1#p' deder.pkl)}" \
+    && version="${DEDER_VERSION:-$(sed -n 's#.*/deder/pkl/config@\([^"]*\)".*#v\1#p' PklProject)}" \
     && test -n "${version}" \
     && if [ -n "${DEDER_VERSION}" ]; then \
          mkdir -p .deder \

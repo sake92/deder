@@ -25,7 +25,7 @@ import ba.sake.deder.client.cli.ClientMessage;
 import io.avaje.jsonb.Jsonb;
 
 /**
- * Stops a running server whose version is not the configured one (e.g. after a change of `amends` in deder.pkl), so
+ * Stops a running server whose version is not the configured one (e.g. after a change in PklProject), so
  * that the client starts the right one. A server that is in use is left alone, with a warning.
  */
 final class ServerVersionCheck {

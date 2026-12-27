@@ -51,7 +51,7 @@ docker build -t deder-scalanative-example .
 docker run --rm deder-scalanative-example
 ```
 
-The example uses the version from its `deder.pkl` config URL by default. To
+The example uses the Deder version from its `PklProject` by default. To
 override both the client and server versions, set `DEDER_VERSION`. The
 Dockerfile then writes that version to `.deder/server.properties`:
 

@@ -1,20 +1,15 @@
-amends ".../config/resources/ba/sake/deder/config/DederProject.pkl"
+amends "@deder/DederProject.pkl"
 
-import "https://sake92.github.io/deder-plugins/config/deder-pkl/early-access/PklPlugin.pkl" as PklP
+import "@pkl/PklPlugin.pkl" as PklP
 
-// the deder-pkl plugin is published to Sonatype Central Snapshots
-repositories {
-  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
-}
-
-// generates the Java classes for resources/HelloPlugin.pkl at build time
+// generates the Java classes for pkl/HelloPlugin.pkl at build time
 plugins {
   new PklP.PklPlugin {
     config {
       defaults {
         enabled = true
         javaCodegen {
-          sourceModules { "resources/HelloPlugin.pkl" }
+          sourceModules { "pkl/HelloPlugin.pkl" }
         }
       }
     }
@@ -28,7 +23,7 @@ modules {
     scalaVersion = "3.9.0"
     resources { "resources" }
     deps {
-      "ba.sake::deder-plugin-api:0.26.0"
+      "ba.sake::deder-plugin-api:0.28.0"
       "com.lihaoyi::os-lib:0.11.0"
     }
     pomSettings {

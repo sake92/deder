@@ -1,6 +1,6 @@
 module ba.sake.deder.examples.plugins.hello
 
-import ".../config/resources/ba/sake/deder/config/DederPlugins.pkl" as P
+import "@deder/DederPlugins.pkl" as P
 
 class HelloPlugin extends P.DederPlugin {
   id = "hello2"

@@ -31,7 +31,7 @@ object DoctorChecks {
           Status.WARN,
           "Versions",
           s"client $c, server $s",
-          Some("Usually fine, but if something misbehaves update the client or the `amends` version in deder.pkl")
+          Some("Usually fine, but if something misbehaves update the client or the Deder version in PklProject")
         )
       case _ => Check(Status.INFO, "Versions", s"client ${clientVersion}, server ${serverVersion.getOrElse("unknown")}")
     }
