@@ -42,7 +42,7 @@ client (Java, native-image) --Unix socket--> server (Scala 3)
 - **`test-runner/`** — shaded JAR that runs tests in forked JVMs, inside users' test classpaths, so keep its dependencies minimal.
 - **`integration/`** — Integration tests that build server+client JARs and exercise real projects in `integration/test/resources/sample-projects/`.
 - **`tooling-client/`** — Deder Tooling Protocol client and models (`ba.sake.deder.tooling`), shared by the dashboards.
-- **`tui-dashboard/`**, **`web-dashboard/`** — dashboards, built-in tools (`deder tool tui`, `deder tool webui`, see `BuiltinTool`). They ship in the server JAR (not published separately) and run as separate processes on its classpath, reading the server over the Tooling Protocol; they are not server plugins. The web dashboard depends on a sharaf snapshot from Sonatype Central Snapshots.
+- **`tui-dashboard/`**, **`web-dashboard/`** — dashboards, built-in tools (`deder tool tui`, `deder tool webui`, see `BuiltinTool`). They ship in the server JAR (not published separately) and run as separate processes on its classpath, reading the server over the Tooling Protocol; they are not server plugins.
 
 ### Deder Tooling Protocol code generation
 
@@ -98,7 +98,7 @@ The core abstraction is `Task[T, Deps]` (`server/src/ba/sake/deder/Task.scala`).
 - `TaskBuilder.make[T]("name").dependsOn(otherTask).build { ctx => ... }` — fluent task construction
 - Tasks are defined in `CoreTasks.scala` and registered via `TasksRegistry`
 - **CRITICAL**: Any data class that is a task result type (`T` in `Task[T, Deps, S]`) and contains `DederPath` or `os.Path` fields MUST have a custom `Hashable[T]` instance. The low-priority JSON-based `Hashable` fallback serializes paths as strings — missing actual file/directory content changes. Without a custom `Hashable`, downstream `CachedTask`s will hit stale cache entries because their `inputsHash` (computed from upstream `outputHash`es) never changes. See `CompileResult` for an example of a custom `Hashable` that includes content hashing.
-- **CRITICAL (the other direction)**: A task must **never** content-hash its own outputs as cache *inputs*. `Hashable[os.Path]`/`Hashable[DederPath]` hash directory **contents**, so a task must not `dependsOn` any directory it (or a downstream task) writes into. This is a *filesystem* feedback loop, **not** a graph cycle — the DAG stays acyclic, so cycle detection won't catch it — and it makes the task never cache-hit plus re-hash a large output tree (e.g. ~14k `.class` files) on every build, including no-ops. If you need an output path at execute time (e.g. the module's own classes dir on the compiler classpath for javac annotation processing), **derive it** in `execute` (`ctx.out / os.up / "classes"`), do not `dependsOn` it. Build outputs live under `.deder/out/<module>/<task>/`; a content-hashed input pointing inside that tree is the smell. See `docs/content/reference/caching.md` → "Anti-pattern: never content-hash a task's own outputs" (tracks the current `compile` → `semanticdbDir` / `classes` offenders).
+- **CRITICAL (the other direction)**: A task must **never** content-hash its own outputs as cache *inputs*. `Hashable[os.Path]`/`Hashable[DederPath]` hash directory **contents**, so a task must not `dependsOn` any directory it (or a downstream task) writes into. This is a *filesystem* feedback loop, **not** a graph cycle — the DAG stays acyclic, so cycle detection won't catch it — and it makes the task never cache-hit plus re-hash a large output tree (e.g. ~14k `.class` files) on every build, including no-ops. If you need an output path at execute time (e.g. the module's own classes dir on the compiler classpath for javac annotation processing), **derive it** in `execute` (`ctx.out / os.up / "classes"`), do not `dependsOn` it. Build outputs live under `.deder/out/<module>/<task>/`; a content-hashed input pointing inside that tree is the smell. See `docs/content/reference/caching.md` → "Anti-pattern: never content-hash a task's own outputs".
 
 ### Cache compatibility decisions
 
@@ -112,11 +112,11 @@ The core abstraction is `Task[T, Deps]` (`server/src/ba/sake/deder/Task.scala`).
 
 ### Configuration
 - Project config: `deder.pkl` (`amends "@deder/DederProject.pkl"`, from the Deder config Pkl package declared in `PklProject`; its source is `config/resources/ba/sake/deder/config/DederProject.pkl`)
-- Server config: `.deder/server.properties` (logLevel, maxInactiveSeconds, bspEnabled)
+- Server config: `.deder/server.properties` (logLevel, maxInactiveSeconds, ...). `bspEnabled` is in `deder.pkl`
 - Config classes are **generated Java code** (`.deder/out/config/pklJavaCodegen/`) — modify the schema in `config/resources/ba/sake/deder/config/` and they are regenerated on the next build
 
 ### Module Types
-`ModuleType` enum: `JAVA`, `SCALA`, `SCALA_TEST`, `SCALA_JS`, `SCALA_NATIVE`. Task availability is filtered by `supportedModuleTypes` on each task.
+`ModuleType` enum: `JAVA`, `SCALA`, `SCALA_JS`, `SCALA_NATIVE`, each with a `_TEST` variant. Task availability is filtered by `supportedModuleTypes` on each task.
 
 ### Client-Server Protocol
 CLI communication uses newline-delimited JSON over Unix sockets. Message types are in `cli/CliClientMessage.scala` and `cli/CliServerMessage.scala`. BSP uses JSON-RPC via `bsp4j` / `lsp4j`.
@@ -184,7 +184,7 @@ Linkers and test adapters are loaded per module version by `IsolatedWorkerLoader
 - **The worker may only call APIs that exist in every supported tools version**, or call newer ones only when needed. The JVM resolves a method on its first call, so guard newer settings: apply them only when the user set them, and turn `NoSuchMethodError` into a clear "requires X or newer" error (see `ScalaNativeWorkerImpl.newerSetting`). Use the oldest API available, e.g. `Build.buildCached` (all 0.5.x), not `buildCachedAwait` (0.5.8+). To compare APIs across versions, run `javap` on the tools JARs from Maven Central.
 - **When bumping a baseline**, test an example on an older version than the new baseline (link, run, test), not only on the baseline. The `scalanative` and `cross` fixtures deliberately pin an older Scala Native version than the baseline, so the old-version path stays covered: don't bump them along with the baseline. All Scala.js fixtures currently use the baseline.
 
-## JarJar Shading (`jarjar-abrams 1.16.0`)
+## JarJar Shading (`jarjar-abrams`)
 
 Assembly shading is configured via `shadeRulesFile` on a module in `deder.pkl`.  
 The rules file uses standard jarjar directives (`rule`, `keep`, `zap`).  

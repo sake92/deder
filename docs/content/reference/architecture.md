@@ -9,8 +9,9 @@ title: Deder Architecture
 ## General design
 - [PKL](https://pkl-lang.org/) for defining a build
 - client-server architecture:
-    - CLI client that talks JSON-RPC via Unix socket
+    - CLI client that talks newline-delimited JSON via Unix socket
     - BSP client via BSP protocol
+    - tools (dashboards, scripts, agents) via the [Tooling Protocol](/reference/tooling-protocol.html)
 
 ![](/images/deder_architecture.svg)
 

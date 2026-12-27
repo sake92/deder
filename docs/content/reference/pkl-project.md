@@ -1,3 +1,8 @@
+---
+layout: reference.html
+title: PklProject and Pkl packages
+---
+
 # PklProject and Pkl packages
 
 Deder's config schema is published as a [Pkl package](https://pkl-lang.org/main/current/language-reference/index.html#projects),
@@ -61,7 +66,7 @@ A plugin publishes its config schema as a Pkl package that depends on `deder/con
 ```pkl
 dependencies {
   ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.28.0" }
-  ["build-info"] { uri = "package://sake92.github.io/deder-plugins/build-info@0.8.0" }
+  ["build-info"] { uri = "package://sake92.github.io/deder-plugins/pkl/build-info@0.9.0" }
 }
 ```
 

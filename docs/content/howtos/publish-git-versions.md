@@ -66,6 +66,7 @@ Unlike the version, `read("env:...")` in `deder.pkl` is evaluated with the envir
 
 Snapshots from `main`:
 
+{% raw %}
 ```yaml
 name: CI
 on:
@@ -111,9 +112,11 @@ jobs:
       - run: brew install sake92/tap/deder
       - run: deder exec -t publish -m mylib
 ```
+{% endraw %}
 
 Releases from tags:
 
+{% raw %}
 ```yaml
 name: Release
 on:
@@ -142,6 +145,7 @@ jobs:
       - run: deder exec -t test
       - run: deder exec -t publish -m mylib
 ```
+{% endraw %}
 
 Replace `mylib` with a publishable module ID and adjust the publish selector for your project.
 

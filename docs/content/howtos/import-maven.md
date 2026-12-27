@@ -13,7 +13,7 @@ deder import --from maven   # explicit
 ```
 
 Deder runs `mvn help:effective-pom` (or the project's `./mvnw` if there is one), so Maven must be installed
-and able to resolve the build, including parent POMs and BOMs. It writes `deder.pkl` and backs up an existing one to
+and able to resolve the build, including parent POMs and BOMs. It writes `deder.pkl` and `PklProject`, and backs up an existing `deder.pkl` to
 `deder.pkl.bak1`, `.bak2`, ...
 
 Each Maven module with sources (any packaging but `pom`) becomes a `CreateJavaModules`, or a `CreateScalaModules`

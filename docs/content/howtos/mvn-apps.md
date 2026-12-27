@@ -16,7 +16,7 @@ mvnApps = new Mapping {
     args {
       // e.g. pass in some arguments to the main class
       "someparameter"
-      ...m.sources.toList().map((src) -> "\(m.root)/\(src)")
+      "mymodule/src"
     }
   }
 }

@@ -16,7 +16,7 @@ Since Deder builds are "just config", you can easily create multiple modules.
 
 Create a `deder.pkl` file in your project root:
 
-```ts
+```pkl
 amends "@deder/DederProject.pkl"
 
 local const scalaVersions = List("2.13.18", "3.7.4")
@@ -47,7 +47,7 @@ modules {
 ```
 
 This might seem a bit verbose, but it is very flexible.  
-The `CreateCrossModules` helper creates 3 modules for each scala version: one for JVM, one for JS, and one for Native.  
+The `CreateCrossModules` helper creates 6 modules for each scala version: a main and a test module for each of JVM, JS and Native.
 Then the `scalaVersions` list specifies which scala versions you want to support.
 We loop through the `scalaVersions` list and create modules for each version, and then flatten the result to get a single list of modules.
 
@@ -72,21 +72,25 @@ List all modules:
 $ deder modules
 common-js-2.13.18
 common-js-3.7.4
+common-js-test-2.13.18
+common-js-test-3.7.4
 common-jvm-2.13.18
 common-jvm-3.7.4
 common-jvm-test-2.13.18
 common-jvm-test-3.7.4
 common-native-2.13.18
 common-native-3.7.4
+common-native-test-2.13.18
+common-native-test-3.7.4
 ```
 
 
 ---
 
 You can even filter the `commonModules` list, if you want to remove some modules.  
-For example, if Scala Native is not ready for Scala 3.7.4, you can filter it out like this:
+For example, if Scala Native is not ready for Scala 3.7.4, you can filter out its main and test modules like this:
 ```pkl
 modules {
-  ...commonModules.filter((m) -> !m.id.endsWith("-native-3.7.4"))
+  ...commonModules.filter((m) -> !(m.id.contains("-native-") && m.id.endsWith("-3.7.4")))
 }
 ```

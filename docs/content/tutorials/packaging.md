@@ -46,23 +46,7 @@ You should see `Hello world!` printed in console.
 
 ## Packaging a JAR
 
-If we try to run the `jar` task we will get an error:
-```shell
-deder exec -t jar -m myapp
-[info] Executing 'jar' task on module: myapp
-[error] POM settings are not set for myapp
-```
-
-Let's add just the minimal `pomSettings` so we can build it, add this inside `template` block:
-```
-pomSettings {
-  groupId = "com.example"
-  artifactId = "myapp"
-  name = "myapp"
-}
-```
-
-then run this:
+Run the `jar` task:
 ```shell
 deder exec -t jar -m myapp
 # will print
@@ -85,7 +69,7 @@ A `pom.xml` file will be distributed together with it, so that users of your jar
 Then the build tool will download those and add to the classpath (you don't need to worry about this too much)
 
 
-##  Packaging an assemby JAR (uber JAR)
+##  Packaging an assembly JAR (uber JAR)
 
 If you build an *assembly JAR*, you will be able to run it:
 ```shell
@@ -101,8 +85,8 @@ java -jar .deder/out/myapp/assembly/out.jar
 This is because the `assembly` task does a lot more than just packaging your code.  
 It will also:
 - resolve the dependencies and add them to final JAR
-- add you module classes to final JAR
-- add a `META-INF/MANIFETS.MF` file with `Main-Class` entry, so you dont have to specify the main class on CLI
+- add your module classes to final JAR
+- add a `META-INF/MANIFEST.MF` file with `Main-Class` entry, so you don't have to specify the main class on CLI
 
 
 

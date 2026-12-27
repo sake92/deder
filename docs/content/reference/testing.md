@@ -115,7 +115,7 @@ testTemplate = (template.asTest()) {
 
 Safe to increase only when all tests in the module avoid JVM-global mutable state (static fields, `System.setProperty`, security providers, default locale/timezone, shared ports, shared temp files).
 
-Valid range: `1`–`256`.
+Valid range: `0`–`256`, `0` (default) = all CPU cores.
 
 ### Multi-fork parallelism (`maxTestForks`)
 
@@ -129,7 +129,7 @@ testTemplate = (template.asTest()) {
 
 Multi-fork and `testParallelism` compose: each of the N forks independently runs up to `testParallelism` classes in parallel.
 
-Valid range: `1`–`64`.
+Valid range: `0`–`64`, `0` (default) = all CPU cores.
 
 ### Server-wide fork cap (`maxConcurrentTestForks`)
 

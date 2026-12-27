@@ -16,13 +16,11 @@ Most tasks can be invoked with `deder exec -t <task> -m <module>`.
 
 ## Build
 
-These tasks compile source code and manage the compile output directory.
+These tasks compile source code.
 
 | Task | Module types | What it does |
 |---|---|---|
-| `compile` | all | Invokes Zinc to compile Scala/Java sources. Always runs (Zinc handles incremental compilation internally). |
-| `classes` | all | Returns the class output directory for the module. Always runs. |
-| `semanticdb` | all | Returns the SemanticDB output directory for the module. Always runs. |
+| `compile` | all | Compiles Scala/Java sources with Zinc, incrementally. Also writes SemanticDB files when `semanticdbEnabled` is set. Cached. |
 
 ---
 
@@ -35,7 +33,6 @@ They are useful in `deder plan` output and can be inspected directly.
 |---|---|---|
 | `sources` | all | Returns the list of configured source root directories. |
 | `sourceFiles` | all | Returns all `.scala`/`.java` source files found under the source roots. Cached. |
-| `generatedSources` | all | Returns the directory for annotation-processor-generated sources. |
 | `resources` | all | Returns the list of configured resource root directories. |
 | `javaHome` | all | Returns the configured JDK home path (`javaHome` in `deder.pkl`), or `None`. |
 | `javaVersion` | all | Returns the configured `--release` target version for `javac`. |
@@ -58,6 +55,7 @@ Dependency tasks resolve and fetch Maven/Ivy coordinates declared in `deder.pkl`
 | `deps` | all | Returns the raw dependency declarations from `deder.pkl`. |
 | `compileOnlyDeps` | all | Returns compile-only dependency declarations (excluded from the runtime classpath). |
 | `jars` | all | Returns the local JAR files declared in `jars`, relative to the module root. Watched in watch mode. |
+| `depsTree` | all | Shows the resolved dependency tree with JAR sizes and version conflicts, see the [Cheatsheet](/reference/cheatsheet.html#dependency-tree-analysis). Cached. |
 | `depsUpdates` | all | Lists newer versions of the declared dependencies and of the Scala version, grouped into patch, minor and major. Not cached. |
 | `repositories` | all | Returns the effective list of Maven repositories (user-configured + defaults). |
 | `compileClasspath` | all | Resolves and fetches all JARs needed for compilation. Not cached (resolution is memoized). |
@@ -96,7 +94,7 @@ deder exec -t test -m mymodule-test com.example.FooSuite#test1  # single test
 | `run` | all | Runs the module's configured (or auto-detected) main class in a forked process. Supports `--watch`. Always runs. |
 | `runMain` | all | Runs an explicitly named main class. Pass the class name as the first task argument. Always runs. |
 | `runMvnApp` | all | Runs a named Maven application entry point declared in `mvnApps` in `deder.pkl`. Built-in apps: `fmt` and `fmtCheck` (Scalafmt, Scala modules only). Always runs. |
-| `runClasspath` | all | Resolves the full runtime classpath. Cached. |
+| `runClasspath` | all | Resolves the full runtime classpath. Not cached (resolution is memoized). |
 | `mainClasses` | all | Discovers all classes with a `main` method. Cached. |
 | `mainClass` | all | Returns the explicitly configured `mainClass` from `deder.pkl`. |
 | `finalMainClass` | all | Returns the resolved main class: explicit config wins, falls back to the single discovered main. Cached. |

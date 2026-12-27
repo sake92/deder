@@ -15,7 +15,7 @@ Whether a task is *cached* or *always runs* is noted in the [Task Reference](/re
 
 To verify against source, grep `server/src` for `CachedTaskBuilder` (cached). Always-run tasks extend `TaskImpl` — this includes `TaskBuilder`-constructed tasks as well as `ConfigValueTask` (config reads) and `SourceFileTask`/`SourceFilesTask` (source-file tracking).
 
-`compile` is a `CachedTask`, so it *should* skip when its inputs are unchanged — but see the "never content-hash a task's own outputs" anti-pattern below: it currently has self-referential dependencies that keep it from hitting. Even when it does run, Zinc skips unchanged sources internally.
+`compile` is cached: when its inputs are unchanged, Zinc is not invoked at all. When it does run, Zinc recompiles only the affected sources.
 
 ### Where cached data lives
 
@@ -38,6 +38,15 @@ Downstream invalidation continues to follow dependency output hashes. A task who
 ### Complete cache restores
 
 Cache reuse assumes all cached artifacts were copied or restored completely. Deder does not check artifact presence or contents on cache hits. Missing or manually deleted outputs require cleaning and rebuilding the affected tasks. No output manifests are maintained.
+
+### Copying `.deder/out`
+
+Cached results don't contain absolute project paths, so `.deder/out` can be reused in another directory:
+
+- **Supported**: copying or moving a project to another directory on the same machine, and restoring `.deder/out` between CI runners with the same OS and setup.
+- **Not supported**: copying between operating systems or CPU architectures (e.g. Linux to macOS or Windows). Start clean there.
+
+In CI, put the OS in the cache key, e.g. {% raw %}`deder-out-${{ runner.os }}-...`{% endraw %} in GitHub Actions. Stop the server with `deder shutdown` before copying, and don't copy the rest of `.deder/`: it holds sockets, locks and logs.
 
 ### What invalidates a cached task
 
@@ -77,18 +86,19 @@ Wildcard patterns (`%`) are supported for both `-m` and `-t` flags.
 ### The hash chain
 
 ```
-SourceFileTask (CachedTask leaf) ──► outputHash = hash(file contents)
-         │
+sources (SourceFilesTask) ──────────► always runs
+         │                             outputHash = hash(file paths and contents)
          ▼
-compileClasspath (CachedTask) ──────► inputsHash = hash(dep outputHashes)
-         │                             outputHash = hash(result)
+sourceFiles (CachedTask) ───────────► inputsHash = hash(dep outputHashes)
+         │                             outputHash = hash(file paths and contents)
          ▼
 compile (CachedTask) ───────────────► skips if its inputs are unchanged
-                                       outputHash = hash(classes dir)
-         │
+         │                             outputHash = hash(its inputsHash, error/warning/source counts)
          ▼
-assembly (CachedTask) ──────────────► skips if compile's outputHash unchanged
+assembly (CachedTask) ──────────────► skips if its dependencies' outputHashes are unchanged
 ```
+
+`compile` is identified by its inputs, not by hashing its class files: compiler output isn't byte-stable, and hashing it is slow.
 
 ### `Hashable[T]` derivation
 
@@ -98,7 +108,7 @@ assembly (CachedTask) ──────────────► skips if com
 
 `Hashable[os.Path]` / `Hashable[DederPath]` hash directory **contents** recursively, and a cache key is built from its dependencies' `outputHash`es. Therefore a task must **never** take a content-hashed dependency (`dependsOn`) on a directory that the task itself — or any task downstream of it — writes into.
 
-This is **not** a task-graph cycle, so cycle detection will not catch it. The DAG stays acyclic (e.g. `compile → compileClasspath → allClassesDirs → classes`); the coupling is through the **filesystem**: `compile` writes the class dir that one of its own dependencies content-hashes. The consequences:
+This is **not** a task-graph cycle, so cycle detection will not catch it. The DAG stays acyclic; the coupling is through the **filesystem**: e.g. `compile` would write the class dir that one of its own dependencies content-hashes. The consequences:
 
 - **The task can never cache-hit.** Each run rewrites its output → its own next input hash changes → it re-runs forever. Compounded by the fact that `.class` / `.semanticdb` bytes are *not* byte-stable across otherwise-identical recompiles.
 - **Every build pays a full content re-hash** of a large output tree — e.g. ~14k `.class` files for a ~1.3k-source module is several seconds, even on a no-op.
@@ -110,7 +120,7 @@ Rules:
 3. Represent a produced directory's "version" by its **producer's input hash** (identity), not by re-hashing its bytes. Cheaper, and immune to non-deterministic compiler output.
 4. Build outputs live under `.deder/out/<module>/<task>/`. A content-hashed cache input pointing inside that tree (for the same or a downstream module) is the smell to watch for — consider it a bug.
 
-> **Tracked offenders (2026-06-14):** `compileTask` depends on `semanticdbDirTask`, and (via `compileClasspathTask → allClassesDirsTask`) on its own `classesTask` — both directories `compile` writes. Until they're removed from `compile`'s cache key (derive the paths at execute time instead), `compile` re-runs Zinc and re-hashes its class tree on every no-op.
+`compile` follows these rules: it depends on `dependencyJars` rather than `compileClasspath` (which contains its own classes directory), and derives its classes, SemanticDB and generated sources directories at execute time.
 
 ### Dependency JARs
 

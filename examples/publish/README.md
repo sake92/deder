@@ -6,8 +6,8 @@ deder exec -t publishLocal
 
 Publish to Sonatype Maven Central:
 ```shell
-export DEDER_PGP_PASSPHRASE="..."
-export DEDER_PGP_SECRET="..."
+export DEDER_SONATYPE_PGP_PASSPHRASE="..."
+export DEDER_SONATYPE_PGP_SECRET="..."
 export DEDER_SONATYPE_PASSWORD="..."
 export DEDER_SONATYPE_USERNAME="..."
 

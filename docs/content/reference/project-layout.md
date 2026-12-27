@@ -57,7 +57,7 @@ Key conventions:
 ## Maven / SBT style (`maven`, `sbt`)
 
 Both layouts follow the `src/main/...` and `src/test/...` convention used by Maven, Gradle, and SBT.
-The directory structure is identical; the difference is whether version-specific source directories are added (see [below](#version-specific-source-directories)).
+The directory structure is identical; the difference is how version-specific source directories are named (see [below](#version-specific-source-directories)).
 
 ```
 my-module/
@@ -116,10 +116,10 @@ Example with `maven` layout:
 my-module/
 └── src/
     └── main/
-        └── scala/
-            ├── scala-3/                  ← version-specific (deder style)
-            ├── scala-3.7/
-            └── scala-3.7.4/
+        ├── scala/
+        ├── scala-3/                      ← version-specific (deder style)
+        ├── scala-3.7/
+        └── scala-3.7.4/
 ```
 
 ### SBT style (`versionStyle = "sbt"`)
@@ -142,7 +142,8 @@ The SBT style adds extra "binary version" directories:
 
 ## Cross-platform layouts
 
-For projects targeting multiple platforms (JVM, JS, Native), `CreateCrossModules` supports three layout styles via the `layout` parameter.
+For projects targeting multiple platforms (JVM, JS, Native), `CreateCrossModules` supports three sbt-style layouts via the `layout` parameter.
+With the `default` layout, shared code is in `src/` and platform-specific code in `src-jvm/`, `src-js/` and `src-native/`.
 
 ### `sbt-cross-full`
 
@@ -155,10 +156,10 @@ my-module/
 │   │   ├── main/
 │   │   │   ├── scala/                   ← shared across all platforms
 │   │   │   ├── scala-3/                 ← version-specific (sbt style)
-│   │   │   └── scala-3.7/
+│   │   │   ├── scala-3.7/
+│   │   │   └── resources/               ← shared resources
 │   │   └── test/
 │   │       └── scala/                   ← shared test sources
-│   └── resources/                       ← shared resources
 ├── jvm/
 │   └── src/
 │       ├── main/
