@@ -27,7 +27,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
       assertEquals(
         stageTaskIds,
         Seq(
-          Set("common.deps", "common.boms", "common.jars", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
+          Set("common.deps", "common.boms", "common.forcedCoordinates", "common.jars", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
           Set("common.dependencies", "common.mandatoryDependencies", "common.allLocalJars"),
           Set("common.allDependencies"),
           Set("common.dependencyJars"),
@@ -46,6 +46,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
             "common.compileOnlyDeps",
             "common.deps",
             "common.boms",
+            "common.forcedCoordinates",
             "common.jars",
             "common.javaHome",
             "common.javaVersion",
@@ -151,6 +152,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
         Set(
           "backend.deps",
           "backend.boms",
+          "backend.forcedCoordinates",
           "backend.javaHome",
           "backend.javaVersion",
           "backend.compileOrder",
@@ -164,6 +166,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           "backend.semanticdbEnabled",
           "common.deps",
           "common.boms",
+          "common.forcedCoordinates",
           "common.javaHome",
           "common.javaVersion",
           "common.compileOrder",
@@ -177,6 +180,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           "common.semanticdbEnabled",
           "frontend.deps",
           "frontend.boms",
+          "frontend.forcedCoordinates",
           "frontend.javaHome",
           "frontend.javaVersion",
           "frontend.compileOrder",
@@ -190,6 +194,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           "frontend.compileOnlyDeps",
           "uber.deps",
           "uber.boms",
+          "uber.forcedCoordinates",
           "uber.javaHome",
           "uber.javaVersion",
           "uber.compileOrder",

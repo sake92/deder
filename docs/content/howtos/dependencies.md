@@ -109,6 +109,32 @@ Test modules made with `asTest()` keep the BOMs of the main module.
 In a published POM, dependencies have their real versions, and the BOMs are imported in `dependencyManagement`.
 See the chosen versions with `deder exec -t depsTree -m mymodule`.
 
+## How to force the version of a library?
+
+Use `forcedVersions` when a library that you don't depend on directly has the wrong version,
+e.g. to fix a vulnerability before the library that brings it in is updated:
+
+```pkl
+deps {
+  "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.17.2"
+}
+forcedVersions {
+  "org.yaml:snakeyaml:2.4"
+}
+```
+
+- **A forced version wins** over `deps`, `bomDeps` and the version other libraries ask for, even if it's older.
+  Without it, the highest version wins.
+- It adds nothing to the classpath by itself: if nothing depends on the library, it has no effect.
+- It works for `deps`, `compileOnlyDeps`, `javacAnnotationProcessorDeps` and their transitive dependencies.
+- If a library is listed twice, the last one wins, so a module can change a version from its template.
+
+Forced versions also apply to modules that depend on this one with `moduleDeps`, even to versions declared there.
+A module's own forced versions go first. Test modules made with `asTest()` keep the ones of the main module.
+
+In a published POM, forced versions are listed in `dependencyManagement`. Not every build tool uses that for transitive
+dependencies, so users of your library may still get another version. If they need this one, declare it in `deps` too.
+
 ## How to add a local JAR?
 
 For a JAR that isn't in any repository (e.g. a vendor SDK), commit it to your repo and list it in `jars`,
@@ -157,7 +183,7 @@ deder exec -t depsUpdates -f json     # machine-readable
        org.jsoup:jsoup      1.21.1  →  patch 1.21.2, minor 1.24.1
 ```
 
-It checks the versions you declare: `bomDeps`, `deps`, `compileOnlyDeps`, `javacAnnotationProcessorDeps`, `scalacPluginDeps`
+It checks the versions you declare: `bomDeps`, `forcedVersions`, `deps`, `compileOnlyDeps`, `javacAnnotationProcessorDeps`, `scalacPluginDeps`
 and `scalaVersion`, against your configured repositories. Transitive dependencies are not checked.
 
 For each one it shows the newest **patch** (same major and minor version), **minor** (same major) and **major** update.

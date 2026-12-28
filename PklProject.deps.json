@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "resolvedDependencies": {
+    "package://sake92.github.io/deder-plugins/pkl/pkl@0": {
+      "type": "remote",
+      "uri": "projectpackage://sake92.github.io/deder-plugins/pkl/pkl@0.9.0",
+      "checksums": {
+        "sha256": "33b0b74e8c464d5b39c8479f633d1c0a283cdae68b4d67106ec30c454a1753a7"
+      }
+    },
+    "package://sake92.github.io/deder/pkl/config@0": {
+      "type": "local",
+      "uri": "projectpackage://sake92.github.io/deder/pkl/config@0.999.0",
+      "path": "config/resources/ba/sake/deder/config"
+    },
+    "package://sake92.github.io/deder-plugins/pkl/mima@0": {
+      "type": "remote",
+      "uri": "projectpackage://sake92.github.io/deder-plugins/pkl/mima@0.9.0",
+      "checksums": {
+        "sha256": "d40eccff7a5060ebe9a8626d14d1feba1e7c9e19508cbc90ef5f6486d4b43292"
+      }
+    },
+    "package://sake92.github.io/deder-plugins/pkl/openapi4s@0": {
+      "type": "remote",
+      "uri": "projectpackage://sake92.github.io/deder-plugins/pkl/openapi4s@0.9.0",
+      "checksums": {
+        "sha256": "40de0bbf32d61927e2310aceabc51507fa84a78de06ac5365fb537fc97a5b130"
+      }
+    }
+  }
+}

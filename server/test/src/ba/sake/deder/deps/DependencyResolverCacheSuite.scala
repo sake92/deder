@@ -35,7 +35,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
       override def doFetch(
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
-          boms: Seq[CoursierDependency]
+          boms: Seq[CoursierDependency],
+          forcedVersions: Seq[CoursierDependency]
       ): FetchResult = {
         fetchCount.incrementAndGet()
         fetchStarted.countDown()
@@ -100,7 +101,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
       override protected def fetchOnce(
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
-          boms: Seq[CoursierDependency]
+          boms: Seq[CoursierDependency],
+          forcedVersions: Seq[CoursierDependency]
       ): FetchResult =
         if attempts.incrementAndGet() == 1 then
           throw new RuntimeException("wrapped", new java.nio.file.NoSuchFileException("/cache/x.pom"))
@@ -116,7 +118,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
       override protected def fetchOnce(
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
-          boms: Seq[CoursierDependency]
+          boms: Seq[CoursierDependency],
+          forcedVersions: Seq[CoursierDependency]
       ): FetchResult = {
         attempts.incrementAndGet()
         throw new RuntimeException("not found")
@@ -133,7 +136,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
       override protected def fetchOnce(
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
-          boms: Seq[CoursierDependency]
+          boms: Seq[CoursierDependency],
+          forcedVersions: Seq[CoursierDependency]
       ): FetchResult = {
         maxRunning.accumulateAndGet(running.incrementAndGet(), math.max)
         Thread.sleep(50)

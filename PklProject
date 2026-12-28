@@ -1,0 +1,9 @@
+amends "pkl:Project"
+
+dependencies {
+  // this repo's own schema, so that it matches the server built from the same commit
+  ["deder"] = import("config/resources/ba/sake/deder/config/PklProject")
+  ["mima"] { uri = "package://sake92.github.io/deder-plugins/pkl/mima@0.9.0" }
+  ["openapi4s"] { uri = "package://sake92.github.io/deder-plugins/pkl/openapi4s@0.9.0" }
+  ["pkl"] { uri = "package://sake92.github.io/deder-plugins/pkl/pkl@0.9.0" }
+}
