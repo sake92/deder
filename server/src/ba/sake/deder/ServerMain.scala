@@ -210,7 +210,9 @@ object ServerMain extends StrictLogging {
               logger.debug(
                 s"Debounce fired, triggering tasks for ${snapshot.size} changed paths: ${snapshot.take(3).mkString(", ")}..."
               )
-              projectState.triggerFileWatchedTasks(snapshot)
+              // an error must not end this thread: no file change would trigger tasks anymore
+              try projectState.triggerFileWatchedTasks(snapshot)
+              catch { case NonFatal(e) => logger.error(s"Error while triggering watched tasks: ${e.getMessage}", e) }
             }
           }
         }

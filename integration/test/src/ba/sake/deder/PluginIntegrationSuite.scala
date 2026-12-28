@@ -40,7 +40,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
         0,
         s"plugins failed: exit=${pluginsRes.exitCode}\nstderr=${pluginsRes.err.text()}\nstdout=${pluginsRes.out.text()}"
       )
-      assert(pluginsRes.out.text().contains("hello (cachedHello, compileCopy, generatedResource, hello, helloConfig)"), pluginsRes.out.text())
+      assert(pluginsRes.out.text().contains("hello (cachedHello, compileCopy, generatedResource, hello, helloConfig, helloFiles, helloFromFile)"), pluginsRes.out.text())
     } finally {
       executeDederCommand(pluginPath, "shutdown")
       executeDederCommand(consumerPath, "shutdown")

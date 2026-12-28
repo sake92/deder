@@ -1037,73 +1037,91 @@ class DederProjectState(
   def triggerFileWatchedTasks(changedPaths: Set[os.Path]): Unit = {
     val snapshot = watchedTasksLock.synchronized { watchedTasks }
     snapshot.foreach { watchedTask =>
-      logger.debug(
-        s"Checking if watched task is affected: ${watchedTask.taskInstance} by ${watchedTask.affectingConfigValueTasks}"
-      )
-      // the watched task itself may be a config value task!
+      // the watched task itself may be a source task!
       val watchedTaskAsSourceTasks = watchedTask.taskInstance.task match {
         case _: SourceFilesTask => Set(watchedTask.taskInstance)
         case _: SourceFileTask  => Set(watchedTask.taskInstance)
         case _                  => Set.empty
       }
       val taskInstancesToCheck = watchedTaskAsSourceTasks ++ watchedTask.affectingSourceFileTasks
-      val affected = taskInstancesToCheck.exists { taskInstance =>
+      val affected = isAffected(watchedTask, taskInstancesToCheck) { taskInstance =>
         val sourceFiles = taskInstance.task match {
           case sourceFilesTask: SourceFilesTask =>
-            executeTask(
-              taskInstance.moduleId,
-              sourceFilesTask,
-              watchedTask.args,
-              watchedTask.serverNotificationsLogger,
-              useLastGood = watchedTask.useLastGood
-            ).res.map(_.absPath)
+            executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFilesTask).res.map(_.absPath)
           case sourceFileTask: SourceFileTask =>
-            Seq(
-              executeTask(
-                taskInstance.moduleId,
-                sourceFileTask,
-                watchedTask.args,
-                watchedTask.serverNotificationsLogger,
-                useLastGood = watchedTask.useLastGood
-              ).res.absPath
-            )
+            Seq(executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFileTask).res.absPath)
           case _ => Seq.empty
         }
         changedPaths.exists { changedPath =>
           sourceFiles.exists(changedPath.startsWith)
         }
       }
-      if affected then {
-        val ctx = watchedTask.ctx.copy(requestId = UUID.randomUUID().toString)
-        Thread
-          .ofVirtual()
-          .start(ProjectContext.runnable {
-            try
-              RequestContext.current.supervisedWhere(ctx) {
-                watchedTask.serverNotificationsLogger.add(
-                  ServerNotification.logInfo(
-                    s"⌚ Executing ${watchedTask.taskInstance.id} in watch mode...",
-                    watchedTask.taskInstance.moduleId
-                  )
-                )
-                executeTasks(
-                  ctx.requestId,
-                  CallerType.Cli,
-                  Seq(watchedTask.taskInstance.moduleId),
-                  watchedTask.taskInstance.task.name,
-                  watchedTask.args,
-                  true, // tell client we are in watch mode
-                  watchedTask.serverNotificationsLogger,
-                  watchedTask.useLastGood,
-                  requirePlugins = true
-                )
-              }
-            catch
-              case NonFatal(e) =>
-                logger.warn(s"Watch rerun for ${watchedTask.taskInstance.id} failed: ${e.getMessage}")
-          })
-      }
+      if affected then rerunWatchedTask(watchedTask)
     }
+  }
+
+  /** Whether one of the tasks that a watched task depends on changed. A failed one counts as changed: the watched task
+    * then runs, fails too and shows the error to the user.
+    */
+  private def isAffected(watchedTask: WatchedTaskData, tasksToCheck: Set[TaskInstance])(
+      changed: TaskInstance => Boolean
+  ): Boolean = {
+    logger.debug(s"Checking if watched task is affected: ${watchedTask.taskInstance} by ${tasksToCheck}")
+    tasksToCheck.exists { taskInstance =>
+      try changed(taskInstance)
+      catch
+        case NonFatal(e) =>
+          logger.debug(s"Checking ${taskInstance.id} failed, rerunning ${watchedTask.taskInstance.id}: ${e.getMessage}")
+          true
+    }
+  }
+
+  /** Runs a task only to see if a watched task has to run again. The client gets no notifications of it: the rerun
+    * shows the same ones, and a failed request would end the client's watch.
+    */
+  private def executeWatchCheck[T](
+      watchedTask: WatchedTaskData,
+      moduleId: String,
+      task: Task[T, ?, ?]
+  ): (res: T, changed: Boolean, fromCache: Boolean) =
+    executeTask(
+      moduleId,
+      task,
+      watchedTask.args,
+      ServerNotificationsLogger(_ => ()),
+      watch = true,
+      useLastGood = watchedTask.useLastGood
+    )
+
+  /** Runs a watched task again, in the background. */
+  private def rerunWatchedTask(watchedTask: WatchedTaskData): Unit = {
+    val ctx = watchedTask.ctx.copy(requestId = UUID.randomUUID().toString)
+    Thread
+      .ofVirtual()
+      .start(ProjectContext.runnable {
+        try
+          RequestContext.current.supervisedWhere(ctx) {
+            watchedTask.serverNotificationsLogger.add(
+              ServerNotification.logInfo(
+                s"⌚ Executing ${watchedTask.taskInstance.id} in watch mode...",
+                watchedTask.taskInstance.moduleId
+              )
+            )
+            executeCLI(
+              Seq(watchedTask.taskInstance.moduleId),
+              watchedTask.taskInstance.task.name,
+              watchedTask.args,
+              watchedTask.serverNotificationsLogger,
+              watchedTask.useLastGood,
+              startWatch = false,
+              exitOnEnd = false,
+              watch = true
+            )
+          }
+        catch
+          case NonFatal(e) =>
+            logger.warn(s"Watch rerun for ${watchedTask.taskInstance.id} failed: ${e.getMessage}")
+      })
   }
 
   private def triggerConfigWatchedTasks(): Unit = {
@@ -1120,9 +1138,6 @@ class DederProjectState(
 
   private def rerunConfigWatchedTasks(tasks: Seq[WatchedTaskData], rerunAll: Boolean): Unit =
     tasks.foreach { watchedTask =>
-      logger.debug(
-        s"Checking if watched task is affected: ${watchedTask.taskInstance} by ${watchedTask.affectingConfigValueTasks}"
-      )
       // the watched task itself may be a config value task!
       val watchedTaskAffected = watchedTask.taskInstance.task match {
         case _: ConfigValueTask[?] => Set(watchedTask.taskInstance)
@@ -1131,52 +1146,14 @@ class DederProjectState(
         case _                     => Set.empty
       }
       val taskInstancesToCheck = watchedTaskAffected ++ watchedTask.affectingConfigValueTasks
-      val affected = rerunAll || taskInstancesToCheck.exists { taskInstance =>
-        val (_, changed, _) = taskInstance.task match {
+      val affected = rerunAll || isAffected(watchedTask, taskInstancesToCheck) { taskInstance =>
+        taskInstance.task match {
           case configValueTask: ConfigValueTask[?] =>
-            executeTask(
-              taskInstance.moduleId,
-              configValueTask,
-              watchedTask.args,
-              watchedTask.serverNotificationsLogger,
-              useLastGood = watchedTask.useLastGood
-            )
-          case _ => ((), true, false) // should not happen
+            executeWatchCheck(watchedTask, taskInstance.moduleId, configValueTask).changed
+          case _ => true // the watched source task
         }
-        changed
       }
-      if affected then {
-        logger.debug(
-          s"Config value dependencies of watched task ${watchedTask.taskInstance.id} have changed, re-executing..."
-        )
-        val ctx = watchedTask.ctx.copy(requestId = UUID.randomUUID().toString)
-        Thread
-          .ofVirtual()
-          .start(ProjectContext.runnable {
-            try
-              RequestContext.current.supervisedWhere(ctx) {
-                watchedTask.serverNotificationsLogger.add(
-                  ServerNotification.logInfo(
-                    s"⌚ Executing ${watchedTask.taskInstance.id} in watch mode...",
-                    watchedTask.taskInstance.moduleId
-                  )
-                )
-                executeCLI(
-                  Seq(watchedTask.taskInstance.moduleId),
-                  watchedTask.taskInstance.task.name,
-                  watchedTask.args,
-                  watchedTask.serverNotificationsLogger,
-                  watchedTask.useLastGood,
-                  startWatch = false,
-                  exitOnEnd = false,
-                  watch = true
-                )
-              }
-            catch
-              case NonFatal(e) =>
-                logger.warn(s"Watch rerun for ${watchedTask.taskInstance.id} failed: ${e.getMessage}")
-          })
-      }
+      if affected then rerunWatchedTask(watchedTask)
     }
 
   def removeWatchedTasks(clientId: String): Unit = {
