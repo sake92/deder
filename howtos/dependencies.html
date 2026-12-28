@@ -50,6 +50,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-add-a-scalajs-library-dependency">How to add a Scala.js library dependency?</a></li>
           <li><a href="#how-to-add-a-scala-native-library-dependency">How to add a Scala Native library dependency?</a></li>
           <li><a href="#how-to-add-a-scalac-plugin-dependency">How to add a Scalac plugin dependency?</a></li>
+          <li><a href="#how-to-use-a-bom">How to use a BOM?</a></li>
           <li><a href="#how-to-add-a-local-jar">How to add a local JAR?</a></li>
           <li><a href="#advanced-declarations">Advanced declarations</a></li>
           <li><a href="#how-to-check-for-dependency-updates">How to check for dependency updates?</a></li>
@@ -102,6 +103,25 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <p>If this is a Scala <code>3.7.2</code> module, then it resolves to <code>"org.wartremover:wartremover_3.7.2:3.5.0"</code>.</p>
    <p>Notice how it adds the <em>full Scala version</em> suffix <code>_3.7.2</code>, not just the binary version. This is because compiler plugins depend on compiler internals, so they have to use a specific version.</p>
+   <h2 id="how-to-use-a-bom">How to use a BOM?<a href="#how-to-use-a-bom" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>A BOM ("bill of materials") is a list of library versions that are tested together, published as a Maven artifact. Spring Boot, Jackson, the AWS SDK, Netty and many others have one. Add it to <code>bomDeps</code>, and leave out the versions of the libraries it lists:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">bomDeps</span> {
+  <span class="hljs-string">"org.springframework.boot:spring-boot-dependencies:3.5.0"</span>
+}
+<span class="hljs-property">deps</span> {
+  <span class="hljs-string">"org.springframework.boot:spring-boot-starter-web"</span>
+  <span class="hljs-string">"com.fasterxml.jackson.core:jackson-databind"</span>
+}
+</code></pre>
+   <p>To upgrade all of them, change only the version of the BOM. A BOM adds nothing to the classpath by itself, it only chooses versions:</p>
+   <ul>
+    <li><strong>Your dependencies without a version</strong> get the one from the BOM. This works in <code>deps</code>, <code>compileOnlyDeps</code> and <code>javacAnnotationProcessorDeps</code>. If no BOM has the library, the build fails and says which one needs a version.</li>
+    <li><strong>A version you declare wins</strong> over the BOM.</li>
+    <li><strong>Transitive dependencies</strong> get the version from the BOM too, even if it's older than the one a library asks for. So if you declare a newer <code>jackson-databind</code> than the BOM has, its <code>jackson-core</code> still comes from the BOM: declare that one too.</li>
+    <li><strong>With several BOMs</strong>, the first one that lists a library wins.</li>
+   </ul>
+   <p>BOMs also apply to the transitive dependencies of modules that depend on this one with <code>moduleDeps</code>; a module's own BOMs go first. Dependencies <em>declared</em> without a version need the BOM in their own module, so put <code>bomDeps</code> in your shared template if many modules use it. Test modules made with <code>asTest()</code> keep the BOMs of the main module.</p>
+   <p>In a published POM, dependencies have their real versions, and the BOMs are imported in <code>dependencyManagement</code>. See the chosen versions with <code>deder exec -t depsTree -m mymodule</code>.</p>
    <h2 id="how-to-add-a-local-jar">How to add a local JAR?<a href="#how-to-add-a-local-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>For a JAR that isn't in any repository (e.g. a vendor SDK), commit it to your repo and list it in <code>jars</code>, relative to the module root:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">jars</span> {
@@ -135,10 +155,11 @@ deder exec -t depsUpdates -f json     # machine-readable
        com.<span class="hljs-property">lihaoyi</span>:<span class="hljs-type">:<span class="hljs-type">pprint</span>  0.9.5   →  <span class="hljs-type">patch</span> 0.9.6</span>
        org.<span class="hljs-property">jsoup</span>:<span class="hljs-type"><span class="hljs-type">jsoup</span>      1.21.1  →  <span class="hljs-type">patch</span> 1.21.2</span>, minor <span class="hljs-number">1.24</span>.<span class="hljs-number">1</span>
 </code></pre>
-   <p>It checks the versions you declare: <code>deps</code>, <code>compileOnlyDeps</code>, <code>javacAnnotationProcessorDeps</code>, <code>scalacPluginDeps</code> and <code>scalaVersion</code>, against your configured repositories. Transitive dependencies are not checked.</p>
+   <p>It checks the versions you declare: <code>bomDeps</code>, <code>deps</code>, <code>compileOnlyDeps</code>, <code>javacAnnotationProcessorDeps</code>, <code>scalacPluginDeps</code> and <code>scalaVersion</code>, against your configured repositories. Transitive dependencies are not checked.</p>
    <p>For each one it shows the newest <strong>patch</strong> (same major and minor version), <strong>minor</strong> (same major) and <strong>major</strong> update. If you stay on a Scala LTS line, take the patch update and ignore the minor one.</p>
    <ul>
     <li>Pre-releases (<code>-RC1</code>, <code>-M2</code>, <code>-alpha</code>, ...) are hidden, unless you already use one.</li>
+    <li>Dependencies without a version are skipped: update their <a href="#how-to-use-a-bom">BOM</a>.</li>
     <li>Versions that can't be compared are skipped: ranges like <code>[1.0,2.0)</code>, <code>latest.release</code> and branch names.</li>
     <li>Deder doesn't change <code>deder.pkl</code> for you: versions are often shared in a <code>local const</code>, so edit them yourself.</li>
     <li>Deder doesn't cache the results, but coursier caches version listings (by default for 24 hours), so a version published minutes ago may not show up yet.</li>

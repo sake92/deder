@@ -266,6 +266,12 @@ open class JavaModule extends DederModule {
   mainClass: String?
   /// Dependencies to include when compiling/running the app
   deps: Listing<String> = new Listing {}
+  /// BOMs (Maven "bills of materials"): lists of library versions that work together,
+  /// e.g. "org.springframework.boot:spring-boot-dependencies:3.5.0".
+  /// Dependencies of this module can then leave out their version, and transitive dependencies get the BOM's version too.
+  /// A version declared in `deps` wins over the BOM. If several BOMs list the same library, the first one wins.
+  bomDeps: Listing<String> = new Listing {}
+
   /// Dependencies used only during compilation, excluded from the runtime classpath.
   /// Follows the same format as `deps` (Coursier dependency strings).
   compileOnlyDeps: Listing<String> = new Listing {}
