@@ -58,3 +58,11 @@ runs:
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         scoop install deder
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    # The build uses this repo's own config schema, so PklProject has no server version. Without this, the client asks the
+    # GitHub API for the latest release, and silently uses early-access when that is rate limited.
+    # Jobs that build with another server set `localPath`, which wins.
+    - name: Pin the Deder server that builds this repo
+      shell: bash
+      run: |
+        mkdir -p .deder
+        echo 'version=v0.28.0' >> .deder/server.properties

@@ -12,7 +12,8 @@ package {
   name = "config"
   baseUri = "package://sake92.github.io/deder/pkl/\(name)"
   // the default is for local dependencies (Deder development): keep it on the major version of the published packages
-  version = read?("env:DEDER_PKL_VERSION") ?? "0.28.0"
+  // (0 now), but higher than any of them: Pkl uses the highest version, and plugins depend on the published ones
+  version = read?("env:DEDER_PKL_VERSION") ?? "0.999.0"
   packageZipUrl = "https://github.com/\(repo)/releases/download/\(name)@\(version)/\(name)@\(version).zip"
   description = "Deder build tool config schema"
   website = "https://sake92.github.io/deder"

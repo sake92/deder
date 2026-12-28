@@ -20,6 +20,10 @@ cd examples/multi
 ./reset.sh
 ```
 
+This repo's `PklProject` uses its own config schema (`config/`), so it doesn't say which server version to build with:
+the client uses the latest release, or early-access if it can't look that up. To pin one, set e.g. `version=v0.28.0` in
+`.deder/server.properties`, as CI does (`.github/actions/setup-deder`).
+
 For local development, use `localPath` in your project's `.deder/server.properties` to point to your local server build:
 
 ```properties
