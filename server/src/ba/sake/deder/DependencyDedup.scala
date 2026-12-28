@@ -15,13 +15,16 @@ object DependencyDedup {
       keptVersion: String
   )
 
+  /** Keeps the last declaration of each artifact. Artifacts of the same module with a different classifier, type or
+    * extension (e.g. the main JAR and `classifier=natives-linux`) are different files, so they are all kept.
+    */
   def deduplicate(deps: Seq[Dependency]): DedupResult =
-    val grouped = deps.groupBy { dep =>
-      val mod = dep.applied.module
-      (mod.organization, mod.name)
-    }
+    def key(dep: Dependency) =
+      val applied = dep.applied
+      (applied.module.organization, applied.module.name, dep.classifier, dep.artifactType, dep.artifactExtension)
+    val grouped = deps.groupBy(key)
     // Iterate keys in first-seen order (groupBy values are non-deterministic)
-    val keys = deps.map(d => (d.applied.module.organization, d.applied.module.name)).distinct
+    val keys = deps.map(key).distinct
     val deduped = Seq.newBuilder[Dependency]
     val conflictInfos = Seq.newBuilder[DedupConflict]
     keys.foreach { key =>

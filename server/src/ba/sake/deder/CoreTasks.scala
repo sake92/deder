@@ -420,6 +420,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       internal = true
     )
     .dependsOn(dependenciesTask)
+    .withCacheVersion(1) // keeps artifacts of a module that differ in classifier or type
     .build { ctx =>
       val deps = ctx.depResults._1
       val result = DependencyDedup.deduplicate(deps)

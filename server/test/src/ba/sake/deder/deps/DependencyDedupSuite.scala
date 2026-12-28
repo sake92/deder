@@ -46,12 +46,30 @@ class DependencyDedupSuite extends munit.FunSuite {
 
   test("different classifiers: both kept, no conflict") {
     val deps = Seq(
-      dep("org.foo::bar:1.0"),
-      dep("org.baz::qux:1.0")
+      dep("org.lwjgl:lwjgl:3.3.4"),
+      dep("org.lwjgl:lwjgl:3.3.4,classifier=natives-linux"),
+      dep("org.lwjgl:lwjgl:3.3.4,classifier=natives-macos")
     )
     val result = DependencyDedup.deduplicate(deps)
-    assertEquals(result.deduplicated.length, 2)
+    assertEquals(result.deduplicated, deps)
     assertEquals(result.conflicts.length, 0)
+  }
+
+  test("different types: both kept, no conflict") {
+    val deps = Seq(dep("org.foo:bar:1.0"), dep("org.foo:bar:1.0,type=zip,ext=zip"))
+    val result = DependencyDedup.deduplicate(deps)
+    assertEquals(result.deduplicated, deps)
+    assertEquals(result.conflicts.length, 0)
+  }
+
+  test("same classifier, two versions: keep last") {
+    val deps = Seq(
+      dep("org.lwjgl:lwjgl:3.3.4,classifier=natives-linux"),
+      dep("org.lwjgl:lwjgl:3.3.3,classifier=natives-linux")
+    )
+    val result = DependencyDedup.deduplicate(deps)
+    assertEquals(result.deduplicated, deps.drop(1))
+    assertEquals(result.conflicts.length, 1)
   }
 
   test("platform-specific (JVM vs JS): different resolved names, both kept") {
