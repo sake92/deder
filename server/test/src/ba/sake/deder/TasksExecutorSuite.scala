@@ -171,10 +171,13 @@ class TasksExecutorSuite extends munit.FunSuite {
   test("cancellation after task execution remains a cancelled outcome") {
     val cancelledTask = TaskBuilder
       .make[String]("cancelledTask", supportedModuleTypes = Set(ModuleType.SCALA))
-      .build(_ => "completed")
+      .build { _ =>
+        DederGlobals.cancellationTokens.get("cancelled-task").set(true)
+        "completed"
+      }
     val ti = taskInstance(cancelledTask.name, Seq(cancelledTask))
     val requestId = "cancelled-task"
-    DederGlobals.cancellationTokens.put(requestId, new AtomicBoolean(true))
+    DederGlobals.cancellationTokens.put(requestId, new AtomicBoolean(false))
 
     try {
       val results = inProjectContext {
@@ -199,9 +202,51 @@ class TasksExecutorSuite extends munit.FunSuite {
     }
   }
 
-  test("dependent modules are skipped with the root failure's task and error") {
+  test("tasks that don't depend on a cancelled task are not started after cancellation") {
+    val requestId = "cancelled-independent"
+    var independentExecuted = false
+    val cancelling = TaskBuilder
+      .make[String]("cancelling", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ =>
+        DederGlobals.cancellationTokens.get(requestId).set(true)
+        "completed"
+      }
+    val independent = TaskBuilder
+      .make[String]("independent", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ =>
+        independentExecuted = true
+        "unexpected"
+      }
+    val extraTasks = Seq(cancelling, independent)
+    DederGlobals.cancellationTokens.put(requestId, new AtomicBoolean(false))
+
+    try {
+      val results = inProjectContext {
+        newExecutor(extraTasks).execute(
+          requestId = requestId,
+          stages = Seq(
+            Seq(taskInstance(cancelling.name, extraTasks)),
+            Seq(taskInstance(independent.name, extraTasks))
+          ),
+          moduleIds = Seq("core"),
+          taskName = independent.name,
+          args = Seq.empty,
+          watch = false,
+          serverNotificationsLogger = ServerNotificationsLogger(_ => ())
+        ).results
+      }
+
+      assertEquals(results.collect { case c: TaskExecResult.Cancelled => c.taskInstance.id }, Seq("core.independent"))
+      assert(!independentExecuted, "Task should not start after the request is cancelled")
+    } finally {
+      DederGlobals.cancellationTokens.remove(requestId)
+    }
+  }
+
+  // "app" depends on "core"
+  private lazy val dependentConfig = {
     val configPath = (os.pwd / "config/resources/ba/sake/deder/config/DederProject.pkl").toNIO.toUri.toString
-    val dependentConfig = ConfigParser(writeJson = false)
+    ConfigParser(writeJson = false)
       .parse(
         org.pkl.core.ModuleSource.text(
           s"""amends "$configPath"
@@ -214,21 +259,29 @@ class TasksExecutorSuite extends munit.FunSuite {
         )
       )
       .fold(err => fail(err), identity)
-    val rootFail = TaskBuilder
-      .make[String]("rootFail", supportedModuleTypes = Set(ModuleType.SCALA))
-      .build { _ => throw RuntimeException("boom details") }
+  }
+
+  private val coreRootFail = TaskBuilder
+    .make[String]("rootFail", supportedModuleTypes = Set(ModuleType.SCALA))
+    .build { ctx => if ctx.module.id == "core" then throw RuntimeException("boom details") else "ok" }
+
+  test("tasks that depend on a failed task, also through a skipped one, are skipped with the root failure") {
     val target = TaskBuilder
-      .make[String]("target", supportedModuleTypes = Set(ModuleType.SCALA))
+      .make[String]("target", transitive = true, supportedModuleTypes = Set(ModuleType.SCALA))
+      .dependsOn(coreRootFail)
       .build { _ => "never" }
-    val extraTasks = Seq(rootFail, target)
-    val coreRoot = taskInstance(rootFail.name, extraTasks, moduleId = "core", projectConfig = dependentConfig)
-    val appTarget = taskInstance(target.name, extraTasks, moduleId = "app", projectConfig = dependentConfig)
+    val extraTasks = Seq(coreRootFail, target)
+    def instance(task: String, module: String) = taskInstance(task, extraTasks, module, dependentConfig)
 
     val results = inProjectContext {
       newExecutor(extraTasks, dependentConfig).execute(
         requestId = "dependent-skip",
-        stages = Seq(Seq(coreRoot), Seq(appTarget)),
-        moduleIds = Seq("app"),
+        stages = Seq(
+          Seq(instance(coreRootFail.name, "app"), instance(coreRootFail.name, "core")),
+          Seq(instance(target.name, "core")),
+          Seq(instance(target.name, "app"))
+        ),
+        moduleIds = Seq("core", "app"),
         taskName = target.name,
         args = Seq.empty,
         watch = false,
@@ -237,9 +290,35 @@ class TasksExecutorSuite extends munit.FunSuite {
     }
 
     val skipped = results.collect { case s: TaskExecResult.Skipped => s }
-    assertEquals(skipped.map(_.taskInstance.id), Seq("app.target"))
-    assertEquals(skipped.head.because.taskInstance.id, "core.rootFail")
-    assertEquals(skipped.head.because.error, "boom details")
+    assertEquals(skipped.map(_.taskInstance.id), Seq("core.target", "app.target"))
+    assertEquals(skipped.map(_.because.taskInstance.id).distinct, Seq("core.rootFail"))
+    assertEquals(skipped.map(_.because.error).distinct, Seq("boom details"))
+  }
+
+  test("tasks that don't depend on a failed task run, in the same module and in dependent modules") {
+    val independent = TaskBuilder
+      .make[String]("independent", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { ctx => ctx.module.id }
+    val extraTasks = Seq(coreRootFail, independent)
+    def instance(task: String, module: String) = taskInstance(task, extraTasks, module, dependentConfig)
+
+    val results = inProjectContext {
+      newExecutor(extraTasks, dependentConfig).execute(
+        requestId = "independent-run",
+        stages = Seq(
+          Seq(instance(coreRootFail.name, "core")),
+          Seq(instance(independent.name, "core"), instance(independent.name, "app"))
+        ),
+        moduleIds = Seq("core", "app"),
+        taskName = independent.name,
+        args = Seq.empty,
+        watch = false,
+        serverNotificationsLogger = ServerNotificationsLogger(_ => ())
+      ).results
+    }
+
+    assertEquals(results.collect { case s: TaskExecResult.Success => s.value }, Seq[Any]("core", "app"))
+    assertEquals(results.size, 2)
   }
 
   test("durations cover each target task, not the tasks it depends on") {

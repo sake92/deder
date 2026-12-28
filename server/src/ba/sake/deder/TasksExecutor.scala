@@ -42,39 +42,37 @@ class TasksExecutor(
   ): TasksExecutor.Results = {
     val taskResults = scala.collection.mutable.Map.empty[String, TaskResult[?]]
     val targetDurations = scala.collection.mutable.Map.empty[String, Duration]
-    val moduleFailures = scala.collection.mutable.Map.empty[String, TaskExecResult.Failure]
+    // root failure of each task instance that failed, or was skipped because of a failed dependency
+    val rootFailures = scala.collection.mutable.Map.empty[String, TaskExecResult.Failure]
     val targetResults = Seq.newBuilder[TaskExecResult]
 
     val allCompleted = scala.collection.mutable.ArrayBuffer.empty[String]
     val allFailed = scala.collection.mutable.ArrayBuffer.empty[String]
     val allSkipped = scala.collection.mutable.ArrayBuffer.empty[String]
 
-    def propagateModuleFailure(failedModuleId: String, cause: TaskExecResult.Failure): Unit = {
-      val visited = scala.collection.mutable.Set.empty[String]
-      def dfs(moduleId: String): Unit = {
-        if visited.contains(moduleId) then return
-        visited += moduleId
-        modulesGraph.vertexSet().asScala.find(_.id == moduleId).foreach { mod =>
-          modulesGraph.incomingEdgesOf(mod).asScala.foreach { edge =>
-            val dependent = modulesGraph.getEdgeSource(edge)
-            // keep the root failure (task + error) so dependents can report what actually went wrong
-            moduleFailures.getOrElseUpdate(dependent.id, cause)
-            dfs(dependent.id)
-          }
-        }
-      }
-      dfs(failedModuleId)
-    }
+    // Only the task's own dependencies matter: e.g. failed tests don't skip tasks that just need the compiled classes.
+    // Dependencies are in earlier stages, so their failures are already known (skipped ones pass on their root failure).
+    def failedDependency(ti: TaskInstance): Option[TaskExecResult.Failure] =
+      tasksGraph
+        .outgoingEdgesOf(ti)
+        .asScala
+        .toSeq
+        .map(edge => tasksGraph.getEdgeTarget(edge).id)
+        .sorted // stable choice when several failed
+        .flatMap(rootFailures.get)
+        .headOption
 
     for (taskInstances, stageIndex) <- stages.zipWithIndex do {
       val stageSpan = OTEL.TRACER.spanBuilder(s"Stage $stageIndex").startSpan()
       try {
         Using.resource(stageSpan.makeCurrent()) { _ =>
-          val (skipped, executable) = taskInstances.partition(ti => moduleFailures.contains(ti.moduleId))
+          val (skipped, executable) = taskInstances.partitionMap { ti =>
+            failedDependency(ti).map(cause => ti -> cause).toLeft(ti)
+          }
 
-          skipped.foreach { ti =>
-            if isTargetTask(ti, taskName, moduleIds) then
-              targetResults += TaskExecResult.Skipped(ti, moduleFailures(ti.moduleId))
+          skipped.foreach { (ti, cause) =>
+            rootFailures(ti.id) = cause
+            if isTargetTask(ti, taskName, moduleIds) then targetResults += TaskExecResult.Skipped(ti, cause)
           }
 
           // Report stage start
@@ -105,7 +103,7 @@ class TasksExecutor(
                 oc.taskResult.foreach(tr => taskResults += (s.taskInstance.id -> tr))
                 if !s.taskInstance.task.isResultSuccessfulUnsafe(s.value) then
                   // Task produced an unsuccessful result (e.g. compile with errors).
-                  // Mark module as failed so downstream tasks get skipped, but keep
+                  // Mark it as failed so tasks that depend on it get skipped, but keep
                   // the Success in targetResults so the task's own summary still works.
                   val f: TaskExecResult.Failure = TaskExecResult.Failure(
                     s.taskInstance,
@@ -113,17 +111,14 @@ class TasksExecutor(
                     reportedByTask = true,
                     unsuccessfulValue = Some(s.value)
                   )
-                  moduleFailures.getOrElseUpdate(s.taskInstance.moduleId, f)
-                  propagateModuleFailure(s.taskInstance.moduleId, f)
+                  rootFailures(s.taskInstance.id) = f
                 if isTargetTask(s.taskInstance, taskName, moduleIds) then targetResults += s
               case f: TaskExecResult.Failure =>
-                moduleFailures.getOrElseUpdate(f.taskInstance.moduleId, f)
-                propagateModuleFailure(f.taskInstance.moduleId, f)
+                rootFailures(f.taskInstance.id) = f
                 if isTargetTask(f.taskInstance, taskName, moduleIds) then targetResults += f
               case c: TaskExecResult.Cancelled =>
                 val f: TaskExecResult.Failure = TaskExecResult.Failure(c.taskInstance, c.message, cancelled = true)
-                moduleFailures.getOrElseUpdate(c.taskInstance.moduleId, f)
-                propagateModuleFailure(c.taskInstance.moduleId, f)
+                rootFailures(c.taskInstance.id) = f
                 if isTargetTask(c.taskInstance, taskName, moduleIds) then targetResults += c
               case _: TaskExecResult.Skipped =>
             }
@@ -137,7 +132,7 @@ class TasksExecutor(
               case c: TaskExecResult.Cancelled => allFailed += c.taskInstance.id
               case _ =>
           }
-          allSkipped ++= skipped.map(_.id)
+          allSkipped ++= skipped.map(_._1.id)
           
           // Report stage-end progress
           val nextStagePending = if stageIndex + 1 < stages.size then stages(stageIndex + 1).map(_.id) else Seq.empty
@@ -172,6 +167,10 @@ class TasksExecutor(
       dependencyResolver: DependencyResolver,
       requestId: String
   ): ExecutionOutcome = {
+    // don't start anything new once the request is cancelled, also tasks that don't depend on a cancelled one
+    if isCancelled(requestId) then
+      return ExecutionOutcome(TaskExecResult.Cancelled(ti, cancelledMessage(ti)), None, Duration.ZERO)
+
     val taskStartNanos = System.nanoTime()
     val taskSpan = OTEL.TRACER.spanBuilder(ti.id).startSpan()
 
@@ -195,10 +194,9 @@ class TasksExecutor(
         )
         // If the request was cancelled, clean up and throw so the task is
         // recorded as Cancelled rather than Success or Failure.
-        val token = DederGlobals.cancellationTokens.get(requestId)
-        if token != null && token.get() then {
+        if isCancelled(requestId) then {
           ti.task.cleanupAfterCancellation(ti.module)
-          throw TaskCancelledException(s"Task '${ti.task.name}' on module '${ti.moduleId}' was cancelled")
+          throw TaskCancelledException(cancelledMessage(ti))
         }
         val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
         val isUnsuccessful = !ti.task.isResultSuccessfulUnsafe(taskRes.value)
@@ -209,11 +207,10 @@ class TasksExecutor(
       }
     } catch {
       case _: InterruptedException =>
-        val token = DederGlobals.cancellationTokens.get(requestId)
-        if token != null && token.get() then {
+        if isCancelled(requestId) then {
           ti.task.cleanupAfterCancellation(ti.module)
           val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
-          val msg = s"Task '${ti.task.name}' on module '${ti.moduleId}' was cancelled"
+          val msg = cancelledMessage(ti)
           logger.info(msg)
           internals.recordTaskExecution(ti.task.name, taskDuration, cacheHit = false, errorMessage = Some(msg))
           taskSpan.setStatus(StatusCode.ERROR)
@@ -246,6 +243,12 @@ class TasksExecutor(
       taskSpan.end()
     }
   }
+
+  private def isCancelled(requestId: String): Boolean =
+    Option(DederGlobals.cancellationTokens.get(requestId)).exists(_.get())
+
+  private def cancelledMessage(ti: TaskInstance): String =
+    s"Task '${ti.task.name}' on module '${ti.moduleId}' was cancelled"
 
   private def getTransitiveResults(
       taskInstance: TaskInstance,
