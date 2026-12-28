@@ -1191,11 +1191,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       (configMainClass.toSeq ++ mainClasses).distinct
     }
 
-  val fixTask = scalafixTask("fix", extraArgs = Seq.empty, watch = true)
+  val fixTask = scalafixTask("fix", extraArgs = Seq.empty)
 
-  val fixCheckTask = scalafixTask("fixCheck", extraArgs = Seq("--test"), watch = false)
+  val fixCheckTask = scalafixTask("fixCheck", extraArgs = Seq("--test"))
 
-  private def scalafixTask(name: String, extraArgs: Seq[String], watch: Boolean) = {
+  private def scalafixTask(name: String, extraArgs: Seq[String]) = {
     val supportedModuleTypes = Set(
       ModuleType.SCALA, ModuleType.SCALA_TEST,
       ModuleType.SCALA_JS, ModuleType.SCALA_JS_TEST,
@@ -1239,7 +1239,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           case m: JavaModule => m.forkEnv.asScala.to(Map)
           case _             => Map.empty
         }
-        ctx.notifications.add(ServerNotification.RunSubprocess(cmd, forkEnv, watch))
+        // never in the background, not even in watch mode: the next module would interrupt it
+        ctx.notifications.add(ServerNotification.RunSubprocess(cmd, forkEnv, watch = false))
         cmd
       }
   }

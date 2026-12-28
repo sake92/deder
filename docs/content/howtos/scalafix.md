@@ -36,6 +36,8 @@ deder exec -t fixCheck -m mymodule
 
 The check fails if rewrites are needed. Both tasks compile the module before running Scalafix.
 
+Without `-m` they run on all modules, one after another, and stop at the first one that fails.
+
 Deder uses Scalafix 0.14.10 by default. To use another version, for example to match the version your rule dependencies are built for, set it on the module:
 
 ```pkl

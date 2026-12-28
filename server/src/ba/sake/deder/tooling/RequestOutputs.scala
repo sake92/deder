@@ -19,6 +19,7 @@ import ba.sake.deder.zinc.DiagnosticConversion
 final class RequestOutputs(maxFinishedRequests: Int, maxEntries: Int) {
 
   private final class Buffer {
+    var processRequested = false
     val entries = mutable.ArrayDeque.empty[dtp.OutputEntry]
     var nextSeq = 0L
     var finished = false
@@ -40,6 +41,7 @@ final class RequestOutputs(maxFinishedRequests: Int, maxEntries: Int) {
   def append(requestId: String, notification: ServerNotification): Unit = {
     val buffer = buffers.computeIfAbsent(requestId, _ => new Buffer)
     buffer.synchronized {
+      if notification.isInstanceOf[ServerNotification.RunSubprocess] then buffer.processRequested = true
       if !buffer.finished || notification.isInstanceOf[ServerNotification.RequestFinished] then
         RequestOutputs.toEntry(notification, buffer.nextSeq).foreach { entry =>
           buffer.entries.append(entry)
@@ -48,6 +50,10 @@ final class RequestOutputs(maxFinishedRequests: Int, maxEntries: Int) {
         }
     }
   }
+
+  /** Whether the request asked its caller to run a process, e.g. `run`. */
+  def isProcessRequested(requestId: String): Boolean =
+    Option(buffers.get(requestId)).exists(b => b.synchronized(b.processRequested))
 
   /** Marks the request as done: no more entries will come. Idempotent. */
   def finish(requestId: String): Unit = {

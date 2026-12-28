@@ -14,13 +14,19 @@ public class DederCliClientSocketReader implements Runnable {
     private final AtomicBoolean running;
     private final InputStream is;
     private final JsonType<ServerMessage> messageType;
+    /** A task can ask for several processes (e.g. `fix` on several modules), and the server sends Exit after them.
+     * Other commands (`tool`) run only one: the client exits with it, without waiting for the server. */
+    private final boolean severalSubprocesses;
+    /** Whether a process that we waited for has succeeded. */
+    private boolean subprocessSucceeded = false;
     private volatile Thread subprocessThread;
 
-    public DederCliClientSocketReader(Consumer<String> logger, AtomicBoolean running, InputStream is, JsonType<ServerMessage> messageType) {
+    public DederCliClientSocketReader(Consumer<String> logger, AtomicBoolean running, InputStream is, JsonType<ServerMessage> messageType, boolean severalSubprocesses) {
         this.logger = logger;
         this.running = running;
         this.is = is;
         this.messageType = messageType;
+        this.severalSubprocesses = severalSubprocesses;
     }
 
     boolean isSubprocessRunning() {
@@ -37,7 +43,8 @@ public class DederCliClientSocketReader implements Runnable {
         } catch (ClosedByInterruptException e) {
             // when cancelled with Ctrl+C
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            // the server may have stopped while the process was running, that is not an error
+            if (!subprocessSucceeded) throw new UncheckedIOException(e);
         } finally {
             running.set(false);
         }
@@ -54,6 +61,8 @@ public class DederCliClientSocketReader implements Runnable {
             var message = messageType.fromJson(messageJson);
             // System.err.println("Received message from server: " + messageJson); // for debugging
             if (message instanceof ServerMessage.Output(String text, boolean partial)) {
+                // the summary of a task is only the command of the process, don't add it to the process's output
+                if (subprocessSucceeded) continue;
                 if (partial) System.out.print(text);
                 else System.out.println(text);
             } else if (message instanceof ServerMessage.Log(var logText, var level, boolean partial)) {
@@ -70,8 +79,12 @@ public class DederCliClientSocketReader implements Runnable {
                 subprocessThread = subprocessRunnerThread;
                 if (!watch) {
                     subprocessRunnerThread.join();
-                    running.set(false);
-                    System.exit(subprocessRunner.getExitCode());
+                    var exitCode = subprocessRunner.getExitCode();
+                    if (exitCode != 0 || !severalSubprocesses) {
+                        running.set(false);
+                        System.exit(exitCode);
+                    }
+                    subprocessSucceeded = true;
                 }
                 // else just let it run.. either new message will kill it, or user with CTRL+C
             } else if (message instanceof ServerMessage.Exit(int exitCode, boolean serverShuttingDown)) {

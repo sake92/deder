@@ -525,9 +525,11 @@ class DederProjectState(
             .withZone(ZoneId.systemDefault())
             .format(Instant.now())
           val statusStr = if allSuccessful then "Finished" else "Failed"
-          serverNotificationsLogger.add(
-            ServerNotification.logInfo(s"$statusStr in ${totalDuration.toPrettyString} at $ts")
-          )
+          // the client would show it after the process it runs (e.g. an app), whose end we don't know
+          if !(allSuccessful && internals.outputs.isProcessRequested(ctx.requestId)) then
+            serverNotificationsLogger.add(
+              ServerNotification.logInfo(s"$statusStr in ${totalDuration.toPrettyString} at $ts")
+            )
           serverNotificationsLogger.add(ServerNotification.RequestFinished(success = allSuccessful))
         }
     }

@@ -151,7 +151,8 @@ public class DederCliClient implements DederClient {
             var clientMessageType = jsonb.type(ClientMessage.class);
             var serverMessageType = jsonb.type(ServerMessage.class);
             var writeRunner = new DederCliClientSocketWriter(logger, running, os, clientMessages, clientMessageType);
-            var readRunner = new DederCliClientSocketReader(logger, running, is, serverMessageType);
+            var readRunner = new DederCliClientSocketReader(logger, running, is, serverMessageType,
+                    args.length > 0 && args[0].equals("exec"));
             socketReader = readRunner;
             readThread = Thread.ofVirtual().name("DederCliClientSocketReader").start(readRunner);
             writeThread = Thread.ofVirtual().name("DederCliClientSocketWriter").start(writeRunner);

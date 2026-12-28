@@ -29,6 +29,16 @@ class RequestOutputsSuite extends munit.FunSuite {
     assert(!second.truncated)
   }
 
+  test("a requested process is remembered, also when its entry is dropped") {
+    val outputs = RequestOutputs(maxFinishedRequests = 5, maxEntries = 1)
+    outputs.append("r1", ServerNotification.Output("line"))
+    assert(!outputs.isProcessRequested("r1"))
+    outputs.append("r1", ServerNotification.RunSubprocess(Seq("java"), Map.empty, watch = false))
+    outputs.append("r1", ServerNotification.Output("line"))
+    assert(outputs.isProcessRequested("r1"))
+    assert(!outputs.isProcessRequested("unknown"))
+  }
+
   test("only the newest entries of a request are kept") {
     val outputs = RequestOutputs(maxFinishedRequests = 5, maxEntries = 2)
     (1 to 5).foreach(i => outputs.append("r1", ServerNotification.Output(s"line $i")))
