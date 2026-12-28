@@ -196,18 +196,21 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <span class="hljs-keyword">val</span> afterCompile = <span class="hljs-type">TaskBuilder</span>[<span class="hljs-type">String</span>](<span class="hljs-string">"afterCompile"</span>)
       .dependsOn(ctx.coreTasks.compile)
       .build { taskCtx =&gt;
-        <span class="hljs-keyword">val</span> <span class="hljs-type">Tuple1</span>(classesDir) = taskCtx.depResults
-        <span class="hljs-string">s"compiled into <span class="hljs-subst">$classesDir</span>"</span>
+        <span class="hljs-keyword">val</span> <span class="hljs-type">Tuple1</span>(compiled) = taskCtx.depResults
+        <span class="hljs-string">s"compiled into <span class="hljs-subst">${compiled.classesDir}</span>, with <span class="hljs-subst">${compiled.warnings.size}</span> warnings"</span>
       }
 
     <span class="hljs-keyword">val</span> afterScalaJsLink = <span class="hljs-type">TaskBuilder</span>[<span class="hljs-type">String</span>](<span class="hljs-string">"afterScalaJsLink"</span>)
       .withSupportedModuleTypes(<span class="hljs-type">Set</span>(<span class="hljs-type">ModuleType</span>.<span class="hljs-type">SCALA_JS</span>, <span class="hljs-type">ModuleType</span>.<span class="hljs-type">SCALA_JS_TEST</span>))
       .dependsOn(ctx.scalaJsTasks.fastLinkJs)
-      .build(_ =&gt; <span class="hljs-string">"scala.js linked"</span>)
+      .build { taskCtx =&gt;
+        <span class="hljs-keyword">val</span> <span class="hljs-type">Tuple1</span>(linked) = taskCtx.depResults
+        <span class="hljs-string">s"linked into <span class="hljs-subst">${linked.outputDir}</span>"</span>
+      }
 
     <span class="hljs-type">Right</span>(<span class="hljs-type">PluginSetup</span>(<span class="hljs-type">Seq</span>(afterCompile, afterScalaJsLink)))
 </code></pre>
-   <p>To run a test module's tests yourself, e.g. with instrumented classes on the classpath, depend on <code>ctx.coreTasks.testClasses</code> and <code>ctx.coreTasks.runClasspath</code>, then call <code>taskCtx.runTests(tests, classpath, taskCtx.args, extraJvmOptions = Seq.empty)</code>. It runs the tests in forked JVMs with the module's test settings, like the <code>test</code> task, and returns a <code>TestResults</code>. If you run test frameworks yourself, <code>tests.frameworks</code> has their class names, and the suites of each with the fingerprint it was found by.</p>
+   <p>To run a test module's tests yourself, e.g. with instrumented classes on the classpath, depend on <code>ctx.coreTasks.testClasses</code> and <code>ctx.coreTasks.runClasspath</code>, then call <code>taskCtx.runTests(TestRequest(tests, classpath).withArgs(taskCtx.args))</code>. It runs the tests in forked JVMs with the module's test settings, like the <code>test</code> task, and returns a <code>TestResults</code>. If you run test frameworks yourself, <code>tests.frameworks</code> has their class names, and the suites of each with the fingerprint it was found by.</p>
    <p>To compile sources in your task, e.g. instrumented copies of a module's sources, call <code>taskCtx.compile</code>. It uses the same compiler as the <code>compile</code> task and returns the errors and warnings with their positions, instead of failing the task:</p>
    <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">val</span> instrumentedClasses = <span class="hljs-type">TaskBuilder</span>[os.<span class="hljs-type">Path</span>](<span class="hljs-string">"instrumentedClasses"</span>)
   .dependsOn(ctx.coreTasks.scalaVersion)
@@ -217,22 +220,22 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   .dependsOn(ctx.coreTasks.compileClasspath)
   .dependsOn(ctx.coreTasks.compile) <span class="hljs-comment">// also compiles the modules this one depends on</span>
   .build { taskCtx =&gt;
-    <span class="hljs-keyword">val</span> (scalaVersion, sources, options, plugins, classpath, originalClasses) = taskCtx.depResults
+    <span class="hljs-keyword">val</span> (scalaVersion, sources, options, plugins, classpath, original) = taskCtx.depResults
     <span class="hljs-keyword">val</span> request = <span class="hljs-type">CompileRequest</span>(
       scalaVersion,
       sources = instrument(sources, taskCtx.out / <span class="hljs-string">"sources"</span>), <span class="hljs-comment">// your code: writes changed copies</span>
-      classpath = classpath.filterNot(_ == originalClasses),
+      classpath = classpath.filterNot(_ == original.classesDir),
       classesDir = taskCtx.out / <span class="hljs-string">"classes"</span> <span class="hljs-comment">// must be inside taskCtx.out, emptied on every call</span>
     ).withScalacOptions(options).withScalacPlugins(plugins)
     <span class="hljs-keyword">val</span> result = taskCtx.compile(request)
     result.errors.foreach(e =&gt; taskCtx.log.error(e.toString))
     <span class="hljs-keyword">if</span> !result.success <span class="hljs-keyword">then</span> <span class="hljs-keyword">throw</span> <span class="hljs-type">RuntimeException</span>(<span class="hljs-string">"The instrumented sources don't compile"</span>)
-    request.classesDir
+    result.classesDir
   }
 </code></pre>
    <p>Every call compiles all the sources. Only the options in the request are used. <code>compileClasspath</code> only lists the classpath, including the module's own classes: depend on <code>compile</code> too, so that everything on it is compiled.</p>
    <p>When you depend on <code>scalaJsTasks</code> or <code>scalaNativeTasks</code>, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.</p>
-   <p>The built-in tasks are a deliberately small, curated set, with results in plain types (<code>os.Path</code>, <code>String</code>, <code>Dependency</code>, ...). Deder's internal tasks are not part of the plugin API. If you need a built-in task that is not exposed, open an issue.</p>
+   <p>The built-in tasks are a deliberately small, curated set, with results in plain types (<code>os.Path</code>, <code>String</code>, ...) and API classes (<code>CompileResult</code>, <code>JsLinkOutput</code>, <code>NativeLinkOutput</code>, <code>Dependency</code>, ...). Deder's internal tasks are not part of the plugin API. If you need a built-in task that is not exposed, open an issue.</p>
    <h2 id="compatibility">Compatibility<a href="#compatibility" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>deder-plugin-api</code> is designed so that a plugin compiled against one version keeps working with newer Deder servers:</p>
    <ul>
@@ -311,7 +314,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">id</span></span>: <span class="hljs-type">String</span> = <span class="hljs-string">"my-plugin"</span>
 
   <span class="hljs-keyword">override</span> <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">init</span></span>(ctx: <span class="hljs-type">PluginContext</span>): <span class="hljs-type">Either</span>[<span class="hljs-type">String</span>, <span class="hljs-type">PluginSetup</span>] =
-    <span class="hljs-keyword">val</span> pluginModule = ctx.evaluateConfig(<span class="hljs-string">"MyPluginModule.pkl"</span>, classOf[<span class="hljs-type">MyPluginModule</span>])
+    <span class="hljs-keyword">val</span> pluginModule = ctx.evaluateConfig(classOf[<span class="hljs-type">MyPluginModule</span>])
     <span class="hljs-keyword">val</span> greeting = pluginModule.config.greeting
 
     <span class="hljs-keyword">val</span> myTask = <span class="hljs-type">TaskBuilder</span>[<span class="hljs-type">String</span>](<span class="hljs-string">"myTask"</span>)
