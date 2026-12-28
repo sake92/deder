@@ -100,6 +100,9 @@ jobs:
           deder shutdown && sleep 1
           deder exec -t test -m server-test -m deder-common-test
           pkl test config/test/DederProjectTest.pkl
+      - name: Binary compatibility of the plugin API
+        if: success() || failure() # also when tests fail
+        run: deder exec -t mimaReportBinaryIssues -m plugin-api
       - name: Publish Test Report
         uses: mikepenz/action-junit-report@v6
         if: success() || failure() # always run even if the previous step fails

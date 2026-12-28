@@ -100,6 +100,14 @@ deder exec -t publishLocal -m config -m plugin-api
 
 This publishes the `config` and `plugin-api` modules locally.
 
+Check that plugins compiled against the last release still work with the new `plugin-api`:
+
+```shell
+deder exec -t mimaReportBinaryIssues -m plugin-api
+```
+
+After a final release, set `previousVersions` of the MiMa plugin in `deder.pkl` to it, once it is on Maven Central.
+
 ### Config schemas and bindings
 
 The Pkl schemas live in `config/resources/ba/sake/deder/config/`, where the server reads them as classpath resources.
