@@ -52,31 +52,21 @@ trait TaskContext[Deps <: Tuple] {
   /** Prints raw text to the client. */
   def output(text: String): Unit
 
-  /** Asks the client to run a process in its terminal, e.g. an interactive app, once the task finishes. */
-  def runSubprocess(command: Seq[String], envVars: Map[String, String]): Unit
+  /** Asks the client to run a process in its terminal, e.g. an interactive app. Call it last in the task: outside watch
+    * mode the client exits with the process, so logs, output and the task's result sent after this are not shown.
+    */
+  def runSubprocess(request: SubprocessRequest): Unit
 
   /** Downloads dependencies with their transitive dependencies from the project's repositories, returning the
     * files.
     */
-  def fetchDependencies(dependencies: Seq[Dependency]): Seq[os.Path]
+  def fetchDependencies(request: FetchRequest): Seq[os.Path]
 
   /** Runs the module's tests in forked JVMs, like the `test` task, but with the given runtime classpath, e.g. one with
     * instrumented classes. Uses the module's test settings (`forkEnv`, `testParallelism`, `maxTestForks`, JUnit XML
     * reports) and its `jvmOptions` and `javaHome`. Only for JVM test modules.
-    *
-    * @param tests
-    *   the tests to run, from [[CoreTasks.testClasses]]
-    * @param args
-    *   test selectors and framework arguments, as for the `test` task (e.g. `ctx.args`)
-    * @param extraJvmOptions
-    *   added after the module's `jvmOptions`, e.g. a `-javaagent`
     */
-  def runTests(
-      tests: DiscoveredTests,
-      runtimeClasspath: Seq[os.Path],
-      args: Seq[String],
-      extraJvmOptions: Seq[String]
-  ): TestResults
+  def runTests(request: TestRequest): TestResults
 
   /** Compiles Scala and Java sources with Deder's own compiler (Zinc), e.g. instrumented or generated copies of a
     * module's sources. It can be called many times in one task, also for the sources of another module.

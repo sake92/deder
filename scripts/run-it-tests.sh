@@ -26,9 +26,9 @@ export DEDER_CLIENT_PATH=$(realpath .deder/out/client/assembly/out.jar)
 export DEDER_SERVER_PATH=$(realpath .deder/out/server/assembly/out.jar)
 export DEDER_TEST_RUNNER_PATH=$(realpath .deder/out/test-runner/assembly/out.jar)
 
-# Use this branch's server for framework-argument support and its matching Scala runtime.
-printf 'localPath=%s\ntestRunnerLocalPath=%s\n' \
-    "$DEDER_SERVER_PATH" "$DEDER_TEST_RUNNER_PATH" >> .deder/server.properties
+# This build itself runs on the released server: its released plugins may not work with this branch's plugin API.
+# The tests use this branch's JARs, from the variables above.
+# Restart the server, because deder.pkl reads those variables from its environment.
 deder shutdown && sleep 1
 
 # Publish plugin-api + config with a fixed version so the hello-plugin integration test can resolve them

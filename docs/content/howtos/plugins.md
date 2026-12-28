@@ -118,21 +118,24 @@ class MyPluginImpl extends DederPlugin:
     val afterCompile = TaskBuilder[String]("afterCompile")
       .dependsOn(ctx.coreTasks.compile)
       .build { taskCtx =>
-        val Tuple1(classesDir) = taskCtx.depResults
-        s"compiled into $classesDir"
+        val Tuple1(compiled) = taskCtx.depResults
+        s"compiled into ${compiled.classesDir}, with ${compiled.warnings.size} warnings"
       }
 
     val afterScalaJsLink = TaskBuilder[String]("afterScalaJsLink")
       .withSupportedModuleTypes(Set(ModuleType.SCALA_JS, ModuleType.SCALA_JS_TEST))
       .dependsOn(ctx.scalaJsTasks.fastLinkJs)
-      .build(_ => "scala.js linked")
+      .build { taskCtx =>
+        val Tuple1(linked) = taskCtx.depResults
+        s"linked into ${linked.outputDir}"
+      }
 
     Right(PluginSetup(Seq(afterCompile, afterScalaJsLink)))
 ```
 
 To run a test module's tests yourself, e.g. with instrumented classes on the classpath, depend on
 `ctx.coreTasks.testClasses` and `ctx.coreTasks.runClasspath`, then call
-`taskCtx.runTests(tests, classpath, taskCtx.args, extraJvmOptions = Seq.empty)`. It runs the tests in forked JVMs with
+`taskCtx.runTests(TestRequest(tests, classpath).withArgs(taskCtx.args))`. It runs the tests in forked JVMs with
 the module's test settings, like the `test` task, and returns a `TestResults`. If you run test frameworks yourself,
 `tests.frameworks` has their class names, and the suites of each with the fingerprint it was found by.
 
@@ -148,17 +151,17 @@ val instrumentedClasses = TaskBuilder[os.Path]("instrumentedClasses")
   .dependsOn(ctx.coreTasks.compileClasspath)
   .dependsOn(ctx.coreTasks.compile) // also compiles the modules this one depends on
   .build { taskCtx =>
-    val (scalaVersion, sources, options, plugins, classpath, originalClasses) = taskCtx.depResults
+    val (scalaVersion, sources, options, plugins, classpath, original) = taskCtx.depResults
     val request = CompileRequest(
       scalaVersion,
       sources = instrument(sources, taskCtx.out / "sources"), // your code: writes changed copies
-      classpath = classpath.filterNot(_ == originalClasses),
+      classpath = classpath.filterNot(_ == original.classesDir),
       classesDir = taskCtx.out / "classes" // must be inside taskCtx.out, emptied on every call
     ).withScalacOptions(options).withScalacPlugins(plugins)
     val result = taskCtx.compile(request)
     result.errors.foreach(e => taskCtx.log.error(e.toString))
     if !result.success then throw RuntimeException("The instrumented sources don't compile")
-    request.classesDir
+    result.classesDir
   }
 ```
 
@@ -167,7 +170,7 @@ classpath, including the module's own classes: depend on `compile` too, so that 
 
 When you depend on `scalaJsTasks` or `scalaNativeTasks`, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.
 
-The built-in tasks are a deliberately small, curated set, with results in plain types (`os.Path`, `String`, `Dependency`, ...). Deder's internal tasks are not part of the plugin API. If you need a built-in task that is not exposed, open an issue.
+The built-in tasks are a deliberately small, curated set, with results in plain types (`os.Path`, `String`, ...) and API classes (`CompileResult`, `JsLinkOutput`, `NativeLinkOutput`, `Dependency`, ...). Deder's internal tasks are not part of the plugin API. If you need a built-in task that is not exposed, open an issue.
 
 ## Compatibility
 
@@ -280,7 +283,7 @@ class MyPluginImpl extends DederPlugin:
   def id: String = "my-plugin"
 
   override def init(ctx: PluginContext): Either[String, PluginSetup] =
-    val pluginModule = ctx.evaluateConfig("MyPluginModule.pkl", classOf[MyPluginModule])
+    val pluginModule = ctx.evaluateConfig(classOf[MyPluginModule])
     val greeting = pluginModule.config.greeting
 
     val myTask = TaskBuilder[String]("myTask")

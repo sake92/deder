@@ -1,5 +1,7 @@
 package ba.sake.deder.plugin
 
+import ba.sake.deder.plugin.internal.DataClass
+
 /** What [[TaskContext.compile]] compiles, and how. Only what is set here is used: the module's own compiler options,
   * plugins and classpath are not added.
   */
@@ -11,7 +13,7 @@ final class CompileRequest private (
     val scalacOptions: Seq[String],
     val scalacPlugins: Seq[os.Path],
     val javacOptions: Seq[String]
-) {
+) extends DataClass {
 
   /** Scala compiler options, e.g. from [[CoreTasks.scalacOptions]]. None by default. */
   def withScalacOptions(scalacOptions: Seq[String]): CompileRequest = copy(scalacOptions = scalacOptions)
@@ -29,14 +31,7 @@ final class CompileRequest private (
   ): CompileRequest =
     new CompileRequest(scalaVersion, sources, classpath, classesDir, scalacOptions, scalacPlugins, javacOptions)
 
-  private def fields = (scalaVersion, sources, classpath, classesDir, scalacOptions, scalacPlugins, javacOptions)
-
-  override def equals(other: Any): Boolean = other match {
-    case that: CompileRequest => fields == that.fields
-    case _                    => false
-  }
-
-  override def hashCode(): Int = fields.##
+  protected def fields: Product = (scalaVersion, sources, classpath, classesDir, scalacOptions, scalacPlugins, javacOptions)
 
   override def toString: String =
     s"CompileRequest(scalaVersion = $scalaVersion, sources = ${sources.size}, classesDir = $classesDir)"
@@ -62,11 +57,19 @@ object CompileRequest {
     new CompileRequest(scalaVersion, sources, classpath, classesDir, Seq.empty, Seq.empty, Seq.empty)
 }
 
-/** Result of [[TaskContext.compile]]. */
+/** Result of a compilation: of the module, from [[CoreTasks.compile]], or of a plugin's own sources, from
+  * [[TaskContext.compile]].
+  *
+  * [[CoreTasks.compile]] fails when there are errors, so tasks that depend on it only get successful results.
+  */
 final class CompileResult private (
-    /** Everything the compilers reported. */
+    /** Directory with the class files. */
+    val classesDir: os.Path,
+    /** What the compilers reported. For [[CoreTasks.compile]] these are the ones Deder
+      * keeps per source file: warnings of the Java compiler can be missing.
+      */
     val diagnostics: Seq[CompileDiagnostic]
-) {
+) extends DataClass {
   def errors: Seq[CompileDiagnostic] = diagnostics.filter(_.severity == CompileDiagnostic.Error)
 
   def warnings: Seq[CompileDiagnostic] = diagnostics.filter(_.severity == CompileDiagnostic.Warning)
@@ -74,18 +77,15 @@ final class CompileResult private (
   /** There are no errors, so the class files are complete. */
   def success: Boolean = errors.isEmpty
 
-  override def equals(other: Any): Boolean = other match {
-    case that: CompileResult => diagnostics == that.diagnostics
-    case _                   => false
-  }
+  protected def fields: Product = (classesDir, diagnostics)
 
-  override def hashCode(): Int = diagnostics.##
-
-  override def toString: String = s"CompileResult(errors = ${errors.size}, warnings = ${warnings.size})"
+  override def toString: String =
+    s"CompileResult(classesDir = $classesDir, errors = ${errors.size}, warnings = ${warnings.size})"
 }
 
 object CompileResult {
-  def apply(diagnostics: Seq[CompileDiagnostic]): CompileResult = new CompileResult(diagnostics)
+  def apply(classesDir: os.Path, diagnostics: Seq[CompileDiagnostic]): CompileResult =
+    new CompileResult(classesDir, diagnostics)
 }
 
 /** An error, warning or info message of a compiler. The position is empty when the compiler gave none. */
@@ -98,23 +98,16 @@ final class CompileDiagnostic private (
     val line: Option[Int],
     /** Starts at 1. */
     val column: Option[Int],
-    /** Number of characters before the position in the file, starts at 0. */
+    /** Number of characters before the position in the file, starts at 0. Empty in results of [[CoreTasks.compile]]. */
     val offset: Option[Int]
-) {
+) extends DataClass {
   def withFile(file: Option[os.Path]): CompileDiagnostic =
     new CompileDiagnostic(severity, message, file, line, column, offset)
 
   def withPosition(line: Option[Int], column: Option[Int], offset: Option[Int]): CompileDiagnostic =
     new CompileDiagnostic(severity, message, file, line, column, offset)
 
-  private def fields = (severity, message, file, line, column, offset)
-
-  override def equals(other: Any): Boolean = other match {
-    case that: CompileDiagnostic => fields == that.fields
-    case _                       => false
-  }
-
-  override def hashCode(): Int = fields.##
+  protected def fields: Product = (severity, message, file, line, column, offset)
 
   /** `file:line:column: severity: message`, without the parts that are unknown. */
   override def toString: String = {
