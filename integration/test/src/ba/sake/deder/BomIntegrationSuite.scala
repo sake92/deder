@@ -1,0 +1,80 @@
+package ba.sake.deder
+
+import java.util.jar.{JarOutputStream, Manifest}
+import scala.jdk.CollectionConverters.*
+import org.apache.maven.model.io.xpp3.MavenXpp3Reader
+
+class BomIntegrationSuite extends BaseIntegrationSuite {
+
+  test("a BOM provides versions for its module, the modules that depend on it, and the published POM") {
+    withTestProject("sample-projects/bom") { projectPath =>
+      val repo = projectPath / "local-repo"
+      // greeter depends on the core of the same version, the BOM mixes them
+      Seq("1.0", "2.0", "3.0").foreach { v =>
+        publish(repo, "core", v, "")
+        publish(repo, "greeter", v, s"<dependencies>${dependency("core", v)}</dependencies>")
+      }
+      publishBom(repo, "1.0", dependency("greeter", "2.0") + dependency("core", "1.0"))
+      publishBom(repo, "1.1", dependency("greeter", "3.0") + dependency("core", "2.0"))
+      val buildFile = projectPath / "deder.pkl"
+      os.write.over(buildFile, os.read(buildFile).replace("__LOCAL_REPO_URL__", repo.toNIO.toUri.toString))
+
+      def tree(module: String): String = {
+        val res = executeDederCommand(projectPath, "exec", "--no-color", "-t", "depsTree", "-m", module)
+        val out = res.out.text() + res.err.text()
+        assert(res.exitCode == 0, out)
+        out
+      }
+      Seq("lib", "app").foreach { module =>
+        val out = tree(module)
+        assert(out.contains("com.example:greeter:2.0 "), out)
+        assert(out.contains("com.example:core:1.0 "), out)
+      }
+
+      val res = executeDederCommand(projectPath, "exec", "-t", "publishArtifacts", "-m", "lib")
+      assert(res.exitCode == 0, res.out.text() + res.err.text())
+      val pom = new MavenXpp3Reader().read(
+        new java.io.StringReader(os.read(projectPath / ".deder/out/lib/publishArtifacts/artifacts/lib-0.0.1.pom"))
+      )
+      assertEquals(pom.getDependencies.asScala.toSeq.map(d => d.getArtifactId -> d.getVersion), Seq("greeter" -> "2.0"))
+      assertEquals(
+        pom.getDependencyManagement.getDependencies.asScala.toSeq.map(d => (d.getArtifactId, d.getVersion, d.getScope)),
+        Seq(("bom", "1.0", "import"))
+      )
+
+      // changing only the BOM is enough
+      os.write.over(buildFile, os.read(buildFile).replace("com.example:bom:1.0", "com.example:bom:1.1"))
+      val out = tree("app")
+      assert(out.contains("com.example:greeter:3.0 "), out)
+      assert(out.contains("com.example:core:2.0 "), out)
+    }
+  }
+
+  private def dependency(name: String, version: String): String =
+    s"<dependency><groupId>com.example</groupId><artifactId>$name</artifactId><version>$version</version></dependency>"
+
+  private def publishBom(repo: os.Path, version: String, managed: String): Unit =
+    writePom(
+      repo, "bom", version, "pom", s"<dependencyManagement><dependencies>$managed</dependencies></dependencyManagement>"
+    )
+
+  private def publish(repo: os.Path, name: String, version: String, body: String): Unit = {
+    writePom(repo, name, version, "jar", body)
+    val jar = repo / "com/example" / name / version / s"$name-$version.jar"
+    new JarOutputStream(os.write.outputStream(jar), new Manifest()).close()
+  }
+
+  private def writePom(repo: os.Path, name: String, version: String, packaging: String, body: String): Unit =
+    os.write(
+      repo / "com/example" / name / version / s"$name-$version.pom",
+      s"""<project>
+         |  <modelVersion>4.0.0</modelVersion>
+         |  <groupId>com.example</groupId>
+         |  <artifactId>$name</artifactId>
+         |  <version>$version</version>
+         |  <packaging>$packaging</packaging>
+         |  $body
+         |</project>""".stripMargin,
+      createFolders = true
+    )
+}

@@ -469,6 +469,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(jarTask)
     .dependsOn(sourcesJarTask)
     .dependsOn(javadocJarTask)
+    .dependsOn(coreTasks.bomsTask)
     .withCacheVersion(1) // classifier and type of dependencies in the POM
     .build { ctx =>
       val (
@@ -479,7 +480,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         dependencies,
         jar,
         sourcesJarOpt,
-        javadocJarOpt
+        javadocJarOpt,
+        boms
       ) = ctx.depResults
       pomOpt.zip(sourcesJarOpt).zip(javadocJarOpt).map { case ((pom, sourcesJar), javadocJar) =>
         val artifactBaseName = s"${pom.artifactId}-${pom.version}"
@@ -502,7 +504,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             pom.version,
             allDependencies,
             pomSettings,
-            moduleDepsPomSettingsClean
+            moduleDepsPomSettingsClean,
+            boms
           )
         val pomXmlPath = artifactsDir / s"${artifactBaseName}.pom"
         os.write.over(pomXmlPath, pomXmlContent)

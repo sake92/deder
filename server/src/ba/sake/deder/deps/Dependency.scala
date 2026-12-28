@@ -7,7 +7,9 @@ import dependency.Module
 
 case class Dependency(
     coursierDep: AnyDependency,
-    scalaParameters: ScalaParameters
+    scalaParameters: ScalaParameters,
+    // `org:name:version` of the BOMs to resolve this dependency with. They apply to the whole resolution.
+    boms: Seq[String] = Seq.empty
 ) {
   def applied: CoursierDependency =
     coursierDep.applyParams(scalaParameters)
@@ -45,14 +47,23 @@ object Dependency {
     val scalaParameters = ScalaParameters(scalaVersion).copy(platform = platform)
     Dependency(coursierDep, scalaParameters)
 
-  private case class DependencyJson(coursierDep: String, scalaVersion: String, platform: Option[String] = None)
-      derives JsonRW
+  private case class DependencyJson(
+      coursierDep: String,
+      scalaVersion: String,
+      platform: Option[String] = None,
+      boms: Seq[String] = Seq.empty
+  ) derives JsonRW
 
   given JsonRW[Dependency] =
     JsonRW[DependencyJson].emap { json =>
-      try Right(make(json.coursierDep, json.scalaVersion, json.platform))
+      try Right(make(json.coursierDep, json.scalaVersion, json.platform).copy(boms = json.boms))
       catch case e: IllegalArgumentException => Left(e.getMessage)
     } { value =>
-      DependencyJson(value.coursierDep.toString, value.scalaParameters.scalaVersion, value.scalaParameters.platform)
+      DependencyJson(
+        value.coursierDep.toString,
+        value.scalaParameters.scalaVersion,
+        value.scalaParameters.platform,
+        value.boms
+      )
     }
 }

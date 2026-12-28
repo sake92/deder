@@ -1,0 +1,34 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+// written by the test, so that the versions are fixed
+repositories {
+  new MavenRepository { url = "__LOCAL_REPO_URL__" }
+}
+
+local const libModule = new JavaModule {
+  id = "lib"
+  bomDeps {
+    "com.example:bom:1.0"
+  }
+  deps {
+    "com.example:greeter"
+  }
+  publish = true
+  pomSettings {
+    groupId = "com.example"
+    artifactId = "lib"
+    version = "0.0.1"
+  }
+}
+
+local const appModule = new JavaModule {
+  id = "app"
+  moduleDeps {
+    libModule
+  }
+}
+
+modules {
+  libModule
+  appModule
+}

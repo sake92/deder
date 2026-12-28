@@ -31,9 +31,10 @@ object PluginApiConversions {
   def toApi(dependency: Dependency): api.Dependency =
     api.Dependency(dependency.coursierDep.toString, dependency.scalaParameters.scalaVersion)
       .withPlatform(dependency.scalaParameters.platform)
+      .withBoms(dependency.boms)
 
   def fromApi(dependency: api.Dependency): Dependency =
-    Dependency.make(dependency.declaration, dependency.scalaVersion, dependency.platform)
+    Dependency.make(dependency.declaration, dependency.scalaVersion, dependency.platform).copy(boms = dependency.boms)
 
   def toApi(pom: PomSettings): api.ArtifactCoordinates =
     api.ArtifactCoordinates(pom.groupId, pom.artifactId, pom.version)

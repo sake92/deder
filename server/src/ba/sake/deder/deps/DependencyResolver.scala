@@ -64,6 +64,57 @@ class DependencyResolver(
       }
     )
 
+  // Annotation processors are resolved on every compile, so don't read big BOMs each time.
+  private val managedVersionsCache: Cache[String, Map[String, String]] =
+    Scaffeine()
+      .recordStats()
+      .expireAfterAccess(5.minute)
+      .maximumSize(200)
+      .build()
+
+  cacheRegistry.register("managed-versions", managedVersionsCache)
+
+  def managedVersions(
+      dependencies: Seq[Dependency],
+      notifications: Option[ServerNotificationsLogger] = None
+  ): Map[String, String] = {
+    val coursierDeps = dependencies.map(_.applied.toCs.withTransitive(false))
+    val boms = DependencyResolver.bomsOf(dependencies)
+    val key = DependencyResolver.depsCacheKey(coursierDeps, boms)
+    managedVersionsCache.getIfPresent(key).getOrElse {
+      val versions = findManagedVersions(dependencies.zip(coursierDeps), boms, notifications)
+      managedVersionsCache.put(key, versions)
+      versions
+    }
+  }
+
+  @tailrec
+  private def findManagedVersions(
+      dependencies: Seq[(Dependency, CoursierDependency)],
+      boms: Seq[CoursierDependency],
+      notifications: Option[ServerNotificationsLogger]
+  ): Map[String, String] =
+    if dependencies.isEmpty then Map.empty
+    else {
+      val result =
+        try Right(doFetch(dependencies.map(_._2), notifications, boms))
+        catch {
+          case NonFatal(e) =>
+            // Coursier has no typed error for this: a module without a version is reported as `org:name:""`
+            val message = Option(e.getMessage).getOrElse("")
+            val managed = dependencies.filterNot((d, _) => message.contains(s"${Boms.moduleName(d)}:\"\""))
+            if managed.size == dependencies.size then throw e // e.g. the BOM itself was not found
+            Left(managed)
+        }
+      result match {
+        case Right(fetched) =>
+          fetched.getDependencies.asScala
+            .map(d => s"${d.getModule.getOrganization}:${d.getModule.getName}" -> d.getVersion)
+            .toMap
+        case Left(managed) => findManagedVersions(managed, boms, notifications)
+      }
+    }
+
   private val inFlightFetches = new ConcurrentHashMap[String, CompletableFuture[Unit]]()
 
   // Serializes fetches that contain changing (SNAPSHOT) dependencies, see doFetch.
@@ -78,14 +129,15 @@ class DependencyResolver(
     */
   def doFetch(
       coursierDependencies: Seq[CoursierDependency],
-      notifications: Option[ServerNotificationsLogger] = None
+      notifications: Option[ServerNotificationsLogger] = None,
+      boms: Seq[CoursierDependency] = Seq.empty
   ): FetchResult = {
     def attempt(): FetchResult =
-      if coursierDependencies.exists(DependencyResolver.isChanging) then {
+      if (coursierDependencies ++ boms).exists(DependencyResolver.isChanging) then {
         changingFetchLock.lockInterruptibly()
-        try fetchOnce(coursierDependencies, notifications)
+        try fetchOnce(coursierDependencies, notifications, boms)
         finally changingFetchLock.unlock()
-      } else fetchOnce(coursierDependencies, notifications)
+      } else fetchOnce(coursierDependencies, notifications, boms)
     try attempt()
     catch {
       case NonFatal(e) if DependencyResolver.isConcurrentCacheUpdate(e) =>
@@ -96,7 +148,8 @@ class DependencyResolver(
 
   protected def fetchOnce(
       coursierDependencies: Seq[CoursierDependency],
-      notifications: Option[ServerNotificationsLogger]
+      notifications: Option[ServerNotificationsLogger],
+      boms: Seq[CoursierDependency]
   ): FetchResult = {
     val cache = coursierapi.Cache
       .create()
@@ -105,6 +158,7 @@ class DependencyResolver(
       .create()
       .withCache(cache)
       .withDependencies(coursierDependencies*)
+      .withBomDependencies(boms*)
     if repositories.nonEmpty then fetch.withRepositories(repositories*)
     // Coursier only fetches jar-like artifact types by default; explicitly declared ones like `type=zip`
     // (e.g. `...,classifier=repository,type=zip,ext=zip`) would otherwise resolve to no files.
@@ -124,7 +178,7 @@ class DependencyResolver(
       notifications: Option[ServerNotificationsLogger] = None
   ): FetchResult = {
     val coursierDeps = dependencies.map(_.applied.toCs)
-    doFetch(coursierDeps, notifications)
+    doFetch(coursierDeps, notifications, DependencyResolver.bomsOf(dependencies))
   }
 
   def fetchFiles(
@@ -134,7 +188,8 @@ class DependencyResolver(
     if dependencies.isEmpty then Seq.empty
     else {
       val coursierDeps = dependencies.map(_.applied.toCs)
-      val key = DependencyResolver.depsCacheKey(coursierDeps)
+      val boms = DependencyResolver.bomsOf(dependencies)
+      val key = DependencyResolver.depsCacheKey(coursierDeps, boms)
 
       @tailrec
       def fetchOrWait(): Seq[os.Path] = fetchFilesCache.getIfPresent(key) match {
@@ -155,7 +210,7 @@ class DependencyResolver(
                   .setAttribute("deps.count", dependencies.size.toLong)
                   .startSpan()
                 val files =
-                  try doFetch(coursierDeps, notifications).getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
+                  try doFetch(coursierDeps, notifications, boms).getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
                   finally span.end()
                 fetchFilesCache.put(key, files)
                 files
@@ -229,7 +284,8 @@ class DependencyResolver(
       emptyDepTree()
     else {
       val coursierDeps = dependencies.map(_.applied.toCs)
-      val fetchResult = doFetch(coursierDeps, notifications)
+      val boms = DependencyResolver.bomsOf(dependencies)
+      val fetchResult = doFetch(coursierDeps, notifications, boms)
 
       // Extract resolved deps with file info
       // one entry per module: artifacts that differ only in classifier or type share their transitive dependencies
@@ -245,7 +301,7 @@ class DependencyResolver(
           s"${dep.getModule.getOrganization}:${dep.getModule.getName}:${dep.getVersion}"
         val csDep = CoursierDependency.of(dep.getModule.getOrganization, dep.getModule.getName, dep.getVersion)
         try {
-          val transitive = doFetch(Seq(csDep))
+          val transitive = doFetch(Seq(csDep), boms = boms)
             .getDependencies
             .asScala
             .map(d => s"${d.getModule.getOrganization}:${d.getModule.getName}:${d.getVersion}")
@@ -405,8 +461,18 @@ object DependencyResolver {
     Iterator.iterate(e)(_.getCause).takeWhile(_ != null).take(10).exists(_.isInstanceOf[NoSuchFileException])
 
   /** Package-visible for tests. */
-  private[deder] def depsCacheKey(dependencies: Seq[CoursierDependency]): String =
-    dependencies.map(_.toString).sorted.mkString(",")
+  private[deder] def depsCacheKey(
+      dependencies: Seq[CoursierDependency],
+      boms: Seq[CoursierDependency] = Seq.empty
+  ): String =
+    // the order of BOMs matters: the first one that has a library wins
+    dependencies.map(_.toString).sorted.mkString(",") + boms.map(b => s"|bom:$b").mkString
+
+  private def bomsOf(dependencies: Seq[Dependency]): Seq[CoursierDependency] =
+    dependencies.flatMap(_.boms).distinct.map { bom =>
+      val Array(org, name, version) = bom.split(":", 3): @unchecked
+      CoursierDependency.of(org, name, version)
+    }
 
   /** Assemble the final ordered repo list from user-declared repos + the `includeDefaultRepos` flag.
     *

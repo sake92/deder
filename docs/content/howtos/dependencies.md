@@ -76,6 +76,39 @@ If this is a Scala `3.7.2` module, then it resolves to `"org.wartremover:wartrem
 Notice how it adds the *full Scala version* suffix `_3.7.2`, not just the binary version.
 This is because compiler plugins depend on compiler internals, so they have to use a specific version.
 
+## How to use a BOM?
+
+A BOM ("bill of materials") is a list of library versions that are tested together, published as a Maven artifact.
+Spring Boot, Jackson, the AWS SDK, Netty and many others have one.
+Add it to `bomDeps`, and leave out the versions of the libraries it lists:
+
+```pkl
+bomDeps {
+  "org.springframework.boot:spring-boot-dependencies:3.5.0"
+}
+deps {
+  "org.springframework.boot:spring-boot-starter-web"
+  "com.fasterxml.jackson.core:jackson-databind"
+}
+```
+
+To upgrade all of them, change only the version of the BOM.
+A BOM adds nothing to the classpath by itself, it only chooses versions:
+
+- **Your dependencies without a version** get the one from the BOM. This works in `deps`, `compileOnlyDeps` and
+  `javacAnnotationProcessorDeps`. If no BOM has the library, the build fails and says which one needs a version.
+- **A version you declare wins** over the BOM.
+- **Transitive dependencies** get the version from the BOM too, even if it's older than the one a library asks for.
+  So if you declare a newer `jackson-databind` than the BOM has, its `jackson-core` still comes from the BOM: declare that one too.
+- **With several BOMs**, the first one that lists a library wins.
+
+BOMs also apply to the transitive dependencies of modules that depend on this one with `moduleDeps`; a module's own BOMs go first.
+Dependencies *declared* without a version need the BOM in their own module, so put `bomDeps` in your shared template if many modules use it.
+Test modules made with `asTest()` keep the BOMs of the main module.
+
+In a published POM, dependencies have their real versions, and the BOMs are imported in `dependencyManagement`.
+See the chosen versions with `deder exec -t depsTree -m mymodule`.
+
 ## How to add a local JAR?
 
 For a JAR that isn't in any repository (e.g. a vendor SDK), commit it to your repo and list it in `jars`,
@@ -124,13 +157,14 @@ deder exec -t depsUpdates -f json     # machine-readable
        org.jsoup:jsoup      1.21.1  →  patch 1.21.2, minor 1.24.1
 ```
 
-It checks the versions you declare: `deps`, `compileOnlyDeps`, `javacAnnotationProcessorDeps`, `scalacPluginDeps`
+It checks the versions you declare: `bomDeps`, `deps`, `compileOnlyDeps`, `javacAnnotationProcessorDeps`, `scalacPluginDeps`
 and `scalaVersion`, against your configured repositories. Transitive dependencies are not checked.
 
 For each one it shows the newest **patch** (same major and minor version), **minor** (same major) and **major** update.
 If you stay on a Scala LTS line, take the patch update and ignore the minor one.
 
 - Pre-releases (`-RC1`, `-M2`, `-alpha`, ...) are hidden, unless you already use one.
+- Dependencies without a version are skipped: update their [BOM](#how-to-use-a-bom).
 - Versions that can't be compared are skipped: ranges like `[1.0,2.0)`, `latest.release` and branch names.
 - Deder doesn't change `deder.pkl` for you: versions are often shared in a `local const`, so edit them yourself.
 - Deder doesn't cache the results, but coursier caches version listings (by default for 24 hours), so a version published minutes ago may not show up yet.

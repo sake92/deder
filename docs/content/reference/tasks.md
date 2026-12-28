@@ -53,6 +53,7 @@ Dependency tasks resolve and fetch Maven/Ivy coordinates declared in `deder.pkl`
 | Task | Module types | What it does |
 |---|---|---|
 | `deps` | all | Returns the raw dependency declarations from `deder.pkl`. |
+| `bomDeps` | all | Returns the declared BOMs, which provide the versions of dependencies, see [BOMs](/howtos/dependencies.html#how-to-use-a-bom). |
 | `compileOnlyDeps` | all | Returns compile-only dependency declarations (excluded from the runtime classpath). |
 | `jars` | all | Returns the local JAR files declared in `jars`, relative to the module root. Watched in watch mode. |
 | `depsTree` | all | Shows the resolved dependency tree with JAR sizes and version conflicts, see the [Cheatsheet](/reference/cheatsheet.html#dependency-tree-analysis). Cached. |
