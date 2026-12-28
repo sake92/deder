@@ -17,7 +17,10 @@ class HelloPluginImpl extends DederPlugin {
 
     val helloConfigTask = TaskBuilder
       .configValue[String]("helloConfig")
-      .build(_ => greeting)
+      .build { _ =>
+        if greeting.isEmpty then throw RuntimeException("greeting must not be empty")
+        greeting
+      }
 
     val cachedHelloTask = TaskBuilder[String]("cachedHello")
       .dependsOn(helloConfigTask)
@@ -25,6 +28,18 @@ class HelloPluginImpl extends DederPlugin {
         val Tuple1(configuredGreeting) = taskCtx.depResults
         s"Cached: $configuredGreeting"
       }
+
+    val helloFilesTask = TaskBuilder
+      .sourceFiles("helloFiles")
+      .build { taskCtx =>
+        val file = taskCtx.projectRoot / "hello.txt"
+        if !os.exists(file) then throw RuntimeException("hello.txt does not exist")
+        Seq(file)
+      }
+
+    val helloFromFileTask = TaskBuilder[String]("helloFromFile")
+      .dependsOn(helloFilesTask)
+      .build(taskCtx => s"From file: ${os.read(taskCtx.depResults._1.head)}")
 
     val generatedResourceTask = TaskBuilder
       .resourceGenerator("generatedResource")
@@ -56,6 +71,18 @@ class HelloPluginImpl extends DederPlugin {
         s"errors=${errors.mkString(",")} classes=${classFiles.mkString(",")}"
       }
 
-    Right(PluginSetup(Seq(helloTask, helloConfigTask, cachedHelloTask, generatedResourceTask, compileCopyTask)))
+    Right(
+      PluginSetup(
+        Seq(
+          helloTask,
+          helloConfigTask,
+          cachedHelloTask,
+          helloFilesTask,
+          helloFromFileTask,
+          generatedResourceTask,
+          compileCopyTask
+        )
+      )
+    )
   }
 }
