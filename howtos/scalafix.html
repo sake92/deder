@@ -69,6 +69,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t fixCheck -m mymodule
 </code></pre>
    <p>The check fails if rewrites are needed. Both tasks compile the module before running Scalafix.</p>
+   <p>Without <code>-m</code> they run on all modules, one after another, and stop at the first one that fails.</p>
    <p>Deder uses Scalafix 0.14.10 by default. To use another version, for example to match the version your rule dependencies are built for, set it on the module:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">scalafixVersion</span> = <span class="hljs-string">"0.14.10"</span>
 </code></pre>

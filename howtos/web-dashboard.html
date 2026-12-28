@@ -46,6 +46,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#web-dashboard">Web Dashboard</a>
          <ul>
           <li><a href="#running">Running</a></li>
+          <li><a href="#running-apps">Running apps</a></li>
           <li><a href="#screenshots">Screenshots</a></li>
          </ul></li>
        </ul>
@@ -90,7 +91,7 @@ deder tool webui -- --port 8080
      <tr>
       <td><code>--tasks-max-concurrent</code></td>
       <td><code>3</code></td>
-      <td>Tasks run from the dashboard at the same time</td>
+      <td>Tasks run from the dashboard at the same time (without the apps they started)</td>
      </tr>
      <tr>
       <td><code>--tasks-max-history</code></td>
@@ -104,7 +105,16 @@ deder tool webui -- --port 8080
      </tr>
     </tbody>
    </table>
-   <p>Tasks that run a process (like <code>run</code>) need a terminal, so the dashboard shows a warning for them instead.</p>
+   <h2 id="running-apps">Running apps<a href="#running-apps" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Tasks that run a process (like <code>run</code>) start it as a child of the dashboard, in the project root. Its output is shown in the Tasks page, and the <strong>Stop</strong> button stops it.</p>
+   <ul>
+    <li>running the same app again stops the previous one first</li>
+    <li>all apps are stopped when the dashboard exits</li>
+    <li>running apps don't count towards <code>--tasks-max-concurrent</code></li>
+    <li>if a task runs several processes (e.g. <code>fix</code> on several modules), they run one after another, up to the first one that fails</li>
+    <li>only the end of a long output is kept</li>
+    <li>the app can't read any input, so <code>repl</code> only shows a warning: run it from a terminal</li>
+   </ul>
    <h2 id="screenshots">Screenshots<a href="#screenshots" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <article>
     <img src="https://sake92.github.io/deder/images/web-dashboard/home.png" alt="Server info">

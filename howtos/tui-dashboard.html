@@ -46,8 +46,9 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#tui-dashboard">TUI Dashboard</a>
          <ul>
           <li><a href="#running">Running</a></li>
+          <li><a href="#running-tasks">Running Tasks</a></li>
+          <li><a href="#running-apps">Running Apps</a></li>
           <li><a href="#what-it-shows">What It Shows</a></li>
-          <li><a href="#screenshots">Screenshots</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -57,7 +58,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <div></div>
    </div>
    <h1 id="tui-dashboard">TUI Dashboard<a href="#tui-dashboard" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
-   <p>A terminal-based dashboard that displays modules, live requests, recent history and stats, and runs tasks. It reads the server over the <a href="https://sake92.github.io/deder/reference/tooling-protocol.html">Deder Tooling Protocol</a>.</p>
+   <p>A terminal-based dashboard that runs tasks and shows live requests, recent history and stats. It reads the server over the <a href="https://sake92.github.io/deder/reference/tooling-protocol.html">Deder Tooling Protocol</a>.</p>
    <h2 id="running">Running<a href="#running" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>It ships in the Deder server as the built-in <code>tui</code> tool, so there is nothing to install. Run it from your project root:</p>
    <pre><code class="language-bash hljs" data-highlighted="yes">deder tool tui
@@ -85,23 +86,44 @@ deder tool tui -- --poll-ms 2000
     </tbody>
    </table>
    <p>Press <code>q</code> or <code>Ctrl+C</code> to quit. The dashboard also quits when the Deder server stops (<code>deder shutdown</code>, inactivity).</p>
+   <h2 id="running-tasks">Running Tasks<a href="#running-tasks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The Tasks tab has three lists: tasks, modules and the runs you started. <code>Tab</code> moves between them.</p>
+   <pre><code class="language-text hljs language-plaintext" data-highlighted="yes">╭─ Tasks /test ────────────────────╮╭─ Modules (1 selected) ─────────────────╮
+│› test                            ││  [ ] deder-common-test     scala-test  │
+│  testClasses                     ││› [x] server-test           scala-test  │
+│  testInMemory                    ││  [ ] tooling-client-test   scala-test  │
+╰──────────────────────────────────╯╰────────────────────────────────────────╯
+╭─ Runs ─────────────────────────────────────────────────────────────────────╮
+│› ⠇ test                      1.5s  running    server-test                  │
+│  ✓ compile                   8.5s  success    all modules                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+test on server-test  Run tests in isolated forked JVMs
+enter run   space select   a all   / filter   tab next list   1-5 tabs   q quit
+</code></pre>
+   <ol>
+    <li>Highlight a task, with the arrows or by filtering: <code>/</code>, type a part of its name, <code>Enter</code>.</li>
+    <li>Optionally select modules with <code>Space</code>. With none selected, the task runs on all modules.</li>
+    <li>Press <code>Enter</code> to run it. The line below the lists says what will run.</li>
+   </ol>
+   <p>Only the modules that have the highlighted task are listed. Tasks that run on one module at a time (<code>run</code>, <code>repl</code>...) have no checkboxes, they run on the highlighted module.</p>
+   <p>In the Runs list, <code>Enter</code> shows the output of a run and <code>c</code> cancels it. The output follows its end while the task runs, scroll up to stop that and press <code>End</code> to follow it again.</p>
+   <h2 id="running-apps">Running Apps<a href="#running-apps" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Tasks that run a process in your terminal (<code>run</code>, <code>runNative</code>, <code>runJs</code>, <code>repl</code>, <code>fix</code>...) work from the Tasks tab too. When the process is ready, the dashboard makes room for it: it gets the whole terminal, including keyboard input. <code>Ctrl+C</code> stops the process, not the dashboard. When it ends, press <code>Enter</code> to return to the dashboard, where the run's status is based on the exit code of the process.</p>
+   <ul>
+    <li>The dashboard is hidden while the process runs. For a long-running server, use <code>deder exec -t run -m app</code> in another terminal.</li>
+    <li>The output of the process is not kept in the dashboard.</li>
+    <li>Arguments can't be passed to the task, use <code>deder exec</code> for that.</li>
+    <li>With a client older than the server, <code>Ctrl+C</code> can quit the dashboard as well.</li>
+   </ul>
    <h2 id="what-it-shows">What It Shows<a href="#what-it-shows" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
-    <li><strong>Header</strong> — server socket and quit instructions</li>
-    <li><strong>Stats</strong> — total requests served, errors, and server uptime</li>
-    <li><strong>Modules table</strong> — module ID, type, and dependency count</li>
-    <li><strong>Current Requests</strong> — tasks currently executing, with module IDs</li>
-    <li><strong>Recent History</strong> — recently completed tasks with success/failure status and duration</li>
+    <li><strong>Tasks</strong>: run tasks and see their output</li>
+    <li><strong>Live</strong>: requests that are running or waiting, from the CLI, IDEs and dashboards</li>
+    <li><strong>History</strong>: recent requests with their status and duration, press <code>s</code> to change the order</li>
+    <li><strong>Stats</strong>: durations and failures per task, from the recent history</li>
+    <li><strong>Server</strong>: version, project, uptime, memory, JDK and plugins</li>
    </ul>
-   <h2 id="screenshots">Screenshots<a href="#screenshots" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <article>
-    <img src="https://sake92.github.io/deder/images/tui-dashboard/modules.png" alt="Modules tab">
-    <footer>Modules tab — module ID, type, and dependency count</footer>
-   </article>
-   <article>
-    <img src="https://sake92.github.io/deder/images/tui-dashboard/tasks_run.png" alt="Tasks run tab">
-    <footer>Tasks tab — trigger builds and view execution logs with log level filtering</footer>
-   </article>
+   <p>The last line of the screen always shows the available keys.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/parallel-tests.html">⬅️ Running tests in parallel</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/web-dashboard.html">Web dashboard ➡️</a>
    </div>
