@@ -11,6 +11,15 @@ case class Dependency(
 ) {
   def applied: CoursierDependency =
     coursierDep.applyParams(scalaParameters)
+
+  def classifier: Option[String] = param("classifier")
+  def artifactType: Option[String] = param("type")
+  def artifactExtension: Option[String] = param("ext")
+
+  /** The value of a `,name=value` parameter in the declaration. */
+  private def param(name: String): Option[String] =
+    coursierDep.userParams.collectFirst { case (`name`, Some(value)) => value }
+
   /** Adds `modules` to the exclusions, keeping the ones already declared (`,exclude=...`). */
   def exclude(modules: Module*): Dependency =
     copy(coursierDep = coursierDep.copy(exclude = CovariantSet.from(coursierDep.exclude.toSeq ++ modules)))

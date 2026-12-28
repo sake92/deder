@@ -33,4 +33,24 @@ class PomGeneratorSuite extends munit.FunSuite {
       Seq("os-lib_3" -> Seq("com.lihaoyi:geny_3", "org.foo:bar"), "pprint_3" -> Seq.empty)
     )
   }
+
+  test("classifier and type of a dependency are published") {
+    val dependencies = Seq(
+      Dependency.make("org.lwjgl:lwjgl:3.3.4", "3.3.6"),
+      Dependency.make("org.lwjgl:lwjgl:3.3.4,classifier=natives-linux", "3.3.6"),
+      Dependency.make("org.foo:bar:1.0.0,classifier=dist,type=zip,ext=zip", "3.3.6"),
+      Dependency.make("org.foo:baz:1.0.0,ext=zip", "3.3.6")
+    )
+    val pom = PomGenerator.generate("com.example", "lib", "1.0.0", dependencies, pomSettings, Seq.empty)
+    val model = new MavenXpp3Reader().read(new java.io.StringReader(pom))
+    assertEquals(
+      model.getDependencies.asScala.toSeq.map(d => (d.getArtifactId, Option(d.getClassifier), d.getType)),
+      Seq(
+        ("lwjgl", None, "jar"),
+        ("lwjgl", Some("natives-linux"), "jar"),
+        ("bar", Some("dist"), "zip"),
+        ("baz", None, "zip")
+      )
+    )
+  }
 }

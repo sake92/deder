@@ -469,6 +469,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(jarTask)
     .dependsOn(sourcesJarTask)
     .dependsOn(javadocJarTask)
+    .withCacheVersion(1) // classifier and type of dependencies in the POM
     .build { ctx =>
       val (
         scalaVersion,

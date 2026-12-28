@@ -232,7 +232,8 @@ class DependencyResolver(
       val fetchResult = doFetch(coursierDeps, notifications)
 
       // Extract resolved deps with file info
-      val resolvedDeps = fetchResult.getDependencies.asScala.toSeq
+      // one entry per module: artifacts that differ only in classifier or type share their transitive dependencies
+      val resolvedDeps = fetchResult.getDependencies.asScala.toSeq.distinctBy(d => (d.getModule, d.getVersion))
       val files = fetchResult.getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
 
       val coordToFile = DependencyResolver.mainArtifactFiles(resolvedDeps, files)
