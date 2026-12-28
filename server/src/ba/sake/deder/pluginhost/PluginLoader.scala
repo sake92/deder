@@ -185,7 +185,7 @@ class PluginLoader(
       tasks: Seq[ba.sake.deder.plugin.PluginTask[?]]
   ): Either[String, Seq[AbstractTask[?]]] =
     try {
-      val converter = PluginTaskConverter(pluginId)
+      val converter = PluginTaskConverter(pluginId, services.compiler)
       Right(tasks.map(converter.convert))
     } catch case e: IllegalArgumentException => Left(e.getMessage)
 

@@ -93,6 +93,24 @@ class ZincCompilerOutcomeSuite extends munit.FunSuite {
 
   private val warn = """processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING, "careful");"""
 
+  test("Java problems are reported with the real source file") {
+    import ba.sake.deder.CompileSeverity
+    withModule { (module, root) =>
+      val file = root / "src" / "A.java"
+
+      module.source("A.java", "public class A { Nope a; }")
+      val failed = module.compile()
+      assertEquals(failed.problems.map(_.position.sourceFile.get), Seq(file.toIO))
+      val diagnostics = failed.diagnostics.flatMap(f => f.diagnostics.map(d => (f.file.path.toString, d.severity)))
+      assertEquals(diagnostics, List("src/A.java" -> CompileSeverity.Error))
+
+      module.source("A.java", "public class A { java.util.List<String> a = new java.util.ArrayList(); }")
+      val warned = module.compile(javacOptions = Seq("-Xlint:unchecked"))
+      assertEquals(warned.errors, 0)
+      assertEquals(warned.problems.map(_.position.sourceFile.get), Seq(file.toIO))
+    }
+  }
+
   test("a compiler crash after a warning is not a successful compile") {
     withModule { (module, root) =>
       module.source("A.java", "public class A {}")

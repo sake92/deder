@@ -19,6 +19,14 @@ private[zinc] final class RelocatableAnalysis(converter: MappedFileConverter) {
   def read(analysis: CompileAnalysis): CompileAnalysis =
     mapProblems(analysis, file => converter.toPath(file).toFile)
 
+  /** Javac's problems have the virtual path (`${PROJECT_ROOT}/src/A.java`) as their source file, scalac's the real one.
+    * Returns the problem with the real one.
+    */
+  def withRealSourceFile(problem: Problem): Problem = {
+    val virtualId = problem.position().sourceFile().toScala.map(_.getPath.replace('\\', '/')).filter(_.startsWith("${"))
+    virtualId.fold(problem)(id => mapProblem(problem, converter.toPath(VirtualFileRef.of(id)).toFile))
+  }
+
   private def mapProblems(analysis: CompileAnalysis, sourceFile: VirtualFileRef => File): CompileAnalysis =
     analysis match {
       case a: Analysis =>

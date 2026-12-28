@@ -98,7 +98,9 @@ class ZincCompiler(
       errors: Int,
       warnings: Int,
       sourceCount: Int,
-      diagnostics: List[FileDiagnostics]
+      diagnostics: List[FileDiagnostics],
+      /** What the compilers reported in this run, including problems without a position. */
+      problems: Seq[xsbti.Problem]
   )
 
   private def compilerSetupKey(
@@ -321,7 +323,7 @@ class ZincCompiler(
       } finally span.end()
     }
 
-    val reporter = new DederZincReporter(moduleId, notifications, zincLogger)
+    val reporter = new DederZincReporter(moduleId, notifications, zincLogger, relocatableAnalysis.withRealSourceFile)
     val setup = getSetup(zincCacheFile.toNIO, reporter, moduleId, notifications, converter, classpathAnalysisMap)
     val inputs = xsbti.compile.Inputs.of(compilers, compileOptions, setup, previousResult)
 
@@ -419,7 +421,7 @@ class ZincCompiler(
       }
     val diagnostics = diagnosticsMap.map((file, diags) => FileDiagnostics(file, diags)).toList
 
-    ZincCompileResult(errorsCount, warningsCount, sources.size, diagnostics)
+    ZincCompileResult(errorsCount, warningsCount, sources.size, diagnostics, problems.toSeq)
   }
 
   /** Deletes what a cancelled or failed run wrote, because no stored analysis describes those files. Zinc records only

@@ -33,3 +33,16 @@ class ZincCompilersCache(cacheRegistry: CacheStatsRegistry):
       else "org.scala-sbt::compiler-bridge:1.13.0"
     dependencyResolver.fetchFile(Dependency.make(dep, scalaVersion))
   }
+
+object ZincCompilersCache {
+
+  /** The Scala compiler itself, without the bridge. */
+  def compilerDeps(scalaVersion: String): Seq[Dependency] =
+    if scalaVersion.startsWith("3.") then
+      Seq(Dependency.make(s"org.scala-lang::scala3-compiler:${scalaVersion}", scalaVersion))
+    else
+      Seq(
+        Dependency.make(s"org.scala-lang:scala-compiler:${scalaVersion}", scalaVersion),
+        Dependency.make(s"org.scala-lang:scala-reflect:${scalaVersion}", scalaVersion)
+      )
+}

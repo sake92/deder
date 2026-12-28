@@ -77,4 +77,14 @@ trait TaskContext[Deps <: Tuple] {
       args: Seq[String],
       extraJvmOptions: Seq[String]
   ): TestResults
+
+  /** Compiles Scala and Java sources with Deder's own compiler (Zinc), e.g. instrumented or generated copies of a
+    * module's sources. It can be called many times in one task, also for the sources of another module.
+    *
+    * Every call compiles all the sources: nothing is reused from the previous one. Javac runs from the `javaHome` of
+    * the task's module. Compile errors are returned, not thrown, and nothing is shown to the user, so report
+    * them yourself. Throws when a compiler crashes without reporting an error, and when the user cancels the request.
+    * Call it on the thread the task runs on, otherwise it can't be cancelled and doesn't know the project.
+    */
+  def compile(request: CompileRequest): CompileResult
 }

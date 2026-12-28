@@ -8,7 +8,7 @@ import ba.sake.deder.*
 import ba.sake.deder.config.DederProject
 import scala.jdk.CollectionConverters.*
 import ba.sake.deder.config.DederProject.{DederModule, JavaModule, ModuleType}
-import ba.sake.deder.testing.{DederTestResults, DiscoveredFrameworkTests, ForkedTests}
+import ba.sake.deder.testing.{DederTestResults, DiscoveredFrameworkTests, ForkedTests, JsonableFingerprint}
 import ba.sake.deder.deps.Dependency
 import ba.sake.deder.plugin as api
 import ba.sake.deder.plugin.internal.TaskSpec
@@ -41,7 +41,21 @@ object PluginApiConversions {
   def paths(paths: Seq[DederPath]): Seq[os.Path] = paths.map(_.absPath)
 
   def toApi(tests: Seq[DiscoveredFrameworkTests]): api.DiscoveredTests =
-    api.DiscoveredTests(tests.flatMap(_.testClasses.map(_.className)).distinct, tests)
+    api.DiscoveredTests(
+      suiteNames = tests.flatMap(_.testClasses.map(_.className)).distinct,
+      frameworks = tests.map { framework =>
+        val suites = framework.testClasses.map(t => api.DiscoveredSuite(t.className, toApi(t.fingerprint)))
+        api.DiscoveredFramework(framework.frameworkName, framework.frameworkClassName, suites)
+      },
+      underlying = tests
+    )
+
+  def toApi(fingerprint: JsonableFingerprint): api.TestFingerprint = fingerprint match {
+    case JsonableFingerprint.Subclass(superclassName, isModule, requireNoArgConstructor) =>
+      api.TestFingerprint.subclass(superclassName, isModule, requireNoArgConstructor)
+    case JsonableFingerprint.Annotated(annotationName, isModule) =>
+      api.TestFingerprint.annotated(annotationName, isModule)
+  }
 
   def fromApi(tests: api.DiscoveredTests): Seq[DiscoveredFrameworkTests] =
     tests.underlying.asInstanceOf[Seq[DiscoveredFrameworkTests]]
@@ -90,11 +104,12 @@ class ScalaNativeTasksBridge(scalaNativeTasks: ScalaNativeTasks) extends api.Sca
   val fullNativeLink: api.TaskRef[os.Path] = CoreTaskRef(scalaNativeTasks.fullNativeLinkTask, _.absPath)
 }
 
-/** The built-in tasks plugins can depend on. */
+/** What the server offers to plugins: the built-in tasks they can depend on, and its compiler. */
 final class PluginHostServices(
     val coreTasks: api.CoreTasks,
     val scalaJsTasks: api.ScalaJsTasks,
-    val scalaNativeTasks: api.ScalaNativeTasks
+    val scalaNativeTasks: api.ScalaNativeTasks,
+    val compiler: PluginCompiler
 )
 
 /** Logs to the server log, prefixed with the plugin id. Used during plugin init, when there is no client. */
@@ -129,7 +144,8 @@ final class PluginContextImpl(
   val log: api.Logger = ServerLogLogger(s"plugin $pluginId")
 }
 
-final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tuple) extends api.TaskContext[Deps] {
+final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tuple, compiler: PluginCompiler)
+    extends api.TaskContext[Deps] {
   type Result = Any
   def module: DederModule = ctx.module
   def project: DederProject = ctx.project
@@ -167,6 +183,8 @@ final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tup
     )
     PluginApiConversions.toApi(results)
   }
+  def compile(request: api.CompileRequest): api.CompileResult =
+    compiler.compile(request, ctx.module, ctx.out, ctx.dependencyResolver)
 }
 
 /** Plain-text summary of plugin results, chosen at runtime since the result type is only known to the plugin. */
@@ -185,7 +203,7 @@ private object PluginResultPlainText extends PlainTextWritable[Any] {
 /** Turns the tasks of one plugin into internal tasks. Plugin tasks may depend on built-in tasks and on other tasks of
   * the same plugin.
   */
-final class PluginTaskConverter(pluginId: String) {
+final class PluginTaskConverter(pluginId: String, compiler: PluginCompiler) {
 
   private case class Converted(task: Task[?, ?, ?], toApi: Any => Any)
 
@@ -221,7 +239,7 @@ final class PluginTaskConverter(pluginId: String) {
     val enabled: PartialFunction[DederModule, Boolean] = { case m => spec.enabled(m) }
     def apiContext(ctx: TaskExecContext[?, ?]): api.TaskContext[Tuple] = {
       val values = ctx.depResults.productIterator.toSeq.zip(toApiFns).map((v, f) => f(v))
-      TaskContextImpl[Tuple](ctx, Tuple.fromArray(values.toArray[Any]))
+      TaskContextImpl[Tuple](ctx, Tuple.fromArray(values.toArray[Any]), compiler)
     }
     given taskDepsEv: (TaskDeps[Tuple] =:= true) = <:<.refl[true].asInstanceOf[TaskDeps[Tuple] =:= true]
 
