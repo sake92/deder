@@ -51,6 +51,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-add-a-scala-native-library-dependency">How to add a Scala Native library dependency?</a></li>
           <li><a href="#how-to-add-a-scalac-plugin-dependency">How to add a Scalac plugin dependency?</a></li>
           <li><a href="#how-to-use-a-bom">How to use a BOM?</a></li>
+          <li><a href="#how-to-force-the-version-of-a-library">How to force the version of a library?</a></li>
           <li><a href="#how-to-add-a-local-jar">How to add a local JAR?</a></li>
           <li><a href="#advanced-declarations">Advanced declarations</a></li>
           <li><a href="#how-to-check-for-dependency-updates">How to check for dependency updates?</a></li>
@@ -122,6 +123,23 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </ul>
    <p>BOMs also apply to the transitive dependencies of modules that depend on this one with <code>moduleDeps</code>; a module's own BOMs go first. Dependencies <em>declared</em> without a version need the BOM in their own module, so put <code>bomDeps</code> in your shared template if many modules use it. Test modules made with <code>asTest()</code> keep the BOMs of the main module.</p>
    <p>In a published POM, dependencies have their real versions, and the BOMs are imported in <code>dependencyManagement</code>. See the chosen versions with <code>deder exec -t depsTree -m mymodule</code>.</p>
+   <h2 id="how-to-force-the-version-of-a-library">How to force the version of a library?<a href="#how-to-force-the-version-of-a-library" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Use <code>forcedVersions</code> when a library that you don't depend on directly has the wrong version, e.g. to fix a vulnerability before the library that brings it in is updated:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">deps</span> {
+  <span class="hljs-string">"com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.17.2"</span>
+}
+<span class="hljs-property">forcedVersions</span> {
+  <span class="hljs-string">"org.yaml:snakeyaml:2.4"</span>
+}
+</code></pre>
+   <ul>
+    <li><strong>A forced version wins</strong> over <code>deps</code>, <code>bomDeps</code> and the version other libraries ask for, even if it's older. Without it, the highest version wins.</li>
+    <li>It adds nothing to the classpath by itself: if nothing depends on the library, it has no effect.</li>
+    <li>It works for <code>deps</code>, <code>compileOnlyDeps</code>, <code>javacAnnotationProcessorDeps</code> and their transitive dependencies.</li>
+    <li>If a library is listed twice, the last one wins, so a module can change a version from its template.</li>
+   </ul>
+   <p>Forced versions also apply to modules that depend on this one with <code>moduleDeps</code>, even to versions declared there. A module's own forced versions go first. Test modules made with <code>asTest()</code> keep the ones of the main module.</p>
+   <p>In a published POM, forced versions are listed in <code>dependencyManagement</code>. Not every build tool uses that for transitive dependencies, so users of your library may still get another version. If they need this one, declare it in <code>deps</code> too.</p>
    <h2 id="how-to-add-a-local-jar">How to add a local JAR?<a href="#how-to-add-a-local-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>For a JAR that isn't in any repository (e.g. a vendor SDK), commit it to your repo and list it in <code>jars</code>, relative to the module root:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">jars</span> {
@@ -155,7 +173,7 @@ deder exec -t depsUpdates -f json     # machine-readable
        com.<span class="hljs-property">lihaoyi</span>:<span class="hljs-type">:<span class="hljs-type">pprint</span>  0.9.5   →  <span class="hljs-type">patch</span> 0.9.6</span>
        org.<span class="hljs-property">jsoup</span>:<span class="hljs-type"><span class="hljs-type">jsoup</span>      1.21.1  →  <span class="hljs-type">patch</span> 1.21.2</span>, minor <span class="hljs-number">1.24</span>.<span class="hljs-number">1</span>
 </code></pre>
-   <p>It checks the versions you declare: <code>bomDeps</code>, <code>deps</code>, <code>compileOnlyDeps</code>, <code>javacAnnotationProcessorDeps</code>, <code>scalacPluginDeps</code> and <code>scalaVersion</code>, against your configured repositories. Transitive dependencies are not checked.</p>
+   <p>It checks the versions you declare: <code>bomDeps</code>, <code>forcedVersions</code>, <code>deps</code>, <code>compileOnlyDeps</code>, <code>javacAnnotationProcessorDeps</code>, <code>scalacPluginDeps</code> and <code>scalaVersion</code>, against your configured repositories. Transitive dependencies are not checked.</p>
    <p>For each one it shows the newest <strong>patch</strong> (same major and minor version), <strong>minor</strong> (same major) and <strong>major</strong> update. If you stay on a Scala LTS line, take the patch update and ignore the minor one.</p>
    <ul>
     <li>Pre-releases (<code>-RC1</code>, <code>-M2</code>, <code>-alpha</code>, ...) are hidden, unless you already use one.</li>
