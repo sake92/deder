@@ -46,6 +46,27 @@ class PluginConfigWatchSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("a watched task runs again when a file of a source files task is deleted") {
+    withConsumer { consumerPath =>
+      val dir = consumerPath / "hello-dir"
+      os.write(dir / "a.txt", "", createFolders = true)
+      os.write(dir / "b.txt", "")
+      withWatch(consumerPath, "helloFromDir") { watch =>
+        watch.awaitOutput("From dir: [a.txt,b.txt]")
+        watch.awaitOutput("in watch mode")
+        os.remove(dir / "b.txt")
+        watch.awaitOutput("From dir: [a.txt]")
+        // a file added after the watch started
+        os.write(dir / "c.txt", "")
+        watch.awaitOutput("From dir: [a.txt,c.txt]")
+        os.remove(dir / "a.txt")
+        watch.awaitOutput("From dir: [c.txt]")
+        os.remove(dir / "c.txt")
+        watch.awaitOutput("From dir: []")
+      }
+    }
+  }
+
   private class Watch(outFile: os.Path) {
     def awaitOutput(text: String): Unit = {
       val deadline = System.currentTimeMillis() + 60_000
