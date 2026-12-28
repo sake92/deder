@@ -181,7 +181,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     internal = true,
     execute = { ctx =>
       val module = ctx.module.asInstanceOf[JavaModule]
-      val moduleRoot = DederGlobals.projectRootDir / module.root
+      val moduleRoot = DederPath(module.root).absPath
       Option(module.shadeRulesFile).toSeq.map(path => DederPath(os.Path(path, moduleRoot)))
     }
   )
