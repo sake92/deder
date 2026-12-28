@@ -3,6 +3,12 @@ package ba.sake.deder.tuidashboard.model
 import ba.sake.tupson.*
 
 case class ApiModule(id: String, `type`: String, deps: Int) derives JsonRW
+
+/** A task; `singleton` ones run on one module at a time. No `supportedModuleTypes` means all types. */
+case class ApiTask(name: String, description: String = "", singleton: Boolean = false, supportedModuleTypes: Seq[String] = Seq.empty) derives JsonRW {
+  def supports(module: ApiModule): Boolean = supportedModuleTypes.isEmpty || supportedModuleTypes.contains(module.`type`)
+}
+
 case class StatsOverview(totalRequestsServed: Long, totalErrors: Long, uptimeSecs: Long) derives JsonRW
 case class ApiHistoryEntry(requestId: String, caller: String, taskName: String, moduleIds: Seq[String], startTimeMs: Long, durationMs: Long, success: Boolean, cancelled: Boolean = false) derives JsonRW
 
@@ -75,4 +81,6 @@ case class ApiExecEntry(
     error: Option[String],
     requestId: Option[String] = None,
     renderedSummary: Option[String] = None
-) derives JsonRW
+) derives JsonRW {
+  def isActive: Boolean = status == "RUNNING" || status == "PENDING"
+}

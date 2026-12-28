@@ -24,8 +24,12 @@ final class DederApi(socketPath: Path) {
   def modules(): Seq[ApiModule] =
     client.modulesList().map(m => ApiModule(m.id, m.`type`, m.moduleDeps.size))
 
-  def taskNames(): Seq[String] =
-    client.tasksList().map(_.name).distinct.sorted
+  def tasks(): Seq[ApiTask] =
+    client
+      .tasksList()
+      .map(t => ApiTask(t.name, t.description, t.singleton, t.supportedModuleTypes))
+      .distinctBy(_.name)
+      .sortBy(_.name)
 
   def overview(): StatsOverview = {
     val info = client.serverInfo()
@@ -83,7 +87,7 @@ final class DederApi(socketPath: Path) {
       ApiTaskAggregate(
         taskName = task,
         invocations = requests.size.toLong,
-        errors = requests.count(!_.finished.exists(_.success)).toLong,
+        errors = requests.count(isFailed).toLong,
         totalTimeMs = durations.sum,
         avgTimeMs = if durations.isEmpty then 0 else durations.sum / durations.size,
         minTimeMs = if durations.isEmpty then 0 else durations.min,
@@ -106,7 +110,7 @@ final class DederApi(socketPath: Path) {
   /** Failed requests per task and modules, computed from the recent history. */
   def errorSummary(): Seq[ApiErrorSummaryEntry] =
     historyRequests()
-      .filterNot(_.finished.exists(_.success))
+      .filter(isFailed)
       .groupBy(r => (r.task, r.moduleIds.sorted))
       .toSeq
       .map { case ((task, moduleIds), failures) => ApiErrorSummaryEntry(task, moduleIds, failures.size.toLong) }
@@ -133,6 +137,10 @@ final class DederApi(socketPath: Path) {
       plugins = plugins.map(p => ApiPluginInfo(p.id, p.tasks.size, p.tasks))
     )
   }
+
+  /** Cancelled requests are not failures. */
+  private def isFailed(request: Request): Boolean =
+    !request.finished.exists(f => f.success || f.cancelled.contains(true))
 
   private def historyRequests(): Seq[Request] =
     client.requestsHistory()

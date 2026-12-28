@@ -5,7 +5,7 @@ layout: howto.html
 
 # TUI Dashboard
 
-A terminal-based dashboard that displays modules, live requests, recent history and stats, and runs tasks.
+A terminal-based dashboard that runs tasks and shows live requests, recent history and stats.
 It reads the server over the [Deder Tooling Protocol](https://sake92.github.io/deder/reference/tooling-protocol.html).
 
 ## Running
@@ -24,6 +24,34 @@ deder tool tui -- --poll-ms 2000
 
 Press `q` or `Ctrl+C` to quit. The dashboard also quits when the Deder server stops (`deder shutdown`, inactivity).
 
+## Running Tasks
+
+The Tasks tab has three lists: tasks, modules and the runs you started. `Tab` moves between them.
+
+```text
+╭─ Tasks /test ────────────────────╮╭─ Modules (1 selected) ─────────────────╮
+│› test                            ││  [ ] deder-common-test     scala-test  │
+│  testClasses                     ││› [x] server-test           scala-test  │
+│  testInMemory                    ││  [ ] tooling-client-test   scala-test  │
+╰──────────────────────────────────╯╰────────────────────────────────────────╯
+╭─ Runs ─────────────────────────────────────────────────────────────────────╮
+│› ⠇ test                      1.5s  running    server-test                  │
+│  ✓ compile                   8.5s  success    all modules                  │
+╰────────────────────────────────────────────────────────────────────────────╯
+test on server-test  Run tests in isolated forked JVMs
+enter run   space select   a all   / filter   tab next list   1-5 tabs   q quit
+```
+
+1. Highlight a task, with the arrows or by filtering: `/`, type a part of its name, `Enter`.
+1. Optionally select modules with `Space`. With none selected, the task runs on all modules.
+1. Press `Enter` to run it. The line below the lists says what will run.
+
+Only the modules that have the highlighted task are listed.
+Tasks that run on one module at a time (`run`, `repl`...) have no checkboxes, they run on the highlighted module.
+
+In the Runs list, `Enter` shows the output of a run and `c` cancels it.
+The output follows its end while the task runs, scroll up to stop that and press `End` to follow it again.
+
 ## Running Apps
 
 Tasks that run a process in your terminal (`run`, `runNative`, `runJs`, `repl`, `fix`...) work from the Tasks tab too.
@@ -38,20 +66,10 @@ where the run's status is based on the exit code of the process.
 
 ## What It Shows
 
-- **Header** — server socket and quit instructions
-- **Stats** — total requests served, errors, and server uptime
-- **Modules table** — module ID, type, and dependency count
-- **Current Requests** — tasks currently executing, with module IDs
-- **Recent History** — recently completed tasks with success/failure status and duration
+- **Tasks**: run tasks and see their output
+- **Live**: requests that are running or waiting, from the CLI, IDEs and dashboards
+- **History**: recent requests with their status and duration, press `s` to change the order
+- **Stats**: durations and failures per task, from the recent history
+- **Server**: version, project, uptime, memory, JDK and plugins
 
-## Screenshots
-
-<article>
-  <img src="/images/tui-dashboard/modules.png" alt="Modules tab">
-  <footer>Modules tab — module ID, type, and dependency count</footer>
-</article>
-
-<article>
-  <img src="/images/tui-dashboard/tasks_run.png" alt="Tasks run tab">
-  <footer>Tasks tab — trigger builds and view execution logs with log level filtering</footer>
-</article>
+The last line of the screen always shows the available keys.

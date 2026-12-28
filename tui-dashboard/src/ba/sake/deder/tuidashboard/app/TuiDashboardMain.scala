@@ -47,7 +47,8 @@ object TuiConfig {
 
   /** Shows the dashboard until it quits. Returns what to run in the terminal before showing it again, if anything. */
   def showDashboard(initialState: Option[DashboardState]): Option[HandOff] = {
-    val app = DashboardApp(api, config.socket, config.pollMs, () => serverStopped.get, initialState)
+    val app = DashboardApp(api, config.socket, config.pollMs, () => serverStopped.get, initialState,
+      () => ForegroundProcess.stty("size").flatMap(ScreenSize.parse))
     app.run(
       tickIntervalMs = 100,
       renderIntervalMs = 50,
