@@ -48,12 +48,11 @@ The second stage tasks depend on some tasks from first stage, and so on.
 
 ## Plan execution
 
-We execute the first stage and collect the tasks results.  
-Then we *feed those results to the next stage* and so on, until we reach our given goal task.
+Stages are only used to show the plan. When executing, a task doesn't wait for a whole stage:
+it starts *as soon as all the tasks it depends on are done*, and gets their results.  
+So one slow task only holds back the tasks that need it, everything else runs concurrently.
 
-> Notice that each stage can leverage concurrent execution, since the task in one stage are independent.
-
-We need to be careful about error handling, we usually want to exit early and print a nice error message.
+When a task fails, the tasks that depend on it (directly or not) are skipped. All other tasks still run.
 
 ## Concurrent execution and locking
 

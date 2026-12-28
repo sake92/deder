@@ -661,7 +661,7 @@ class DederProjectState(
         case Right(s)  => s
       if requirePlugins then failIfPluginsNotLoaded()
 
-      val tasksExecStages = state.executionPlanner.getExecStages(moduleIds, taskName)
+      val plannedTasks = state.executionPlanner.getExecStages(moduleIds, taskName).flatten
       val tasksExecutor =
         TasksExecutor(
           state.projectConfig,
@@ -671,7 +671,7 @@ class DederProjectState(
           internals,
           (ti, error) => buildProblems.taskFinished(ti.moduleId, ti.task.name, error)
         )
-      val allTaskInstances = tasksExecStages.flatten.sortBy(_.id) // essential!!
+      val allTaskInstances = plannedTasks.sortBy(_.id) // essential!!
       internals.transitionToAcquiringLocks(requestId, allTaskInstances.size)
       val acquiredLocks = ArrayBuffer.empty[TaskInstance]
       try {
@@ -713,11 +713,10 @@ class DederProjectState(
         }
         stopWaitingForLocks(requestId, cancelToken)
         throwIfCancelled()
-        val allTaskIds = tasksExecStages.flatten.map(_.id)
-        internals.transitionToExecuting(requestId, tasksExecStages.size, allTaskIds)
+        internals.transitionToExecuting(requestId, plannedTasks.map(_.id))
         val TasksExecutor.Results(results, targetDurations) = tasksExecutor.execute(
           requestId,
-          tasksExecStages,
+          plannedTasks,
           moduleIds,
           taskName,
           args,

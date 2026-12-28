@@ -166,7 +166,7 @@ for built-in tasks.
 ```json
 // params
 {"task": "compile", "moduleIds": ["app"]}
-// result: stages run in order, task instances within a stage run in parallel
+// result: a task instance depends only on ones in earlier stages, and starts as soon as those it depends on are done
 {"stages": [["common.compile"], ["app.compile"]]}
 ```
 
@@ -205,7 +205,7 @@ The requests in flight, from every caller.
   "state": "EXECUTING",
   "lockProgress": null,
   "stageProgress": {
-    "currentStage": 2, "totalStages": 2,
+    "currentStage": 1, "totalStages": 2,
     "completed": ["common.compile"], "failed": [], "skipped": [],
     "running": ["app.compile"], "pending": []
   }
@@ -216,6 +216,9 @@ The requests in flight, from every caller.
 - `state`: `QUEUED`, `ACQUIRING_LOCKS`, `EXECUTING`, `COMPLETED`.
 - `lockProgress` (while `ACQUIRING_LOCKS`):
   `{"acquired": 1, "total": 3, "blockingOn": "common.compile", "heldBy": "r-40"}`.
+- `stageProgress` (while `EXECUTING`): `currentStage` is the number of finished tasks (completed, failed or skipped) and
+  `totalStages` the number of all tasks. The names are from older servers, which ran tasks in stages.
+  `pending` are all tasks that have not started yet.
 
 ### `requests/get`
 

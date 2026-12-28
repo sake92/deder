@@ -1,7 +1,7 @@
 package ba.sake.deder
 
 import java.util.concurrent.{Callable, ConcurrentHashMap, ExecutionException, ExecutorService, TimeUnit}
-import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.{ConcurrentLinkedQueue, LinkedBlockingQueue}
 import java.time.Duration
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
@@ -13,6 +13,7 @@ import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule
 import ba.sake.deder.deps.DependencyResolver
 import io.opentelemetry.api.trace.StatusCode
+import io.opentelemetry.context.Context
 import ba.sake.deder.TaskCancelledException
 import ba.sake.deder.testing.DederTestResults
 
@@ -31,130 +32,142 @@ class TasksExecutor(
   private def isTargetTask(ti: TaskInstance, taskName: String, moduleIds: Seq[String]): Boolean =
     ti.task.name == taskName && moduleIds.contains(ti.moduleId)
 
+  /** Runs the tasks concurrently, starting each one as soon as the tasks it depends on are done.
+    *
+    * @param taskInstances
+    *   the tasks to run, in execution order (dependencies first). It is only used to order the results and the progress.
+    */
   def execute(
       requestId: String,
-      stages: Seq[Seq[TaskInstance]],
+      taskInstances: Seq[TaskInstance],
       moduleIds: Seq[String],
       taskName: String,
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger
   ): TasksExecutor.Results = {
-    val taskResults = scala.collection.mutable.Map.empty[String, TaskResult[?]]
+    val plannedIds = taskInstances.map(_.id).toSet
+    // sorted, for a stable choice of the reported failure when several dependencies failed
+    val dependencyIds: Map[String, Seq[String]] = taskInstances.map { ti =>
+      val ids = tasksGraph.outgoingEdgesOf(ti).asScala.toSeq.map(edge => tasksGraph.getEdgeTarget(edge).id)
+      ti.id -> ids.filter(plannedIds).sorted
+    }.toMap
+    val dependents: Map[String, Seq[TaskInstance]] =
+      taskInstances.flatMap(ti => dependencyIds(ti.id).map(_ -> ti)).groupMap(_._1)(_._2)
+
+    // All of this state is only touched by this thread; tasks run in forks, which send their outcome to `finished`.
+    val unfinishedDependencies = scala.collection.mutable.Map.from(dependencyIds.view.mapValues(_.size))
+    val ready = scala.collection.mutable.Queue.from(taskInstances.filter(ti => dependencyIds(ti.id).isEmpty))
+    var taskResults = Map.empty[String, TaskResult[?]]
+    val targetResults = Seq.newBuilder[TaskExecResult]
     val targetDurations = scala.collection.mutable.Map.empty[String, Duration]
     // root failure of each task instance that failed, or was skipped because of a failed dependency
     val rootFailures = scala.collection.mutable.Map.empty[String, TaskExecResult.Failure]
-    val targetResults = Seq.newBuilder[TaskExecResult]
+    var running = Set.empty[String]
+    var completed = Vector.empty[String]
+    var failed = Vector.empty[String]
+    var skipped = Vector.empty[String]
 
-    val allCompleted = scala.collection.mutable.ArrayBuffer.empty[String]
-    val allFailed = scala.collection.mutable.ArrayBuffer.empty[String]
-    val allSkipped = scala.collection.mutable.ArrayBuffer.empty[String]
+    def addTargetResult(result: TaskExecResult): Unit =
+      if isTargetTask(result.taskInstance, taskName, moduleIds) then targetResults += result
 
     // Only the task's own dependencies matter: e.g. failed tests don't skip tasks that just need the compiled classes.
-    // Dependencies are in earlier stages, so their failures are already known (skipped ones pass on their root failure).
+    // Skipped dependencies pass on their root failure.
     def failedDependency(ti: TaskInstance): Option[TaskExecResult.Failure] =
-      tasksGraph
-        .outgoingEdgesOf(ti)
-        .asScala
-        .toSeq
-        .map(edge => tasksGraph.getEdgeTarget(edge).id)
-        .sorted // stable choice when several failed
-        .flatMap(rootFailures.get)
-        .headOption
+      dependencyIds(ti.id).flatMap(rootFailures.get).headOption
 
-    for (taskInstances, stageIndex) <- stages.zipWithIndex do {
-      val stageSpan = OTEL.TRACER.spanBuilder(s"Stage $stageIndex").startSpan()
-      try {
-        Using.resource(stageSpan.makeCurrent()) { _ =>
-          val (skipped, executable) = taskInstances.partitionMap { ti =>
-            failedDependency(ti).map(cause => ti -> cause).toLeft(ti)
-          }
+    def releaseDependents(ti: TaskInstance): Unit =
+      dependents.getOrElse(ti.id, Seq.empty).foreach { dependent =>
+        val left = unfinishedDependencies(dependent.id) - 1
+        unfinishedDependencies(dependent.id) = left
+        if left == 0 then ready += dependent
+      }
 
-          skipped.foreach { (ti, cause) =>
-            rootFailures(ti.id) = cause
-            if isTargetTask(ti, taskName, moduleIds) then targetResults += TaskExecResult.Skipped(ti, cause)
-          }
-
-          // Report stage start
-          internals.updateStageProgress(requestId, TaskStageProgress(
-            currentStage = stageIndex + 1,
-            totalStages = stages.size,
-            completed = allCompleted.toSeq,
-            failed = allFailed.toSeq,
-            skipped = allSkipped.toSeq,
-            running = executable.map(_.id),
-            pending = if stageIndex + 1 < stages.size then stages(stageIndex + 1).map(_.id) else Seq.empty
-          ))
-
-          val outcomes: Seq[ExecutionOutcome] = supervised {
-            val taskResultsSnapshot = taskResults.toMap
-            executable.map { ti =>
-              forkUser {
-                executeSingleTask(ti, projectConfig, taskResultsSnapshot, args, watch, serverNotificationsLogger, dependencyResolver, requestId)
-              }
-            }.map(_.join())
-          }
-
-          outcomes.foreach { oc =>
-            if isTargetTask(oc.result.taskInstance, taskName, moduleIds) then
-              targetDurations(oc.result.taskInstance.id) = oc.duration
-            oc.result match {
-              case s: TaskExecResult.Success =>
-                oc.taskResult.foreach(tr => taskResults += (s.taskInstance.id -> tr))
-                if !s.taskInstance.task.isResultSuccessfulUnsafe(s.value) then
-                  // Task produced an unsuccessful result (e.g. compile with errors).
-                  // Mark it as failed so tasks that depend on it get skipped, but keep
-                  // the Success in targetResults so the task's own summary still works.
-                  val f: TaskExecResult.Failure = TaskExecResult.Failure(
-                    s.taskInstance,
-                    TaskExecResult.unsuccessfulResultError(s.value),
-                    reportedByTask = true,
-                    unsuccessfulValue = Some(s.value)
-                  )
-                  rootFailures(s.taskInstance.id) = f
-                if isTargetTask(s.taskInstance, taskName, moduleIds) then targetResults += s
-              case f: TaskExecResult.Failure =>
-                rootFailures(f.taskInstance.id) = f
-                if isTargetTask(f.taskInstance, taskName, moduleIds) then targetResults += f
-              case c: TaskExecResult.Cancelled =>
-                val f: TaskExecResult.Failure = TaskExecResult.Failure(c.taskInstance, c.message, cancelled = true)
-                rootFailures(c.taskInstance.id) = f
-                if isTargetTask(c.taskInstance, taskName, moduleIds) then targetResults += c
-              case _: TaskExecResult.Skipped =>
-            }
-          }
-
-          // Update progress accumulators
-          outcomes.foreach { oc =>
-            oc.result match
-              case s: TaskExecResult.Success => allCompleted += s.taskInstance.id
-              case f: TaskExecResult.Failure => allFailed += f.taskInstance.id
-              case c: TaskExecResult.Cancelled => allFailed += c.taskInstance.id
-              case _ =>
-          }
-          allSkipped ++= skipped.map(_._1.id)
-          
-          // Report stage-end progress
-          val nextStagePending = if stageIndex + 1 < stages.size then stages(stageIndex + 1).map(_.id) else Seq.empty
-          internals.updateStageProgress(requestId, TaskStageProgress(
-            currentStage = stageIndex + 1,
-            totalStages = stages.size,
-            completed = allCompleted.toSeq,
-            failed = allFailed.toSeq,
-            skipped = allSkipped.toSeq,
-            running = Seq.empty,
-            pending = nextStagePending
-          ))
-        }
-      } catch {
-        case NonFatal(e) =>
-          stageSpan.recordException(e)
-          stageSpan.setStatus(StatusCode.ERROR)
-          throw e
-      } finally stageSpan.end()
+    def recordOutcome(outcome: ExecutionOutcome): Unit = {
+      val ti = outcome.result.taskInstance
+      running -= ti.id
+      if isTargetTask(ti, taskName, moduleIds) then targetDurations(ti.id) = outcome.duration
+      addTargetResult(outcome.result)
+      outcome.result match {
+        case s: TaskExecResult.Success =>
+          completed = completed.appended(ti.id)
+          outcome.taskResult.foreach(tr => taskResults = taskResults.updated(ti.id, tr))
+          if !ti.task.isResultSuccessfulUnsafe(s.value) then
+            // Task produced an unsuccessful result (e.g. compile with errors).
+            // Mark it as failed so tasks that depend on it get skipped, but keep
+            // the Success in targetResults so the task's own summary still works.
+            rootFailures(ti.id) = TaskExecResult.Failure(
+              ti,
+              TaskExecResult.unsuccessfulResultError(s.value),
+              reportedByTask = true,
+              unsuccessfulValue = Some(s.value)
+            )
+        case f: TaskExecResult.Failure =>
+          failed = failed.appended(ti.id)
+          rootFailures(ti.id) = f
+        case c: TaskExecResult.Cancelled =>
+          failed = failed.appended(ti.id)
+          rootFailures(ti.id) = TaskExecResult.Failure(ti, c.message, cancelled = true)
+        case _: TaskExecResult.Skipped => // tasks that ran are never skipped
+      }
+      releaseDependents(ti)
     }
 
-    TasksExecutor.Results(targetResults.result(), targetDurations.toMap)
+    def reportProgress(): Unit = {
+      // immutable snapshots, because the progress is computed later, when somebody asks for it
+      val (runningNow, completedNow, failedNow, skippedNow) = (running, completed, failed, skipped)
+      internals.updateTaskProgress(
+        requestId, {
+          val finishedOrRunning = runningNow ++ completedNow ++ failedNow ++ skippedNow
+          TaskStageProgress(
+            currentStage = completedNow.size + failedNow.size + skippedNow.size,
+            totalStages = taskInstances.size,
+            completed = completedNow,
+            failed = failedNow,
+            skipped = skippedNow,
+            running = taskInstances.map(_.id).filter(runningNow),
+            pending = taskInstances.map(_.id).filterNot(finishedOrRunning)
+          )
+        }
+      )
+    }
+
+    // task spans are children of the request's span; the context is not inherited by forks
+    val parentContext = Context.current()
+    supervised {
+      val finished = LinkedBlockingQueue[ExecutionOutcome]()
+      while ready.nonEmpty || running.nonEmpty do {
+        while ready.nonEmpty do {
+          val ti = ready.dequeue()
+          failedDependency(ti) match {
+            case Some(cause) =>
+              rootFailures(ti.id) = cause
+              skipped = skipped.appended(ti.id)
+              addTargetResult(TaskExecResult.Skipped(ti, cause))
+              releaseDependents(ti)
+            case None =>
+              running += ti.id
+              val resultsSoFar = taskResults
+              // an unexpected (fatal) error ends the whole scope and is rethrown from it
+              forkUser {
+                finished.put(
+                  executeSingleTask(ti, projectConfig, resultsSoFar, args, watch, serverNotificationsLogger, dependencyResolver, requestId, parentContext)
+                )
+              }
+          }
+        }
+        reportProgress()
+        if running.nonEmpty then {
+          recordOutcome(finished.take())
+          // handle everything that finished in the meantime
+          Iterator.continually(finished.poll()).takeWhile(_ != null).foreach(recordOutcome)
+        }
+      }
+    }
+
+    // tasks finish in any order, but callers (summaries, errors) should see a stable one
+    val planOrder = taskInstances.map(_.id).zipWithIndex.toMap
+    TasksExecutor.Results(targetResults.result().sortBy(r => planOrder(r.taskInstance.id)), targetDurations.toMap)
   }
 
   private def executeSingleTask(
@@ -165,14 +178,15 @@ class TasksExecutor(
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
       dependencyResolver: DependencyResolver,
-      requestId: String
+      requestId: String,
+      parentContext: Context
   ): ExecutionOutcome = {
     // don't start anything new once the request is cancelled, also tasks that don't depend on a cancelled one
     if isCancelled(requestId) then
       return ExecutionOutcome(TaskExecResult.Cancelled(ti, cancelledMessage(ti)), None, Duration.ZERO)
 
     val taskStartNanos = System.nanoTime()
-    val taskSpan = OTEL.TRACER.spanBuilder(ti.id).startSpan()
+    val taskSpan = OTEL.TRACER.spanBuilder(ti.id).setParent(parentContext).startSpan()
 
     try {
       DederGlobals.runningTaskThreads

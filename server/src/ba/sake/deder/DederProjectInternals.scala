@@ -64,14 +64,15 @@ case class LockProgress(
     heldBy: Option[String]         // requestId that holds the blocking lock (if any)
 )
 
+// The names come from the time when tasks ran in stages, and are kept because the Tooling Protocol has them.
 case class TaskStageProgress(
-    currentStage: Int,
-    totalStages: Int,
+    currentStage: Int,        // finished tasks (completed, failed or skipped)
+    totalStages: Int,         // all tasks
     completed: Seq[String],   // TaskInstance ids
     failed: Seq[String],
     skipped: Seq[String],
     running: Seq[String],     // currently executing
-    pending: Seq[String]      // not yet started in current stage
+    pending: Seq[String]      // not yet started
 )
 
 case class RequestStatus(

@@ -156,7 +156,7 @@ class DashboardServerSuite extends FunSuite {
     assert(res.body.contains("Acquiring Locks"), s"should contain Acquiring Locks section, got: ${res.body}")
     assert(res.body.contains("Executing"), s"should contain Executing section, got: ${res.body}")
     assert(res.body.contains("Lock 1/3"), s"should contain lock progress, got: ${res.body}")
-    assert(res.body.contains("Stage 2/5"), s"should contain stage progress, got: ${res.body}")
+    assert(res.body.contains("2/5 tasks"), s"should contain task progress, got: ${res.body}")
   }
 
   test("POST /stats/cancel with valid requestId returns cancelled badge") {

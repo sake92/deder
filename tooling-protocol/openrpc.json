@@ -1265,7 +1265,7 @@
         ]
       },
       "StageProgress": {
-        "description": "Progress of executing a request's stages.",
+        "description": "Progress of executing a request's tasks. currentStage is the number of finished tasks (completed, failed or skipped), totalStages the number of all tasks; the names are from older servers, which ran tasks in stages.",
         "type": "object",
         "required": [
           "currentStage",

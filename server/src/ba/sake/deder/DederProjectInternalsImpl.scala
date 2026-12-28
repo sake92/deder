@@ -334,23 +334,28 @@ class DederProjectInternalsImpl private (
       rs.lockProgress = Some(LockProgress(acquired, total, None, None))
     }
 
-  private[deder] def transitionToExecuting(requestId: String, totalStages: Int, allTaskIds: Seq[String]): Unit =
+  private[deder] def transitionToExecuting(requestId: String, allTaskIds: Seq[String]): Unit =
     Option(requestStatuses.get(requestId)).foreach { rs =>
       rs.state = RequestState.EXECUTING
-      rs.taskProgress = Some(TaskStageProgress(
+      val progress = TaskStageProgress(
         currentStage = 0,
-        totalStages = totalStages,
+        totalStages = allTaskIds.size,
         completed = Seq.empty,
         failed = Seq.empty,
         skipped = Seq.empty,
         running = Seq.empty,
         pending = allTaskIds
-      ))
+      )
+      rs.taskProgress = () => Some(progress)
     }
 
-  private[deder] def updateStageProgress(requestId: String, progress: TaskStageProgress): Unit =
+  /** @param progress
+    *   evaluated on every read of the status, possibly on another thread. This is called after every finished task, so
+    *   listing all tasks eagerly would be slow in big builds.
+    */
+  private[deder] def updateTaskProgress(requestId: String, progress: => TaskStageProgress): Unit =
     Option(requestStatuses.get(requestId)).foreach { rs =>
-      rs.taskProgress = Some(progress)
+      rs.taskProgress = () => Some(progress)
     }
 
   private[deder] def transitionToCompleted(requestId: String): Unit =
@@ -443,7 +448,7 @@ private class MutableRequestStatus(
 ):
   @volatile var state: RequestState = RequestState.QUEUED
   @volatile var lockProgress: Option[LockProgress] = None
-  @volatile var taskProgress: Option[TaskStageProgress] = None
+  @volatile var taskProgress: () => Option[TaskStageProgress] = () => None
 
   def toRequestStatus: RequestStatus =
-    RequestStatus(requestId, caller, taskName, moduleIds, startTime, state, lockProgress, taskProgress)
+    RequestStatus(requestId, caller, taskName, moduleIds, startTime, state, lockProgress, taskProgress())
