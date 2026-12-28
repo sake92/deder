@@ -16,6 +16,10 @@ trait PluginContext {
     */
   def evaluateConfig[T](clazz: Class[T]): T
 
+  /** Only for plugins compiled against Deder 0.28.0 or older. Remove it when Deder's own build uses newer plugins. */
+  @deprecated("Use evaluateConfig(clazz), modulePath is ignored", "0.28.1")
+  def evaluateConfig[T](modulePath: String, clazz: Class[T]): T = evaluateConfig(clazz)
+
   /** The whole parsed project config: modules, repositories, plugins, etc. */
   def project: DederProject
 
