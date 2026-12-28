@@ -394,18 +394,18 @@ class DederProjectState(
           relevantModuleAndTasks.foreach { case (moduleId, taskInstance) =>
             val affectingSourceFileTasks = state.executionPlanner.getAffectingSourceFileTasks(moduleId, taskName)
             val affectingConfigValueTasks = state.executionPlanner.getAffectingConfigValueTasks(moduleId, taskName)
+            val watchedTask = WatchedTaskData(
+              ctx,
+              taskInstance,
+              args,
+              serverNotificationsLogger,
+              useLastGood,
+              affectingSourceFileTasks,
+              affectingConfigValueTasks
+            )
+            rememberSourcePaths(watchedTask)
             watchedTasksLock.synchronized {
-              watchedTasks = watchedTasks.appended(
-                WatchedTaskData(
-                  ctx,
-                  taskInstance,
-                  args,
-                  serverNotificationsLogger,
-                  useLastGood,
-                  affectingSourceFileTasks,
-                  affectingConfigValueTasks
-                )
-              )
+              watchedTasks = watchedTasks.appended(watchedTask)
             }
           }
         }
@@ -1042,28 +1042,47 @@ class DederProjectState(
   def triggerFileWatchedTasks(changedPaths: Set[os.Path]): Unit = {
     val snapshot = watchedTasksLock.synchronized { watchedTasks }
     snapshot.foreach { watchedTask =>
-      // the watched task itself may be a source task!
-      val watchedTaskAsSourceTasks = watchedTask.taskInstance.task match {
-        case _: SourceFilesTask => Set(watchedTask.taskInstance)
-        case _: SourceFileTask  => Set(watchedTask.taskInstance)
-        case _                  => Set.empty
-      }
-      val taskInstancesToCheck = watchedTaskAsSourceTasks ++ watchedTask.affectingSourceFileTasks
-      val affected = isAffected(watchedTask, taskInstancesToCheck) { taskInstance =>
-        val sourceFiles = taskInstance.task match {
-          case sourceFilesTask: SourceFilesTask =>
-            executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFilesTask).res.map(_.absPath)
-          case sourceFileTask: SourceFileTask =>
-            Seq(executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFileTask).res.absPath)
-          case _ => Seq.empty
-        }
-        changedPaths.exists { changedPath =>
-          sourceFiles.exists(changedPath.startsWith)
-        }
+      val affected = isAffected(watchedTask, sourceTasksOf(watchedTask)) { taskInstance =>
+        val previous = watchedTask.sourcePaths.getOrDefault(taskInstance.id, Set.empty)
+        // a deleted file is only in the previous paths, a new one only in the current ones
+        val paths = previous ++ updateSourcePaths(watchedTask, taskInstance)
+        changedPaths.exists(changedPath => paths.exists(changedPath.startsWith))
       }
       if affected then rerunWatchedTask(watchedTask)
     }
   }
+
+  private def sourceTasksOf(watchedTask: WatchedTaskData): Set[TaskInstance] = {
+    // the watched task itself may be a source task!
+    val watchedTaskAsSourceTasks = watchedTask.taskInstance.task match {
+      case _: SourceFilesTask => Set(watchedTask.taskInstance)
+      case _: SourceFileTask  => Set(watchedTask.taskInstance)
+      case _                  => Set.empty
+    }
+    watchedTaskAsSourceTasks ++ watchedTask.affectingSourceFileTasks
+  }
+
+  /** Remembers the current paths of a source task, and returns them. */
+  private def updateSourcePaths(watchedTask: WatchedTaskData, taskInstance: TaskInstance): Set[os.Path] = {
+    val paths = taskInstance.task match {
+      case sourceFilesTask: SourceFilesTask =>
+        executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFilesTask).res.map(_.absPath).toSet
+      case sourceFileTask: SourceFileTask =>
+        Set(executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFileTask).res.absPath)
+      case _ => Set.empty[os.Path]
+    }
+    watchedTask.sourcePaths.put(taskInstance.id, paths)
+    paths
+  }
+
+  /** Remembers the paths a watched task reads, to notice when one of them is deleted. */
+  private def rememberSourcePaths(watchedTask: WatchedTaskData): Unit =
+    sourceTasksOf(watchedTask).foreach { taskInstance =>
+      try updateSourcePaths(watchedTask, taskInstance)
+      catch
+        // the watched task fails too, and shows the error
+        case NonFatal(e) => logger.debug(s"Reading the paths of ${taskInstance.id} failed: ${e.getMessage}")
+    }
 
   /** Whether one of the tasks that a watched task depends on changed. A failed one counts as changed: the watched task
     * then runs, fails too and shows the error to the user.
@@ -1072,13 +1091,14 @@ class DederProjectState(
       changed: TaskInstance => Boolean
   ): Boolean = {
     logger.debug(s"Checking if watched task is affected: ${watchedTask.taskInstance} by ${tasksToCheck}")
-    tasksToCheck.exists { taskInstance =>
+    // checks all of them, as a check also remembers the current source paths
+    tasksToCheck.toSeq.map { taskInstance =>
       try changed(taskInstance)
       catch
         case NonFatal(e) =>
           logger.debug(s"Checking ${taskInstance.id} failed, rerunning ${watchedTask.taskInstance.id}: ${e.getMessage}")
           true
-    }
+    }.contains(true)
   }
 
   /** Runs a task only to see if a watched task has to run again. The client gets no notifications of it: the rerun
@@ -1158,7 +1178,10 @@ class DederProjectState(
           case _ => true // the watched source task
         }
       }
-      if affected then rerunWatchedTask(watchedTask)
+      if affected then {
+        rememberSourcePaths(watchedTask) // the config can have other input directories now
+        rerunWatchedTask(watchedTask)
+      }
     }
 
   def removeWatchedTasks(clientId: String): Unit = {
@@ -1267,7 +1290,10 @@ case class WatchedTaskData(
     serverNotificationsLogger: ServerNotificationsLogger,
     useLastGood: Boolean,
     affectingSourceFileTasks: Set[TaskInstance],
-    affectingConfigValueTasks: Set[TaskInstance]
+    affectingConfigValueTasks: Set[TaskInstance],
+    // paths the source tasks returned last time, by task instance id
+    sourcePaths: java.util.concurrent.ConcurrentHashMap[String, Set[os.Path]] =
+      java.util.concurrent.ConcurrentHashMap[String, Set[os.Path]]()
 )
 
 /** The modules or task selected by a CLI request match nothing. */

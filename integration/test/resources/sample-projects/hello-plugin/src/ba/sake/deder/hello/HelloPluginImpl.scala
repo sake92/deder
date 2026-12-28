@@ -42,6 +42,17 @@ class HelloPluginImpl extends DederPlugin {
       .dependsOn(helloFilesTask)
       .build(taskCtx => s"From file: ${os.read(taskCtx.depResults._1.head)}")
 
+    val helloDirFilesTask = TaskBuilder
+      .sourceFiles("helloDirFiles")
+      .build { taskCtx =>
+        val dir = taskCtx.projectRoot / "hello-dir"
+        if os.exists(dir) then os.list(dir).filter(os.isFile).sorted else Seq.empty
+      }
+
+    val helloFromDirTask = TaskBuilder[String]("helloFromDir")
+      .dependsOn(helloDirFilesTask)
+      .build(taskCtx => s"From dir: [${taskCtx.depResults._1.map(_.last).mkString(",")}]")
+
     val generatedResourceTask = TaskBuilder
       .resourceGenerator("generatedResource")
       .build { taskCtx =>
@@ -105,6 +116,8 @@ class HelloPluginImpl extends DederPlugin {
           cachedHelloTask,
           helloFilesTask,
           helloFromFileTask,
+          helloDirFilesTask,
+          helloFromDirTask,
           generatedResourceTask,
           compileCopyTask,
           requestsTask
