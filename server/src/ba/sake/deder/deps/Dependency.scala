@@ -9,7 +9,9 @@ case class Dependency(
     coursierDep: AnyDependency,
     scalaParameters: ScalaParameters,
     // `org:name:version` of the BOMs to resolve this dependency with. They apply to the whole resolution.
-    boms: Seq[String] = Seq.empty
+    boms: Seq[String] = Seq.empty,
+    // `org:name:version` that win over all other versions. They apply to the whole resolution.
+    forcedVersions: Seq[String] = Seq.empty
 ) {
   def applied: CoursierDependency =
     coursierDep.applyParams(scalaParameters)
@@ -51,19 +53,25 @@ object Dependency {
       coursierDep: String,
       scalaVersion: String,
       platform: Option[String] = None,
-      boms: Seq[String] = Seq.empty
+      boms: Seq[String] = Seq.empty,
+      forcedVersions: Seq[String] = Seq.empty
   ) derives JsonRW
 
   given JsonRW[Dependency] =
     JsonRW[DependencyJson].emap { json =>
-      try Right(make(json.coursierDep, json.scalaVersion, json.platform).copy(boms = json.boms))
+      try
+        Right(
+          make(json.coursierDep, json.scalaVersion, json.platform)
+            .copy(boms = json.boms, forcedVersions = json.forcedVersions)
+        )
       catch case e: IllegalArgumentException => Left(e.getMessage)
     } { value =>
       DependencyJson(
         value.coursierDep.toString,
         value.scalaParameters.scalaVersion,
         value.scalaParameters.platform,
-        value.boms
+        value.boms,
+        value.forcedVersions
       )
     }
 }

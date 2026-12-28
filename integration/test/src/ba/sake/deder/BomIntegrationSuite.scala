@@ -6,7 +6,7 @@ import org.apache.maven.model.io.xpp3.MavenXpp3Reader
 
 class BomIntegrationSuite extends BaseIntegrationSuite {
 
-  test("a BOM provides versions for its module, the modules that depend on it, and the published POM") {
+  test("a BOM provides versions for its module, the modules that depend on it, and the published POM; forced versions win") {
     withTestProject("sample-projects/bom") { projectPath =>
       val repo = projectPath / "local-repo"
       // greeter depends on the core of the same version, the BOM mixes them
@@ -47,6 +47,25 @@ class BomIntegrationSuite extends BaseIntegrationSuite {
       val out = tree("app")
       assert(out.contains("com.example:greeter:3.0 "), out)
       assert(out.contains("com.example:core:2.0 "), out)
+
+      // forced versions win over the BOM, also in the modules that depend on this one, which can force their own
+      val withBom = os.read(buildFile)
+      val libForced = withBom.replace("  bomDeps {", "  forcedVersions { \"com.example:core:1.0\" }\n  bomDeps {")
+      os.write.over(buildFile, libForced)
+      Seq("lib", "app").foreach { module =>
+        val forcedOut = tree(module)
+        assert(forcedOut.contains("com.example:greeter:3.0 "), forcedOut)
+        assert(forcedOut.contains("com.example:core:1.0 "), forcedOut)
+      }
+      os.write.over(
+        buildFile,
+        libForced.replace("  id = \"app\"", "  id = \"app\"\n  forcedVersions { \"com.example:core:3.0\" }")
+      )
+      assert(tree("app").contains("com.example:core:3.0 "))
+      assert(tree("lib").contains("com.example:core:1.0 "))
+
+      os.write.over(buildFile, withBom)
+      assert(tree("app").contains("com.example:core:2.0 "))
     }
   }
 

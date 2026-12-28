@@ -67,4 +67,18 @@ class PomGeneratorSuite extends munit.FunSuite {
     )
     assertEquals(model(Seq.empty).getDependencyManagement, null)
   }
+
+  test("forced versions are managed in the published POM, before the BOMs") {
+    val pom = PomGenerator.generate(
+      "com.example", "lib", "1.0.0", Seq.empty, pomSettings, Seq.empty,
+      boms = Seq("org.example:bom:1.0"),
+      forcedVersions = Seq("org.example:core:3.0")
+    )
+    val model = new MavenXpp3Reader().read(new java.io.StringReader(pom))
+    assertEquals(
+      model.getDependencyManagement.getDependencies.asScala.toSeq
+        .map(d => (d.getArtifactId, d.getVersion, d.getType, Option(d.getScope))),
+      Seq(("core", "3.0", "jar", None), ("bom", "1.0", "pom", Some("import")))
+    )
+  }
 }

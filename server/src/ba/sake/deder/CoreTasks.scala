@@ -26,7 +26,7 @@ import ba.sake.deder.config.DederProject.{
   ScalaTestModule
 }
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.deps.{Boms, Dependency, DependencyJars, DepsUpdates}
+import ba.sake.deder.deps.{Boms, Dependency, DependencyJars, DepsUpdates, ForcedVersions}
 import ba.sake.deder.deps.{DepTree, given}
 import ba.sake.deder.testing.*
 import ba.sake.deder.testing.forked.ForkedTestOrchestrator
@@ -337,6 +337,36 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     internal = true
   )
 
+  val forcedVersionsTask = ConfigValueTask[Seq[String]](
+    name = "forcedVersions",
+    execute = { ctx =>
+      ctx.module match {
+        case m: JavaModule => m.forcedVersions.asScala.toSeq
+        case _             => Seq.empty
+      }
+    },
+    description = "Library versions that win over all others",
+    category = "Dependencies"
+  )
+
+  /** `org:name:version` of the module's forced versions. */
+  val forcedCoordinatesTask = ConfigValueTask[Seq[String]](
+    name = "forcedCoordinates",
+    execute = { ctx =>
+      def coordinates(m: JavaModule, scalaVersion: String, platform: Option[String] = None) =
+        ForcedVersions.coordinates(m.forcedVersions.asScala.toSeq, scalaVersion, platform)
+      ctx.module match {
+        case m: ScalaJsModule => coordinates(m, m.scalaVersion, scalaPlatformSuffix(Some(m.scalaJsVersion), None))
+        case m: ScalaNativeModule =>
+          coordinates(m, m.scalaVersion, scalaPlatformSuffix(None, Some(m.scalaNativeVersion)))
+        case m: ScalaModule => coordinates(m, m.scalaVersion)
+        case m: JavaModule  => coordinates(m, "2.13.17") // Java modules can't use `::`
+        case _              => Seq.empty
+      }
+    },
+    internal = true
+  )
+
   // project-level configured Maven repositories
   val repositoriesTask = ConfigValueTask[Seq[String]](
     name = "repositories",
@@ -379,11 +409,17 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaJsVersionTask)
     .dependsOn(scalaNativeVersionTask)
     .dependsOn(bomsTask)
+    .dependsOn(forcedCoordinatesTask)
     .withCacheVersion(1) // added nativeScalalibExclusion
     .build { ctx =>
-      val (compileOnlyDeps, scalaVersion, scalaJsVersion, scalaNativeVersion, boms) = ctx.depResults
+      val (compileOnlyDeps, scalaVersion, scalaJsVersion, scalaNativeVersion, boms, forced) = ctx.depResults
       val declared = makeDependencies(compileOnlyDeps, scalaVersion, scalaJsVersion, scalaNativeVersion)
-      Boms.applyTo(declared, boms, ctx.dependencyResolver, Some(ctx.notifications))
+      Boms.applyTo(
+        ForcedVersions.applyTo(declared, forced),
+        boms,
+        ctx.dependencyResolver,
+        Some(ctx.notifications)
+      )
     }
 
   // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
@@ -415,11 +451,17 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaJsVersionTask)
     .dependsOn(scalaNativeVersionTask)
     .dependsOn(bomsTask)
+    .dependsOn(forcedCoordinatesTask)
     .withCacheVersion(1) // added nativeScalalibExclusion
     .build { ctx =>
-      val (deps, scalaVersion, scalaJsVersion, scalaNativeVersion, boms) = ctx.depResults
+      val (deps, scalaVersion, scalaJsVersion, scalaNativeVersion, boms, forced) = ctx.depResults
       val declared = makeDependencies(deps, scalaVersion, scalaJsVersion, scalaNativeVersion)
-      Boms.applyTo(declared, boms, ctx.dependencyResolver, Some(ctx.notifications))
+      Boms.applyTo(
+        ForcedVersions.applyTo(declared, forced),
+        boms,
+        ctx.dependencyResolver,
+        Some(ctx.notifications)
+      )
     }
 
   private def makeDependencies(
@@ -450,9 +492,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     )
     .dependsOn(dependenciesTask)
     .dependsOn(bomsTask)
+    .dependsOn(forcedCoordinatesTask)
     .withCacheVersion(1) // keeps artifacts of a module that differ in classifier or type
     .build { ctx =>
-      val (deps, ownBoms) = ctx.depResults
+      val (deps, ownBoms, ownForced) = ctx.depResults
       val result = DependencyDedup.deduplicate(deps)
       result.conflicts.foreach { conflict =>
         ctx.notifications.add(
@@ -464,9 +507,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         )
       }
       val allDeps = result.deduplicated ++ ctx.transitiveResults.flatten.flatten
-      // They are all resolved together, so they share the BOMs. The module's own ones come first, so they win.
+      // They are all resolved together, so they share the BOMs and forced versions.
+      // The module's own ones come first, so they win.
       val boms = (ownBoms ++ allDeps.flatMap(_.boms)).distinct
-      allDeps.map(_.copy(boms = boms)).distinct
+      val forced = ForcedVersions.firstOfEach(ownForced ++ allDeps.flatMap(_.forcedVersions))
+      ForcedVersions.applyTo(allDeps.map(_.copy(boms = boms)), forced).distinct
     }
 
   private val depthPattern = "--depth (\\d+)".r
@@ -787,11 +832,17 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaVersionTask)
     .dependsOn(javacAnnotationProcessorDepsTask)
     .dependsOn(bomsTask)
+    .dependsOn(forcedCoordinatesTask)
     .build { ctx =>
-      val (scalaVersion, javacAnnotationProcessorDeps, boms) = ctx.depResults
+      val (scalaVersion, javacAnnotationProcessorDeps, boms, forced) = ctx.depResults
       val declared = javacAnnotationProcessorDeps.map(d => Dependency.make(d, scalaVersion))
       val processorJars = ctx.dependencyResolver.fetchFiles(
-        Boms.applyTo(declared, boms, ctx.dependencyResolver, Some(ctx.notifications)),
+        Boms.applyTo(
+        ForcedVersions.applyTo(declared, forced),
+        boms,
+        ctx.dependencyResolver,
+        Some(ctx.notifications)
+      ),
         Some(ctx.notifications)
       )
       DependencyJars(processorJars)
@@ -868,6 +919,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaJsVersionTask)
     .dependsOn(scalaNativeVersionTask)
     .dependsOn(bomDepsTask)
+    .dependsOn(forcedVersionsTask)
     .build { ctx =>
       val (
         deps,
@@ -877,10 +929,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         scalaVersion,
         scalaJsVersion,
         scalaNativeVersion,
-        bomDeps
+        bomDeps,
+        forcedVersions
       ) = ctx.depResults
       val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
-      val libraries = (deps ++ compileOnlyDeps).map(d => d -> Dependency.make(d, scalaVersion, platformSuffix))
+      val libraries = (deps ++ compileOnlyDeps ++ forcedVersions).map(d => d -> Dependency.make(d, scalaVersion, platformSuffix))
       val tools = (bomDeps ++ processorDeps ++ pluginDeps).map(d => d -> Dependency.make(d, scalaVersion))
       val declared = (libraries ++ tools).collect {
         case (declaration, dep) if DepsUpdates.isCheckable(dep.applied.version) =>
@@ -1450,6 +1503,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     semanticdbEnabledTask,
     bomDepsTask,
     bomsTask, // before the tasks that depend on it
+    forcedVersionsTask,
+    forcedCoordinatesTask, // same
     javacAnnotationProcessorDepsTask,
     scalacPluginDepsTask,
     javacAnnotationProcessorsTask,
