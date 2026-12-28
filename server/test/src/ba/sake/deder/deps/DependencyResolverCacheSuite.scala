@@ -34,7 +34,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
     val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
       override def doFetch(
           dependencies: Seq[CoursierDependency],
-          notifications: Option[ServerNotificationsLogger]
+          notifications: Option[ServerNotificationsLogger],
+          boms: Seq[CoursierDependency]
       ): FetchResult = {
         fetchCount.incrementAndGet()
         fetchStarted.countDown()
@@ -98,7 +99,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
     val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
       override protected def fetchOnce(
           dependencies: Seq[CoursierDependency],
-          notifications: Option[ServerNotificationsLogger]
+          notifications: Option[ServerNotificationsLogger],
+          boms: Seq[CoursierDependency]
       ): FetchResult =
         if attempts.incrementAndGet() == 1 then
           throw new RuntimeException("wrapped", new java.nio.file.NoSuchFileException("/cache/x.pom"))
@@ -113,7 +115,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
     val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
       override protected def fetchOnce(
           dependencies: Seq[CoursierDependency],
-          notifications: Option[ServerNotificationsLogger]
+          notifications: Option[ServerNotificationsLogger],
+          boms: Seq[CoursierDependency]
       ): FetchResult = {
         attempts.incrementAndGet()
         throw new RuntimeException("not found")
@@ -129,7 +132,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
     val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
       override protected def fetchOnce(
           dependencies: Seq[CoursierDependency],
-          notifications: Option[ServerNotificationsLogger]
+          notifications: Option[ServerNotificationsLogger],
+          boms: Seq[CoursierDependency]
       ): FetchResult = {
         maxRunning.accumulateAndGet(running.incrementAndGet(), math.max)
         Thread.sleep(50)

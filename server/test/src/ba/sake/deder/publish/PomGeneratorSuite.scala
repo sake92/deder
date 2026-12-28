@@ -53,4 +53,18 @@ class PomGeneratorSuite extends munit.FunSuite {
       )
     )
   }
+
+  test("BOMs are imported in the published POM") {
+    val dependencies = Seq(Dependency.make("org.example:lib:2.0", "3.3.6"))
+    def model(boms: Seq[String]) = {
+      val pom = PomGenerator.generate("com.example", "lib", "1.0.0", dependencies, pomSettings, Seq.empty, boms)
+      new MavenXpp3Reader().read(new java.io.StringReader(pom))
+    }
+    assertEquals(
+      model(Seq("org.example:bom:1.0")).getDependencyManagement.getDependencies.asScala.toSeq
+        .map(d => (d.getGroupId, d.getArtifactId, d.getVersion, d.getType, d.getScope)),
+      Seq(("org.example", "bom", "1.0", "pom", "import"))
+    )
+    assertEquals(model(Seq.empty).getDependencyManagement, null)
+  }
 }

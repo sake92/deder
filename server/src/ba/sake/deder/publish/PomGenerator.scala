@@ -15,7 +15,8 @@ object PomGenerator {
       version: String,
       dependencies: Seq[Dependency],
       pomSettings: PklPomSettings,
-      moduleDepsPomSettings: Seq[PomSettings]
+      moduleDepsPomSettings: Seq[PomSettings],
+      boms: Seq[String] = Seq.empty
   ): String = {
     val model = new Model()
     model.setModelVersion("4.0.0")
@@ -73,6 +74,22 @@ object PomGenerator {
       mavenDependencies.add(d)
     }
     model.setDependencies(mavenDependencies)
+
+    // so that consumers get the same versions of transitive dependencies
+    if boms.nonEmpty then {
+      val management = new org.apache.maven.model.DependencyManagement()
+      boms.foreach { bom =>
+        val Array(bomGroupId, bomArtifactId, bomVersion) = bom.split(":", 3): @unchecked
+        val d = new org.apache.maven.model.Dependency()
+        d.setGroupId(bomGroupId)
+        d.setArtifactId(bomArtifactId)
+        d.setVersion(bomVersion)
+        d.setType("pom")
+        d.setScope("import")
+        management.addDependency(d)
+      }
+      model.setDependencyManagement(management)
+    }
 
     val writer = new MavenXpp3Writer()
     val stringWriter = new StringWriter()

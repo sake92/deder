@@ -22,6 +22,14 @@ trait DependencyResolverApi {
       notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
   ): Seq[(String, String, String)]
 
+  /** The versions that the BOMs of the given version-less dependencies have for them, by `org:name`. Dependencies that
+    * no BOM has are left out.
+    */
+  def managedVersions(
+      dependencies: Seq[Dependency],
+      notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
+  ): Map[String, String]
+
   /** All versions of `org:name` in the configured repositories. Throws if no repository lists any. */
   def availableVersions(org: String, name: String): Seq[String]
 
