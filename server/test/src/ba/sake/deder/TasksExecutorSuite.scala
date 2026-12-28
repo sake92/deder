@@ -246,6 +246,35 @@ class TasksExecutorSuite extends munit.FunSuite {
     }
   }
 
+  test("a task that finishes while a cancellation interrupts it is a cancelled outcome") {
+    val requestId = "cancelled-interrupted"
+    val interrupted = TaskBuilder
+      .make[String]("interrupted", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ =>
+        DederGlobals.cancellationTokens.get(requestId).set(true)
+        Thread.currentThread().interrupt() // the task never notices it, e.g. it only computes
+        "completed"
+      }
+    DederGlobals.cancellationTokens.put(requestId, new AtomicBoolean(false))
+
+    try {
+      val results = inProjectContext {
+        newExecutor(Seq(interrupted)).execute(
+          requestId = requestId,
+          taskInstances = Seq(taskInstance(interrupted.name, Seq(interrupted))),
+          moduleIds = Seq("core"),
+          taskName = interrupted.name,
+          args = Seq.empty,
+          watch = false,
+          serverNotificationsLogger = ServerNotificationsLogger(_ => ())
+        ).results
+      }
+      assertEquals(results.collect { case c: TaskExecResult.Cancelled => c.taskInstance.id }, Seq("core.interrupted"))
+    } finally {
+      DederGlobals.cancellationTokens.remove(requestId)
+    }
+  }
+
   test("no task is started after the request is cancelled, even if its dependencies succeeded") {
     val requestId = "cancelled-before-start"
     var executed = false

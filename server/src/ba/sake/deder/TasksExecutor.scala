@@ -150,7 +150,8 @@ class TasksExecutor(
               val resultsSoFar = taskResults
               // an unexpected (fatal) error ends the whole scope and is rethrown from it
               forkUser {
-                finished.put(
+                // `add`, not `put`: put throws if a cancellation interrupted this thread while the task was finishing
+                finished.add(
                   executeSingleTask(ti, projectConfig, resultsSoFar, args, watch, serverNotificationsLogger, dependencyResolver, requestId, parentContext)
                 )
               }

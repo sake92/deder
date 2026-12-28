@@ -48,7 +48,7 @@ The second stage tasks depend on some tasks from first stage, and so on.
 
 ## Plan execution
 
-Stages are only used to show the plan. When executing, a task doesn't wait for a whole stage:
+Stages only show the order of dependencies: `deder plan` prints them as levels. When executing, a task doesn't wait for a whole stage:
 it starts *as soon as all the tasks it depends on are done*, and gets their results.  
 So one slow task only holds back the tasks that need it, everything else runs concurrently.
 
