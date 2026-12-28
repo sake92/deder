@@ -19,6 +19,7 @@ import ba.sake.deder.deps.{DependencyResolver, DependencyResolverApi}
 import ba.sake.deder.pluginhost.{
   CoreTasksBridge,
   LoadedPlugin,
+  PluginCompiler,
   PluginHostServices,
   PluginLoader,
   PluginLoaderApi,
@@ -237,7 +238,8 @@ class DederProjectState(
             val pluginServices = PluginHostServices(
               coreTasks = CoreTasksBridge(coreTasks, publishTasks),
               scalaJsTasks = ScalaJsTasksBridge(scalaJsTasks),
-              scalaNativeTasks = ScalaNativeTasksBridge(scalaNativeTasks)
+              scalaNativeTasks = ScalaNativeTasksBridge(scalaNativeTasks),
+              compiler = PluginCompiler(coreTasks.zincCompilersCache)
             )
             // Build a single mutable registry, starting from base tasks.
             // The adapter wraps this same registry — plugins query it during init(),

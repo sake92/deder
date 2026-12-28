@@ -35,7 +35,7 @@ import ba.sake.deder.CacheStatsRegistry
 
 class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) extends StrictLogging {
 
-  private val zincCompilersCache = ZincCompilersCache(cacheStatsRegistry)
+  private[deder] val zincCompilersCache = ZincCompilersCache(cacheStatsRegistry)
   private val inMemoryTestOrchestrator = InMemoryTestOrchestrator(cacheStatsRegistry)
 
   /** source folders */
@@ -859,15 +859,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .withDescription("Compiler dependencies for the configured Scala version")
     .dependsOn(scalaVersionTask)
     .build { ctx =>
-      val scalaVersion = ctx.depResults._1
       // Scala.js on Scala 2 gets its compiler plugin via scalacPluginDeps (scalajs-compiler)
-      if scalaVersion.startsWith("3.") then
-        Seq(Dependency.make(s"org.scala-lang::scala3-compiler:${scalaVersion}", scalaVersion))
-      else
-        Seq(
-          Dependency.make(s"org.scala-lang:scala-compiler:${scalaVersion}", scalaVersion),
-          Dependency.make(s"org.scala-lang:scala-reflect:${scalaVersion}", scalaVersion)
-        )
+      ZincCompilersCache.compilerDeps(ctx.depResults._1)
     }
 
   // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.

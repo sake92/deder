@@ -40,7 +40,34 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
         0,
         s"plugins failed: exit=${pluginsRes.exitCode}\nstderr=${pluginsRes.err.text()}\nstdout=${pluginsRes.out.text()}"
       )
-      assert(pluginsRes.out.text().contains("hello (cachedHello, generatedResource, hello, helloConfig)"), pluginsRes.out.text())
+      assert(pluginsRes.out.text().contains("hello (cachedHello, compileCopy, generatedResource, hello, helloConfig)"), pluginsRes.out.text())
+    } finally {
+      executeDederCommand(pluginPath, "shutdown")
+      executeDederCommand(consumerPath, "shutdown")
+    }
+  }
+
+  test("a plugin compiles sources with Deder's compiler and gets the errors") {
+    val tempParent = os.pwd / "tmp" / s"hello-plugin-compile-${System.currentTimeMillis()}"
+    val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
+    val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
+    def compileCopy(extraLine: String): String = {
+      val res = executeDederCommand(consumerPath, "exec", "-m", "app", "-t", "compileCopy", "--", extraLine)
+      val out = res.out.text() + res.err.text()
+      assertEquals(res.exitCode, 0, out)
+      out
+    }
+
+    try {
+      val publishRes = executeDederCommand(pluginPath, "exec", "-m", "hello-plugin", "-t", "publishLocal")
+      assertEquals(publishRes.exitCode, 0, publishRes.out.text() + publishRes.err.text())
+
+      val compiled = compileCopy("class Extra")
+      assert(compiled.contains("errors= classes=Extra.class"), compiled)
+
+      val broken = compileCopy("class Extra extends Missing")
+      assert(broken.contains("errors=Main.scala:7 classes="), broken)
+      assert(!broken.contains("COMPILE FAILED"), broken)
     } finally {
       executeDederCommand(pluginPath, "shutdown")
       executeDederCommand(consumerPath, "shutdown")

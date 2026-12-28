@@ -133,7 +133,37 @@ class MyPluginImpl extends DederPlugin:
 To run a test module's tests yourself, e.g. with instrumented classes on the classpath, depend on
 `ctx.coreTasks.testClasses` and `ctx.coreTasks.runClasspath`, then call
 `taskCtx.runTests(tests, classpath, taskCtx.args, extraJvmOptions = Seq.empty)`. It runs the tests in forked JVMs with
-the module's test settings, like the `test` task, and returns a `TestResults`.
+the module's test settings, like the `test` task, and returns a `TestResults`. If you run test frameworks yourself,
+`tests.frameworks` has their class names, and the suites of each with the fingerprint it was found by.
+
+To compile sources in your task, e.g. instrumented copies of a module's sources, call `taskCtx.compile`. It uses the same
+compiler as the `compile` task and returns the errors and warnings with their positions, instead of failing the task:
+
+```scala
+val instrumentedClasses = TaskBuilder[os.Path]("instrumentedClasses")
+  .dependsOn(ctx.coreTasks.scalaVersion)
+  .dependsOn(ctx.coreTasks.sourceFiles)
+  .dependsOn(ctx.coreTasks.scalacOptions)
+  .dependsOn(ctx.coreTasks.scalacPlugins)
+  .dependsOn(ctx.coreTasks.compileClasspath)
+  .dependsOn(ctx.coreTasks.compile) // also compiles the modules this one depends on
+  .build { taskCtx =>
+    val (scalaVersion, sources, options, plugins, classpath, originalClasses) = taskCtx.depResults
+    val request = CompileRequest(
+      scalaVersion,
+      sources = instrument(sources, taskCtx.out / "sources"), // your code: writes changed copies
+      classpath = classpath.filterNot(_ == originalClasses),
+      classesDir = taskCtx.out / "classes" // must be inside taskCtx.out, emptied on every call
+    ).withScalacOptions(options).withScalacPlugins(plugins)
+    val result = taskCtx.compile(request)
+    result.errors.foreach(e => taskCtx.log.error(e.toString))
+    if !result.success then throw RuntimeException("The instrumented sources don't compile")
+    request.classesDir
+  }
+```
+
+Every call compiles all the sources. Only the options in the request are used. `compileClasspath` only lists the
+classpath, including the module's own classes: depend on `compile` too, so that everything on it is compiled.
 
 When you depend on `scalaJsTasks` or `scalaNativeTasks`, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.
 

@@ -4,6 +4,7 @@ import ba.sake.deder.*
 import ba.sake.deder.config.ConfigParser
 import ba.sake.deder.deps.DependencyResolver
 import ba.sake.deder.plugin as api
+import ba.sake.deder.zinc.ZincCompilersCache
 
 class PluginTaskConverterSuite extends munit.FunSuite {
 
@@ -12,6 +13,10 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     .fold(error => fail(error), identity)
   private val notifications = ServerNotificationsLogger(_ => ())
   private val resolver = DependencyResolver(Seq.empty, CacheStatsRegistry())
+
+  private val compiler = PluginCompiler(ZincCompilersCache(CacheStatsRegistry()))
+
+  private def taskConverter(pluginId: String = "test") = PluginTaskConverter(pluginId, compiler)
 
   private def withProject(testCode: os.Path => Unit): Unit = {
     val root = os.temp.dir()
@@ -52,7 +57,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
           val (paths, n) = ctx.depResults
           s"${paths.map(_.relativeTo(ctx.projectRoot)).mkString(",")}:${n + 1}"
         }
-      val converter = PluginTaskConverter("test")
+      val converter = taskConverter()
       val internal = converter.convert(task)
 
       assertEquals(internal.taskDeps.productIterator.toSeq, Seq(internalPaths, converter.convert(count)))
@@ -70,7 +75,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
           val Tuple1(text) = ctx.depResults
           text.toUpperCase
         }
-      val internal = PluginTaskConverter("test").convert(task)
+      val internal = taskConverter().convert(task)
       assertEquals(execute(internal, Seq(result("hi", "h")))._1, "HI")
     }
   }
@@ -79,7 +84,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     val shared = api.TaskBuilder[String]("shared").build(_ => "x")
     val a = api.TaskBuilder[String]("a").dependsOn(shared).build(_ => "a")
     val b = api.TaskBuilder[String]("b").dependsOn(shared).build(_ => "b")
-    val converter = PluginTaskConverter("test")
+    val converter = taskConverter()
     val (internalA, internalB) = (converter.convert(a), converter.convert(b))
     assert(internalA.taskDeps.productIterator.next().asInstanceOf[AnyRef] eq internalB.taskDeps.productIterator.next().asInstanceOf[AnyRef])
   }
@@ -96,7 +101,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
           val Tuple1(dir) = ctx.depResults
           dir.relativeTo(ctx.projectRoot).toString
         }
-      val converter = PluginTaskConverter("test")
+      val converter = taskConverter()
       val internalGenerator = converter.convert(generator)
 
       assertEquals(internalGenerator.kind, TaskKind.SourceGenerator)
@@ -113,7 +118,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
         .sourceFiles("protos")
         .withSupportedModuleTypes(Set(project.modules.get(0).`type`))
         .build(ctx => Seq(ctx.projectRoot / "a.proto"))
-      val internal = PluginTaskConverter("test").convert(sources)
+      val internal = taskConverter().convert(sources)
 
       assert(internal.isInstanceOf[SourceFilesTask], internal)
       assertEquals(internal.supportedModuleTypes, Set(project.modules.get(0).`type`))
@@ -130,7 +135,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
         .withDescription("My config")
         .withCategory("Mine")
         .build(ctx => s"config of ${ctx.module.id}")
-      val internal = PluginTaskConverter("test").convert(config)
+      val internal = taskConverter().convert(config)
 
       assert(internal.isInstanceOf[ConfigValueTask[?]], internal)
       assertEquals(internal.featureTags, Seq(FeatureTag.ConfigAware))
@@ -162,7 +167,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
           executions += 1
           ctx.depResults.head + executions
         }
-      val internal = PluginTaskConverter("test").convert(task)
+      val internal = taskConverter().convert(task)
 
       assert(internal.isInstanceOf[CachedTask[?, ?, ?]], internal)
       assertEquals(execute(internal, Seq(result("in", "h1"))), ("in1", false))
@@ -194,7 +199,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
   test("depending on a task that is neither built-in nor built by a plugin is rejected") {
     val foreign = new api.TaskRef[String] { def name: String = "foreign" }
     val task = api.TaskBuilder[String]("t").dependsOn(foreign).build(_ => "")
-    val error = intercept[IllegalArgumentException](PluginTaskConverter("my-plugin").convert(task))
+    val error = intercept[IllegalArgumentException](taskConverter("my-plugin").convert(task))
     assert(error.getMessage.contains("'foreign'"), error.getMessage)
     assert(error.getMessage.contains("my-plugin"), error.getMessage)
   }
@@ -207,7 +212,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
           val upstream: Seq[Seq[Seq[String]]] = ctx.transitiveResults
           Seq(ctx.module.id) ++ upstream.flatten.flatten
         }
-      val internal = PluginTaskConverter("test").convert(task)
+      val internal = taskConverter().convert(task)
 
       assert(internal.transitive, internal)
       val upstream = Seq(Seq(result(Seq("a"), "h1"), result(Seq("b"), "h2")), Seq(result(Seq("c"), "h3")))
@@ -216,7 +221,7 @@ class PluginTaskConverterSuite extends munit.FunSuite {
   }
 
   test("tasks are not transitive by default") {
-    val internal = PluginTaskConverter("test").convert(api.TaskBuilder[String]("t").build(_ => ""))
+    val internal = taskConverter().convert(api.TaskBuilder[String]("t").build(_ => ""))
     assert(!internal.transitive, internal)
     assertEquals(compileErrors("""api.TaskBuilder[String]("t").build(ctx => ctx.transitiveResults.flatten.mkString)"""), "")
   }
@@ -233,6 +238,12 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     val apiTests = PluginApiConversions.toApi(discovered)
     assertEquals(apiTests.suiteNames, Seq("a.ASuite"))
     assert(!apiTests.isEmpty)
+    val suite = api.DiscoveredSuite("a.ASuite", api.TestFingerprint.subclass("munit.Suite", false, true))
+    assertEquals(apiTests.frameworks, Seq(api.DiscoveredFramework("munit", "munit.Framework", Seq(suite))))
+    assertEquals(
+      PluginApiConversions.toApi(JsonableFingerprint.Annotated("org.junit.Test", false)),
+      api.TestFingerprint.annotated("org.junit.Test", false)
+    )
     assertEquals(PluginApiConversions.fromApi(apiTests), discovered)
 
     val results = PluginApiConversions.toApi(DederTestResults(5, 3, 1, 1, 0, 1234L, Seq("a.ASuite.fails")))

@@ -8,6 +8,7 @@ class DederZincReporter(
     moduleId: String,
     notifications: ServerNotificationsLogger,
     logger: Logger,
+    withRealSourceFile: Problem => Problem,
     maxErrors: Int = 100
 ) extends Reporter {
 
@@ -31,7 +32,8 @@ class DederZincReporter(
 
   override def problems(): Array[Problem] = synchronized { _problems.toArray }
 
-  override def log(problem: Problem): Unit = synchronized {
+  override def log(reported: Problem): Unit = synchronized {
+    val problem = withRealSourceFile(reported)
     _problems = _problems.appended(problem)
 
     problem.severity() match {
