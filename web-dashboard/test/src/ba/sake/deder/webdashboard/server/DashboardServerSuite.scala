@@ -328,6 +328,17 @@ class DashboardServerSuite extends FunSuite {
     assert(statuses.exists(_.state == ApiRequestState.Executing), s"should contain Executing state, got: ${res.body}")
   }
 
+  test("POST requests from other websites are rejected") {
+    def exec(headers: (String, String)*) =
+      quickRequest.post(uri"$baseUrl/api/cancel?requestId=req-q1").headers(headers.toMap).send().code.code
+    assertEquals(exec("Origin" -> "https://evil.example"), 403)
+    assertEquals(exec("Origin" -> "null"), 403)
+    // another app on this machine
+    assertEquals(exec("Origin" -> s"http://$testHost:1234", "Sec-Fetch-Site" -> "same-site"), 403)
+    assertEquals(exec("Origin" -> baseUrl), 200)
+    assertEquals(exec("Origin" -> baseUrl, "Sec-Fetch-Site" -> "same-origin"), 200)
+  }
+
   test("POST /api/cancel with valid requestId returns cancelled true") {
     val res = quickRequest.post(uri"$baseUrl/api/cancel?requestId=req-q1").send()
     assertEquals(res.code.code, 200)
@@ -351,8 +362,8 @@ class DashboardServerSuite extends FunSuite {
     assert(res.body.contains("Run"), s"body should contain Run button, got: ${res.body.take(300)}")
   }
 
-  test("GET /tasks/run with valid task returns log table") {
-    val res = quickRequest.get(uri"$baseUrl/tasks/run?taskName=compile").send()
+  test("POST /tasks/run with valid task returns log table") {
+    val res = quickRequest.post(uri"$baseUrl/tasks/run").body(Map("taskName" -> "compile", "moduleIds" -> "")).send()
     assertEquals(res.code.code, 200)
     assert(res.body.contains("compile"), s"should contain task name 'compile', got: ${res.body}")
   }
@@ -363,15 +374,15 @@ class DashboardServerSuite extends FunSuite {
     assert(res.body.contains("<table"), s"should return a table, got: ${res.body.take(200)}")
   }
 
-  test("GET /tasks/run initial response shows fallback for pending task") {
-    val res = quickRequest.get(uri"$baseUrl/tasks/run?taskName=compile&moduleIds=mod1").send()
+  test("POST /tasks/run initial response shows fallback for pending task") {
+    val res = quickRequest.post(uri"$baseUrl/tasks/run").body(Map("taskName" -> "compile", "moduleIds" -> "mod1")).send()
     assertEquals(res.code.code, 200)
     assert(res.body.contains("No output captured yet"), s"should contain fallback message for pending task, got: ${res.body.take(500)}")
   }
 
   test("GET /tasks/log-table shows output and outcomes after task completes") {
     // trigger a task with moduleIds so the stub produces outcomes
-    quickRequest.get(uri"$baseUrl/tasks/run?taskName=compile&moduleIds=mod1").send()
+    quickRequest.post(uri"$baseUrl/tasks/run").body(Map("taskName" -> "compile", "moduleIds" -> "mod1")).send()
     Thread.sleep(600) // wait for stub to complete
     val res = quickRequest.get(uri"$baseUrl/tasks/log-table").send()
     assertEquals(res.code.code, 200)
@@ -383,7 +394,7 @@ class DashboardServerSuite extends FunSuite {
 
   test("GET /api/tasks returns JSON array") {
     // trigger a task first
-    quickRequest.get(uri"$baseUrl/tasks/run?taskName=compile").send()
+    quickRequest.post(uri"$baseUrl/tasks/run").body(Map("taskName" -> "compile", "moduleIds" -> "")).send()
     Thread.sleep(600) // wait for stub to complete
     val res = quickRequest.get(uri"$baseUrl/api/tasks").send()
     assertEquals(res.code.code, 200)
@@ -393,7 +404,7 @@ class DashboardServerSuite extends FunSuite {
   }
 
   test("GET /api/tasks/exec/:id/logs returns JSON for valid execId") {
-    quickRequest.get(uri"$baseUrl/tasks/run?taskName=compile").send()
+    quickRequest.post(uri"$baseUrl/tasks/run").body(Map("taskName" -> "compile", "moduleIds" -> "")).send()
     Thread.sleep(600)
     val tasksRes = quickRequest.get(uri"$baseUrl/api/tasks").send()
     val tasks = tasksRes.body.parseJson[Seq[ApiExecEntry]]

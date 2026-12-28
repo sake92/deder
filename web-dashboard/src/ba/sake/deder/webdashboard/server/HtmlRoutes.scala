@@ -2,12 +2,12 @@ package ba.sake.deder.webdashboard.server
 
 import scala.jdk.CollectionConverters.*
 import ba.sake.sharaf.{*, given}
+import ba.sake.formson.FormDataRW
 import ba.sake.querson.QueryStringRW
 import ba.sake.deder.tooling.protocol.models.LogLevel
 import ba.sake.deder.webdashboard.dtp.*
 import ba.sake.deder.webdashboard.*
 import ba.sake.deder.webdashboard.pages.*
-import java.time.Instant
 
 class HtmlRoutes(
     config: DashboardConfig,
@@ -237,17 +237,17 @@ class HtmlRoutes(
       val content = TasksPage.fullPage(executionLog, internals, internals.project, refreshMs, allTasks)
       Response.withBody(Layout.htmlPage("Tasks - Deder Dashboard", "tasks", content, projectRoot))
 
-    case GET -> Path("tasks", "run") =>
-      case class QP(taskName: String, moduleIds: Seq[String], logLevel: String = "INFO") derives QueryStringRW {
+    case POST -> Path("tasks", "run") =>
+      case class RunForm(taskName: String, moduleIds: Seq[String], logLevel: String = "INFO") derives FormDataRW {
         def filteredModuleIds: Seq[String] = moduleIds.filterNot(_.isBlank())
       }
-      val qp = Request.current.queryParams[QP]
-      val taskName = qp.taskName
-      val logLevel = try LogLevel.valueOf(qp.logLevel) catch case _: Exception => LogLevel.INFO
+      val form = Request.current.bodyForm[RunForm]
+      val taskName = form.taskName
+      val logLevel = try LogLevel.valueOf(form.logLevel) catch case _: Exception => LogLevel.INFO
       if taskName.isEmpty then
         Response.withBody(html"""<tr><td colspan="7" class="failure">Task name is required</td></tr>""")
       else
-        taskRunner.trigger(taskName, qp.filteredModuleIds, logLevel)
+        taskRunner.trigger(taskName, form.filteredModuleIds, logLevel)
         val table = TasksPage.logTable(executionLog)
         Response.withBody(table)
 
@@ -255,11 +255,7 @@ class HtmlRoutes(
       case class QP(execId: String) derives QueryStringRW
       val qp = Request.current.queryParams[QP]
       val execId = qp.execId
-      if execId.nonEmpty then
-        executionLog.get(execId).flatMap(_.requestId).foreach { requestId =>
-          internals.cancelRequest(requestId)
-        }
-        executionLog.update(execId)(_.copy(status = ExecStatus.CANCELLED, endTime = Some(Instant.now())))
+      taskRunner.cancel(execId)
       val table = TasksPage.logTable(executionLog)
       Response.withBody(table)
 

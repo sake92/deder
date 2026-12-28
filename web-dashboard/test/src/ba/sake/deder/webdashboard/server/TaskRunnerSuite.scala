@@ -1,5 +1,6 @@
 package ba.sake.deder.webdashboard.server
 
+import java.nio.file.{Files, Path}
 import java.time.Instant
 import munit.FunSuite
 import ba.sake.deder.tooling.protocol.models.{Log, LogLevel, OutputEntry, OutputPage, RunSubprocess}
@@ -8,7 +9,7 @@ import ba.sake.deder.webdashboard.server.stubs.StubServer
 
 class TaskRunnerSuite extends FunSuite {
 
-  private val tasks = Seq("compile", "test", "run").map(TaskInfo(_, "", "", singleton = false))
+  private val tasks = Seq("compile", "test", "run", "repl").map(TaskInfo(_, "", "", singleton = false))
 
   /** A server that runs every task instantly, with the given output lines and outcome. */
   private def server(success: Boolean, lines: Seq[String] = Seq.empty, extraEntries: Seq[OutputEntry] = Seq.empty): StubServer =
@@ -113,13 +114,110 @@ class TaskRunnerSuite extends FunSuite {
     assert(!completed.output.contains("debug message"), completed.output)
   }
 
-  test("a task that wants to run a process gets a warning and no summary") {
+  private val javaBin = Path.of(System.getProperty("java.home"), "bin", "java").toString
+
+  /** Runs a Java source file, like `run` does with a module's main class. */
+  private def javaProcess(body: String): RunSubprocess = {
+    val file = Files.createTempDirectory("task-runner").resolve("Main.java")
+    Files.writeString(file, s"public class Main { public static void main(String[] a) throws Exception { $body } }")
+    RunSubprocess(0, Instant.EPOCH, watch = false, command = Seq(javaBin, file.toString), env = Map("GREETING" -> "hello"))
+  }
+
+  private val sleepForever = """System.out.print("started"); System.out.flush(); Thread.sleep(600_000);"""
+
+  private def processRunner(process: RunSubprocess, log: TaskExecutionLog, maxConcurrent: Int = 3): TaskRunner =
+    TaskRunner(server(success = true, extraEntries = Seq(process)), log, maxConcurrent, pollMs = 10)
+
+  private def waitUntil(what: String)(condition: => Boolean): Unit = {
+    val deadline = System.currentTimeMillis() + 20_000
+    while !condition && System.currentTimeMillis() < deadline do Thread.sleep(20)
+    assert(condition, what)
+  }
+
+  private def waitForStarted(log: TaskExecutionLog, execId: String): ProcessHandle = {
+    waitUntil("process should start")(log.get(execId).exists(e => e.pid.isDefined && e.output.contains("started")))
+    ProcessHandle.of(log.get(execId).get.pid.get).get
+  }
+
+  test("a process is run with its env, its output is captured") {
     val log = TaskExecutionLog(10)
-    val runSubprocess = RunSubprocess(0, Instant.EPOCH, watch = false, command = Seq("java", "-cp", "app.jar"))
-    val runner = TaskRunner(server(success = true, extraEntries = Seq(runSubprocess)), log, maxConcurrent = 3, pollMs = 10)
-    runner.trigger("run", Seq.empty)
+    val process = javaProcess("""System.out.println(System.getenv("GREETING")); System.err.println("to stderr");""")
+    val entry = processRunner(process, log).trigger("run", Seq.empty)
+    waitUntil("process should finish")(!log.get(entry.execId).get.status.isActive)
+    val completed = log.get(entry.execId).get
+    assertEquals(completed.status, ExecStatus.SUCCESS)
+    assert(completed.output.contains("hello"), completed.output)
+    assert(completed.output.contains("to stderr"), completed.output)
+  }
+
+  test("a process that exits with an error fails the execution") {
+    val log = TaskExecutionLog(10)
+    val entry = processRunner(javaProcess("System.exit(3);"), log).trigger("run", Seq.empty)
+    waitUntil("process should finish")(!log.get(entry.execId).get.status.isActive)
+    val completed = log.get(entry.execId).get
+    assertEquals(completed.status, ExecStatus.FAILURE)
+    assertEquals(completed.error, Some("Process exited with code 3"))
+  }
+
+  test("cancel stops the process") {
+    val log = TaskExecutionLog(10)
+    val runner = processRunner(javaProcess(sleepForever), log)
+    val entry = runner.trigger("run", Seq.empty)
+    val handle = waitForStarted(log, entry.execId)
+    assert(runner.cancel(entry.execId))
+    waitUntil("process should be stopped")(!handle.isAlive)
+    waitUntil("nothing should be left to cancel")(!runner.cancel(entry.execId))
+    assertEquals(log.get(entry.execId).get.status, ExecStatus.CANCELLED)
+  }
+
+  test("running the same process again replaces it") {
+    val log = TaskExecutionLog(10)
+    val runner = processRunner(javaProcess(sleepForever), log)
+    try {
+      val first = runner.trigger("run", Seq.empty)
+      val firstHandle = waitForStarted(log, first.execId)
+      val second = runner.trigger("run", Seq.empty)
+      val secondHandle = waitForStarted(log, second.execId)
+      assert(!firstHandle.isAlive, "the first process should be stopped before the second starts")
+      assert(secondHandle.isAlive)
+      waitUntil("first execution should be cancelled")(log.get(first.execId).get.status == ExecStatus.CANCELLED)
+    } finally runner.close()
+  }
+
+  test("a running process does not block other tasks, and close stops it") {
+    val log = TaskExecutionLog(10)
+    val process = javaProcess(sleepForever)
+    val srv = StubServer(
+      allTasks = tasks,
+      runFn = (task, _) => Right(s"req-$task"),
+      requestFn = id => StubServer.finishedRequest(id, id.stripPrefix("req-"), success = true, Seq("mod1")),
+      outputFn = (id, _) =>
+        OutputPage(next = 1, finished = true, truncated = false, entries = if id == "req-run" then Seq(process) else Seq.empty)
+    )
+    val runner = TaskRunner(srv, log, maxConcurrent = 1, pollMs = 10)
+    val app = runner.trigger("run", Seq.empty)
+    val handle = waitForStarted(log, app.execId)
+    val compile = runner.trigger("compile", Seq.empty)
+    waitUntil("compile should finish")(log.get(compile.execId).get.status == ExecStatus.SUCCESS)
+    assert(handle.isAlive)
+    runner.close()
+    assert(!handle.isAlive, "close should stop the process")
+  }
+
+  test("a process of a failed task is not started") {
+    val log = TaskExecutionLog(10)
+    val srv = server(success = false, extraEntries = Seq(javaProcess(sleepForever)))
+    TaskRunner(srv, log, maxConcurrent = 3, pollMs = 10).trigger("run", Seq.empty)
     val completed = waitForDone(log)
-    assert(completed.output.contains("Running processes via web dashboard is not supported"), completed.output)
-    assertEquals(completed.renderedSummary, None)
+    assertEquals(completed.status, ExecStatus.FAILURE)
+    assertEquals(completed.pid, None)
+  }
+
+  test("repl needs a terminal, so it only gets a warning") {
+    val log = TaskExecutionLog(10)
+    processRunner(javaProcess(sleepForever), log).trigger("repl", Seq.empty)
+    val completed = waitForDone(log)
+    assert(completed.output.contains("needs a terminal"), completed.output)
+    assertEquals(completed.pid, None)
   }
 }

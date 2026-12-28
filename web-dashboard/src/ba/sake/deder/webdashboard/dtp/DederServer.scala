@@ -167,7 +167,11 @@ object DederServer {
     case _ => None
   }
 
-  def isRunSubprocess(entry: OutputEntry): Boolean = entry.isInstanceOf[RunSubprocess]
+  /** The process the task wants the client to run, if the entry is one. */
+  def runSubprocess(entry: OutputEntry): Option[RunSubprocess] = entry match {
+    case e: RunSubprocess => Some(e)
+    case _                => None
+  }
 
   private def moduleLabel(moduleId: Option[String]): String =
     moduleId.map(m => s"[$m] ").getOrElse("")

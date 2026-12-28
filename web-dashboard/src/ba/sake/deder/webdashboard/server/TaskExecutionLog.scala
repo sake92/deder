@@ -1,11 +1,11 @@
 package ba.sake.deder.webdashboard.server
 
 import java.time.Instant
-import java.util.concurrent.ConcurrentLinkedQueue
-import scala.jdk.CollectionConverters.*
 
 enum ExecStatus:
   case PENDING, RUNNING, SUCCESS, FAILURE, CANCELLED
+
+  def isActive: Boolean = this == PENDING || this == RUNNING
 
 /** Per-module outcome of a web-triggered task execution. */
 case class ExecModuleOutcome(
@@ -26,31 +26,32 @@ case class ExecEntry(
     outcomes: Seq[ExecModuleOutcome],
     renderedSummary: Option[String],
     error: Option[String],
-    requestId: Option[String]
+    requestId: Option[String],
+    /** The process the task asked for (e.g. `run`), once it is started. */
+    pid: Option[Long] = None
 )
 
 class TaskExecutionLog(maxEntries: Int):
   private val lock = new Object()
-  // TODO no need for ConcurrentLinkedQueue if we always synchronize on lock?
-  private val entries = new ConcurrentLinkedQueue[ExecEntry]()
+  // oldest first
+  private var entries = Vector.empty[ExecEntry]
 
   def add(entry: ExecEntry): Unit = lock.synchronized {
-    entries.add(entry)
-    // remove oldest entries if we exceed maxEntries
-    while entries.size() > maxEntries do entries.remove()
+    entries = entries ++ Seq(entry)
+    // remove the oldest entries if we exceed maxEntries, but keep the active ones: a running app must stay stoppable
+    val evicted = entries.filterNot(_.status.isActive).take(entries.size - maxEntries).map(_.execId).toSet
+    if evicted.nonEmpty then entries = entries.filterNot(e => evicted(e.execId))
   }
 
-  def get(execId: String): Option[ExecEntry] =
-    entries.asScala.find(_.execId == execId)
+  def get(execId: String): Option[ExecEntry] = lock.synchronized {
+    entries.find(_.execId == execId)
+  }
 
+  /** The last `limit` entries and all active ones, newest first. */
   def recent(limit: Int = 50): Seq[ExecEntry] = lock.synchronized {
-    entries.asScala.toSeq.reverse.take(limit)
+    entries.reverse.zipWithIndex.collect { case (e, i) if i < limit || e.status.isActive => e }
   }
 
   def update(execId: String)(fn: ExecEntry => ExecEntry): Unit = lock.synchronized {
-    entries.asScala.find(_.execId == execId).foreach { old =>
-      val updated = fn(old)
-      entries.remove(old)
-      entries.add(updated)
-    }
+    entries = entries.map(e => if e.execId == execId then fn(e) else e)
   }

@@ -53,7 +53,7 @@ object TasksPage {
     val moduleOpts = moduleIds.map(m => html"""<option value="$m" />""")
 
     html"""
-      <form hx-get="/tasks/run" hx-target="#log-table" hx-swap="innerHTML"
+      <form hx-post="/tasks/run" hx-target="#log-table" hx-swap="innerHTML"
             style="margin-bottom:0.75rem">
         <fieldset class="task-trigger-row">
           <label>
@@ -121,11 +121,11 @@ object TasksPage {
     val cancelBtn = e.status match
       case ExecStatus.RUNNING | ExecStatus.PENDING =>
         html"""<button class="outline compact cancel-btn" hx-post="/tasks/cancel?execId=${e.execId}"
-                hx-target="#log-table" hx-swap="innerHTML">Cancel</button>"""
+                hx-target="#log-table" hx-swap="innerHTML">${if e.pid.isDefined then "Stop" else "Cancel"}</button>"""
       case _ => Html("")
 
     html"""
-      <tbody x-data="{ level: 'INFO', originalLog: '', filteredLog() { if (!this.originalLog) return ''; const weights = { DEBUG:0, INFO:1, WARN:2, ERROR:3 }; const threshold = weights[this.level]; return this.originalLog.split('\n').filter(line => { for (const l of Object.keys(weights)) { if (line.indexOf('[' + l + ']') === 0) return weights[l] >= threshold; } return true; }).join('\n'); } }" x-init="originalLog = $$refs.logEl ? ($$refs.logEl.dataset.original || '') : ''">
+      <tbody x-data="{ level: sessionStorage.getItem('deder-log-level') || 'INFO', originalLog: '', filteredLog() { if (!this.originalLog) return ''; const weights = { DEBUG:0, INFO:1, WARN:2, ERROR:3 }; const threshold = weights[this.level]; return this.originalLog.split('\n').filter(line => { for (const l of Object.keys(weights)) { if (line.indexOf('[' + l + ']') === 0) return weights[l] >= threshold; } return true; }).join('\n'); } }" x-init="originalLog = $$refs.logEl ? ($$refs.logEl.dataset.original || '') : ''; $$watch('level', l => sessionStorage.setItem('deder-log-level', l))">
         <tr id="exec-${e.execId}">
           <td>$num</td>
           <td>${e.taskName}</td>
@@ -161,8 +161,12 @@ object TasksPage {
       """
     else Html("")
 
+    // the table is replaced on every refresh: remember what is open, and follow the output while the task runs
+    val openKey = s"deder-log-open-${e.execId}"
+    val followOutput = if e.status.isActive then "$nextTick(() => { $el.scrollTop = $el.scrollHeight })" else ""
+
     val outputSection = if combinedOutput.nonEmpty then
-      html"""<pre x-ref="logEl" x-text="filteredLog()" class="log-output" data-original="${combinedOutput.takeRight(10000)}">
+      html"""<pre x-ref="logEl" x-text="filteredLog()" x-init="$followOutput" class="log-output" data-original="${combinedOutput.takeRight(10000)}">
 ${combinedOutput.takeRight(10000)}</pre>"""
     else Html("")
 
@@ -194,7 +198,8 @@ ${combinedOutput.takeRight(10000)}</pre>"""
     html"""
       <tr>
         <td colspan="7" class="expand-pad">
-          <details>
+          <details x-init="$$el.open = sessionStorage.getItem('$openKey') === 'true'"
+                   x-on:toggle="sessionStorage.setItem('$openKey', $$el.open)">
             <summary>Details</summary>
             $logFilter
             $outputSection

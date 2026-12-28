@@ -68,6 +68,16 @@ class TaskExecutionLogSuite extends FunSuite {
     assert(log.get("c").isDefined, s"entry 'c' should remain")
   }
 
+  test("active entries are not evicted, and always listed") {
+    val log = TaskExecutionLog(2)
+    log.add(makeEntry("app", "run", ExecStatus.RUNNING))
+    log.add(makeEntry("a", "compile", ExecStatus.SUCCESS))
+    log.add(makeEntry("b", "compile", ExecStatus.SUCCESS))
+    log.add(makeEntry("c", "compile", ExecStatus.SUCCESS))
+    assertEquals(log.recent(1).map(_.execId), Seq("c", "app"))
+    assert(log.get("b").isEmpty)
+  }
+
   test("update modifies existing entry") {
     val log = TaskExecutionLog(10)
     val entry = makeEntry("abc", "compile", ExecStatus.RUNNING)

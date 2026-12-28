@@ -57,6 +57,8 @@ object DashboardConfig {
       System.err.println(s"Cannot listen on ${config.host}:${config.port} (${e.getMessage}), pick another one with --port")
       sys.exit(1)
   }
+  // on CTRL+C, and when the server stops
+  sys.addShutdownHook(taskRunner.close())
   println(s"Deder web dashboard: http://${config.host}:${config.port}")
   // the dashboard is useless without the server, and nobody would stop it otherwise
   client.onServerExit { () =>

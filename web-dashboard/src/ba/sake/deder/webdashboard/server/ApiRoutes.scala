@@ -70,14 +70,7 @@ class ApiRoutes(
       case class QP(execId: String) derives QueryStringRW
       val qp = Request.current.queryParams[QP]
       val execId = qp.execId
-      var cancelled = false
-      if execId.nonEmpty then
-        executionLog.get(execId).flatMap(_.requestId).foreach { requestId =>
-          cancelled = internals.cancelRequest(requestId)
-        }
-        if cancelled then
-          executionLog.update(execId)(_.copy(status = ExecStatus.CANCELLED, endTime = Some(java.time.Instant.now())))
-      Response.withBody(CancelResult(cancelled))
+      Response.withBody(CancelResult(taskRunner.cancel(execId)))
 
     case GET -> Path("api", "stats", "history") =>
       val entries = internals.recentHistory.map { r =>

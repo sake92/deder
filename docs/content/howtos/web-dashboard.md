@@ -27,11 +27,20 @@ It stops when the Deder server stops (`deder shutdown`, inactivity).
 | `--host` | `127.0.0.1` | Address to listen on |
 | `--port` | `9292` | Port to listen on |
 | `--refresh-ms` | `1000` | Auto-refresh interval of the pages |
-| `--tasks-max-concurrent` | `3` | Tasks run from the dashboard at the same time |
+| `--tasks-max-concurrent` | `3` | Tasks run from the dashboard at the same time (without the apps they started) |
 | `--tasks-max-history` | `200` | Task runs kept in the Tasks page |
 | `--socket` | `.deder/server-tooling.sock` | Tooling Protocol socket of the Deder server |
 
-Tasks that run a process (like `run`) need a terminal, so the dashboard shows a warning for them instead.
+## Running apps
+
+Tasks that run a process (like `run`) start it as a child of the dashboard, in the project root.
+Its output is shown in the Tasks page, and the **Stop** button stops it.
+
+- running the same app again stops the previous one first
+- all apps are stopped when the dashboard exits
+- running apps don't count towards `--tasks-max-concurrent`
+- only the end of a long output is kept
+- the app can't read any input, so `repl` only shows a warning: run it from a terminal
 
 ## Screenshots
 

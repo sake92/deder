@@ -18,13 +18,11 @@ class DashboardServer(
   def start(): Unit = {
     // JS/CSS from resources/public, for paths no route matches
     val staticFiles = ClasspathResourcesHandler("public", SharafHandler.DefaultNotFoundHandler)
-    server = Some(PotatehSharafServer(
-      routes,
-      config.host,
-      config.port,
-      exceptionMapper = DashboardServer.exceptionMapper,
-      notFoundHandler = staticFiles
-    ))
+    val handler = SharafHandler.exceptions(
+      SameOriginHandler(SharafHandler.routes(routes, staticFiles)),
+      DashboardServer.exceptionMapper
+    )
+    server = Some(PotatehSharafServer(handler, config.host, config.port))
     server.foreach(_.start())
   }
 
