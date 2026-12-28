@@ -9,7 +9,7 @@ import ba.sake.deder.config.CredentialsParser
 import ba.sake.deder.{*, given}
 import ba.sake.deder.jvm.*
 import dependency.ScalaVersion
-import ba.sake.deder.deps.{Dependency, DependencyJars}
+import ba.sake.deder.deps.{Dependency, DependencyJars, ForcedVersions}
 import java.io.File
 import javax.tools.ToolProvider
 import com.typesafe.scalalogging.StrictLogging
@@ -470,6 +470,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(sourcesJarTask)
     .dependsOn(javadocJarTask)
     .dependsOn(coreTasks.bomsTask)
+    .dependsOn(coreTasks.forcedCoordinatesTask)
     .withCacheVersion(1) // classifier and type of dependencies in the POM
     .build { ctx =>
       val (
@@ -481,7 +482,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         jar,
         sourcesJarOpt,
         javadocJarOpt,
-        boms
+        boms,
+        forcedVersions
       ) = ctx.depResults
       pomOpt.zip(sourcesJarOpt).zip(javadocJarOpt).map { case ((pom, sourcesJar), javadocJar) =>
         val artifactBaseName = s"${pom.artifactId}-${pom.version}"
@@ -494,7 +496,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         val pomSettings = ctx.module match {
           case jm: JavaModule => jm.pomSettings
         }
-        val allDependencies = mandatoryDependencies ++ dependencies
+        val allDependencies = ForcedVersions.applyTo(mandatoryDependencies, forcedVersions) ++ dependencies
         // drop index 0 (self), keep index 1 (direct module deps' pom settings)
         val moduleDepsPomSettingsClean = moduleDepsPomSettings.drop(1).flatten
         val pomXmlContent =
@@ -505,7 +507,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             allDependencies,
             pomSettings,
             moduleDepsPomSettingsClean,
-            boms
+            boms,
+            forcedVersions
           )
         val pomXmlPath = artifactsDir / s"${artifactBaseName}.pom"
         os.write.over(pomXmlPath, pomXmlContent)

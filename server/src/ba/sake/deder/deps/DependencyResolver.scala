@@ -12,6 +12,7 @@ import ox.{supervised, forkUser, timeoutOption}
 import com.github.blemale.scaffeine.*
 import coursierapi.Fetch
 import coursierapi.FetchResult
+import coursierapi.ResolutionParams
 import coursierapi.Dependency as CoursierDependency
 import coursierapi.{MavenRepository as CsMavenRepository, Repository as CsRepository}
 import dependency.api.ops.*
@@ -130,14 +131,15 @@ class DependencyResolver(
   def doFetch(
       coursierDependencies: Seq[CoursierDependency],
       notifications: Option[ServerNotificationsLogger] = None,
-      boms: Seq[CoursierDependency] = Seq.empty
+      boms: Seq[CoursierDependency] = Seq.empty,
+      forcedVersions: Seq[CoursierDependency] = Seq.empty
   ): FetchResult = {
     def attempt(): FetchResult =
-      if (coursierDependencies ++ boms).exists(DependencyResolver.isChanging) then {
+      if (coursierDependencies ++ boms ++ forcedVersions).exists(DependencyResolver.isChanging) then {
         changingFetchLock.lockInterruptibly()
-        try fetchOnce(coursierDependencies, notifications, boms)
+        try fetchOnce(coursierDependencies, notifications, boms, forcedVersions)
         finally changingFetchLock.unlock()
-      } else fetchOnce(coursierDependencies, notifications, boms)
+      } else fetchOnce(coursierDependencies, notifications, boms, forcedVersions)
     try attempt()
     catch {
       case NonFatal(e) if DependencyResolver.isConcurrentCacheUpdate(e) =>
@@ -149,7 +151,8 @@ class DependencyResolver(
   protected def fetchOnce(
       coursierDependencies: Seq[CoursierDependency],
       notifications: Option[ServerNotificationsLogger],
-      boms: Seq[CoursierDependency]
+      boms: Seq[CoursierDependency],
+      forcedVersions: Seq[CoursierDependency]
   ): FetchResult = {
     val cache = coursierapi.Cache
       .create()
@@ -159,6 +162,10 @@ class DependencyResolver(
       .withCache(cache)
       .withDependencies(coursierDependencies*)
       .withBomDependencies(boms*)
+    if forcedVersions.nonEmpty then
+      fetch.withResolutionParams(
+        ResolutionParams.create().withForceVersions(forcedVersions.map(d => d.getModule -> d.getVersion).toMap.asJava)
+      )
     if repositories.nonEmpty then fetch.withRepositories(repositories*)
     // Coursier only fetches jar-like artifact types by default; explicitly declared ones like `type=zip`
     // (e.g. `...,classifier=repository,type=zip,ext=zip`) would otherwise resolve to no files.
@@ -178,7 +185,12 @@ class DependencyResolver(
       notifications: Option[ServerNotificationsLogger] = None
   ): FetchResult = {
     val coursierDeps = dependencies.map(_.applied.toCs)
-    doFetch(coursierDeps, notifications, DependencyResolver.bomsOf(dependencies))
+    doFetch(
+      coursierDeps,
+      notifications,
+      DependencyResolver.bomsOf(dependencies),
+      DependencyResolver.forcedVersionsOf(dependencies)
+    )
   }
 
   def fetchFiles(
@@ -189,7 +201,8 @@ class DependencyResolver(
     else {
       val coursierDeps = dependencies.map(_.applied.toCs)
       val boms = DependencyResolver.bomsOf(dependencies)
-      val key = DependencyResolver.depsCacheKey(coursierDeps, boms)
+      val forcedVersions = DependencyResolver.forcedVersionsOf(dependencies)
+      val key = DependencyResolver.depsCacheKey(coursierDeps, boms, forcedVersions)
 
       @tailrec
       def fetchOrWait(): Seq[os.Path] = fetchFilesCache.getIfPresent(key) match {
@@ -210,7 +223,8 @@ class DependencyResolver(
                   .setAttribute("deps.count", dependencies.size.toLong)
                   .startSpan()
                 val files =
-                  try doFetch(coursierDeps, notifications, boms).getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
+                  try
+                    doFetch(coursierDeps, notifications, boms, forcedVersions).getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
                   finally span.end()
                 fetchFilesCache.put(key, files)
                 files
@@ -285,7 +299,8 @@ class DependencyResolver(
     else {
       val coursierDeps = dependencies.map(_.applied.toCs)
       val boms = DependencyResolver.bomsOf(dependencies)
-      val fetchResult = doFetch(coursierDeps, notifications, boms)
+      val forcedVersions = DependencyResolver.forcedVersionsOf(dependencies)
+      val fetchResult = doFetch(coursierDeps, notifications, boms, forcedVersions)
 
       // Extract resolved deps with file info
       // one entry per module: artifacts that differ only in classifier or type share their transitive dependencies
@@ -301,7 +316,7 @@ class DependencyResolver(
           s"${dep.getModule.getOrganization}:${dep.getModule.getName}:${dep.getVersion}"
         val csDep = CoursierDependency.of(dep.getModule.getOrganization, dep.getModule.getName, dep.getVersion)
         try {
-          val transitive = doFetch(Seq(csDep), boms = boms)
+          val transitive = doFetch(Seq(csDep), boms = boms, forcedVersions = forcedVersions)
             .getDependencies
             .asScala
             .map(d => s"${d.getModule.getOrganization}:${d.getModule.getName}:${d.getVersion}")
@@ -463,16 +478,23 @@ object DependencyResolver {
   /** Package-visible for tests. */
   private[deder] def depsCacheKey(
       dependencies: Seq[CoursierDependency],
-      boms: Seq[CoursierDependency] = Seq.empty
+      boms: Seq[CoursierDependency] = Seq.empty,
+      forcedVersions: Seq[CoursierDependency] = Seq.empty
   ): String =
     // the order of BOMs matters: the first one that has a library wins
-    dependencies.map(_.toString).sorted.mkString(",") + boms.map(b => s"|bom:$b").mkString
+    dependencies.map(_.toString).sorted.mkString(",") + boms.map(b => s"|bom:$b").mkString +
+      forcedVersions.map(f => s"|forced:$f").sorted.mkString
 
   private def bomsOf(dependencies: Seq[Dependency]): Seq[CoursierDependency] =
-    dependencies.flatMap(_.boms).distinct.map { bom =>
-      val Array(org, name, version) = bom.split(":", 3): @unchecked
-      CoursierDependency.of(org, name, version)
-    }
+    dependencies.flatMap(_.boms).distinct.map(parseCoordinate)
+
+  private def forcedVersionsOf(dependencies: Seq[Dependency]): Seq[CoursierDependency] =
+    ForcedVersions.firstOfEach(dependencies.flatMap(_.forcedVersions).distinct).map(parseCoordinate)
+
+  private def parseCoordinate(coordinate: String): CoursierDependency = {
+    val Array(org, name, version) = coordinate.split(":", 3): @unchecked
+    CoursierDependency.of(org, name, version)
+  }
 
   /** Assemble the final ordered repo list from user-declared repos + the `includeDefaultRepos` flag.
     *

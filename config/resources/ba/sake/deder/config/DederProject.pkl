@@ -271,7 +271,11 @@ open class JavaModule extends DederModule {
   /// Dependencies of this module can then leave out their version, and transitive dependencies get the BOM's version too.
   /// A version declared in `deps` wins over the BOM. If several BOMs list the same library, the first one wins.
   bomDeps: Listing<String> = new Listing {}
-
+  /// Library versions to use no matter what `deps`, `bomDeps` or other libraries ask for, e.g. "org.yaml:snakeyaml:2.4".
+  /// Useful to fix a vulnerable transitive dependency. They don't add the library to the classpath.
+  /// They also apply to the modules that depend on this one; a module's own forced versions win.
+  /// If a library is listed twice, the last one wins.
+  forcedVersions: Listing<String> = new Listing {}
   /// Dependencies used only during compilation, excluded from the runtime classpath.
   /// Follows the same format as `deps` (Coursier dependency strings).
   compileOnlyDeps: Listing<String> = new Listing {}
