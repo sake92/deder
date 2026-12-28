@@ -14,12 +14,18 @@ public class DederCliClientSocketReader implements Runnable {
     private final AtomicBoolean running;
     private final InputStream is;
     private final JsonType<ServerMessage> messageType;
+    private volatile Thread subprocessThread;
 
     public DederCliClientSocketReader(Consumer<String> logger, AtomicBoolean running, InputStream is, JsonType<ServerMessage> messageType) {
         this.logger = logger;
         this.running = running;
         this.is = is;
         this.messageType = messageType;
+    }
+
+    boolean isSubprocessRunning() {
+        var thread = subprocessThread;
+        return thread != null && thread.isAlive();
     }
 
     @Override
@@ -61,6 +67,7 @@ public class DederCliClientSocketReader implements Runnable {
                 }
                 subprocessRunner = new SubprocessRunner(cmd, envVars, logger);
                 subprocessRunnerThread = Thread.ofVirtual().name("SubprocessRunner").start(subprocessRunner);
+                subprocessThread = subprocessRunnerThread;
                 if (!watch) {
                     subprocessRunnerThread.join();
                     running.set(false);

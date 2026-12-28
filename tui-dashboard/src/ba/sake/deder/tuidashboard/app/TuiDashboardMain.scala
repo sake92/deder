@@ -1,7 +1,7 @@
 package ba.sake.deder.tuidashboard.app
 
-import layoutz.Key
-import ba.sake.deder.tuidashboard.model.DederApi
+import layoutz.{Key, SttyTerminal}
+import ba.sake.deder.tuidashboard.model.{DederApi, ProcessResult}
 
 /** Settings of the TUI dashboard, from its command line flags. */
 @mainargs.main(name = "deder tool tui", doc = "Shows the Deder TUI dashboard")
@@ -31,7 +31,9 @@ object TuiConfig {
   // Safety net: if the JVM is killed by an external signal (e.g. Ctrl+C / SIGINT)
   // before the app can run its normal cleanup, restore the terminal to a sane state
   // so the user's shell does not hang or appear frozen.
+  val terminalSettings = ForegroundProcess.stty("-g")
   Runtime.getRuntime.addShutdownHook(Thread(() => {
+    terminalSettings.foreach(ForegroundProcess.stty(_)) // leave raw mode
     System.out.print("\u001b[?25h") // show cursor (if hidden)
     System.out.print("\u001b[0m")  // reset all SGR attributes
     System.out.flush()
@@ -42,12 +44,36 @@ object TuiConfig {
   // Quit through the app (not sys.exit) so the terminal is restored
   val serverStopped = java.util.concurrent.atomic.AtomicBoolean(false)
   api.onServerExit(() => serverStopped.set(true))
-  DashboardApp(api, config.socket, config.pollMs, () => serverStopped.get).run(
-    tickIntervalMs = 100,
-    renderIntervalMs = 50,
-    clearOnStart = true,
-    clearOnExit = true,
-    quitKey = Key.Ctrl('c')
-  )
+
+  /** Shows the dashboard until it quits. Returns what to run in the terminal before showing it again, if anything. */
+  def showDashboard(initialState: Option[DashboardState]): Option[HandOff] = {
+    val app = DashboardApp(api, config.socket, config.pollMs, () => serverStopped.get, initialState)
+    app.run(
+      tickIntervalMs = 100,
+      renderIntervalMs = 50,
+      clearOnStart = true,
+      clearOnExit = true,
+      quitKey = Key.Ctrl('c'),
+      terminal = SttyTerminal.create().toOption.map(ReleasableTerminal(_))
+    )
+    app.handOff
+  }
+
+  var handOff = showDashboard(None)
+  while handOff.isDefined do {
+    val HandOff(run, state) = handOff.get
+    println(s"Running ${run.taskName} (${run.moduleIds.mkString(", ")}), Ctrl+C to stop\n")
+    val result = ForegroundProcess.runAll(api.processes(run.execId))
+    api.processesFinished(run.execId, result)
+    val outcome = result match {
+      case ProcessResult.Exited(code)      => s"Exited with code $code"
+      case ProcessResult.Interrupted       => "Stopped"
+      case ProcessResult.NotStarted(error) => s"Could not start: $error"
+    }
+    print(s"\n$outcome, press Enter to return to the dashboard")
+    System.out.flush()
+    ForegroundProcess.waitForEnter()
+    handOff = showDashboard(Some(state))
+  }
   if serverStopped.get then println("Deder server stopped, exiting the TUI dashboard.")
 }

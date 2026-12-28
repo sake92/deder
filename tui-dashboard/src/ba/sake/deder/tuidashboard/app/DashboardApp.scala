@@ -49,6 +49,9 @@ case class DashboardState(
     lastRequestCount: Long = 0
 )
 
+/** The dashboard gives the terminal to the processes of `run`, and continues from `state` when they end. */
+case class HandOff(run: ApiExecEntry, state: DashboardState)
+
 sealed trait Msg
 case object Poll extends Msg
 case class ModulesResp(result: Either[String, Seq[ApiModule]]) extends Msg
@@ -94,12 +97,20 @@ case object ToggleChartView extends Msg
 
 /** @param serverStopped
   *   true once the Deder server has exited: the next poll quits the dashboard
+  * @param initialState
+  *   state to continue from, after the dashboard gave the terminal to a process
   */
-class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped: () => Boolean = () => false)
+class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped: () => Boolean = () => false,
+    initialState: Option[DashboardState] = None)
     extends LayoutzApp[DashboardState, Msg] {
 
+  @volatile private var _handOff = Option.empty[HandOff]
+
+  /** Set when the dashboard quit to let a run's processes use the terminal. */
+  def handOff: Option[HandOff] = _handOff
+
   def init: (DashboardState, Cmd[Msg]) = (
-    DashboardState(serverUrl = socketPath),
+    initialState.getOrElse(DashboardState(serverUrl = socketPath)),
     pollAll
   )
 
@@ -247,6 +258,13 @@ class DashboardApp(api: DederApi, socketPath: String, pollMs: Int, serverStopped
         (state, task(api.runTask(taskName, moduleIds), RunTaskResp.apply))
       else (state.copy(lastError = Some("No task selected")), Cmd.none)
 
+    case TaskExecsResp(Right(execs)) if execs.exists(_.status == DederApi.ProcessReady) =>
+      val newState = state.copy(taskExecutions = execs, lastError = None)
+      // the oldest one first
+      val ready = execs.findLast(_.status == DederApi.ProcessReady)
+      // responses can still arrive while the UI loop is stopping
+      if _handOff.isEmpty then _handOff = ready.map(HandOff(_, newState))
+      (newState, Cmd.exit)
     case TaskExecsResp(Right(execs)) =>
       safely(state)(_.copy(taskExecutions = execs, lastError = None,
         spinnerFrame = (state.spinnerFrame + 1) % 100))

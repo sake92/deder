@@ -29,6 +29,7 @@ public class DederCliClient implements DederClient {
     private BlockingQueue<ClientMessage> clientMessages;
     private String requestId;
     private final boolean doctorClientChecksFailed;
+    private volatile DederCliClientSocketReader socketReader;
 
     public DederCliClient(Consumer<String> logger, String[] args) {
         this(logger, args, false);
@@ -151,6 +152,7 @@ public class DederCliClient implements DederClient {
             var serverMessageType = jsonb.type(ServerMessage.class);
             var writeRunner = new DederCliClientSocketWriter(logger, running, os, clientMessages, clientMessageType);
             var readRunner = new DederCliClientSocketReader(logger, running, is, serverMessageType);
+            socketReader = readRunner;
             readThread = Thread.ofVirtual().name("DederCliClientSocketReader").start(readRunner);
             writeThread = Thread.ofVirtual().name("DederCliClientSocketWriter").start(writeRunner);
             ClientMessage message;
@@ -189,6 +191,14 @@ public class DederCliClient implements DederClient {
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }
+    }
+
+    /** True while the TUI dashboard runs: Ctrl+C reaches it too, and it decides whether to quit. It doesn't when
+     * Ctrl+C is meant for an app that it runs in the terminal. The client exits when the dashboard does. */
+    public boolean toolHandlesInterrupt() {
+        var reader = socketReader;
+        return args.length > 1 && args[0].equals("tool") && args[1].equals("tui")
+                && reader != null && reader.isSubprocessRunning();
     }
 
     @Override

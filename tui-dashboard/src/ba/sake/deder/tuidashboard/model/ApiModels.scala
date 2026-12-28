@@ -54,6 +54,16 @@ case class ApiServerInfo(
 ) derives JsonRW
 
 // --- Task runner API types ---
+
+/** A process that a task wants its caller to run, e.g. the app for `run`. */
+case class ProcessCommand(command: Seq[String], env: Map[String, String])
+
+enum ProcessResult {
+  case Exited(code: Int)
+  case Interrupted
+  case NotStarted(error: String)
+}
+
 case class ApiExecEntry(
     execId: String,
     taskName: String,

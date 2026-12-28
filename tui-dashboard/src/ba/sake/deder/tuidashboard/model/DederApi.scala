@@ -143,6 +143,8 @@ final class DederApi(socketPath: Path) {
   private final class RunOutput {
     val text = new StringBuilder
     var next = 0L
+    val processes = scala.collection.mutable.ListBuffer.empty[ProcessCommand]
+    var processResult = Option.empty[(ProcessResult, Long)]
   }
 
   private val startedRuns = new java.util.concurrent.ConcurrentLinkedDeque[StartedRun]()
@@ -158,18 +160,33 @@ final class DederApi(socketPath: Path) {
   def cancel(requestId: String): Boolean =
     client.requestsCancel(requestId).cancelled
 
+  /** The processes that a [[ProcessReady]] run wants to be run in the terminal. */
+  def processes(execId: String): Seq[ProcessCommand] =
+    Option(runOutputs.get(execId)).toSeq.flatMap(o => o.synchronized(o.processes.toSeq))
+
+  /** Records how a run's processes ended, which decides the status of the run. */
+  def processesFinished(execId: String, result: ProcessResult): Unit =
+    Option(runOutputs.get(execId)).foreach { o =>
+      o.synchronized { o.processResult = Some((result, System.currentTimeMillis())) }
+    }
+
   /** The runs started from this dashboard, newest first, with their output so far. */
   def runs(): Seq[ApiExecEntry] =
     startedRuns.asScala.toSeq.map { run =>
       val req = client.requestsGet(run.requestId)
       val output = runOutputs.computeIfAbsent(run.requestId, _ => new RunOutput)
-      output.synchronized {
+      val (hasProcesses, processResult) = output.synchronized {
         val page = client.requestsOutput(run.requestId, Some(output.next))
         page.entries.flatMap(formatEntry).foreach(line => output.text.append(line).append('\n'))
+        page.entries.foreach {
+          case p: RunSubprocess => output.processes += ProcessCommand(p.command, p.env)
+          case _                =>
+        }
         output.next = page.next
+        (output.processes.nonEmpty, output.processResult)
       }
       val status = req.finished match {
-        case Some(f) if f.success => "SUCCESS"
+        case Some(f) if f.success => if hasProcesses then processStatus(processResult.map(_._1)) else "SUCCESS"
         case Some(f) if f.cancelled.contains(true) => "CANCELLED"
         case Some(_)              => "FAILURE"
         case None                 => if req.state == RequestState.QUEUED then "PENDING" else "RUNNING"
@@ -179,10 +196,10 @@ final class DederApi(socketPath: Path) {
         taskName = run.task,
         moduleIds = run.moduleIds,
         startTimeMs = run.startTimeMs,
-        endTimeMs = req.finished.map(f => req.startTime.toEpochMilli + f.durationMillis),
+        endTimeMs = processResult.map(_._2).orElse(req.finished.map(f => req.startTime.toEpochMilli + f.durationMillis)),
         status = status,
         output = output.synchronized(output.text.toString),
-        error = req.finished.flatMap(_.error),
+        error = req.finished.flatMap(_.error).orElse(processResult.flatMap(r => processError(r._1))),
         requestId = Some(run.requestId),
         renderedSummary = req.finished.flatMap(_.summary)
       )
@@ -190,6 +207,23 @@ final class DederApi(socketPath: Path) {
 }
 
 object DederApi {
+
+  /** Status of a run whose task is done, but the processes it wants to run have not been run yet. */
+  val ProcessReady = "READY"
+
+  def processStatus(result: Option[ProcessResult]): String = result match {
+    case None                            => ProcessReady
+    case Some(ProcessResult.Exited(0))   => "SUCCESS"
+    case Some(ProcessResult.Interrupted) => "CANCELLED"
+    case Some(_)                         => "FAILURE"
+  }
+
+  private def processError(result: ProcessResult): Option[String] = result match {
+    case ProcessResult.Exited(0)         => None
+    case ProcessResult.Exited(code)      => Some(s"The process exited with code $code")
+    case ProcessResult.Interrupted       => None
+    case ProcessResult.NotStarted(error) => Some(s"Could not start the process: $error")
+  }
 
   /** A readable line for an output entry, e.g. `[INFO] [app] Compiling 3 files`. Noisy and unknown kinds are skipped. */
   def formatEntry(entry: OutputEntry): Option[String] = entry match {
@@ -204,7 +238,7 @@ object DederApi {
     case e: CompileFinished =>
       val module = moduleLabel(Some(e.moduleId))
       Some(s"[INFO] ${module}compiled: ${e.errors} errors, ${e.warnings} warnings")
-    case _: RunSubprocess => Some("[WARN] The task wants to run a process; run it from a terminal with `deder exec`")
+    case _: RunSubprocess => Some("[INFO] The process runs in the terminal, its output is not kept here")
     case _                => None
   }
 

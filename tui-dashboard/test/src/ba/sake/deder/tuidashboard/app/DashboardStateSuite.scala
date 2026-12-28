@@ -292,6 +292,25 @@ class DashboardStateSuite extends FunSuite {
     assertEquals(s2.toggledModuleIds, Set("a"))
   }
 
+  test("a run with processes to run hands the terminal off, the oldest one first") {
+    def exec(id: String, status: String) = ApiExecEntry(id, "run", Seq("app"), 0, None, status, "", None)
+    val app = DashboardApp(DederApi(java.nio.file.Path.of("unused.sock")), "unused.sock", 1000)
+
+    app.update(TaskExecsResp(Right(Seq(exec("a", "RUNNING")))), DashboardState())
+    assertEquals(app.handOff, None)
+
+    val state = DashboardState(activeTab = Tab.Tasks, toggledModuleIds = Set("app"))
+    val execs = Seq(exec("c", DederApi.ProcessReady), exec("b", DederApi.ProcessReady), exec("a", "SUCCESS"))
+    val (_, cmd) = app.update(TaskExecsResp(Right(execs)), state)
+    assertEquals(cmd, layoutz.Cmd.exit[Msg])
+    assertEquals(app.handOff.map(_.run.execId), Some("b"))
+
+    // continues where it was
+    val resumed = DashboardApp(DederApi(java.nio.file.Path.of("unused.sock")), "unused.sock", 1000,
+      initialState = app.handOff.map(_.state))
+    assertEquals(resumed.init._1, state.copy(taskExecutions = execs))
+  }
+
   test("TaskExecsResp parses execution entries") {
     val app = DashboardApp(DederApi(java.nio.file.Path.of("unused.sock")), "unused.sock", 1000)
     val state = DashboardState()

@@ -49,6 +49,9 @@ public class Main {
 
     private void start(String[] args) throws Exception {
         Signal.handle(new Signal("INT"), signal -> {
+            if (client instanceof DederCliClient cliClient && cliClient.toolHandlesInterrupt()) {
+                return;
+            }
             try {
                 if (client != null) {
                     client.stop(true);

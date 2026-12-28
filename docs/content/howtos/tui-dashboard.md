@@ -24,6 +24,18 @@ deder tool tui -- --poll-ms 2000
 
 Press `q` or `Ctrl+C` to quit. The dashboard also quits when the Deder server stops (`deder shutdown`, inactivity).
 
+## Running Apps
+
+Tasks that run a process in your terminal (`run`, `runNative`, `runJs`, `repl`, `fix`...) work from the Tasks tab too.
+When the process is ready, the dashboard makes room for it: it gets the whole terminal, including keyboard input.
+`Ctrl+C` stops the process, not the dashboard. When it ends, press `Enter` to return to the dashboard,
+where the run's status is based on the exit code of the process.
+
+- The dashboard is hidden while the process runs. For a long-running server, use `deder exec -t run -m app` in another terminal.
+- The output of the process is not kept in the dashboard.
+- Arguments can't be passed to the task, use `deder exec` for that.
+- With a client older than the server, `Ctrl+C` can quit the dashboard as well.
+
 ## What It Shows
 
 - **Header** — server socket and quit instructions

@@ -23,6 +23,14 @@ class DederApiSuite extends munit.FunSuite {
     )
   }
 
+  test("the status of a run with processes comes from how they ended") {
+    assertEquals(DederApi.processStatus(None), DederApi.ProcessReady)
+    assertEquals(DederApi.processStatus(Some(ProcessResult.Exited(0))), "SUCCESS")
+    assertEquals(DederApi.processStatus(Some(ProcessResult.Exited(3))), "FAILURE")
+    assertEquals(DederApi.processStatus(Some(ProcessResult.Interrupted)), "CANCELLED")
+    assertEquals(DederApi.processStatus(Some(ProcessResult.NotStarted("no java"))), "FAILURE")
+  }
+
   test("noisy and unknown entry kinds are skipped") {
     assertEquals(
       format(s"""{"kind":"TaskProgress","seq":3,$time,"moduleId":"app","task":"compile","progress":1,"total":2}"""),
