@@ -63,7 +63,7 @@ final class PluginCompiler(zincCompilers: ZincCompilersCache) {
           moduleId = module.id,
           notifications = notifications
         )
-        api.CompileResult(result.problems.map(toApi))
+        api.CompileResult(classesDir, result.problems.map(toApi))
       } finally semaphore.release()
     } finally os.remove.all(zincCacheDir)
   }

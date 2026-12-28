@@ -1,6 +1,7 @@
 package ba.sake.deder.plugin
 
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.plugin.internal.DataClass
 
 /** Tests discovered in a test module, the result of [[CoreTasks.testClasses]]. Pass it to [[TaskContext.runTests]].
   *
@@ -28,13 +29,8 @@ final class DiscoveredFramework private (
     /** The class that implements `sbt.testing.Framework`, e.g. `"munit.Framework"`. */
     val className: String,
     val suites: Seq[DiscoveredSuite]
-) {
-  override def equals(other: Any): Boolean = other match {
-    case that: DiscoveredFramework => name == that.name && className == that.className && suites == that.suites
-    case _                         => false
-  }
-
-  override def hashCode(): Int = (name, className, suites).##
+) extends DataClass {
+  protected def fields: Product = (name, className, suites)
 
   override def toString: String = s"DiscoveredFramework($name, $className, ${suites.mkString(", ")})"
 }
@@ -49,13 +45,8 @@ final class DiscoveredSuite private (
     /** For a Scala object, the name without the trailing `$`, as sbt's test interface expects it. */
     val className: String,
     val fingerprint: TestFingerprint
-) {
-  override def equals(other: Any): Boolean = other match {
-    case that: DiscoveredSuite => className == that.className && fingerprint == that.fingerprint
-    case _                     => false
-  }
-
-  override def hashCode(): Int = (className, fingerprint).##
+) extends DataClass {
+  protected def fields: Product = (className, fingerprint)
 
   override def toString: String = s"DiscoveredSuite($className, $fingerprint)"
 }
@@ -79,15 +70,9 @@ object TestFingerprint {
       val superclassName: String,
       val isModule: Boolean,
       val requireNoArgConstructor: Boolean
-  ) extends TestFingerprint {
-    private def fields = (superclassName, isModule, requireNoArgConstructor)
-
-    override def equals(other: Any): Boolean = other match {
-      case that: Subclass => fields == that.fields
-      case _              => false
-    }
-
-    override def hashCode(): Int = fields.##
+  ) extends TestFingerprint
+      with DataClass {
+    protected def fields: Product = (superclassName, isModule, requireNoArgConstructor)
 
     override def toString: String = s"Subclass$fields"
   }
@@ -96,15 +81,9 @@ object TestFingerprint {
   final class Annotated private[TestFingerprint] (
       val annotationName: String,
       val isModule: Boolean
-  ) extends TestFingerprint {
-    private def fields = (annotationName, isModule)
-
-    override def equals(other: Any): Boolean = other match {
-      case that: Annotated => fields == that.fields
-      case _               => false
-    }
-
-    override def hashCode(): Int = fields.##
+  ) extends TestFingerprint
+      with DataClass {
+    protected def fields: Product = (annotationName, isModule)
 
     override def toString: String = s"Annotated$fields"
   }
@@ -116,6 +95,40 @@ object TestFingerprint {
     new Annotated(annotationName, isModule)
 }
 
+/** What [[TaskContext.runTests]] runs, and how. */
+final class TestRequest private (
+    val tests: DiscoveredTests,
+    val runtimeClasspath: Seq[os.Path],
+    val args: Seq[String],
+    val extraJvmOptions: Seq[String]
+) extends DataClass {
+
+  /** Test selectors and framework arguments, as for the `test` task, e.g. [[TaskContext.args]]. None by default, which
+    * runs all the tests.
+    */
+  def withArgs(args: Seq[String]): TestRequest =
+    new TestRequest(tests, runtimeClasspath, args, extraJvmOptions)
+
+  /** Added after the module's `jvmOptions`, e.g. a `-javaagent`. None by default. */
+  def withExtraJvmOptions(extraJvmOptions: Seq[String]): TestRequest =
+    new TestRequest(tests, runtimeClasspath, args, extraJvmOptions)
+
+  protected def fields: Product = (tests, runtimeClasspath, args, extraJvmOptions)
+
+  override def toString: String = s"TestRequest($tests, args = $args, extraJvmOptions = $extraJvmOptions)"
+}
+
+object TestRequest {
+
+  /** @param tests
+    *   the tests to run, from [[CoreTasks.testClasses]]
+    * @param runtimeClasspath
+    *   e.g. [[CoreTasks.runClasspath]], or one with instrumented classes
+    */
+  def apply(tests: DiscoveredTests, runtimeClasspath: Seq[os.Path]): TestRequest =
+    new TestRequest(tests, runtimeClasspath, Seq.empty, Seq.empty)
+}
+
 /** Results of [[TaskContext.runTests]]. */
 final class TestResults private (
     val total: Int,
@@ -125,19 +138,12 @@ final class TestResults private (
     val skipped: Int,
     val durationMillis: Long,
     val failedTestNames: Seq[String]
-) {
+) extends DataClass {
 
   /** No test failed or errored. */
   def success: Boolean = failed == 0 && errors == 0
 
-  override def equals(other: Any): Boolean = other match {
-    case that: TestResults =>
-      total == that.total && passed == that.passed && failed == that.failed && errors == that.errors &&
-      skipped == that.skipped && durationMillis == that.durationMillis && failedTestNames == that.failedTestNames
-    case _ => false
-  }
-
-  override def hashCode(): Int = (total, passed, failed, errors, skipped, durationMillis, failedTestNames).##
+  protected def fields: Product = (total, passed, failed, errors, skipped, durationMillis, failedTestNames)
 
   override def toString: String =
     s"TestResults(total = $total, passed = $passed, failed = $failed, errors = $errors, skipped = $skipped)"

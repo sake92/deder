@@ -23,4 +23,11 @@ modules {
     mainClass = "main"
     shadeRulesFile = "shade.rules"
   }
+  new ScalaTestModule {
+    id = "app-test"
+    root = "app/test"
+    scalaVersion = "3.7.4"
+    scalacOptions { "-deprecation" }
+    deps { "org.scalameta::munit:1.2.1" }
+  }
 }

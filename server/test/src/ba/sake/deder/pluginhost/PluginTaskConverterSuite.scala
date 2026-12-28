@@ -251,6 +251,43 @@ class PluginTaskConverterSuite extends munit.FunSuite {
     assert(!results.success)
   }
 
+  test("a compile result converts to the API type, with positions that start at 1") {
+    withProject { root =>
+      def diagnostic(line: Int, char: Int, severity: CompileSeverity) =
+        CompileDiagnostic(CompileRange(line, char, line, char + 1), severity, "msg", None)
+      val internal = CompileResult(
+        DederPath("out/classes"),
+        errors = 0,
+        warnings = 1,
+        sourceCount = 2,
+        diagnostics = List(
+          FileDiagnostics(DederPath("src/Clean.scala"), Nil),
+          FileDiagnostics(
+            DederPath("src/A.scala"),
+            List(diagnostic(2, 10, CompileSeverity.Warning), diagnostic(0, 0, CompileSeverity.Hint))
+          )
+        )
+      )
+      val file = Some(root / "src/A.scala")
+      val warning = api.CompileDiagnostic("warning", "msg").withFile(file).withPosition(Some(3), Some(11), None)
+      val hint = api.CompileDiagnostic("info", "msg").withFile(file).withPosition(Some(1), Some(1), None)
+      val result = PluginApiConversions.toApi(internal)
+      assertEquals(result, api.CompileResult(root / "out/classes", Seq(warning, hint)))
+      assertEquals(result.warnings, Seq(warning))
+      assert(result.success)
+    }
+  }
+
+  test("API data types are equal when their class and all fields are") {
+    val path = os.pwd / "out"
+    assertEquals(api.JsLinkOutput(path), api.JsLinkOutput(path))
+    assertEquals(api.JsLinkOutput(path).hashCode, api.JsLinkOutput(path).hashCode)
+    assertNotEquals[Any, Any](api.JsLinkOutput(path), api.NativeLinkOutput(path))
+    val request = api.SubprocessRequest(Seq("ls"))
+    assertNotEquals(request.withEnvVars(Map("TOKEN" -> "secret")), request)
+    assert(!request.withEnvVars(Map("TOKEN" -> "secret")).toString.contains("secret"))
+  }
+
   test("dependencies round-trip between API and internal types") {
     val dep = api.Dependency("org.example::lib:1.0,exclude=org.other%other", "3.9.0").withPlatform(Some("sjs1"))
     val internal = PluginApiConversions.fromApi(dep)

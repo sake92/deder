@@ -38,6 +38,29 @@ object PluginApiConversions {
   def toApi(pom: PomSettings): api.ArtifactCoordinates =
     api.ArtifactCoordinates(pom.groupId, pom.artifactId, pom.version)
 
+  def toApi(result: CompileResult): api.CompileResult =
+    api.CompileResult(
+      classesDir = result.classesDir.absPath,
+      diagnostics = result.diagnostics.flatMap(file => file.diagnostics.map(d => toApi(file.file, d)))
+    )
+
+  private def toApi(file: DederPath, diagnostic: CompileDiagnostic): api.CompileDiagnostic = {
+    val severity = diagnostic.severity match {
+      case CompileSeverity.Error                       => api.CompileDiagnostic.Error
+      case CompileSeverity.Warning                     => api.CompileDiagnostic.Warning
+      case CompileSeverity.Info | CompileSeverity.Hint => api.CompileDiagnostic.Info
+    }
+    // internal lines and columns start at 0
+    api
+      .CompileDiagnostic(severity, diagnostic.message)
+      .withFile(Some(file.absPath))
+      .withPosition(
+        line = Some(diagnostic.range.startLine + 1),
+        column = Some(diagnostic.range.startChar + 1),
+        offset = None
+      )
+  }
+
   def paths(paths: Seq[DederPath]): Seq[os.Path] = paths.map(_.absPath)
 
   def toApi(tests: Seq[DiscoveredFrameworkTests]): api.DiscoveredTests =
@@ -84,7 +107,7 @@ class CoreTasksBridge(coreTasks: CoreTasks, publishTasks: PublishTasks) extends 
     CoreTaskRef(coreTasks.allDependenciesTask, _.map(d => toApi(d)))
   val scalacOptions: api.TaskRef[Seq[String]] = CoreTaskRef.same(coreTasks.scalacOptionsTask)
   val scalacPlugins: api.TaskRef[Seq[os.Path]] = CoreTaskRef(coreTasks.scalacPluginsTask, _.files)
-  val compile: api.TaskRef[os.Path] = CoreTaskRef(coreTasks.compileTask, _.classesDir.absPath)
+  val compile: api.TaskRef[api.CompileResult] = CoreTaskRef(coreTasks.compileTask, (result: CompileResult) => toApi(result))
   val compileClasspath: api.TaskRef[Seq[os.Path]] = CoreTaskRef.same(coreTasks.compileClasspathTask)
   val runClasspath: api.TaskRef[Seq[os.Path]] = CoreTaskRef.same(coreTasks.runClasspathTask)
   val mainClass: api.TaskRef[Option[String]] = CoreTaskRef.same(coreTasks.finalMainClassTask)
@@ -95,13 +118,17 @@ class CoreTasksBridge(coreTasks: CoreTasks, publishTasks: PublishTasks) extends 
 }
 
 class ScalaJsTasksBridge(scalaJsTasks: ScalaJsTasks) extends api.ScalaJsTasks {
-  val fastLinkJs: api.TaskRef[os.Path] = CoreTaskRef(scalaJsTasks.fastLinkJsTask, _.absPath)
-  val fullLinkJs: api.TaskRef[os.Path] = CoreTaskRef(scalaJsTasks.fullLinkJsTask, _.absPath)
+  val fastLinkJs: api.TaskRef[api.JsLinkOutput] =
+    CoreTaskRef(scalaJsTasks.fastLinkJsTask, path => api.JsLinkOutput(path.absPath))
+  val fullLinkJs: api.TaskRef[api.JsLinkOutput] =
+    CoreTaskRef(scalaJsTasks.fullLinkJsTask, path => api.JsLinkOutput(path.absPath))
 }
 
 class ScalaNativeTasksBridge(scalaNativeTasks: ScalaNativeTasks) extends api.ScalaNativeTasks {
-  val fastNativeLink: api.TaskRef[os.Path] = CoreTaskRef(scalaNativeTasks.fastNativeLinkTask, _.absPath)
-  val fullNativeLink: api.TaskRef[os.Path] = CoreTaskRef(scalaNativeTasks.fullNativeLinkTask, _.absPath)
+  val fastNativeLink: api.TaskRef[api.NativeLinkOutput] =
+    CoreTaskRef(scalaNativeTasks.fastNativeLinkTask, path => api.NativeLinkOutput(path.absPath))
+  val fullNativeLink: api.TaskRef[api.NativeLinkOutput] =
+    CoreTaskRef(scalaNativeTasks.fullNativeLinkTask, path => api.NativeLinkOutput(path.absPath))
 }
 
 /** What the server offers to plugins: the built-in tasks they can depend on, and its compiler. */
@@ -136,7 +163,7 @@ final class PluginContextImpl(
     services: PluginHostServices
 ) extends api.PluginContext {
   lazy val configText: String = PluginConfigs.configText(pluginObject)
-  def evaluateConfig[T](modulePath: String, clazz: Class[T]): T = PluginConfigs.map(pluginObject, clazz)
+  def evaluateConfig[T](clazz: Class[T]): T = PluginConfigs.map(pluginObject, clazz)
   def dederVersion: String = Option(DederGlobals.version).getOrElse("unknown")
   def coreTasks: api.CoreTasks = services.coreTasks
   def scalaJsTasks: api.ScalaJsTasks = services.scalaJsTasks
@@ -157,27 +184,22 @@ final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tup
   def out: os.Path = ctx.out
   val log: api.Logger = NotificationsLogger(ctx.notifications, ctx.module.id)
   def output(text: String): Unit = ctx.notifications.add(ServerNotification.Output(text))
-  def runSubprocess(command: Seq[String], envVars: Map[String, String]): Unit =
-    ctx.notifications.add(ServerNotification.RunSubprocess(command, envVars, ctx.watch))
-  def fetchDependencies(dependencies: Seq[api.Dependency]): Seq[os.Path] =
-    ctx.dependencyResolver.fetchFiles(dependencies.map(PluginApiConversions.fromApi), Some(ctx.notifications))
-  def runTests(
-      tests: api.DiscoveredTests,
-      runtimeClasspath: Seq[os.Path],
-      args: Seq[String],
-      extraJvmOptions: Seq[String]
-  ): api.TestResults = {
+  def runSubprocess(request: api.SubprocessRequest): Unit =
+    ctx.notifications.add(ServerNotification.RunSubprocess(request.command, request.envVars, ctx.watch))
+  def fetchDependencies(request: api.FetchRequest): Seq[os.Path] =
+    ctx.dependencyResolver.fetchFiles(request.dependencies.map(PluginApiConversions.fromApi), Some(ctx.notifications))
+  def runTests(request: api.TestRequest): api.TestResults = {
     val (jvmOptions, javaHome) = ctx.module match {
       case m: JavaModule => (m.jvmOptions.asScala.toSeq, Option(m.javaHome).map(os.Path(_)))
       case _             => (Seq.empty, None)
     }
     val results = ForkedTests.run(
       module = ctx.module,
-      discoveredTests = PluginApiConversions.fromApi(tests),
-      runClasspath = runtimeClasspath,
-      jvmOptions = jvmOptions ++ extraJvmOptions,
+      discoveredTests = PluginApiConversions.fromApi(request.tests),
+      runClasspath = request.runtimeClasspath,
+      jvmOptions = jvmOptions ++ request.extraJvmOptions,
       javaHome = javaHome,
-      args = args,
+      args = request.args,
       notifications = ctx.notifications,
       outDir = ctx.out
     )

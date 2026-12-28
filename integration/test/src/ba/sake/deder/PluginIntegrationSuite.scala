@@ -40,7 +40,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
         0,
         s"plugins failed: exit=${pluginsRes.exitCode}\nstderr=${pluginsRes.err.text()}\nstdout=${pluginsRes.out.text()}"
       )
-      assert(pluginsRes.out.text().contains("hello (cachedHello, compileCopy, generatedResource, hello, helloConfig, helloFiles, helloFromFile)"), pluginsRes.out.text())
+      assert(pluginsRes.out.text().contains("hello (cachedHello, compileCopy, generatedResource, hello, helloConfig, helloFiles, helloFromFile, requests)"), pluginsRes.out.text())
     } finally {
       executeDederCommand(pluginPath, "shutdown")
       executeDederCommand(consumerPath, "shutdown")
@@ -68,6 +68,26 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
       val broken = compileCopy("class Extra extends Missing")
       assert(broken.contains("errors=Main.scala:7 classes="), broken)
       assert(!broken.contains("COMPILE FAILED"), broken)
+    } finally {
+      executeDederCommand(pluginPath, "shutdown")
+      executeDederCommand(consumerPath, "shutdown")
+    }
+  }
+
+  test("a plugin uses the TaskContext requests and sees compile warnings") {
+    val tempParent = os.pwd / "tmp" / s"hello-plugin-requests-${System.currentTimeMillis()}"
+    val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
+    val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
+    try {
+      val publishRes = executeDederCommand(pluginPath, "exec", "-m", "hello-plugin", "-t", "publishLocal")
+      assertEquals(publishRes.exitCode, 0, publishRes.out.text() + publishRes.err.text())
+
+      val selector = "OptionSuite#gets the JVM option of the plugin"
+      val res = executeDederCommand(consumerPath, "exec", "-m", "app-test", "-t", "requests", "--", selector)
+      val out = res.out.text() + res.err.text()
+      assertEquals(res.exitCode, 0, out)
+      assert(out.contains("passed=1 failed=0 jars=jsoup-1.21.1.jar warnings=OptionSuite.scala:7:18"), out)
+      assert(out.contains("JDK_JAVA_OPTIONS: -Dhello.env=set"), out)
     } finally {
       executeDederCommand(pluginPath, "shutdown")
       executeDederCommand(consumerPath, "shutdown")

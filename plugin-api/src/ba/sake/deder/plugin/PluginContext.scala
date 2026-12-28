@@ -12,9 +12,9 @@ trait PluginContext {
   def configText: String
 
   /** Converts the plugin's evaluated entry in `deder.pkl` to `clazz`, usually the module class generated from the
-    * plugin's schema module (e.g. `"MyPlugin.pkl"`, bundled in the plugin's resources) with pkl-codegen-java.
+    * plugin's schema module (e.g. `MyPlugin.pkl`) with pkl-codegen-java.
     */
-  def evaluateConfig[T](modulePath: String, clazz: Class[T]): T
+  def evaluateConfig[T](clazz: Class[T]): T
 
   /** The whole parsed project config: modules, repositories, plugins, etc. */
   def project: DederProject
@@ -78,8 +78,8 @@ trait CoreTasks {
     */
   def scalacPlugins: TaskRef[Seq[os.Path]]
 
-  /** Compiles the module; the result is the classes directory. */
-  def compile: TaskRef[os.Path]
+  /** Compiles the module. Fails when there are compile errors. */
+  def compile: TaskRef[CompileResult]
 
   /** Classpath used to compile the module. */
   def compileClasspath: TaskRef[Seq[os.Path]]
@@ -108,11 +108,11 @@ trait CoreTasks {
   */
 trait ScalaJsTasks {
 
-  /** Fast (development) linking; the result is the output directory. */
-  def fastLinkJs: TaskRef[os.Path]
+  /** Fast (development) linking. */
+  def fastLinkJs: TaskRef[JsLinkOutput]
 
-  /** Full (optimized) linking; the result is the output directory. */
-  def fullLinkJs: TaskRef[os.Path]
+  /** Full (optimized) linking. */
+  def fullLinkJs: TaskRef[JsLinkOutput]
 }
 
 /** Built-in Scala Native tasks.
@@ -121,9 +121,9 @@ trait ScalaJsTasks {
   */
 trait ScalaNativeTasks {
 
-  /** Fast (development) linking; the result is the executable. */
-  def fastNativeLink: TaskRef[os.Path]
+  /** Fast (development) linking. */
+  def fastNativeLink: TaskRef[NativeLinkOutput]
 
-  /** Full (release) linking; the result is the executable. */
-  def fullNativeLink: TaskRef[os.Path]
+  /** Full (release) linking. */
+  def fullNativeLink: TaskRef[NativeLinkOutput]
 }
