@@ -87,6 +87,8 @@ class DederProjectState(
   // Must be declared before the `reloadProject()` call below (constructor initialization order).
   private var lastBspPluginWarnings = Seq.empty[String]
   @volatile private var lastWatchPluginErrors = Seq.empty[String]
+  // the config error the running watches were told about, None when the config is valid
+  @volatile private var lastWatchConfigError = Option.empty[String]
   @volatile private var pluginsLoadedNanos = System.nanoTime()
   // deder.pkl plus local .pkl files it amends/imports (transitively); a change to any of them reloads the project
   @volatile private var _configFiles: Set[os.Path] = Set(configFile)
@@ -163,14 +165,16 @@ class DederProjectState(
     *   modules before the reload, None if the new config has errors
     */
   private def afterReload(previousModules: Option[Seq[DederProject.DederModule]]): Unit = {
-    previousModules.foreach { modules =>
-      try {
-        triggerConfigWatchedTasks()
-        notifyBspClientsOfConfigChange(modules)
-        notifyBspClientsOfPluginErrors()
-      } catch {
-        case NonFatal(e) => logger.warn(s"Error after project load: ${e.getMessage}", e)
+    try
+      previousModules match {
+        case Some(modules) =>
+          triggerConfigWatchedTasks()
+          notifyBspClientsOfConfigChange(modules)
+          notifyBspClientsOfPluginErrors()
+        case None => showConfigErrorInWatches()
       }
+    catch {
+      case NonFatal(e) => logger.warn(s"Error after project load: ${e.getMessage}", e)
     }
     retiredPlugins.closeIfIdle()
     buildProblems.configLoaded(withStateLock(current.left.toOption))
@@ -349,7 +353,7 @@ class DederProjectState(
     // a rerun in watch mode must not reload: a reload triggers reruns
     if startWatch || !watch then retryFailedPlugins()
     val state = readState(useLastGood) match
-      case Left(err) => throw TaskEvaluationException(s"Project state is not available: ${err}")
+      case Left(err) => throw TaskEvaluationException(projectNotAvailableMessage(err))
       case Right(s)  => s
 
     // before looking up the task: it can be a task of the plugin
@@ -538,7 +542,8 @@ class DederProjectState(
       if startWatch || !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
     case NonFatal(e) =>
       serverNotificationsLogger.add(ServerNotification.logError(e.getMessage, source = Some("server-cli")))
-      if !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
+      // a watch that could not start would never run anything, e.g. with errors in deder.pkl
+      if startWatch || !watch then serverNotificationsLogger.add(ServerNotification.RequestFinished(success = false))
   }
 
   def executeTask[T](
@@ -1149,16 +1154,32 @@ class DederProjectState(
       })
   }
 
+  /** The watched tasks don't run while the config has errors, so tell the user why. */
+  private def showConfigErrorInWatches(): Unit =
+    withStateLock(current.left.toOption).filterNot(lastWatchConfigError.contains).foreach { error =>
+      lastWatchConfigError = Some(error)
+      showErrorInWatches(watchedTasksLock.synchronized { watchedTasks }, projectNotAvailableMessage(error))
+    }
+
+  /** Shows an error once per client, it can watch many modules. */
+  private def showErrorInWatches(tasks: Seq[WatchedTaskData], message: String): Unit =
+    tasks.map(_.serverNotificationsLogger).distinct.foreach {
+      _.add(ServerNotification.logError(message, source = Some("server-cli")))
+    }
+
+  private def projectNotAvailableMessage(error: String): String = s"Project state is not available: $error"
+
   private def triggerConfigWatchedTasks(): Unit = {
+    // the last thing a watch showed is an error, so run its tasks even if their config is the same as before it
+    val hadConfigError = lastWatchConfigError.nonEmpty
+    lastWatchConfigError = None
     val snapshot = watchedTasksLock.synchronized { watchedTasks }
     val previousPluginErrors = lastWatchPluginErrors
     lastWatchPluginErrors = pluginLoadWarnings
-    if lastWatchPluginErrors.isEmpty then rerunConfigWatchedTasks(snapshot, rerunAll = previousPluginErrors.nonEmpty)
-    else if lastWatchPluginErrors != previousPluginErrors then
-      // once per client, it can watch many modules
-      snapshot.map(_.serverNotificationsLogger).distinct.foreach {
-        _.add(ServerNotification.logError(pluginsNotLoadedMessage, source = Some("server-cli")))
-      }
+    if lastWatchPluginErrors.isEmpty then
+      rerunConfigWatchedTasks(snapshot, rerunAll = hadConfigError || previousPluginErrors.nonEmpty)
+    else if hadConfigError || lastWatchPluginErrors != previousPluginErrors then
+      showErrorInWatches(snapshot, pluginsNotLoadedMessage)
   }
 
   private def rerunConfigWatchedTasks(tasks: Seq[WatchedTaskData], rerunAll: Boolean): Unit =
