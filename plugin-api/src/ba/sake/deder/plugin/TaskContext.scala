@@ -62,6 +62,10 @@ trait TaskContext[Deps <: Tuple] {
     */
   def fetchDependencies(request: FetchRequest): Seq[os.Path]
 
+  /** Only for plugins compiled against Deder 0.28.0 or older. Remove it when Deder's own build uses newer plugins. */
+  @deprecated("Use fetchDependencies(FetchRequest(dependencies))", "0.28.1")
+  def fetchDependencies(dependencies: Seq[Dependency]): Seq[os.Path] = fetchDependencies(FetchRequest(dependencies))
+
   /** Runs the module's tests in forked JVMs, like the `test` task, but with the given runtime classpath, e.g. one with
     * instrumented classes. Uses the module's test settings (`forkEnv`, `testParallelism`, `maxTestForks`, JUnit XML
     * reports) and its `jvmOptions` and `javaHome`. Only for JVM test modules.
