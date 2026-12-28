@@ -39,6 +39,7 @@ Its output is shown in the Tasks page, and the **Stop** button stops it.
 - running the same app again stops the previous one first
 - all apps are stopped when the dashboard exits
 - running apps don't count towards `--tasks-max-concurrent`
+- if a task runs several processes (e.g. `fix` on several modules), they run one after another, up to the first one that fails
 - only the end of a long output is kept
 - the app can't read any input, so `repl` only shows a warning: run it from a terminal
 

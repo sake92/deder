@@ -9,7 +9,7 @@ import ba.sake.deder.webdashboard.server.stubs.StubServer
 
 class TaskRunnerSuite extends FunSuite {
 
-  private val tasks = Seq("compile", "test", "run", "repl").map(TaskInfo(_, "", "", singleton = false))
+  private val tasks = Seq("compile", "test", "run", "repl", "fix").map(TaskInfo(_, "", "", singleton = false))
 
   /** A server that runs every task instantly, with the given output lines and outcome. */
   private def server(success: Boolean, lines: Seq[String] = Seq.empty, extraEntries: Seq[OutputEntry] = Seq.empty): StubServer =
@@ -125,8 +125,11 @@ class TaskRunnerSuite extends FunSuite {
 
   private val sleepForever = """System.out.print("started"); System.out.flush(); Thread.sleep(600_000);"""
 
-  private def processRunner(process: RunSubprocess, log: TaskExecutionLog, maxConcurrent: Int = 3): TaskRunner =
-    TaskRunner(server(success = true, extraEntries = Seq(process)), log, maxConcurrent, pollMs = 10)
+  private def processRunner(process: RunSubprocess, log: TaskExecutionLog): TaskRunner =
+    processesRunner(Seq(process), log)
+
+  private def processesRunner(processes: Seq[RunSubprocess], log: TaskExecutionLog): TaskRunner =
+    TaskRunner(server(success = true, extraEntries = processes), log, maxConcurrent = 3, pollMs = 10)
 
   private def waitUntil(what: String)(condition: => Boolean): Unit = {
     val deadline = System.currentTimeMillis() + 20_000
@@ -157,6 +160,41 @@ class TaskRunnerSuite extends FunSuite {
     val completed = log.get(entry.execId).get
     assertEquals(completed.status, ExecStatus.FAILURE)
     assertEquals(completed.error, Some("Process exited with code 3"))
+  }
+
+  test("several processes are run one after another") {
+    val log = TaskExecutionLog(10)
+    val processes = Seq("first", "second", "third").map(s => javaProcess(s"""System.out.println("$s");"""))
+    val entry = processesRunner(processes, log).trigger("fix", Seq.empty)
+    waitUntil("processes should finish")(!log.get(entry.execId).get.status.isActive)
+    val completed = log.get(entry.execId).get
+    assertEquals(completed.status, ExecStatus.SUCCESS)
+    assertEquals(completed.output.linesIterator.toSeq, Seq("first", "second", "third"))
+  }
+
+  test("processes after a failed one are not started") {
+    val log = TaskExecutionLog(10)
+    val processes = Seq(javaProcess("System.exit(3);"), javaProcess("""System.out.println("second");"""))
+    val entry = processesRunner(processes, log).trigger("fix", Seq.empty)
+    waitUntil("processes should finish")(!log.get(entry.execId).get.status.isActive)
+    val completed = log.get(entry.execId).get
+    assertEquals(completed.status, ExecStatus.FAILURE)
+    assertEquals(completed.error, Some("Process exited with code 3"))
+    assert(completed.output.contains("1 more process(es) not started"), completed.output)
+    assert(!completed.output.contains("second"), completed.output)
+  }
+
+  test("processes after a stopped one are not started") {
+    val log = TaskExecutionLog(10)
+    val processes = Seq(javaProcess(sleepForever), javaProcess("""System.out.println("second");"""))
+    val runner = processesRunner(processes, log)
+    val entry = runner.trigger("fix", Seq.empty)
+    val handle = waitForStarted(log, entry.execId)
+    assert(runner.cancel(entry.execId))
+    waitUntil("nothing should be left to run")(!runner.cancel(entry.execId))
+    assert(!handle.isAlive)
+    assertEquals(log.get(entry.execId).get.status, ExecStatus.CANCELLED)
+    assert(!log.get(entry.execId).get.output.contains("second"))
   }
 
   test("cancel stops the process") {

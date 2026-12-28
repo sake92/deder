@@ -7,7 +7,7 @@ import ba.sake.deder.tooling.protocol.models.{Finished, LogLevel, RunSubprocess}
 import ba.sake.deder.webdashboard.dtp.DederServer
 
 /** Runs tasks through the Deder Tooling Protocol (`tasks/run`) and follows their output (`requests/output`). If a task asks
-  * for a process (e.g. `run`), it is started here, like the CLI client does.
+  * for processes (e.g. `run`, or `fix` on several modules), they are started here, one after another.
   *
   * @param maxConcurrent
   *   how many tasks run at the same time; processes started by them don't count, they can run for hours
@@ -89,24 +89,24 @@ class TaskRunner(
     val output = OutputBuffer()
     try
       semaphore.acquire()
-      val subprocess = try runTask(execution, output) finally semaphore.release()
-      subprocess.foreach(runProcess(execution, _, output))
+      val subprocesses = try runTask(execution, output) finally semaphore.release()
+      if subprocesses.nonEmpty then runProcesses(execution, subprocesses, output)
     catch
       case e: Exception =>
         finish(execId, ExecStatus.FAILURE, output, Some(Option(e.getMessage).getOrElse(e.toString)))
     finally executions.remove(execId)
 
-  /** Runs the task, and returns the process to start after it, if any. */
-  private def runTask(execution: TaskRunner.Execution, output: OutputBuffer): Option[RunSubprocess] =
+  /** Runs the task, and returns the processes to start after it. */
+  private def runTask(execution: TaskRunner.Execution, output: OutputBuffer): Seq[RunSubprocess] =
     val execId = execution.execId
     if execution.isCancelled then
       finish(execId, ExecStatus.CANCELLED, output)
-      None
+      Seq.empty
     else
       server.runTask(execution.taskName, execution.moduleIds) match
         case Left(error) =>
           finish(execId, ExecStatus.FAILURE, output, Some(error))
-          None
+          Seq.empty
         case Right(requestId) =>
           val cancelled = execution.synchronized {
             execution.requestId = Some(requestId)
@@ -116,16 +116,15 @@ class TaskRunner(
           else log.update(execId)(_.copy(status = ExecStatus.RUNNING, requestId = Some(requestId)))
           follow(execution, requestId, output)
 
-  private def follow(execution: TaskRunner.Execution, requestId: String, output: OutputBuffer): Option[RunSubprocess] =
+  private def follow(execution: TaskRunner.Execution, requestId: String, output: OutputBuffer): Seq[RunSubprocess] =
     val execId = execution.execId
     var next = 0L
-    var subprocess = Option.empty[RunSubprocess]
+    var subprocesses = Seq.empty[RunSubprocess]
     var done = false
     while !done do
       val page = server.output(requestId, next)
       page.entries.foreach { e =>
-        // only the first one is run, like in the CLI
-        subprocess = subprocess.orElse(DederServer.runSubprocess(e))
+        subprocesses = subprocesses ++ DederServer.runSubprocess(e)
         DederServer.formatEntry(e, execution.logLevel).foreach(line => output.append(s"$line\n"))
       }
       next = page.next
@@ -138,16 +137,16 @@ class TaskRunner(
     )
     log.update(execId)(_.copy(
       outcomes = outcomes,
-      renderedSummary = if subprocess.isDefined then None else finished.flatMap(_.summary)
+      renderedSummary = if subprocesses.nonEmpty then None else finished.flatMap(_.summary)
     ))
     val success = finished.exists(_.success)
     val needsTerminal = TaskRunner.terminalTasks(execution.taskName)
-    if success && subprocess.isDefined && !needsTerminal then subprocess
+    if success && subprocesses.nonEmpty && !needsTerminal then subprocesses
     else
-      if subprocess.isDefined && needsTerminal then
+      if subprocesses.nonEmpty && needsTerminal then
         output.append(s"\n[WARN] '${execution.taskName}' needs a terminal, run it with `deder exec -t ${execution.taskName}`\n")
       finishTask(execId, finished, output)
-      None
+      Seq.empty
 
   private def finishTask(execId: String, finished: Option[Finished], output: OutputBuffer): Unit =
     val success = finished.exists(_.success)
@@ -157,28 +156,44 @@ class TaskRunner(
       else ExecStatus.FAILURE
     finish(execId, status, output, if success then None else finished.flatMap(_.error))
 
-  /** Starts the process and follows its output until it exits. */
-  private def runProcess(execution: TaskRunner.Execution, subprocess: RunSubprocess, output: OutputBuffer): Unit =
+  /** Runs the processes one after another, up to the first one that fails or is stopped. */
+  private def runProcesses(execution: TaskRunner.Execution, subprocesses: Seq[RunSubprocess], output: OutputBuffer): Unit =
     val execId = execution.execId
-    if execution.isCancelled then finish(execId, ExecStatus.CANCELLED, output)
-    else
-      val process = processes.start(subprocess.command, subprocess.env, output.append)
-      val cancelled = execution.synchronized {
-        execution.process = Some(process)
-        execution.cancelled
-      }
-      // cancelled while it was starting
-      if cancelled then processes.stop(process)
-      log.update(execId)(_.copy(pid = Some(process.pid)))
-      var exitCode = Option.empty[Int]
-      while exitCode.isEmpty do
-        exitCode = process.waitFor(pollMs)
-        log.update(execId)(_.copy(output = output.content))
-      exitCode.foreach { code =>
-        if process.isStopped then finish(execId, ExecStatus.CANCELLED, output)
-        else if code == 0 then finish(execId, ExecStatus.SUCCESS, output)
-        else finish(execId, ExecStatus.FAILURE, output, Some(s"Process exited with code $code"))
-      }
+    val remaining = subprocesses.iterator
+    var status = ExecStatus.SUCCESS
+    var error = Option.empty[String]
+    while status == ExecStatus.SUCCESS && remaining.hasNext do
+      if execution.isCancelled then status = ExecStatus.CANCELLED
+      else
+        val (process, exitCode) = runProcess(execution, remaining.next(), output)
+        if process.isStopped then status = ExecStatus.CANCELLED
+        else if exitCode != 0 then
+          status = ExecStatus.FAILURE
+          error = Some(s"Process exited with code $exitCode")
+    if status == ExecStatus.FAILURE && remaining.hasNext then
+      output.append(s"\n[WARN] ${remaining.size} more process(es) not started, because this one failed\n")
+    finish(execId, status, output, error)
+
+  /** Starts the process and follows its output until it exits. Returns it with its exit code. */
+  private def runProcess(
+      execution: TaskRunner.Execution,
+      subprocess: RunSubprocess,
+      output: OutputBuffer
+  ): (TaskProcess, Int) =
+    val execId = execution.execId
+    val process = processes.start(subprocess.command, subprocess.env, output.append)
+    val cancelled = execution.synchronized {
+      execution.process = Some(process)
+      execution.cancelled
+    }
+    // cancelled while it was starting
+    if cancelled then processes.stop(process)
+    log.update(execId)(_.copy(pid = Some(process.pid)))
+    var exitCode = Option.empty[Int]
+    while exitCode.isEmpty do
+      exitCode = process.waitFor(pollMs)
+      log.update(execId)(_.copy(output = output.content))
+    (process, exitCode.get)
 
   private def finish(execId: String, status: ExecStatus, output: OutputBuffer, error: Option[String] = None): Unit =
     log.update(execId)(
