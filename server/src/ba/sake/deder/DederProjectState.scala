@@ -389,6 +389,26 @@ class DederProjectState(
         val isTaskSingleton = relevantModuleAndTasks.exists(_._2.task.singleton)
         if isTaskSingleton && relevantModuleIds.length > 1 then
           throw RuntimeException(s"Task '${taskName}' is singleton, cannot execute it on multiple modules at once")
+        // before the first run, so that a change during it causes a rerun
+        if startWatch then {
+          relevantModuleAndTasks.foreach { case (moduleId, taskInstance) =>
+            val affectingSourceFileTasks = state.executionPlanner.getAffectingSourceFileTasks(moduleId, taskName)
+            val affectingConfigValueTasks = state.executionPlanner.getAffectingConfigValueTasks(moduleId, taskName)
+            val watchedTask = WatchedTaskData(
+              ctx,
+              taskInstance,
+              args,
+              serverNotificationsLogger,
+              useLastGood,
+              affectingSourceFileTasks,
+              affectingConfigValueTasks
+            )
+            rememberSourcePaths(watchedTask)
+            watchedTasksLock.synchronized {
+              watchedTasks = watchedTasks.appended(watchedTask)
+            }
+          }
+        }
         val execStartNanos = System.nanoTime()
         val results = executeTasks(
           ctx.requestId,
@@ -486,21 +506,6 @@ class DederProjectState(
         }
         if startWatch then {
           relevantModuleAndTasks.foreach { case (moduleId, taskInstance) =>
-            val affectingSourceFileTasks = state.executionPlanner.getAffectingSourceFileTasks(moduleId, taskName)
-            val affectingConfigValueTasks = state.executionPlanner.getAffectingConfigValueTasks(moduleId, taskName)
-            val watchedTask = WatchedTaskData(
-              ctx,
-              taskInstance,
-              args,
-              serverNotificationsLogger,
-              useLastGood,
-              affectingSourceFileTasks,
-              affectingConfigValueTasks
-            )
-            rememberSourcePaths(watchedTask)
-            watchedTasksLock.synchronized {
-              watchedTasks = watchedTasks.appended(watchedTask)
-            }
             serverNotificationsLogger.add(
               ServerNotification.logInfo(s"⌚ Executing ${moduleId}.${taskName} in watch mode...", moduleId)
             )
