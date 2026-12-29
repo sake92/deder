@@ -2,6 +2,7 @@ package ba.sake.deder
 
 import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
+import ba.sake.deder.core.*
 
 class LargeStackSuite extends munit.FunSuite {
 

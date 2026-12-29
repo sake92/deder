@@ -1,7 +1,7 @@
 package ba.sake.deder.importing
 
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.DederGlobals
+import ba.sake.deder.core.DederGlobals
 
 object DederPklRenderer {
   /** The `amends` of an imported deder.pkl: the Deder config package declared in PklProject. */

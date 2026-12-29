@@ -1,8 +1,7 @@
 package ba.sake.deder.zinc
 
 import xsbti.*
-import ba.sake.deder.ServerNotificationsLogger
-import ba.sake.deder.ServerNotification
+import ba.sake.deder.core.{ServerNotificationsLogger, ServerNotification}
 
 class DederZincReporter(
     moduleId: String,

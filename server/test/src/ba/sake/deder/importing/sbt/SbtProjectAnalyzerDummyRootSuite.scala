@@ -1,6 +1,6 @@
 package ba.sake.deder.importing.sbt
 
-import ba.sake.deder.ServerNotificationsLogger
+import ba.sake.deder.core.ServerNotificationsLogger
 import ba.sake.deder.importing._
 import munit.FunSuite
 

@@ -1,7 +1,6 @@
 package ba.sake.deder.importing.sbt
 
-import ba.sake.deder.ServerNotification
-import ba.sake.deder.ServerNotificationsLogger
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.importing._
 

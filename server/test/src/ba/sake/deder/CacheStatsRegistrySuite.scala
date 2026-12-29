@@ -2,6 +2,7 @@ package ba.sake.deder
 
 import scala.concurrent.duration.*
 import com.github.blemale.scaffeine.*
+import ba.sake.deder.core.*
 
 class CacheStatsRegistrySuite extends munit.FunSuite {
 

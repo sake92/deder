@@ -1,6 +1,7 @@
 package ba.sake.deder
 
 import ox.*
+import ba.sake.deder.core.*
 
 class ProjectContextSuite extends munit.FunSuite {
 

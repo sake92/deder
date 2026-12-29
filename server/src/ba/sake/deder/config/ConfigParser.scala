@@ -9,7 +9,7 @@ import org.pkl.config.java.mapper.ConversionException
 import org.pkl.core.{ModuleSource, OutputFormat, PklException}
 import org.pkl.core.module.{ModuleKey, ModuleKeyFactory}
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.{DederGlobals, GraphUtils}
+import ba.sake.deder.core.{DederGlobals, GraphUtils}
 import org.jgrapht.graph.{DefaultDirectedGraph, DefaultEdge}
 import org.pkl.config.java.ConfigEvaluatorBuilder
 

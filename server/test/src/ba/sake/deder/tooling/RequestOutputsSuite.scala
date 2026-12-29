@@ -2,7 +2,7 @@ package ba.sake.deder.tooling
 
 import ba.sake.tupson.{*, given}
 import java.util.Optional
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.tooling.generated.models as dtp
 
 class RequestOutputsSuite extends munit.FunSuite {

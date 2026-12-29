@@ -6,6 +6,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 import ox.{supervised, forkUser}
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ba.sake.deder.testing.*
 import ba.sake.tupson.{*, given}
 import com.typesafe.scalalogging.StrictLogging

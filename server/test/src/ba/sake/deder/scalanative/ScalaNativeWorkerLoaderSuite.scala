@@ -1,6 +1,6 @@
 package ba.sake.deder.scalanative
 
-import ba.sake.deder.DederException
+import ba.sake.deder.core.DederException
 import ScalaNativeWorkerLoader.{baselineVersion, toolVersionFor}
 
 class ScalaNativeWorkerLoaderSuite extends munit.FunSuite {

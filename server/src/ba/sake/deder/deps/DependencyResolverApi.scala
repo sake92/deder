@@ -3,7 +3,7 @@ package ba.sake.deder.deps
 trait DependencyResolverApi {
   def fetchFiles(
       dependencies: Seq[Dependency],
-      notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
+      notifications: Option[ba.sake.deder.core.ServerNotificationsLogger] = None
   ): Seq[os.Path]
 
   def fetchFile(dependency: Dependency): os.Path
@@ -13,13 +13,13 @@ trait DependencyResolverApi {
     */
   def fetchSourceFiles(
       dependencies: Seq[Dependency],
-      notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
+      notifications: Option[ba.sake.deder.core.ServerNotificationsLogger] = None
   ): Seq[os.Path]
 
   /** Resolves the transitive dependency graph and returns coordinates as (org, name, version) triples. */
   def resolveTransitiveCoordinates(
       dependencies: Seq[Dependency],
-      notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
+      notifications: Option[ba.sake.deder.core.ServerNotificationsLogger] = None
   ): Seq[(String, String, String)]
 
   /** The versions that the BOMs of the given version-less dependencies have for them, by `org:name`. Dependencies that
@@ -27,7 +27,7 @@ trait DependencyResolverApi {
     */
   def managedVersions(
       dependencies: Seq[Dependency],
-      notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
+      notifications: Option[ba.sake.deder.core.ServerNotificationsLogger] = None
   ): Map[String, String]
 
   /** All versions of `org:name` in the configured repositories. Throws if no repository lists any. */
@@ -35,6 +35,6 @@ trait DependencyResolverApi {
 
   def buildDepTree(
       dependencies: Seq[Dependency],
-      notifications: Option[ba.sake.deder.ServerNotificationsLogger] = None
+      notifications: Option[ba.sake.deder.core.ServerNotificationsLogger] = None
   ): DepTree
 }

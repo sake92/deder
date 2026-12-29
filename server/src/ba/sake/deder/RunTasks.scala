@@ -3,6 +3,7 @@ package ba.sake.deder
 import java.io.File
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
+import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject.{
   CompileOrder => ConfigCompileOrder,
   JavaModule,

@@ -1,7 +1,6 @@
 package ba.sake.deder.importing
 
-import ba.sake.deder.ServerNotification
-import ba.sake.deder.ServerNotificationsLogger
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 case class ImportSummary(
     modulesImported: Int,

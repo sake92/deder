@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 
 import ox.*
-import ba.sake.deder.{RequestContext, ServerNotification}
+import ba.sake.deder.core.{LogLevel, RequestContext, ServerNotification}
 
 class CliCompileProgressSuite extends munit.FunSuite {
 

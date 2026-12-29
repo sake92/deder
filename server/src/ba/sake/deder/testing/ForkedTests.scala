@@ -1,7 +1,8 @@
 package ba.sake.deder.testing
 
 import scala.jdk.CollectionConverters.*
-import ba.sake.deder.{DederGlobals, DederPath, OutputCaptureContext, RequestContext, ServerNotificationsLogger}
+import ba.sake.deder.OutputCaptureContext
+import ba.sake.deder.core.{DederGlobals, DederPath, RequestContext, ServerNotificationsLogger}
 import ba.sake.deder.config.DederProject.{DederModule, JavaTestModule, ScalaTestModule}
 import ba.sake.deder.testing.forked.ForkedTestOrchestrator
 

@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class FileWatchUtilsSuite extends munit.FunSuite {
 
   private val root = os.temp.dir()

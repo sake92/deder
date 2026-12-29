@@ -1,7 +1,8 @@
 package ba.sake.deder.compilation
 
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.{CompileResult, ModuleFailure, PlainTextWritable, Summarizable, TaskExecResult}
+import ba.sake.deder.TaskExecResult
+import ba.sake.deder.core.{CompileResult, ModuleFailure, PlainTextWritable, Summarizable}
 
 case class CompilationSummary(
     success: Boolean,

@@ -1,6 +1,7 @@
 package ba.sake.deder
 
 import scala.util.Properties
+import ba.sake.deder.core.*
 
 class JvmUtilsSuite extends munit.FunSuite {
 

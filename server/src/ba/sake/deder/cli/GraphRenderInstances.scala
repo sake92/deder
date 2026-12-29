@@ -1,6 +1,6 @@
 package ba.sake.deder.cli
 
-import ba.sake.deder.{DotWritable, MermaidWritable, GraphUtils}
+import ba.sake.deder.core.{DotWritable, MermaidWritable, GraphUtils}
 import org.jgrapht.Graph
 import org.jgrapht.graph.DefaultEdge
 

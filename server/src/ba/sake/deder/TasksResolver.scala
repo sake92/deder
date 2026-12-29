@@ -2,6 +2,7 @@ package ba.sake.deder
 
 import scala.jdk.CollectionConverters.*
 import org.jgrapht.graph.*
+import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule
 

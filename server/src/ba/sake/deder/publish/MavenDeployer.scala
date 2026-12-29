@@ -1,7 +1,8 @@
 package ba.sake.deder.publish
 
 import scala.jdk.CollectionConverters.*
-import ba.sake.deder.{DederException, IsolatedWorkerLoader, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.IsolatedWorkerLoader
+import ba.sake.deder.core.{DederException, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.deps.DependencyResolverApi
 import ba.sake.deder.publish.mavenworkerapi.{DeployArtifact, MavenDeployException, MavenDeployWorker}
 

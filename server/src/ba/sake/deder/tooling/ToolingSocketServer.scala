@@ -6,7 +6,7 @@ import scala.compiletime.uninitialized
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.ekser.{Peer, RpcContext, RpcError, RpcHandler, RpcRoutes, RunningServer, UnixSocket}
-import ba.sake.deder.{CloseUtils, DederGlobals, ProjectContext}
+import ba.sake.deder.core.{CloseUtils, DederGlobals, ProjectContext}
 import ba.sake.deder.tooling.generated.servers.ToolingServer
 
 /** Serves the Deder Tooling Protocol on `.deder/server-tooling.sock`: JSON-RPC 2.0, one message per line, with Ekser.

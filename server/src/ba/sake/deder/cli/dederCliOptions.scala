@@ -1,7 +1,7 @@
 package ba.sake.deder.cli
 
 import mainargs.*
-import ba.sake.deder.OutputFormat
+import ba.sake.deder.core.{LogLevel, OutputFormat}
 
 given TokensReader.Simple[LogLevel] with {
   def shortName = "logLevel"

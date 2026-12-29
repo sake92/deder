@@ -1,6 +1,6 @@
 package ba.sake.deder.publish
 
-import ba.sake.deder.{CacheStatsRegistry, ClassLoaderUtils, DederException, ServerNotificationsLogger}
+import ba.sake.deder.core.{CacheStatsRegistry, ClassLoaderUtils, DederException, ServerNotificationsLogger}
 import ba.sake.deder.deps.{Dependency, DependencyResolver}
 
 /** The doc tools fail the task when they report errors, such as an API type that is not on the classpath. */

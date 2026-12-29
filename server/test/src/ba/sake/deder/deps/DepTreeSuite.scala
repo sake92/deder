@@ -1,7 +1,7 @@
 package ba.sake.deder.deps
 
 import munit.FunSuite
-import ba.sake.deder.PlainTextWritable
+import ba.sake.deder.core.PlainTextWritable
 import ba.sake.tupson.toJson
 
 class DepTreeSuite extends FunSuite {

@@ -1,7 +1,7 @@
 package ba.sake.deder.importing
 
 import munit.FunSuite
-import ba.sake.deder.ProjectContext
+import ba.sake.deder.core.ProjectContext
 import ba.sake.deder.cli.ImportBuildTool
 
 class ImporterSuite extends FunSuite {
@@ -89,7 +89,7 @@ class ImporterSuite extends FunSuite {
   test("Importer constructor and type safety for Option[ImportBuildTool]") {
     withProjectContext {
       // Verify that Importer.doImport accepts Option[ImportBuildTool]
-      val noopLogger = ba.sake.deder.ServerNotificationsLogger(_ => ())
+      val noopLogger = ba.sake.deder.core.ServerNotificationsLogger(_ => ())
       val importer = new Importer(noopLogger)
       // This is a compile-time check; if this compiles, the signature is correct
       assert(importer != null)

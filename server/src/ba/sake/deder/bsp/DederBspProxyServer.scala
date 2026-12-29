@@ -16,6 +16,7 @@ import com.google.gson.{Gson, JsonParser, TypeAdapter, TypeAdapterFactory}
 import com.google.gson.reflect.TypeToken
 import com.google.gson.stream.{JsonReader, JsonWriter}
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 import scala.compiletime.uninitialized
 
 class DederBspProxyServer(

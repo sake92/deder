@@ -1,8 +1,8 @@
 package ba.sake.deder.cli
 
-import ba.sake.deder.{ServerNotification, cli, DederGlobals}
+import ba.sake.deder.core.{LogLevel, ServerNotification, DederGlobals, RequestContext}
+import ba.sake.deder.cli
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.RequestContext
 
 enum CliServerMessage derives JsonRW {
   /** @param partial true when this is a non-final chunk of a larger text: the client must NOT add a newline after it */

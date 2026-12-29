@@ -3,7 +3,7 @@ package ba.sake.deder.pluginhost
 import java.lang.reflect.InvocationTargetException
 import java.net.URLClassLoader
 import scala.util.Using
-import ba.sake.deder.CacheStatsRegistry
+import ba.sake.deder.core.CacheStatsRegistry
 import ba.sake.deder.deps.DependencyResolver
 
 /** A plugin that depends on Twirl 2.x, which needs scala-parser-combinators 2.x, while the server bundles 1.1.2. */

@@ -2,7 +2,7 @@ package ba.sake.deder.bsp
 
 import java.util.UUID
 import ch.epfl.scala.bsp4j.*
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 /** Forwards what the server reports while it runs tasks to a BSP client.
   *

@@ -6,6 +6,7 @@ import scala.jdk.CollectionConverters.*
 import com.sun.net.httpserver.HttpServer
 import ba.sake.tupson.*
 import ba.sake.deder.publish.PomSettings
+import ba.sake.deder.core.MultiModuleResults
 
 class PublishMavenRepoIntegrationSuite extends BaseIntegrationSuite {
 

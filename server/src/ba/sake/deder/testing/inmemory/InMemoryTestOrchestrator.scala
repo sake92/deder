@@ -3,7 +3,7 @@ package ba.sake.deder.testing.inmemory
 import java.net.URLClassLoader
 import scala.concurrent.duration.*
 import com.github.blemale.scaffeine.*
-import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ba.sake.deder.testing.*
 
 /** Runs tests in-process using a cached classloader, avoiding the overhead of creating a new

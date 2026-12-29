@@ -1,6 +1,6 @@
 package ba.sake.deder.scalanative
 
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.scalanative.workerapi.NativeLogger
 
 class DederScalaNativeLogger(

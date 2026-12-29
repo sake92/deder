@@ -5,6 +5,7 @@ import java.util.zip.ZipFile
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 import ba.sake.tupson.*
+import ba.sake.deder.core.{MultiModuleResults, TaskResult}
 
 class ConfigCacheIntegrationSuite extends BaseIntegrationSuite {
 

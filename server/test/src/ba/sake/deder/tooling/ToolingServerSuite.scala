@@ -7,7 +7,7 @@ import java.nio.file.Files
 import scala.util.Using
 import ba.sake.tupson.{*, given}
 import ba.sake.ekser.{Peer, RpcContext, RpcException, RpcResult, RpcRoutes, UnixSocket}
-import ba.sake.deder.ProjectContext
+import ba.sake.deder.core.ProjectContext
 
 /** The Tooling Protocol over a real Unix socket, the way `deder api` and `nc -U` talk to it: lines in, lines out. */
 class ToolingServerSuite extends munit.FunSuite {

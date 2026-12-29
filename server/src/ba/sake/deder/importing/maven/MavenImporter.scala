@@ -1,7 +1,7 @@
 package ba.sake.deder.importing.maven
 
 import scala.util.control.NonFatal
-import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.importing.ImportSummary
 
 /** Imports a Maven build: runs `mvn help:effective-pom` and maps the effective POMs to Deder modules. */

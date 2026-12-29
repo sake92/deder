@@ -7,6 +7,7 @@ import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import org.pkl.core.PObject
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.config.DederPlugins.DederPlugin

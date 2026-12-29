@@ -1,6 +1,7 @@
 package ba.sake.deder
 
 import scala.concurrent.duration.*
+import ba.sake.deder.core.ExecutableUtils
 
 class ImportIntegrationSuite extends BaseIntegrationSuite {
 

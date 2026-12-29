@@ -2,7 +2,7 @@ package ba.sake.deder.cli
 
 import ba.sake.tupson.*
 import CliServerMessage.*
-import ba.sake.deder.{OutputFormat, RequestContext}
+import ba.sake.deder.core.{LogLevel, OutputFormat, RequestContext}
 import ox.*
 
 class CliServerMessageSuite extends munit.FunSuite {
@@ -134,7 +134,7 @@ class CliServerMessageSuite extends munit.FunSuite {
     // e.g. forked-test output readers: RequestContext.current there is the default (colors on)
     val ctx = RequestContext(noColor = true)
     val notification =
-      ba.sake.deder.ServerNotification.logError(fansi.Color.Red("boom").toString(), moduleId = Some("app-test"))
+      ba.sake.deder.core.ServerNotification.logError(fansi.Color.Red("boom").toString(), moduleId = Some("app-test"))
     var text = ""
     val thread = Thread.ofVirtual().start { () =>
       text = CliServerMessage.fromServerNotification(notification, ctx).collect { case l: Log => l.text }.get

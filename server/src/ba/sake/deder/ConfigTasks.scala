@@ -2,6 +2,7 @@ package ba.sake.deder
 
 import scala.jdk.CollectionConverters.*
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.core.{*, given}
 import ba.sake.deder.compilation.{MultiRelease, MultiReleaseVersion}
 import ba.sake.deder.config.DederProject.{
   JavaModule,

@@ -3,7 +3,7 @@ package ba.sake.deder.scalanative
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.scalanative.workerapi.ScalaNativeWorker
-import ba.sake.deder.{DederGlobals, RequestContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, RequestContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.testing.*
 
 class ScalaNativeTestRunner(

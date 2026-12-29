@@ -1,6 +1,6 @@
 package ba.sake.deder.publish
 
-import ba.sake.deder.{DederException, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederException, ServerNotification, ServerNotificationsLogger}
 
 import java.net.URI
 import java.net.http.{HttpClient, HttpRequest, HttpResponse}

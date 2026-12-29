@@ -3,7 +3,7 @@ package ba.sake.deder.publish
 import java.io.File
 import java.lang.reflect.{InvocationTargetException, Method}
 import javax.tools.ToolProvider
-import ba.sake.deder.{ClassLoaderUtils, DederException, ErrorMessages, ServerNotificationsLogger}
+import ba.sake.deder.core.{ClassLoaderUtils, DederException, ErrorMessages, ServerNotificationsLogger}
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
 /** Runs Scaladoc (Scala 3 from `.tasty` files, Scala 2 from sources) or javadoc. Used by `javadocJar` and `docSite`. */

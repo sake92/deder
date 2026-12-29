@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class DederGlobalsSuite extends munit.FunSuite {
 
   override def afterEach(context: AfterEach): Unit = {

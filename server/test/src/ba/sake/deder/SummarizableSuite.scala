@@ -1,6 +1,7 @@
 package ba.sake.deder
 
 import java.time.Duration
+import ba.sake.deder.core.*
 
 class SummarizableSuite extends munit.FunSuite {
 

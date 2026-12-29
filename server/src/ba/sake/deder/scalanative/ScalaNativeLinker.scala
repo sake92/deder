@@ -1,6 +1,6 @@
 package ba.sake.deder.scalanative
 
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 import java.util.Optional
 import scala.jdk.CollectionConverters.*

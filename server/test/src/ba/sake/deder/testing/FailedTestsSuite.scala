@@ -1,6 +1,6 @@
 package ba.sake.deder.testing
 
-import ba.sake.deder.ServerNotificationsLogger
+import ba.sake.deder.core.ServerNotificationsLogger
 import DederTestStatus.{Failure, Skipped, Success}
 
 class FailedTestsSuite extends munit.FunSuite {

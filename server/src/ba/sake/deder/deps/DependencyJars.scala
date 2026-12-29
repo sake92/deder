@@ -1,7 +1,7 @@
 package ba.sake.deder.deps
 
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.{*, given}
+import ba.sake.deder.core.{*, given}
 import ba.sake.deder.plugin.Hashable
 import ba.sake.deder.plugin.internal.HashUtils
 

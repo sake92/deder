@@ -2,7 +2,7 @@ package ba.sake.deder.pluginhost
 
 import scala.jdk.OptionConverters.*
 import xsbti.compile.CompileOrder
-import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject.{DederModule, JavaModule}
 import ba.sake.deder.deps.DependencyResolverApi
 import ba.sake.deder.plugin as api

@@ -1,6 +1,6 @@
 package ba.sake.deder.deps
 
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 class DederCoursierLoggerSuite extends munit.FunSuite {
 

@@ -11,7 +11,7 @@ import java.util.jar.JarOutputStream
 import com.eed3si9n.jarjarabrams.{ShadeRule, Shader, ShadeTarget}
 import com.typesafe.scalalogging.StrictLogging
 import scala.io.Source
-import ba.sake.deder.{DederException, OTEL}
+import ba.sake.deder.core.{DederException, OTEL}
 import scala.util.Using
 import scala.util.control.NonFatal
 import java.util.zip.Deflater

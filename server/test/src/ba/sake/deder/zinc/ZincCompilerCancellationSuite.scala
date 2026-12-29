@@ -1,7 +1,7 @@
 package ba.sake.deder.zinc
 
 import java.util.concurrent.atomic.AtomicBoolean
-import ba.sake.deder.{
+import ba.sake.deder.core.{
   CacheStatsRegistry,
   DederGlobals,
   ProjectContext,

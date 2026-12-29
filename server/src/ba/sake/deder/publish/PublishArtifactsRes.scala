@@ -2,7 +2,7 @@ package ba.sake.deder.publish
 
 import ba.sake.deder.plugin.Hashable
 
-import ba.sake.deder.{*, given}
+import ba.sake.deder.core.{*, given}
 import ba.sake.tupson.JsonRW
 
 case class PublishArtifactsRes(
