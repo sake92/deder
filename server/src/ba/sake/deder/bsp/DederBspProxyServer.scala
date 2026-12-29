@@ -1,5 +1,7 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.project.*
 import ba.sake.deder.scalajs.ScalaJsTasks
 import ba.sake.deder.scalanative.ScalaNativeTasks
 
@@ -15,7 +17,6 @@ import com.typesafe.scalalogging.StrictLogging
 import com.google.gson.{Gson, JsonParser, TypeAdapter, TypeAdapterFactory}
 import com.google.gson.reflect.TypeToken
 import com.google.gson.stream.{JsonReader, JsonWriter}
-import ba.sake.deder.*
 import ba.sake.deder.core.*
 import scala.compiletime.uninitialized
 

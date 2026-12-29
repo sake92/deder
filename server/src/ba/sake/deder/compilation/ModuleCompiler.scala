@@ -3,7 +3,7 @@ package ba.sake.deder.compilation
 import java.io.File
 import java.util.function.Supplier
 import xsbti.compile.CompileOrder
-import ba.sake.deder.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject.{CompileOrder as ConfigCompileOrder, ScalaJsModule}
 import ba.sake.deder.deps.{Dependency, DependencyJars}

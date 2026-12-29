@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.coretasks.*
+
 class ScalafixUtilsSuite extends munit.FunSuite {
 
   // `scalaXY` entries of scalafix-interfaces.properties for Scalafix 0.14.10

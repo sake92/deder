@@ -6,8 +6,9 @@ import scala.util.{Properties, Using}
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.config.DederProject.{JavaModule, ModuleType}
-import ba.sake.deder.*
 import ba.sake.deder.core.{*, given}
 import ba.sake.deder.deps.Dependency
 

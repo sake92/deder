@@ -2,6 +2,9 @@ package ba.sake.deder
 
 import java.util.UUID
 import scala.util.Random
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.project.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.publish.PublishTasks

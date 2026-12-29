@@ -1,4 +1,4 @@
-package ba.sake.deder
+package ba.sake.deder.tasks
 
 import java.time.{Duration, Instant}
 import ba.sake.tupson.JsonRW

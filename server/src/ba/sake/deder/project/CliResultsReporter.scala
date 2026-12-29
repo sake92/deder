@@ -1,9 +1,10 @@
-package ba.sake.deder
+package ba.sake.deder.project
 
 import java.time.Duration
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.testing.TestResultsSummary
 

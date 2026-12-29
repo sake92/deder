@@ -1,6 +1,8 @@
 package ba.sake.deder
 
 import scala.jdk.CollectionConverters.*
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.config.ConfigParser
 import ba.sake.deder.config.DederProject.*
 

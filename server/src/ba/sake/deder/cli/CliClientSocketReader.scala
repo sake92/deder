@@ -6,7 +6,7 @@ import java.nio.charset.StandardCharsets
 import java.util.concurrent.BlockingQueue
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.*
-import ba.sake.deder.*
+import ba.sake.deder.project.*
 import ba.sake.deder.core.*
 import ox.*
 

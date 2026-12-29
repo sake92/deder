@@ -1,6 +1,6 @@
 package ba.sake.deder.scalajs
 
-import ba.sake.deder.IsolatedWorkerLoader
+import ba.sake.deder.tasks.IsolatedWorkerLoader
 import ba.sake.deder.scalajs.workerapi.ScalaJsWorker
 
 /** Scala.js linker/test adapter at the version a module needs, see [[IsolatedWorkerLoader]]. */

@@ -1,6 +1,6 @@
 package ba.sake.deder.deps
 
-import ba.sake.deder.DependencyDedup
+import ba.sake.deder.tasks.DependencyDedup
 import ba.sake.deder.deps.Dependency
 
 class DependencyDedupSuite extends munit.FunSuite {

@@ -1,5 +1,6 @@
-package ba.sake.deder
+package ba.sake.deder.project
 
+import ba.sake.deder.tasks.*
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.deps.DependencyResolver
 

@@ -1,7 +1,7 @@
 package ba.sake.deder.cli
 
-import ba.sake.deder.TasksResolver
 import scala.util.boundary
+import ba.sake.deder.tasks.TasksResolver
 
 class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[String]) {
 

@@ -1,6 +1,6 @@
 package ba.sake.deder.cli
 
-import ba.sake.deder.LoadedPluginInfo
+import ba.sake.deder.tasks.LoadedPluginInfo
 import ba.sake.deder.core.PlainTextWritable
 
 class CliPluginsOutputSuite extends munit.FunSuite {

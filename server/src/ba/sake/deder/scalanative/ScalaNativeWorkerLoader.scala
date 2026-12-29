@@ -1,6 +1,6 @@
 package ba.sake.deder.scalanative
 
-import ba.sake.deder.IsolatedWorkerLoader
+import ba.sake.deder.tasks.IsolatedWorkerLoader
 import ba.sake.deder.scalanative.workerapi.ScalaNativeWorker
 
 /** Scala Native `tools`/`test-runner` at the version a module needs, see [[IsolatedWorkerLoader]]. */

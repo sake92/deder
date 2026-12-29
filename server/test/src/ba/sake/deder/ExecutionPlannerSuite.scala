@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.config.ConfigParser
 import ba.sake.deder.config.DederProject.*
 

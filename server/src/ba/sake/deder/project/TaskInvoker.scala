@@ -1,8 +1,10 @@
-package ba.sake.deder
+package ba.sake.deder.project
 
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.WildcardUtils
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 
 /** Runs tasks by name, the same way `deder exec` does, for server-side callers such as the Tooling Protocol. */

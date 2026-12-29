@@ -1,5 +1,6 @@
 package ba.sake.deder
 
+import ba.sake.deder.tasks.*
 import ba.sake.deder.config.DederProject.ModuleType
 
 class TasksRegistryApiAdapterSuite extends munit.FunSuite {

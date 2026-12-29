@@ -2,11 +2,12 @@ package ba.sake.deder.publish
 
 import scala.jdk.CollectionConverters.*
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.publish.{Hasher, PgpSigner, PomGenerator, PomSettings, Publisher}
 import ba.sake.deder.config.DederProject.*
 import ba.sake.deder.config.DederCredentials.*
 import ba.sake.deder.config.CredentialsParser
-import ba.sake.deder.*
 import ba.sake.deder.core.{*, given}
 import ba.sake.deder.jvm.*
 import ba.sake.deder.compilation.MultiRelease

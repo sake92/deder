@@ -1,4 +1,4 @@
-package ba.sake.deder
+package ba.sake.deder.project
 
 import java.time.{Duration, Instant}
 import java.time.format.{DateTimeFormatter, FormatStyle}
@@ -13,9 +13,11 @@ import scala.util.Using
 import com.typesafe.scalalogging.StrictLogging
 import io.opentelemetry.api.trace.StatusCode
 import scala.jdk.CollectionConverters.*
+import ba.sake.deder.WildcardUtils
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.config.{ConfigParser, DederProject}
-import ba.sake.deder.bsp.BspConnections
 import ba.sake.deder.cli.TabCompleter
 import ba.sake.deder.deps.DependencyResolver
 import ba.sake.deder.pluginhost.{
