@@ -745,6 +745,38 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       DependencyJars((resolvedJars ++ localJars).distinct)
     }
 
+  // A Java module doesn't have a Scala library of its own, but needs the one of a Scala module it depends on.
+  private val allMandatoryDependenciesTask = CachedTaskBuilder
+    .make[Seq[deps.Dependency]](
+      name = "allMandatoryDependencies",
+      transitive = true,
+      category = "Dependencies",
+      internal = true
+    )
+    .dependsOn(mandatoryDependenciesTask)
+    .build { ctx =>
+      (ctx.depResults._1 ++ ctx.transitiveResults.flatten.flatten).distinct
+    }
+
+  // Resolved together, so that there is one version of each library. The JARs of `moduleDeps` can't be appended instead:
+  // each module resolves its own, maybe to other versions.
+  private val runtimeJarsTask = TaskBuilder
+    .make[DependencyJars](
+      name = "runtimeJars",
+      category = "Dependencies",
+      internal = true
+    )
+    .withDescription("Resolved JARs that the module and the modules it depends on need at runtime")
+    .dependsOn(allMandatoryDependenciesTask)
+    .dependsOn(allDependenciesTask)
+    .dependsOn(allLocalJarsTask)
+    .build { ctx =>
+      val (mandatoryDependencies, dependencies, localJars) = ctx.depResults
+      val resolvedJars =
+        ctx.dependencyResolver.fetchFiles(mandatoryDependencies ++ dependencies, Some(ctx.notifications))
+      DependencyJars((resolvedJars ++ localJars).distinct)
+    }
+
   // Derive absolute classpath entries from the current global root; never persist them across copies.
   val compileClasspathTask = TaskBuilder
     .make[Seq[os.Path]](
@@ -1395,8 +1427,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(resourcesTask)
     .dependsOn(allGeneratedResourcesTask)
     .dependsOn(multiReleaseJarsTask)
+    .dependsOn(runtimeJarsTask)
     .build { ctx =>
-      val (_, compileClasspath, resourceDirs, generatedResourceDirs, multiReleaseJars) = ctx.depResults
+      val (_, compileClasspath, resourceDirs, generatedResourceDirs, multiReleaseJars, runtimeJars) = ctx.depResults
       val resources = resourceDirs.map(_.absPath).filter(p => os.exists(p))
       val generatedResources = generatedResourceDirs.map(_.absPath).filter(p => os.exists(p))
       val localRunClasspath = compileClasspath ++ resources ++ generatedResources
@@ -1404,8 +1437,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       val jarOf = multiReleaseJars.map(j => j.classesDir.absPath -> j.jar.absPath).toMap
       val classesDirOf = jarOf.map(_.swap)
       val transitiveRunClasspath = ctx.transitiveResults.flatten.flatten.map(p => classesDirOf.getOrElse(p, p))
-      (Classpath(localRunClasspath) ++ Classpath(transitiveRunClasspath)).directoriesFirst.entries
-        .map(p => jarOf.getOrElse(p, p))
+      val directories = (Classpath(localRunClasspath) ++ Classpath(transitiveRunClasspath)).directories
+      // Directories first, as Maven and sbt do. Otherwise an external JAR of an older version of a module in this build
+      // (pulled in transitively, e.g. by a library that depends on it) would shadow the module's own classes.
+      directories.entries.map(p => jarOf.getOrElse(p, p)) ++ runtimeJars.files
     }
 
   // Scalac loads each plugin from one JAR. Not `assembly`: its manifest has the module version, often from git, so every
@@ -1748,9 +1783,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     compileOnlyDependenciesTask,
     compileOnlyJarsTask,
     mandatoryDependenciesTask,
+    allMandatoryDependenciesTask,
     dependenciesTask,
     allDependenciesTask,
     dependencyJarsTask,
+    runtimeJarsTask,
     depsTreeTask,
     depsUpdatesTask,
     depSourcesTask,

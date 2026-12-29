@@ -69,6 +69,38 @@ class BomIntegrationSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("the runtime classpath has one version of a library that modules want in different versions") {
+    withTestProject("sample-projects/bom") { projectPath =>
+      val repo = projectPath / "local-repo"
+      Seq("1.0", "2.0").foreach(v => publish(repo, "core", v, ""))
+      val buildFile = projectPath / "deder.pkl"
+      val build = os
+        .read(buildFile)
+        .replace("__LOCAL_REPO_URL__", repo.toNIO.toUri.toString)
+        .replace("\"com.example:bom:1.0\"", "")
+        .replace("\"com.example:greeter\"", "\"com.example:core:1.0\"")
+      def coreJars(module: String): Seq[String] = {
+        val res = executeDederCommand(projectPath, "exec", "--no-color", "-t", "runClasspath", "-m", module)
+        val out = res.out.text() + res.err.text()
+        assert(res.exitCode == 0, out)
+        "core-[0-9.]+\\.jar".r.findAllIn(out).toSeq.distinct
+      }
+      Seq("deps { \"com.example:core:2.0\" }" -> "2.0", "" -> "1.0").foreach { (appConfig, expected) =>
+        os.write.over(buildFile, build.replace("  id = \"app\"", s"  id = \"app\"\n  $appConfig"))
+        assertEquals(coreJars("app"), Seq(s"core-$expected.jar"))
+        assertEquals(coreJars("lib"), Seq("core-1.0.jar"))
+      }
+      // a forced older version
+      val libWants2 = build.replace("core:1.0", "core:2.0")
+      os.write.over(
+        buildFile,
+        libWants2.replace("  id = \"app\"", "  id = \"app\"\n  forcedVersions { \"com.example:core:1.0\" }")
+      )
+      assertEquals(coreJars("app"), Seq("core-1.0.jar"))
+      assertEquals(coreJars("lib"), Seq("core-2.0.jar"))
+    }
+  }
+
   private def dependency(name: String, version: String): String =
     s"<dependency><groupId>com.example</groupId><artifactId>$name</artifactId><version>$version</version></dependency>"
 
