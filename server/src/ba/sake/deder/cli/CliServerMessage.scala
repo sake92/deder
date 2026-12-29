@@ -4,9 +4,6 @@ import ba.sake.deder.{ServerNotification, cli, DederGlobals}
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.RequestContext
 
-enum LogLevel derives JsonRW:
-  case ERROR, WARNING, INFO, DEBUG, TRACE
-
 enum CliServerMessage derives JsonRW {
   /** @param partial true when this is a non-final chunk of a larger text: the client must NOT add a newline after it */
   case Output(text: String, partial: Boolean = false)

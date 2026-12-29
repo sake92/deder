@@ -35,7 +35,7 @@ class SbtProjectAnalyzer(
       .flatMap { case ((rootPath, _), modules) =>
         // a matrix can have custom axes, then there are more projects for the same platform and Scala version
         def platformAndVersion(pe: ExportedProjectExportFile) =
-          (SbtProjectAnalyzer.isScalaJs(pe), SbtProjectAnalyzer.isScalaNative(pe), pe.exportedScalaVersion)
+          (SbtPlatforms.isScalaJs(pe), SbtPlatforms.isScalaNative(pe), pe.exportedScalaVersion)
         if modules.exists(_.isFromMatrix) && modules.distinctBy(platformAndVersion).size < modules.size then
           modules.map(pe => RawGroup(rootPath, Seq(pe)))
         // plain JVM projects can live in `.js` / `.native` directories too, e.g. tests that run a linked app
@@ -195,8 +195,8 @@ class SbtProjectAnalyzer(
     val concreteExports = rg.modules.map { pe =>
       val platform =
         if isCross then platformRefName(pe)
-        else if SbtProjectAnalyzer.isScalaJs(pe) then "js"
-        else if SbtProjectAnalyzer.isScalaNative(pe) then "native"
+        else if SbtPlatforms.isScalaJs(pe) then "js"
+        else if SbtPlatforms.isScalaNative(pe) then "native"
         else "main"
       ConcreteExport(
         sbtProjectId = pe.id,
@@ -609,15 +609,6 @@ object SbtProjectAnalyzer {
       case ExportedPlatform.Jvm    => true
     }
   }
-
-  /** The plugin adds this library, JVM projects that only have something else from Scala.js don't have it. */
-  private[sbt] def isScalaJs(pe: ExportedProjectExportFile): Boolean =
-    pe.plugins.exists(_.contains("ScalaJSPlugin")) &&
-      pe.externalDependencies.exists(d => d.organization == "org.scala-js" && d.name.startsWith("scalajs-library"))
-
-  private[sbt] def isScalaNative(pe: ExportedProjectExportFile): Boolean =
-    pe.plugins.exists(_.contains("ScalaNativePlugin")) &&
-      pe.externalDependencies.exists(d => d.organization == "org.scala-native" && d.name.startsWith("nativelib"))
 
   /** `-scalajs` is added by Deder too. The source map URI has the path of this checkout and the current commit in it. */
   private def isScalaJsBuildOption(option: String): Boolean =

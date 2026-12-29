@@ -22,11 +22,7 @@ import org.pkl.core.project.{Project, ProjectDependenciesResolver}
   */
 object PklEvaluators extends StrictLogging {
 
-  val ProjectFileName = "PklProject"
-  val DepsFileName = "PklProject.deps.json"
-
-  /** `pkl/` in Deder's global cache directory, see [[ba.sake.deder.plugin.internal.DederCacheDir]]. */
-  val cacheDir: os.Path = ba.sake.deder.plugin.internal.DederCacheDir.pklPackages
+  import PklProjectFiles.*
 
   @volatile private var httpRewrites: Seq[(URI, URI)] = Seq.empty
 

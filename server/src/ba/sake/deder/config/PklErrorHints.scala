@@ -7,7 +7,7 @@ object PklErrorHints {
 
   def hint(e: PklException, projectDir: Option[os.Path]): String = {
     val message = Option(e.getMessage).getOrElse("")
-    val noProject = projectDir.forall(dir => !os.exists(dir / PklEvaluators.ProjectFileName))
+    val noProject = projectDir.forall(dir => !os.exists(dir / PklProjectFiles.ProjectFileName))
     if noProject && message.contains("no project found") then
       s"""
          |Hint: imports like `@deder/DederProject.pkl` need a PklProject file next to deder.pkl, declaring the dependencies:
