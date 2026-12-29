@@ -81,7 +81,7 @@ Wildcard patterns (`%`) are supported for both `-m` and `-t` flags.
 ### Two task kinds
 
 - **`TaskImpl`** — always executes. Computes `outputHash = Hashable[T].hashStr(result)` so downstream tasks can detect changes. No `inputsHash` is stored; `changed` is always reported as `true`.
-- **`CachedTask`** — computes `inputsHash` from dependency output hashes, arguments, and an optional task implementation version. If a `metadata.json` with the same `inputsHash` already exists on disk, the stored result is reused; otherwise the task re-executes and writes new metadata. `changed = newOutputHash != oldOutputHash`. A `CachedTask` must have at least one dep — enforced at compile time via `Deps <:< NonEmptyTuple` on `CachedTaskBuilder.build`.
+- **`CachedTask`** — computes `inputsHash` from dependency output hashes, arguments (only for tasks that use them, so `test MySuite` doesn't recompile), and an optional task implementation version. If a `metadata.json` with the same `inputsHash` already exists on disk, the stored result is reused; otherwise the task re-executes and writes new metadata. `changed = newOutputHash != oldOutputHash`. A `CachedTask` must have at least one dep — enforced at compile time via `Deps <:< NonEmptyTuple` on `CachedTaskBuilder.build`.
 
 ### The hash chain
 
