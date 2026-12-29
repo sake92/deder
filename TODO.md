@@ -22,14 +22,11 @@ In priority order:
 
 1. [ ] Multi-release JARs: compile e.g. `src/main/java22` with its own `--release` into `META-INF/versions/22`,
    and a way to run tests against the JAR
-2. [ ] Use a module of the build as an annotation processor / javac plugin (e.g. own ErrorProne checks).
-   Now it must be published to a local repository first
-3. [ ] Source includes/excludes: `fuzz` compiles only a few files of `core/src/test/java`
-4. [ ] Resource filtering (`${project.version}`, git revision in `.properties` files), maybe as a plugin
+2. [ ] Source includes/excludes: `fuzz` compiles only a few files of `core/src/test/java`
+3. [ ] Resource filtering (`${project.version}`, git revision in `.properties` files), maybe as a plugin
 
 Maven import:
 
-- [ ] processors that are modules of the build become Maven coordinates that can't be resolved (see 2)
 - [ ] a SNAPSHOT server writes a config version that isn't released (0.28.1) to `PklProject`, so the build doesn't load.
   Now there is only a warning
 

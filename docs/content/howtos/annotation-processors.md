@@ -19,6 +19,33 @@ javacAnnotationProcessorDeps {
 They run in their own classloader: they see the JDK, javac and their own dependencies, but not the libraries of the
 Deder server. So `javacAnnotationProcessorDeps` must bring everything the processor needs.
 
+## Use a module as a processor
+
+An annotation processor or javac plugin can be a module of the same project, e.g. your own ErrorProne checks.
+Put it in `javacAnnotationProcessorModuleDeps`:
+
+```pkl
+local const processor: JavaModule = new {
+  id = "processor"
+}
+
+local const app: JavaModule = new {
+  id = "app"
+  javacAnnotationProcessorModuleDeps { processor }
+}
+```
+
+Deder compiles `processor` first, and recompiles `app` when the processor changes. Its dependencies are included.
+The processor is only used by the compiler: it doesn't go on the classpath of `app`. If `app` also needs its annotations,
+put them in a separate module and add that one to `moduleDeps`.
+
+Like any other processor it needs a service file, e.g.
+`processor/resources/META-INF/services/javax.annotation.processing.Processor` with the name of its class.
+
+If modules share a template, don't put `javacAnnotationProcessorModuleDeps` in a template that the processor module uses too:
+it would depend on itself. For Scala compiler plugins see
+[scalacPluginModuleDeps](/howtos/dependencies.html#how-to-use-a-module-as-a-scalac-plugin).
+
 ## ErrorProne
 
 ```pkl

@@ -1,0 +1,21 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const naming: JavaModule = new {
+  id = "naming"
+}
+
+local const processor: JavaModule = new {
+  id = "processor"
+  moduleDeps { naming }
+}
+
+local const app: JavaModule = new {
+  id = "app"
+  javacAnnotationProcessorModuleDeps { processor }
+}
+
+modules {
+  naming
+  processor
+  app
+}

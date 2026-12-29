@@ -673,7 +673,12 @@ class DederBspServer(
           val semanticdbDir = DederGlobals.semanticdbDir(moduleId)
           val javacOptions = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.javacOptionsTask)(Seq.empty)
           val javacAnnotationProcessors =
-            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.javacAnnotationProcessorsTask)(DependencyJars(Seq.empty)).files
+            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.javacAnnotationProcessorsTask) {
+              // e.g. a module used as a processor doesn't compile: keep the other processors
+              tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.javacAnnotationProcessorJarsTask)(
+                DependencyJars(Seq.empty)
+              )
+            }.files
           val finalJavacOptions = javacOptions ++
             Seq(
               "-processorpath",
@@ -764,7 +769,12 @@ class DederBspServer(
             tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.scalacOptionsTask)(Seq.empty)
           val semanticdbDir = DederGlobals.semanticdbDir(moduleId)
           val scalacPlugins =
-            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.scalacPluginsTask)(DependencyJars(Seq.empty)).files
+            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.scalacPluginsTask) {
+              // e.g. a module used as a plugin doesn't compile: keep the other plugins
+              tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.scalacPluginJarsTask)(
+                DependencyJars(Seq.empty)
+              )
+            }.files
           val semanticdbOptions =
             if scalaVersion.startsWith("3.") then
               scalacPlugins.map(p => s"-Xplugin:${p.toString}") ++

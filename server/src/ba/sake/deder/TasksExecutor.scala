@@ -196,11 +196,14 @@ class TasksExecutor(
 
       Using.resource(taskSpan.makeCurrent()) { scope =>
         val allTaskDeps = tasksGraph.outgoingEdgesOf(ti).asScala.toSeq
-        val depResults = allTaskDeps.flatMap { depEdge =>
+        val sameModuleResults = allTaskDeps.flatMap { depEdge =>
           val d = tasksGraph.getEdgeTarget(depEdge)
           val depRes = taskResults(d.id)
           Option.when(d.module == ti.module)(depRes)
         }
+        val otherModulesResults =
+          ti.task.otherModulesDeps(ti.module).map((module, task) => taskResults(s"${module.id}.${task.name}"))
+        val depResults = sameModuleResults ++ otherModulesResults
         val transitiveResults = getTransitiveResults(ti, taskResults, allTaskDeps)
         val dependentModulesTree = dependentModulesTreeFor(ti.module)
         val (taskRes, changed, fromCache) = ti.task.executeUnsafe(

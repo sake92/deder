@@ -62,6 +62,18 @@ class TasksResolver(
             graph.addEdge(taskInstance, depInstance)
           }
         }
+        taskInstance.task.otherModulesDeps(module).foreach { (otherModule, otherTask) =>
+          val depInstance = taskInstancesPerModule
+            .getOrElse(otherModule.id, Seq.empty)
+            .find(_.task.name == otherTask.name)
+            .getOrElse(
+              throw DederException(
+                s"Module '${module.id}' uses module '${otherModule.id}', which is not in `modules` or has no '${otherTask.name}' task"
+              )
+            )
+          graph.addVertex(depInstance) // add if not already
+          graph.addEdge(taskInstance, depInstance)
+        }
         // if this task triggers a task in depending module, e.g. compile->compile
         if taskInstance.task.transitive then
           module.moduleDeps.asScala.foreach { moduleDep =>

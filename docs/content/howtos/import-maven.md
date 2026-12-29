@@ -36,7 +36,7 @@ children inherit.
 | `Foo_2.13` artifacts in a Scala 2.13 module                            | `org::Foo:version`                                           |
 | `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`), also of the test module |
 | `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
-| `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps` |
+| `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build |
 | Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module                              |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
 | extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |

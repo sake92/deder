@@ -76,6 +76,30 @@ If this is a Scala `3.7.2` module, then it resolves to `"org.wartremover:wartrem
 Notice how it adds the *full Scala version* suffix `_3.7.2`, not just the binary version.
 This is because compiler plugins depend on compiler internals, so they have to use a specific version.
 
+## How to use a module as a Scalac plugin?
+
+A Scala compiler plugin can be a module of the same project:
+
+```pkl
+local const myPlugin: ScalaModule = new {
+  id = "my-plugin"
+  scalaVersion = "3.7.4"
+  compileOnlyDeps { "org.scala-lang::scala3-compiler:3.7.4" } // Scala 2: "org.scala-lang:scala-compiler:2.13.18"
+}
+
+local const app: ScalaModule = new {
+  id = "app"
+  scalaVersion = "3.7.4"
+  scalacPluginModuleDeps { myPlugin }
+}
+```
+
+The plugin needs its descriptor in `my-plugin/resources`: `plugin.properties` for Scala 3, `scalac-plugin.xml` for Scala 2.
+Both modules must use the same `scalaVersion`. Dependencies of the plugin are included.
+When the plugin changes, Deder recompiles the modules that use it.
+
+For Java see [Annotation processors](/howtos/annotation-processors.html#use-a-module-as-a-processor).
+
 ## How to use a BOM?
 
 A BOM ("bill of materials") is a list of library versions that are tested together, published as a Maven artifact.

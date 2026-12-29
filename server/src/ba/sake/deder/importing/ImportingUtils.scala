@@ -20,10 +20,12 @@ object ImportingUtils {
     "mainClass",
     "deps",
     "javacAnnotationProcessorDeps",
+    "javacAnnotationProcessorModuleDeps",
     "javaSemanticdbVersion",
     "scalaVersion",
     "scalacOptions",
     "scalacPluginDeps",
+    "scalacPluginModuleDeps",
     "scalaSemanticdbVersion",
     "testFrameworks",
     "manifest"

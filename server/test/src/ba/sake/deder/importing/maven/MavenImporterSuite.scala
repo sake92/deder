@@ -404,6 +404,22 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(m.testAnnotationProcessorDeps, Seq(jmh))
   }
 
+  test("annotationProcessorPaths that are modules of the build become javacAnnotationProcessorModuleDeps") {
+    val app = withPlugins(
+      project("app", "app", ""),
+      """<plugin><artifactId>maven-compiler-plugin</artifactId><configuration><annotationProcessorPaths>
+        |  <path><groupId>com.example</groupId><artifactId>checks</artifactId><version>1.0.0</version></path>
+        |  <path><groupId>org.mapstruct</groupId><artifactId>mapstruct-processor</artifactId><version>1.6.3</version></path>
+        |</annotationProcessorPaths></configuration></plugin>""".stripMargin
+    )
+    val (build, _) = analyze(projects(noPlugins(project("checks", "checks", "")), app))
+    val m = build.modules.find(_.id == "app").get
+    assertEquals(m.annotationProcessorModuleDeps, Seq("checks.main"))
+    assertEquals(m.annotationProcessorDeps, Seq("org.mapstruct:mapstruct-processor:1.6.3"))
+    val pkl = MavenPklRenderer.render(build)
+    assert(pkl.contains("    javacAnnotationProcessorModuleDeps {\n      checks.main\n    }"), pkl)
+  }
+
   test("annotationProcessorPaths replace the processors on the classpath") {
     val xml = withPlugins(
       project("lib", "", providedLombokAndServlet),

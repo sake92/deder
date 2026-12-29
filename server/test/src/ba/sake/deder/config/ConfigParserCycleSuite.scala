@@ -15,7 +15,7 @@ class ConfigParserCycleSuite extends munit.FunSuite {
   private def assertCycleError(results: Seq[Either[String, DederProject]], expectedCycle: String)(using munit.Location) =
     results.foreach { result =>
       val err = result.left.getOrElse(fail(s"expected an error, got $result"))
-      assert(err.contains(s"Cyclic moduleDeps: $expectedCycle"), err)
+      assert(err.contains(s"Cyclic module dependencies (in moduleDeps, javacAnnotationProcessorModuleDeps or scalacPluginModuleDeps): $expectedCycle"), err)
     }
 
   test("reports a 2-module moduleDeps cycle instead of crashing") {
@@ -51,6 +51,27 @@ class ConfigParserCycleSuite extends munit.FunSuite {
           |""".stripMargin
       ),
       "a -> a"
+    )
+  }
+
+  test("reports cycles through annotation processors and compiler plugins") {
+    // easy to do by accident, with a processor in a template that the processor module uses too
+    assertCycleError(
+      parseBoth(
+        """local const a: JavaModule = new { id = "a"; javacAnnotationProcessorModuleDeps { a } }
+          |modules { a }
+          |""".stripMargin
+      ),
+      "a -> a"
+    )
+    assertCycleError(
+      parseBoth(
+        """local const app: ScalaModule = new { id = "app"; scalaVersion = "3.7.4"; scalacPluginModuleDeps { plugin } }
+          |local const plugin: ScalaModule = new { id = "plugin"; scalaVersion = "3.7.4"; moduleDeps { app } }
+          |modules { app; plugin }
+          |""".stripMargin
+      ),
+      "app -> plugin -> app"
     )
   }
 
