@@ -37,6 +37,7 @@ children inherit.
 | `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`), also of the test module |
 | `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
 | `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps` |
+| Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module                              |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
 | extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |
 | `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`                                                  |
@@ -68,7 +69,8 @@ tree, Deder the highest. Compare `deder exec -t depsTree` with `mvn dependency:t
 ## What is not mapped
 
 The import warns about what it skips, including `excludes` and `testExcludes` of `maven-compiler-plugin`: Deder compiles
-all files in the source directories, so move or delete the excluded ones. Some things it leaves out without a warning:
+all files in the source directories, so move or delete the excluded ones. It also skips additional executions of the
+compiler and Surefire plugins (e.g. for a multi-release JAR): Deder compiles and tests a module once. Some things it leaves out without a warning:
 
 - other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html)
   or add a task

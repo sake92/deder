@@ -35,7 +35,7 @@ They are useful in `deder plan` output and can be inspected directly.
 | `sourceFiles` | all | Returns all `.scala`/`.java` source files found under the source roots. Cached. |
 | `resources` | all | Returns the list of configured resource root directories. |
 | `javaHome` | all | Returns the configured JDK home path (`javaHome` in `deder.pkl`), or `None`. |
-| `javaVersion` | all | Returns the configured `--release` target version for `javac`. |
+| `javaVersion` | all | Returns the configured Java version for `javac`: `--release`, or `-source` and `-target` when `javacOptions` have `--add-exports`, `--add-reads` or `--patch-module` for a JDK module. |
 | `javacOptions` | all | Returns the `javacOptions` list from `deder.pkl`. |
 | `scalacOptions` | Scala | Returns the `scalacOptions` list from `deder.pkl`. |
 | `scalaVersion` | Scala | Returns the Scala version configured for the module. |

@@ -73,7 +73,7 @@ class Publisher(notifications: ServerNotificationsLogger, moduleId: String) {
   def publishSonatypeCentral(repoId: String, username: String, password: String, pom: PomSettings, filesZip: os.Path): Unit = {
     val client = Methanol.create
     val auth = Base64.getEncoder.encodeToString(s"${username}:${password}".getBytes("UTF-8"))
-    notifications.add(ServerNotification.logInfo(s"Publishing to Sonatype Central repository ...", moduleId))
+    notifications.add(ServerNotification.logInfo(s"Uploading to Sonatype Central ...", moduleId))
     val baseUrl = "https://central.sonatype.com/api/v1/publisher"
     val multipartBody = MultipartBodyPublisher
       .newBuilder()
@@ -92,7 +92,8 @@ class Publisher(notifications: ServerNotificationsLogger, moduleId: String) {
       )
     notifications.add(
       ServerNotification.logInfo(
-        s"Successfully published ${pom.groupId}:${pom.artifactId}:${pom.version} to Sonatype Central repository",
+        s"Uploaded ${pom.groupId}:${pom.artifactId}:${pom.version} to Sonatype Central (deployment ${res.body().trim}). " +
+          "It will be published once Central's checks pass, see https://central.sonatype.com/publishing/deployments",
         moduleId
       )
     )

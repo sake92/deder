@@ -10,6 +10,7 @@ import ba.sake.deder.{*, given}
 import ba.sake.deder.jvm.*
 import dependency.ScalaVersion
 import ba.sake.deder.deps.{Dependency, DependencyJars, ForcedVersions}
+import ba.sake.deder.zinc.JavacOptions
 import java.io.File
 import javax.tools.ToolProvider
 import com.typesafe.scalalogging.StrictLogging
@@ -292,6 +293,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(coreTasks.compileOnlyJarsTask)
     .dependsOn(coreTasks.scalacOptionsTask)
     .dependsOn(coreTasks.scalacPluginsTask)
+    .dependsOn(coreTasks.javacOptionsTask)
     .dependsOn(coreTasks.compileTask)
     .build { ctx =>
       val (
@@ -303,6 +305,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         compileOnlyJars,
         scalacOptions,
         scalacPlugins,
+        javacOptions,
         _
       ) = ctx.depResults
       // the doc tools resolve the same types the compiler did, so they need the compile-only JARs too
@@ -337,7 +340,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
           case _ =>
             // a module without Java sources (only resources, say) gets an empty javadoc JAR
             if sourceFiles.exists(_.ext == "java") then
-              DocGenerator.javadoc(sourceFiles, docClasspath, generatedDir, extraArgs = Seq.empty)
+              DocGenerator.javadoc(sourceFiles, docClasspath, generatedDir, JavacOptions.forJavadoc(javacOptions))
         }
 
         val resultJarPath = ctx.out / s"${pomSettings.artifactId}-javadoc.jar"
@@ -405,6 +408,20 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       (Seq(ctx.depResults._1) ++ ctx.transitiveResults.flatten.flatten).filter(_.nonEmpty).distinct
     }
 
+  // javacOptions of the module and the modules it depends on, for javadoc, which reads all their sources at once
+  private val allJavacOptionsTask = TaskBuilder
+    .make[Seq[Seq[String]]](
+      name = "allJavacOptions",
+      transitive = true,
+      category = "Documentation",
+      internal = true
+    )
+    .withDescription("javacOptions of the module and of the modules it depends on")
+    .dependsOn(coreTasks.javacOptionsTask)
+    .build { ctx =>
+      (Seq(ctx.depResults._1) ++ ctx.transitiveResults.flatten.flatten).filter(_.nonEmpty).distinct
+    }
+
   val docSiteTask = CachedTaskBuilder
     .make[DederPath](name = "docSite", category = "Documentation")
     .withDescription("HTML API docs of the module and of the modules it depends on, in one site")
@@ -414,8 +431,10 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(allCompileOnlyJarsTask)
     .dependsOn(allScalacPluginsTask)
     .dependsOn(allScalacOptionsTask)
+    .dependsOn(allJavacOptionsTask)
     .build { ctx =>
-      val (runClasspath, allSources, allCompileOnlyJars, allScalacPlugins, allScalacOptions) = ctx.depResults
+      val (runClasspath, allSources, allCompileOnlyJars, allScalacPlugins, allScalacOptions, allJavacOptions) =
+        ctx.depResults
       val docClasspath = (Classpath(runClasspath) ++ Classpath(allCompileOnlyJars.files)).entries
       val modules = (ctx.module +: ctx.dependentModulesTree.flatten).distinctBy(_.id)
       val scalaModules = modules.collect { case m: ScalaModule => m }
@@ -426,7 +445,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       if scalaModules.isEmpty then {
         val javaFiles = DocGenerator.filesIn(sourceDirs, Set("java"))
         if javaFiles.isEmpty then throw DederException(s"No Java sources to document for `${ctx.module.id}`")
-        DocGenerator.javadoc(javaFiles, docClasspath, siteDir, extraArgs = Seq("-doctitle", ctx.module.id))
+        val javadocOptions = JavacOptions.forJavadoc(allJavacOptions.flatten)
+        DocGenerator.javadoc(javaFiles, docClasspath, siteDir, Seq("-doctitle", ctx.module.id) ++ javadocOptions)
       } else {
         val scalaLines = scalaModules.groupBy(m => scalaLine(m.scalaVersion))
         if scalaLines.size > 1 then
@@ -712,6 +732,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     allCompileOnlyJarsTask,
     allScalacPluginsTask,
     allScalacOptionsTask,
+    allJavacOptionsTask,
     docSiteTask,
     publishArtifactsTask,
     publishLocalTask,

@@ -5,11 +5,8 @@
 
 In priority order:
 
-1. [ ] All-or-nothing publishing: each module uploads its own Central bundle, so a failure midway can leave a partial release
-2. [ ] Publishing a BOM, for multi-module libraries
-3. [ ] Java modules (JPMS): no module path support found. Wait for demand
-
-Skip: `--fail-on-severity` (`-Werror` covers compiler warnings), lifecycle phases, password encryption tool, shell.
+1. [ ] Publishing a BOM, for multi-module libraries
+2. [ ] Java modules (JPMS): no module path support found. Wait for demand
 
 ## Gaps found by building Hardwood (https://github.com/hardwood-hq/hardwood)
 
@@ -29,16 +26,21 @@ In priority order:
    Now it must be published to a local repository first
 3. [ ] Source includes/excludes: `fuzz` compiles only a few files of `core/src/test/java`
 4. [ ] Resource filtering (`${project.version}`, git revision in `.properties` files), maybe as a plugin
-5. [ ] `javadocJar` doesn't pass `--add-exports` from `javacOptions`, so `publishLocal` fails for modules that use JDK internals
 
 Maven import:
 
-- [ ] `javaVersion` is taken from any `maven-compiler-plugin` execution: `core` got 22 from `compile-java22` instead of 21
-- [ ] Surefire `systemPropertyVariables` are dropped without a warning, add them to `jvmOptions` as `-D`
 - [ ] processors that are modules of the build become Maven coordinates that can't be resolved (see 2)
-- [ ] `javaVersion` together with `--add-exports` of JDK modules doesn't compile (`--release` forbids it): use `-source`/`-target`
-- [ ] `argLine` with `@file` becomes an absolute path of this machine
 - [ ] a SNAPSHOT server writes a config version that isn't released (0.28.1) to `PklProject`, so the build doesn't load.
   Now there is only a warning
 
 Possible plugins: import sorting (impsort) and Java API compatibility reports (japicmp).
+
+## WONT DO
+
+Already considered and rejected, don't add these again:
+
+- All-or-nothing publishing (one Central bundle for all modules, waiting for its validation): complicates the executor and
+  slows down `publish` for little benefit. In CI, run `publishLocal` for all modules before `publish`,
+  see `docs/content/howtos/ci-release.md`
+- `--fail-on-severity`: `-Werror` covers compiler warnings
+- Maven lifecycle phases, password encryption tool, shell

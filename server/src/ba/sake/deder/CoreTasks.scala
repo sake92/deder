@@ -10,7 +10,7 @@ import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import dependency.ScalaVersion
 import ba.sake.deder.compilation.CompilationSummary
-import ba.sake.deder.zinc.{DederZincLogger, JdkUtils, ZincCompilersCache}
+import ba.sake.deder.zinc.{DederZincLogger, JavacOptions, JdkUtils, ZincCompilersCache}
 import xsbti.compile.CompileOrder
 import ba.sake.deder.publish.GitSemVer
 import ba.sake.deder.config.DederProject.{
@@ -1106,7 +1106,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             )
             .toSeq
             .flatten ++
-          javaVersion.map(v => Seq("--release", v)).getOrElse(Seq.empty) ++
+          javaVersion.map(JavacOptions.forJavaVersion(_, javacOptions)).getOrElse(Seq.empty) ++
           // https://github.com/sourcegraph/scip-java/issues/390
           Option.when(semanticdbEnabled)(
             s"-Xplugin:semanticdb -sourceroot:${DederGlobals.projectRootDir} -targetroot:${semanticdbDir.absPath} -build-tool:sbt"
