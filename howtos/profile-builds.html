@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Profile a build | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#profile-a-build">Profile a build</a>
+         <ul>
+          <li><a href="#record-a-trace">Record a trace</a></li>
+          <li><a href="#read-it">Read it</a></li>
+          <li><a href="#stop-recording">Stop recording</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="profile-a-build">Profile a build<a href="#profile-a-build" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>The Deder server records its work as <a href="https://sake92.github.io/deder/howtos/otel.html">OTEL</a> traces. The standard OTEL Java agent can write them to a file, so you (or an AI agent) can see what makes a build slow without running a collector or a UI.</p>
+   <h2 id="record-a-trace">Record a trace<a href="#record-a-trace" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Run this in the root of the project, on macOS or Linux:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">mkdir -p .deder/profile
+curl -fL -o .deder/profile/otel.jar https://github.com/open-telemetry/opentelemetry-java-instrumentation/releases/download/v2.34.0/opentelemetry-javaagent.jar
+
+cat &gt; .deder/profile/otel.yaml &lt;&lt;EOF
+file_format: "1.0"
+tracer_provider:
+  processors:
+    - batch:
+        schedule_delay: 500
+        exporter:
+          otlp_file/development:
+            output_stream: file://$PWD/.deder/profile/traces.jsonl
+EOF
+</code></pre>
+   <p>Add the agent to <code>JAVA_OPTS</code> in <code>.deder/server.properties</code>, after any options that are already there:</p>
+   <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">JAVA_OPTS</span>=<span class="hljs-string">-javaagent:.deder/profile/otel.jar -Dotel.config.file=.deder/profile/otel.yaml</span>
+</code></pre>
+   <p>Restart the server and run the slow command:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder shutdown &amp;&amp; sleep 1
+deder exec -t compile
+</code></pre>
+   <p>The first command after a restart is slower, because the server's JVM is cold. To measure everyday builds, run the command once, change a source file, and run it again.</p>
+   <p>The file exporter is still in development (hence its name), so use this version of the agent, or check its docs when you change it.</p>
+   <h2 id="read-it">Read it<a href="#read-it" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>This <a href="https://jqlang.org">jq</a> script shows the last command: its slowest tasks, and the chain of dependent tasks that took the longest. It needs a Deder server newer than 0.28.0.</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">cat &gt; .deder/profile/summary.jq &lt;&lt;'EOF'
+[inputs.resourceSpans[].scopeSpans[] | select(.scope.name == "deder-server").spans[]
+  | (.attributes // [] | map({key, value: .value}) | from_entries) as $attrs
+  | {name, id: .spanId, parent: .parentSpanId,
+     start: (.startTimeUnixNano | tonumber / 1e9), end: (.endTimeUnixNano | tonumber / 1e9),
+     isTask: ($attrs | has("task.dependsOn")),
+     dependsOn: [$attrs["task.dependsOn"].arrayValue.values[]?.stringValue],
+     cached: ($attrs["task.fromCache"].boolValue // false)}
+  | .seconds = ((.end - .start) * 100 | round / 100)] as $spans
+| ($spans | map(select(.isTask)) | max_by(.end).parent) as $request
+| ($spans | map(select(.isTask and .parent == $request))) as $tasks
+| ($tasks | INDEX(.name)) as $byName
+| ($spans[] | select(.id == $request) | "\(.name): \(.seconds)s, \($tasks | length) tasks, \($tasks | map(select(.cached)) | length) from cache"),
+  "Slowest tasks:",
+<span class="hljs-meta prompt_">  ($</span><span class="language-bash">tasks | sort_by(-.seconds)[:10][] | <span class="hljs-string">"  \(.seconds)s \(.name)"</span>),</span>
+  "Longest chain:",
+<span class="hljs-meta prompt_">  ([$</span><span class="language-bash">tasks | max_by(.end) | recurse([.dependsOn[] | <span class="hljs-variable">$byName</span>[.] // empty] | max_by(.end) // empty)]</span>
+    | reverse[] | select(.seconds &gt;= 0.05) | "  \(.seconds)s \(.name)")
+EOF
+
+jq -nr -f .deder/profile/summary.jq .deder/profile/traces.jsonl
+</code></pre>
+   <pre><code class="language- hljs language-pkl" data-highlighted="yes">cli.<span class="hljs-property">exec</span>.<span class="hljs-property">compile</span>: <span class="hljs-type">4.47<span class="hljs-type">s</span></span>, <span class="hljs-number">1108</span> tasks, <span class="hljs-number">206</span> from cache
+Slowest <span class="hljs-property">tasks</span>:
+  <span class="hljs-type">2.17<span class="hljs-type">s</span> <span class="hljs-type">hardwood</span>-<span class="hljs-type">core</span>.<span class="hljs-type">compile</span></span>
+  <span class="hljs-number">1</span>.32s hardwood-parquet-testing-runner-test.<span class="hljs-property">dependencyJars</span>
+  <span class="hljs-number">0</span>.91s hardwood-s3-test.<span class="hljs-property">dependencyJars</span>
+  ...
+<span class="hljs-property">Longest</span> <span class="hljs-property">chain</span>:
+  <span class="hljs-type">0.83<span class="hljs-type">s</span> <span class="hljs-type">hardwood</span>-<span class="hljs-type">error</span>-<span class="hljs-type">prone</span>-<span class="hljs-type">checks</span>.<span class="hljs-type">dependencyJars</span></span>
+  <span class="hljs-number">0</span>.05s hardwood-error-prone-checks.<span class="hljs-property">compileClasspath</span>
+  <span class="hljs-number">0</span>.05s hardwood-error-prone-checks.<span class="hljs-property">runClasspath</span>
+  <span class="hljs-number">0</span>.08s hardwood-core.<span class="hljs-property">javacAnnotationProcessorModules</span>
+  <span class="hljs-number">2</span>.17s hardwood-core.<span class="hljs-property">compile</span>
+  <span class="hljs-number">0</span>.68s hardwood-core-test.<span class="hljs-property">compile</span>
+  <span class="hljs-number">0</span>.08s hardwood-fuzz-test.<span class="hljs-property">compile</span>
+</code></pre>
+   <ul>
+    <li><strong>The longest chain</strong> is what decides how long the build takes. Tasks outside of it ran at the same time as the chain, so making them faster doesn't help. To shorten it, make its tasks faster, or remove a dependency between them.</li>
+    <li><strong>From cache</strong> never counts all tasks: many only read the config and always run. If a slow task like <code>compile</code> runs again when nothing changed, see <a href="https://sake92.github.io/deder/reference/caching.html">Caching</a>.</li>
+   </ul>
+   <p><code>traces.jsonl</code> has one JSON object per line (OTLP), with all spans and their attributes. Spans inside a task show its steps, e.g. <code>ZincCompiler.incrementalCompile</code> or <code>DependencyResolver.fetchFiles</code>.</p>
+   <h2 id="stop-recording">Stop recording<a href="#stop-recording" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Remove the options from <code>JAVA_OPTS</code>, delete <code>.deder/profile</code>, and run <code>deder shutdown</code>.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/plugins.html">⬅️ Plugins</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/otel.html">OTEL tracing/logging/metrics ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

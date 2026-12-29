@@ -60,6 +60,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>Enabling OTEL tracing in the Deder server will give you detailed traces of all the tasks executed by the server, including their dependencies and execution times. You can see exactly which tasks are taking time, which tasks are executed in parallel etc.</p>
    <p>If your OTEL collector supports it, you can also see logs and metrics from the server, which can be very useful for debugging and performance monitoring.</p>
    <p><img src="https://sake92.github.io/deder/images/grafana_trace.png" alt=""></p>
+   <p>To write traces to a file instead, without a collector, see <a href="https://sake92.github.io/deder/howtos/profile-builds.html">Profile a build</a>.</p>
    <h2 id="grafana-lgtm">Grafana LGTM<a href="#grafana-lgtm" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Grafana LGTM has support for traces, logs and metrics!</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">git clone git@github.com:grafana/docker-otel-lgtm.git
@@ -88,7 +89,7 @@ JAVA_OPTS=-javaagent:path/to/otel.jar -Dotel.service.name=my-project -Dotel.expo
 </code></pre>
    <p>The Deder server <em>only depends on OTEL API</em>, so if no agent is provided it will just run normally without tracing.</p>
    <div role="group">
-    <a role="button" href="https://sake92.github.io/deder/howtos/plugins.html">⬅️ Plugins</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/alpine-containers.html">Alpine Scala Native image ➡️</a>
+    <a role="button" href="https://sake92.github.io/deder/howtos/profile-builds.html">⬅️ Profile a build</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/alpine-containers.html">Alpine Scala Native image ➡️</a>
    </div>
   </main>
   <footer class="pico container site-footer">

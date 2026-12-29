@@ -50,6 +50,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#explore-the-build-with-structured-output">Explore the build with structured output</a></li>
           <li><a href="#format-and-lint">Format and lint</a></li>
           <li><a href="#see-what-the-server-is-doing">See what the server is doing</a></li>
+          <li><a href="#find-out-why-a-build-is-slow">Find out why a build is slow</a></li>
           <li><a href="#diagnose-problems">Diagnose problems</a></li>
           <li><a href="#give-your-agent-up-to-date-deder-docs-with-context7">Give your agent up-to-date Deder docs with Context7</a></li>
           <li><a href="#tell-your-agent-about-it">Tell your agent about it</a></li>
@@ -103,6 +104,8 @@ deder exec -t fixCheck -m mymodule            # check scalafix rules only
 echo '{"jsonrpc":"2.0","id":2,"method":"requests/history","params":{"limit":5}}' | deder api
 echo '{"jsonrpc":"2.0","id":3,"method":"requests/output","params":{"requestId":"&lt;id&gt;"}}' | deder api
 </code></pre>
+   <h2 id="find-out-why-a-build-is-slow">Find out why a build is slow<a href="#find-out-why-a-build-is-slow" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Agents can record what the server does to a file, and read it with <code>jq</code>: the slowest tasks, and the chain of dependent tasks that decides how long the build takes. There is no collector or UI to run. See <a href="https://sake92.github.io/deder/howtos/profile-builds.html">Profile a build</a>.</p>
    <h2 id="diagnose-problems">Diagnose problems<a href="#diagnose-problems" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>When the server won't start, the build behaves strangely, or the IDE won't connect, run:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder doctor
@@ -134,6 +137,7 @@ For Deder docs, use Context7 library <span class="hljs-code">`/sake92/deder`</sp
 <span class="hljs-bullet">-</span> If the server won't start or the build behaves strangely, run <span class="hljs-code">`deder doctor`</span> and follow its hints.
   <span class="hljs-code">`deder shutdown`</span> stops a stuck server, logs are in <span class="hljs-code">`.deder/logs/server.log`</span>.
   Never run <span class="hljs-code">`deder shutdown --all`</span> unless asked to: it also stops the servers of other projects.
+<span class="hljs-bullet">-</span> To find out why a build is slow, record a trace and look at its longest chain of tasks: https://sake92.github.io/deder/howtos/profile-builds.html
 <span class="hljs-bullet">-</span> Format with <span class="hljs-code">`deder exec -t runMvnApp -m &lt;module&gt; fmt`</span>, lint with <span class="hljs-code">`deder exec -t fix -m &lt;module&gt;`</span>.
 <span class="hljs-bullet">-</span> Clean a module's cached outputs with <span class="hljs-code">`deder clean -m &lt;module&gt;`</span> (add <span class="hljs-code">`-t &lt;task&gt;`</span> for one task).
 </code></pre>
