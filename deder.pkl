@@ -50,102 +50,6 @@ repositories {
   new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
 }
 
-plugins {
-  // Java classes of the config schemas in config/resources/ba/sake/deder/, generated at build time
-  new PklP.PklPlugin {
-    version = versions.dederPlugins
-    config {
-      defaults {
-        // same generator version as the pkl-config-java runtime
-        pklVersion = versions.pkl
-      }
-      modules {
-        ["config"] {
-          enabled = true
-          javaCodegen {
-            // DederInternals.pkl is only imported by DederProject.pkl and needs no classes
-            sourceModules = new Listing {
-              "resources/ba/sake/deder/config/DederProject.pkl"
-              "resources/ba/sake/deder/config/DederCredentials.pkl"
-              "resources/ba/sake/deder/config/DederTpolecat.pkl"
-              "resources/ba/sake/deder/config/DederTypelevel.pkl"
-              "resources/ba/sake/deder/config/DederPlugins.pkl"
-            }
-          }
-        }
-      }
-    }
-  }
-  // Deder Tooling Protocol code, from tooling-protocol/openrpc.json:
-  // deder exec -t openapi4sGenerate -m tooling-client -m server
-  // The client and the server each get their own copy of the models, in their own package.
-  new OpenApi4s.Openapi4sPlugin {
-    version = versions.dederPlugins
-    config {
-      defaults {
-        enabled = false
-        input = "../tooling-protocol/openrpc.json"
-        version = versions.openapi4s
-        // `@fallback` cases in enums: an older peer parses values it doesn't know as `Unknown`
-        extraArgs = new Listing { "--enumFallback" }
-      }
-      modules {
-        ["tooling-client"] {
-          enabled = true
-          basePackage = "ba.sake.deder.tooling.protocol"
-          framework = "none"
-          client = "ekser"
-        }
-        ["server"] {
-          enabled = true
-          basePackage = "ba.sake.deder.tooling.generated"
-          framework = "ekser"
-          client = "none"
-        }
-      }
-    }
-  }
-  // Binary compatibility of the plugin API with the last release, so that plugins compiled against it keep working:
-  // deder exec -t mimaReportBinaryIssues -m plugin-api
-  new MiMa.MimaPlugin {
-    version = versions.dederPlugins
-    config {
-      defaults {
-        enabled = false
-      }
-      modules {
-        ["plugin-api"] {
-          enabled = true
-          // the last final release: update it after each one, and remove the older `backwardIssueFilters`
-          previousVersions = new Listing { "0.28.0" }
-          // finds changes like TaskRef[os.Path] -> TaskRef[CompileResult], which erase to the same signature
-          reportSignatureProblems = true
-          binaryIssueFilters = new Listing {
-            // only plugin-api and the server use it, always at the same version
-            new MiMa.ProblemFilter { problem = "Problem"; name = "ba.sake.deder.plugin.internal.*" }
-            // Deder implements these traits, so they can get new methods. Not DederPlugin: plugins implement it.
-            for (t in List("PluginContext", "TaskContext", "CoreTasks", "ScalaJsTasks", "ScalaNativeTasks", "Logger")) {
-              new MiMa.ProblemFilter { problem = "ReversedMissingMethodProblem"; name = "ba.sake.deder.plugin.\(t).*" }
-            }
-          }
-          backwardIssueFilters = new Mapping {
-            // result and request classes, https://github.com/sake92/deder/pull/168
-            ["0.28.0"] = new Listing {
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.CoreTasks.compile" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaJsTasks.fastLinkJs" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaJsTasks.fullLinkJs" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaNativeTasks.fastNativeLink" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaNativeTasks.fullNativeLink" }
-              new MiMa.ProblemFilter { problem = "DirectMissingMethodProblem"; name = "ba.sake.deder.plugin.TaskContext.runSubprocess" }
-              new MiMa.ProblemFilter { problem = "DirectMissingMethodProblem"; name = "ba.sake.deder.plugin.TaskContext.runTests" }
-            }
-          }
-        }
-      }
-    }
-  }
-}
-
 // Snapshot versions (early-access CI) go to Sonatype Central Snapshots, releases to Sonatype Central.
 // Both use the same "sonatype" credentials (DEDER_SONATYPE_USERNAME / DEDER_SONATYPE_PASSWORD).
 local const publishRepo: PublishRepo =
@@ -178,16 +82,33 @@ local const function pom(artId: String, artName: String): PomSettings = new {
   }
 }
 
-local const config = new JavaModule {
+// Shared settings, applied with `|>`
+local const published = new Mixin<JavaModule> {
+  publish = true
+  publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
+  publishTo = publishRepo
+}
+
+local const withMunit = new Mixin<ScalaModule> {
+  deps {
+    "org.scalameta::munit:\(versions.munit)"
+  }
+}
+
+local const withJunitXmlReport = new Mixin<ScalaTestModule> {
+  junitXmlReport {
+    enabled = true
+  }
+}
+
+// not called `config`: inside `plugins`, that would be the `config` of the plugin
+local const configModule = new JavaModule {
   id = "config"
   deps {
     "org.pkl-lang:pkl-config-java:\(versions.pkl)"
   }
   pomSettings = pom("deder-config", "Deder config")
-  publish = true
-  publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
-  publishTo = publishRepo
-}
+} |> published
 
 // Only what the server and the forked test JVMs (test-runner) share. Not published: plugins use plugin-api.
 local const dederCommonModules =
@@ -203,14 +124,7 @@ local const dederCommonModules =
         "com.lihaoyi::fansi:\(versions.fansi)"
       }
     }
-    testTemplate = (template.asTest()) {
-      deps {
-        "org.scalameta::munit:\(versions.munit)"
-      }
-      junitXmlReport {
-        enabled = true
-      }
-    }
+    testTemplate = template.asTest() |> withMunit |> withJunitXmlReport
   }.get
 
 local const testRunner = new ScalaModule {
@@ -230,17 +144,14 @@ local const pluginApi = new ScalaModule {
   scalaVersion = scalaVer
   // Keep this module small and binary compatible: only the `ba.sake.deder.plugin` package, and no dependencies
   // beyond these. Plugins see these libraries at the server's versions.
-  moduleDeps { config }
+  moduleDeps { configModule }
   pomSettings = pom("deder-plugin-api", "Deder plugin API")
-  publish = true
-  publishLocalTo = read?("env:DEDER_TMP_M2_REPO")
-  publishTo = publishRepo
   deps {
     "ba.sake::tupson:\(versions.tupson)"
     "com.lihaoyi::os-lib:\(versions.osLib)"
     "commons-codec:commons-codec:\(versions.commonsCodec)"
   }
-}
+} |> published
 
 local const serverModules =
   new CreateScalaModules {
@@ -249,7 +160,7 @@ local const serverModules =
       scalaVersion = scalaVer
       publish = false
       // the dashboards ship in the server JAR, as built-in tools (`deder tool tui`, `deder tool webui`)
-      moduleDeps { config; dederCommonModules.main; pluginApi; webDashboardModules.main; tuiDashboardModules.main }
+      moduleDeps { configModule; dederCommonModules.main; pluginApi; webDashboardModules.main; tuiDashboardModules.main }
       mainClass = "ba.sake.deder.ServerMain"
       manifest {
         mainAttributes {
@@ -297,17 +208,13 @@ local const serverModules =
         "org.scala-native::test-runner:\(versions.scalaNative)"
       }
     }
-    testTemplate = (template.asTest()) {
+    testTemplate = (template.asTest() |> withMunit |> withJunitXmlReport) {
       // Suites mutate JVM-wide state (for example DEDER_PROJECT_ROOT_DIR).
       // Keep suites serial within a fork; separate JVM forks can still run in parallel.
       testParallelism = 1
       deps {
-        "org.scalameta::munit:\(versions.munit)"
         "io.opentelemetry:opentelemetry-sdk:\(versions.openTelemetry)"
         "io.opentelemetry:opentelemetry-sdk-metrics:\(versions.openTelemetry)"
-      }
-      junitXmlReport {
-        enabled = true
       }
     }
   }.get
@@ -343,27 +250,18 @@ local const integrationTestSupport = new ScalaModule {
   scalaVersion = scalaVer
   publish = false
   moduleDeps { serverModules.main }
-  deps {
-    "org.scalameta::munit:\(versions.munit)"
-  }
-}
+} |> withMunit
 
 local const integrationTest = new ScalaTestModule {
   id = "integration-test"
   root = "integration/test"
   scalaVersion = scalaVer
   moduleDeps { serverModules.main; integrationTestSupport }
-  deps {
-    "org.scalameta::munit:\(versions.munit)"
-  }
   forkEnv {
     ["DEDER_TMP_M2_REPO"] = read?("env:DEDER_TMP_M2_REPO") ?? "./tmp/m2"
     ["DEDER_PLUGIN_API_VERSION"] = "it-test-version"
   }
-  junitXmlReport {
-    enabled = true
-  }
-}
+} |> withMunit |> withJunitXmlReport
 
 local const bspIntegrationTest = new ScalaTestModule {
   id = "bsp-integration-test"
@@ -371,16 +269,10 @@ local const bspIntegrationTest = new ScalaTestModule {
   scalaVersion = scalaVer
   publish = false
   moduleDeps { serverModules.main; integrationTestSupport }
-  deps {
-    "org.scalameta::munit:\(versions.munit)"
-  }
   // BSP suites start real servers and use Unix sockets; cap forks for CI resources.
   maxTestForks = 4
   testParallelism = 0
-  junitXmlReport {
-    enabled = true
-  }
-}
+} |> withMunit |> withJunitXmlReport
 
 // Deder Tooling Protocol client, shared by the dashboards
 local const toolingClientModules =
@@ -398,11 +290,7 @@ local const toolingClientModules =
       // not stable yet: only snapshots (early-access), never released to Maven Central
       publishTo = new SonatypeSnapshotRepo { id = "sonatype" }
     }
-    testTemplate = (template.asTest()) {
-      deps {
-        "org.scalameta::munit:\(versions.munit)"
-      }
-    }
+    testTemplate = template.asTest() |> withMunit
   }.get
 
 // built-in tool (`deder tool webui`), shipped in the server JAR, reading the server over the Deder Tooling Protocol
@@ -419,9 +307,8 @@ local const webDashboardModules =
       }
       mainClass = "ba.sake.deder.webdashboard.WebDashboardMain"
     }
-    testTemplate = (template.asTest()) {
+    testTemplate = (template.asTest() |> withMunit) {
       deps {
-        "org.scalameta::munit:\(versions.munit)"
         // sharaf no longer brings in an HTTP client
         "com.softwaremill.sttp.client4::core:\(versions.sttpClient)"
       }
@@ -441,15 +328,107 @@ local const tuiDashboardModules =
       }
       mainClass = "ba.sake.deder.tuidashboard.app.TuiDashboardMain"
     }
-    testTemplate = (template.asTest()) {
-      deps {
-        "org.scalameta::munit:\(versions.munit)"
-      }
-    }
+    testTemplate = template.asTest() |> withMunit
   }.get
 
+plugins {
+  // Java classes of the config schemas in config/resources/ba/sake/deder/, generated at build time
+  new PklP.PklPlugin {
+    version = versions.dederPlugins
+    config {
+      defaults {
+        // same generator version as the pkl-config-java runtime
+        pklVersion = versions.pkl
+      }
+      modules {
+        [configModule.id] {
+          enabled = true
+          javaCodegen {
+            // DederInternals.pkl is only imported by DederProject.pkl and needs no classes
+            sourceModules = new Listing {
+              "resources/ba/sake/deder/config/DederProject.pkl"
+              "resources/ba/sake/deder/config/DederCredentials.pkl"
+              "resources/ba/sake/deder/config/DederTpolecat.pkl"
+              "resources/ba/sake/deder/config/DederTypelevel.pkl"
+              "resources/ba/sake/deder/config/DederPlugins.pkl"
+            }
+          }
+        }
+      }
+    }
+  }
+  // Deder Tooling Protocol code, from tooling-protocol/openrpc.json:
+  // deder exec -t openapi4sGenerate -m tooling-client -m server
+  // The client and the server each get their own copy of the models, in their own package.
+  new OpenApi4s.Openapi4sPlugin {
+    version = versions.dederPlugins
+    config {
+      defaults {
+        enabled = false
+        input = "../tooling-protocol/openrpc.json"
+        version = versions.openapi4s
+        // `@fallback` cases in enums: an older peer parses values it doesn't know as `Unknown`
+        extraArgs = new Listing { "--enumFallback" }
+      }
+      modules {
+        [toolingClientModules.main.id] {
+          enabled = true
+          basePackage = "ba.sake.deder.tooling.protocol"
+          framework = "none"
+          client = "ekser"
+        }
+        [serverModules.main.id] {
+          enabled = true
+          basePackage = "ba.sake.deder.tooling.generated"
+          framework = "ekser"
+          client = "none"
+        }
+      }
+    }
+  }
+  // Binary compatibility of the plugin API with the last release, so that plugins compiled against it keep working:
+  // deder exec -t mimaReportBinaryIssues -m plugin-api
+  new MiMa.MimaPlugin {
+    version = versions.dederPlugins
+    config {
+      defaults {
+        enabled = false
+      }
+      modules {
+        [pluginApi.id] {
+          enabled = true
+          // the last final release: update it after each one, and remove the older `backwardIssueFilters`
+          previousVersions = new Listing { "0.28.0" }
+          // finds changes like TaskRef[os.Path] -> TaskRef[CompileResult], which erase to the same signature
+          reportSignatureProblems = true
+          binaryIssueFilters = new Listing {
+            // only plugin-api and the server use it, always at the same version
+            new MiMa.ProblemFilter { problem = "Problem"; name = "ba.sake.deder.plugin.internal.*" }
+            // Deder implements these traits, so they can get new methods. Not DederPlugin: plugins implement it.
+            for (t in List("PluginContext", "TaskContext", "CoreTasks", "ScalaJsTasks", "ScalaNativeTasks", "Logger")) {
+              new MiMa.ProblemFilter { problem = "ReversedMissingMethodProblem"; name = "ba.sake.deder.plugin.\(t).*" }
+            }
+          }
+          backwardIssueFilters = new Mapping {
+            // result and request classes, https://github.com/sake92/deder/pull/168
+            ["0.28.0"] = new Listing {
+              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.CoreTasks.compile" }
+              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaJsTasks.fastLinkJs" }
+              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaJsTasks.fullLinkJs" }
+              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaNativeTasks.fastNativeLink" }
+              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaNativeTasks.fullNativeLink" }
+              new MiMa.ProblemFilter { problem = "DirectMissingMethodProblem"; name = "ba.sake.deder.plugin.TaskContext.runSubprocess" }
+              new MiMa.ProblemFilter { problem = "DirectMissingMethodProblem"; name = "ba.sake.deder.plugin.TaskContext.runTests" }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 modules {
-  config
+  configModule
   pluginApi
   ...dederCommonModules.all
   testRunner
