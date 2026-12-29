@@ -218,6 +218,8 @@ local const testRunner = new ScalaModule {
   scalaVersion = scalaVer
   publish = false
   moduleDeps { dederCommonModules.main }
+  // The project's own version is used at runtime. Compile against the oldest one that jupiter-interface supports.
+  compileOnlyDeps { "org.junit.platform:junit-platform-launcher:1.9.1" }
   mainClass = "ba.sake.deder.testing.forked.ForkedTestMain"
   shadeRulesFile = "shade.rules"
 }

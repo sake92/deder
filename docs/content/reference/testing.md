@@ -117,6 +117,18 @@ Safe to increase only when all tests in the module avoid JVM-global mutable stat
 
 Valid range: `0`–`256`, `0` (default) = all CPU cores.
 
+#### JUnit 5 and newer
+
+The `test` task runs all JUnit classes of a test JVM in one JUnit Platform launch, like Maven and Gradle.
+`testParallelism` is then the parallelism of JUnit itself, so `@Isolated` and `@ResourceLock` work across classes.
+
+If the project configures `junit.jupiter.execution.parallel.*`, in `junit-platform.properties` or as `-D` in `jvmOptions`,
+those settings are used instead of `testParallelism`.
+
+Framework arguments other than `--include-tags=`, `--exclude-tags=` and `-v` are handled by `jupiter-interface`, which starts
+a launch for each class. `@Isolated` then has no effect across classes, so set `testParallelism = 1` if tests need it.
+The same goes for `testInMemory`.
+
 ### Multi-fork parallelism (`maxTestForks`)
 
 `maxTestForks` spawns multiple forked JVMs for the same module. Test classes are distributed across forks upfront using **LPT (Longest-Processing-Time) bin packing**: the slowest known class is placed first, spreading work as evenly as possible. Effective fork count is `min(maxTestForks, discoveredTestClasses)` — Deder never spawns an empty fork.

@@ -13,6 +13,19 @@ object ForkedTestMain {
     finally out.close()
   }
 
+  private val JupiterFrameworkClassName = "com.github.sbt.junit.jupiter.api.JupiterFramework"
+
+  // JUnitPlatformRunner needs JUnit's classes, which only projects with JUnit 5+ tests have, so don't touch it otherwise
+  private def frameworkRunners(
+      args: ForkedTestArgs,
+      classLoader: ClassLoader,
+      logger: ForkedTestLogger,
+      hooks: ForkRunnerHooks
+  ): Map[String, FrameworkRunner] =
+    if args.discoveredTests.exists(_.frameworkClassName == JupiterFrameworkClassName) then
+      Map(JupiterFrameworkClassName -> new JUnitPlatformRunner(args.testParallelism, classLoader, logger, hooks))
+    else Map.empty
+
   def main(args: Array[String]): Unit = {
     if (args.length < 1) {
       System.err.println("Usage: ForkedTestMain <args-file-path>")
@@ -33,14 +46,16 @@ object ForkedTestMain {
 
     try {
       val cancelFilePath = os.Path(forkedArgs.cancelFile)
+      val hooks = ForkRunnerHooks(capture, reporter)
       val testRunner = new DederTestRunner(
         testParallelism = forkedArgs.testParallelism,
         discoveredTests = forkedArgs.discoveredTests,
         frameworkOverrides = Map.empty,
         classLoader = classLoader,
         logger = logger,
-        forkHooks = Some(ForkRunnerHooks(capture, reporter)),
-        isCancelled = () => forkedArgs.cancelFile.nonEmpty && os.exists(cancelFilePath)
+        forkHooks = Some(hooks),
+        isCancelled = () => forkedArgs.cancelFile.nonEmpty && os.exists(cancelFilePath),
+        frameworkRunners = frameworkRunners(forkedArgs, classLoader, logger, hooks)
       )
       val results = testRunner.run(
         DederTestOptions(
