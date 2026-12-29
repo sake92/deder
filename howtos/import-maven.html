@@ -121,6 +121,10 @@ deder import --from maven   # explicit
       <td><code>javacAnnotationProcessorDeps</code></td>
      </tr>
      <tr>
+      <td>Surefire's <code>argLine</code> and <code>systemPropertyVariables</code> (as <code>-D</code>)</td>
+      <td><code>jvmOptions</code> of the test module</td>
+     </tr>
+     <tr>
       <td><code>scala-maven-plugin</code> <code>args</code></td>
       <td><code>scalacOptions</code></td>
      </tr>
@@ -157,7 +161,7 @@ deder import --from maven   # explicit
    <p>Deder runs <code>mvn help:effective-pom</code> once more for each BOM. If it can't read one, it warns and lists its versions in <code>forcedVersions</code>. Exclusions of managed dependencies apply only to dependencies that a module declares itself.</p>
    <p>Versions that nothing manages can still differ from Maven: it takes the one closest to your module in the dependency tree, Deder the highest. Compare <code>deder exec -t depsTree</code> with <code>mvn dependency:tree</code>.</p>
    <h2 id="what-is-not-mapped">What is not mapped<a href="#what-is-not-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. Some things it leaves out without a warning:</p>
+   <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. It also skips additional executions of the compiler and Surefire plugins (e.g. for a multi-release JAR): Deder compiles and tests a module once. Some things it leaves out without a warning:</p>
    <ul>
     <li>other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a> or add a task</li>
     <li>resource filtering and resource <code>includes</code>/<code>excludes</code>; a module root used as a resource directory is left out</li>
