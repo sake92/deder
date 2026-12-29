@@ -3,8 +3,7 @@
 
 In priority order:
 
-1. [ ] Publishing a BOM, for multi-module libraries (gap compared to [Maven 4](https://maven.apache.org/whatsnewinmaven4.html))
-2. [ ] Multi-release JARs: compile e.g. `src/main/java22` with its own `--release` into `META-INF/versions/22`,
+1. [ ] Multi-release JARs: compile e.g. `src/main/java22` with its own `--release` into `META-INF/versions/22`,
    and a way to run tests against the JAR (needed by Hardwood)
 
 Possible plugins: import sorting (impsort), Java API compatibility reports (japicmp) and resource filtering

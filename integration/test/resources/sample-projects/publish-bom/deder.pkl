@@ -1,0 +1,61 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const function pom(_artifactId: String): PomSettings = new {
+  groupId = "com.example"
+  artifactId = _artifactId
+  version = "1.2.3"
+}
+
+local const core: JavaModule = new {
+  id = "core"
+  publish = true
+  publishLocalTo = "local-repo"
+  pomSettings = pom("core")
+}
+
+local const api213: ScalaModule = new {
+  id = "api-2.13"
+  root = "api"
+  scalaVersion = "2.13.18"
+  moduleDeps { core }
+  publish = true
+  publishLocalTo = "local-repo"
+  pomSettings = pom("api")
+}
+
+local const api3 = (api213) {
+  id = "api-3"
+  scalaVersion = "3.7.4"
+}
+
+local const apiJs: ScalaJsModule = new {
+  id = "api-js"
+  root = "api"
+  scalaVersion = "3.7.4"
+  scalaJsVersion = "1.22.0"
+  publish = true
+  publishLocalTo = "local-repo"
+  pomSettings = pom("api")
+}
+
+local const internal: JavaModule = new {
+  id = "internal"
+}
+
+local const bom: BomModule = new {
+  id = "bom"
+  managedModules { core; api213; api3; apiJs }
+  forcedVersions { "org.slf4j:slf4j-api:2.0.17" }
+  bomDeps { "com.fasterxml.jackson:jackson-bom:2.18.2" }
+  publishLocalTo = "local-repo"
+  pomSettings = pom("my-bom")
+}
+
+modules {
+  core
+  api213
+  api3
+  apiJs
+  internal
+  bom
+}

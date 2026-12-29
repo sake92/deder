@@ -17,7 +17,9 @@ object PomGenerator {
       pomSettings: PklPomSettings,
       moduleDepsPomSettings: Seq[PomSettings],
       boms: Seq[String] = Seq.empty,
-      forcedVersions: Seq[String] = Seq.empty
+      forcedVersions: Seq[String] = Seq.empty,
+      packaging: String = "jar",
+      managedModules: Seq[PomSettings] = Seq.empty
   ): String = {
     val model = new Model()
     model.setModelVersion("4.0.0")
@@ -25,6 +27,7 @@ object PomGenerator {
     model.setGroupId(groupId)
     model.setArtifactId(artifactId)
     model.setVersion(version)
+    model.setPackaging(packaging) // not written if it's "jar", the default
     model.setDescription(pomSettings.description)
     model.setUrl(pomSettings.url)
     model.setLicenses(pomSettings.licenses.asScala.map { l =>
@@ -77,7 +80,7 @@ object PomGenerator {
     model.setDependencies(mavenDependencies)
 
     // so that consumers get the same versions of transitive dependencies
-    if boms.nonEmpty || forcedVersions.nonEmpty then {
+    if boms.nonEmpty || forcedVersions.nonEmpty || managedModules.nonEmpty then {
       val management = new org.apache.maven.model.DependencyManagement()
       def manage(coordinate: String): org.apache.maven.model.Dependency = {
         val Array(managedGroupId, managedArtifactId, managedVersion) = coordinate.split(":", 3): @unchecked
@@ -88,6 +91,7 @@ object PomGenerator {
         management.addDependency(d)
         d
       }
+      managedModules.foreach(m => manage(s"${m.groupId}:${m.artifactId}:${m.version}"))
       forcedVersions.foreach(manage)
       boms.foreach { bom =>
         val d = manage(bom)
