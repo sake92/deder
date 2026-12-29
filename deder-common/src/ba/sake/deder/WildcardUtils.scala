@@ -3,7 +3,8 @@ package ba.sake.deder
 object WildcardUtils {
 
   def getMatches(allEntries: Seq[String], matcher: String): Seq[String] = {
-    val regex = matcher.replaceAll("%", ".*")
+    // `$` is in names of nested classes
+    val regex = matcher.replace("$", "\\$").replace("%", ".*")
     allEntries.filter(_.matches(regex)).distinct
   }
 

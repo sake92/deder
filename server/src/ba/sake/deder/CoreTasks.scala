@@ -1414,17 +1414,18 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             case m: ScalaTestModule => resolve(m.testParallelism.toInt)
             case _                  => cpus
           }
-          val testOptions = DederTestOptions.fromArgs(ctx.args)
-          val results = inMemoryTestOrchestrator.run(
-            discoveredTests = discoveredTests,
-            runtimeClasspath = runClasspath,
-            testOptions = testOptions,
-            notifications = ctx.notifications,
-            moduleId = ctx.module.id,
-            testParallelism = testParallelism
-          )
-          JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
-          results.withUnmatchedSelectors(testOptions.testSelectors)
+          FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
+            val results = inMemoryTestOrchestrator.run(
+              discoveredTests = discoveredTests,
+              runtimeClasspath = runClasspath,
+              testOptions = testOptions,
+              notifications = ctx.notifications,
+              moduleId = ctx.module.id,
+              testParallelism = testParallelism
+            )
+            JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
+            results
+          }
         }
       },
       isResultSuccessful = _.success

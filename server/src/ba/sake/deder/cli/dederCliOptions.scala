@@ -105,6 +105,8 @@ case class DederCliExecOptions(
     format: OutputFormat = OutputFormat.PlainText,
     @arg(doc = "Watch mode - re-execute task on source changes", short = 'w')
     watch: Flag,
+    @arg(doc = "Run only the tests that failed before (tasks test and testInMemory)")
+    failed: Flag,
     @arg(doc = "Disable terminal color output")
     noColor: Flag,
     @arg(doc = "Task arguments; test tasks accept selectors followed by -- and framework arguments")

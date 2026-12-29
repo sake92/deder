@@ -137,6 +137,19 @@ class DederTestRunnerSuite extends munit.FunSuite {
     assertEquals(results.suites.map(_.name), Seq("fake.Task0"))
   }
 
+  test("selected tests of a class run in one task") {
+    val executed = new AtomicInteger(0)
+    val framework = FakeFramework(taskCount = 2, onExecute = () => executed.incrementAndGet())
+    def run(selectors: String*) = {
+      executed.set(0)
+      buildRunner(framework, testParallelism = 4).run(DederTestOptions(testSelectors = selectors))
+      executed.get()
+    }
+    assertEquals(run("fake.Task0#one", "fake.Task0#issue #2"), 1)
+    assertEquals(run("fake.Task0#one", "fake.Task1#one"), 2)
+    assertEquals(run("fake.Task0", "fake.Task0#one"), 1)
+  }
+
   // TODO move to "bootstrapped" tests? build test-runner and then do these tests
   test("runner preserves suite data for JUnit XML reporting") {
     val runner = buildRunner(FakeFramework(taskCount = 2, onExecute = () => ()), testParallelism = 1)

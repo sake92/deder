@@ -5,10 +5,9 @@
 
 In priority order:
 
-1. [ ] Rerun only failed tests: `test` always runs everything (Maven has `--resume`)
-2. [ ] All-or-nothing publishing: each module uploads its own Central bundle, so a failure midway can leave a partial release
-3. [ ] Publishing a BOM, for multi-module libraries
-4. [ ] Java modules (JPMS): no module path support found. Wait for demand
+1. [ ] All-or-nothing publishing: each module uploads its own Central bundle, so a failure midway can leave a partial release
+2. [ ] Publishing a BOM, for multi-module libraries
+3. [ ] Java modules (JPMS): no module path support found. Wait for demand
 
 Skip: `--fail-on-severity` (`-Werror` covers compiler warnings), lifecycle phases, password encryption tool, shell.
 

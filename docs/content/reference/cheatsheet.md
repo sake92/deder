@@ -113,6 +113,8 @@ deder exec -t test uber.MyTestSuite1
 deder exec -t test uber.%
 # execute specific test called "test1" in suite uber.MyTestSuite1
 deder exec -t test uber.MyTestSuite1#test1
+# rerun only the tests that failed before
+deder exec -t test --failed
 
 ################ Output
 # quiet output: only warnings and errors

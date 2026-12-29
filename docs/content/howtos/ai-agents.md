@@ -33,6 +33,7 @@ deder exec -t test -m mymodule-test            # tests of one module
 deder exec -t test com.example.MySuite         # one suite
 deder exec -t test com.example.MySuite#myTest  # one test
 deder exec -t test com.example.%               # suites matching a prefix
+deder exec -t test --failed                    # only the tests that failed before
 ```
 
 ## Explore the build with structured output

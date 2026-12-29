@@ -97,9 +97,11 @@ case class DederTestResults(
     failedTestNames: Seq[String] = Seq.empty,
     suites: Seq[DederTestSuiteReport] = Seq.empty,
     /** Selectors given explicitly for which no test ran in this module (empty when no selectors were given). */
-    unmatchedSelectors: Seq[String] = Seq.empty
+    unmatchedSelectors: Seq[String] = Seq.empty,
+    /** Tests that failed before and should have been rerun, but did not run (e.g. they were renamed). */
+    notRerun: Seq[String] = Seq.empty
 ) derives JsonRW {
-  def success: Boolean = failed == 0 && errors == 0
+  def success: Boolean = failed == 0 && errors == 0 && notRerun.isEmpty
 
   /** Records `testSelectors` as unmatched when they were given but no test actually ran (passed, failed or errored). */
   def withUnmatchedSelectors(testSelectors: Seq[String]): DederTestResults =

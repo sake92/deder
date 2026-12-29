@@ -103,7 +103,7 @@ class DederTestRunner(
 
       // #method selectors: processed individually (negation not supported for #method)
       val resultsFromMethod = methodSelectors.flatMap { ts =>
-        ts.split("#") match {
+        ts.split("#", 2) match {
           case Array(classNameSelector, testSelector) =>
             val mcn = WildcardUtils.getMatches(testClassNames, classNameSelector)
             mcn
@@ -163,7 +163,17 @@ class DederTestRunner(
       Array.empty[String], // remoteArgs
       classLoader
     )
-    val tasks = testClasses.flatMap { selectedTest =>
+    // One task for all selected tests of a class: they would otherwise run in parallel, and frameworks that can't
+    // select tests (e.g. utest) would run the whole class for each of them.
+    val (wholeClasses, singleTests) = testClasses.partition(_.selector.isInstanceOf[SuiteSelector])
+    val wholeClassNames = wholeClasses.map(_.className).toSet
+    val selectorsByClass = singleTests.groupMap(_.className)(_.selector)
+    val classesOfSingleTests = singleTests.distinctBy(_.className).filterNot(t => wholeClassNames(t.className))
+    val tasks = (wholeClasses ++ classesOfSingleTests).flatMap { selectedTest =>
+      val selectors = selectedTest.selector match {
+        case suite: SuiteSelector => Seq(suite)
+        case _                    => selectorsByClass(selectedTest.className).distinct
+      }
       // Per sbt test interface spec, for module classes the framework expects the
       // class name WITHOUT trailing "$". The discovery step already strips it, but
       // this is a safety net in case a framework uses isModule = true.
@@ -179,7 +189,7 @@ class DederTestRunner(
         tweakedClassName,
         selectedTest.fingerprint,
         selectedTest.explicitlySpecified,
-        Array(selectedTest.selector)
+        selectors.toArray
       )
       runner.tasks(Array(taskDef))
     }

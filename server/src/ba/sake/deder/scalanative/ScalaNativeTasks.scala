@@ -8,7 +8,7 @@ import scala.util.Properties
 import scala.jdk.CollectionConverters.*
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.config.DederProject.{DederModule, ModuleType, ScalaNativeModule, ScalaNativeTestModule}
-import ba.sake.deder.testing.{DederTestOptions, DederTestResults, JUnitXmlReportWriter, TestResultsSummary}
+import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, TestResultsSummary}
 import ba.sake.deder.*
 import ba.sake.deder.deps.DependencyResolverApi
 
@@ -182,19 +182,20 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
       execute = { ctx =>
         val (linkedBinaryPath, discoveredTests) = ctx.depResults
         OutputCaptureContext.withCapture(ctx.notifications, ctx.module.id) {
-          val testOptions = DederTestOptions.fromArgs(ctx.args)
           val nativeModule = ctx.module.asInstanceOf[ScalaNativeTestModule]
           val worker =
             ScalaNativeWorkerLoader.load(nativeModule.scalaNativeVersion, ctx.dependencyResolver, ctx.notifications)
           val runner = new ScalaNativeTestRunner(worker, ctx.notifications, ctx.module.id)
-          val results = runner.run(
-            discoveredTests = discoveredTests,
-            nativeBinaryPath = linkedBinaryPath.absPath,
-            testOptions = testOptions,
-            testParallelism = { val n = nativeModule.testParallelism.toInt; if n == 0 then Runtime.getRuntime.availableProcessors() else n }
-          )
-          JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
-          results.withUnmatchedSelectors(testOptions.testSelectors)
+          FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
+            val results = runner.run(
+              discoveredTests = discoveredTests,
+              nativeBinaryPath = linkedBinaryPath.absPath,
+              testOptions = testOptions,
+              testParallelism = { val n = nativeModule.testParallelism.toInt; if n == 0 then Runtime.getRuntime.availableProcessors() else n }
+            )
+            JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
+            results
+          }
         }
       },
       isResultSuccessful = _.success
