@@ -48,11 +48,9 @@ class ConcurrencySuite extends munit.FunSuite {
     val state = ProjectContext.run(activeProjectContext) {
       DederProjectState(
       coreTasks,
-      runTasks,
       publishTasks,
       scalaJsTasks,
       scalaNativeTasks,
-      graalvmNativeImageTasks,
       tasksRegistry,
       Int.MaxValue,
       0,
@@ -114,11 +112,9 @@ class ConcurrencySuite extends munit.FunSuite {
     val state = ProjectContext.run(activeProjectContext) {
       DederProjectState(
       coreTasks,
-      runTasks,
       publishTasks,
       scalaJsTasks,
       scalaNativeTasks,
-      graalvmNativeImageTasks,
       tasksRegistry,
       Int.MaxValue,
       0,
@@ -173,11 +169,9 @@ class ConcurrencySuite extends munit.FunSuite {
     val state = ProjectContext.run(activeProjectContext) {
       DederProjectState(
       coreTasks,
-      runTasks,
       publishTasks,
       scalaJsTasks,
       scalaNativeTasks,
-      graalvmNativeImageTasks,
       tasksRegistry,
       Int.MaxValue,
       2,
@@ -255,11 +249,9 @@ class ConcurrencySuite extends munit.FunSuite {
     val state = ProjectContext.run(activeProjectContext) {
       DederProjectState(
       coreTasks,
-      runTasks,
       publishTasks,
       scalaJsTasks,
       scalaNativeTasks,
-      graalvmNativeImageTasks,
       tasksRegistry,
       Int.MaxValue,
       0,
@@ -331,11 +323,9 @@ class ConcurrencySuite extends munit.FunSuite {
     val state = ProjectContext.run(activeProjectContext) {
       DederProjectState(
         coreTasks,
-        runTasks,
         publishTasks,
         scalaJsTasks,
         scalaNativeTasks,
-        graalvmNativeImageTasks,
         tasksRegistry,
         Int.MaxValue,
         0,

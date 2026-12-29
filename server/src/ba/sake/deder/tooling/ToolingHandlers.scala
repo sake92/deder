@@ -15,6 +15,8 @@ import ba.sake.deder.tooling.generated.models as dtp
   */
 class ToolingHandlers(projectState: DederProjectState, internals: DederProjectInternalsImpl) extends StrictLogging {
 
+  private val taskInvoker = TaskInvoker(projectState)
+
   private case class PendingRun(task: String, moduleIds: Seq[String], startTime: Instant)
 
   // tasks/run requests started but not yet registered by the server, so requests/get finds them right away
@@ -100,7 +102,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
       .name(s"tooling-run-$requestId")
       .start(ProjectContext.runnable {
         try {
-          val result = internals.runInvocation(
+          val result = taskInvoker.runInvocation(
             requestId,
             CallerType.Tooling,
             task,
@@ -191,7 +193,7 @@ class ToolingHandlers(projectState: DederProjectState, internals: DederProjectIn
 
   /** The module ids a task runs on; an unknown task or module is -32602. */
   private def resolveInvocation(task: String, moduleSelectors: Seq[String]): Seq[String] =
-    internals.resolveInvocation(task, moduleSelectors) match {
+    taskInvoker.resolveInvocation(task, moduleSelectors) match {
       case Left(msg)        => throw RpcException(RpcError(RpcError.InvalidParamsCode, msg))
       case Right(moduleIds) => moduleIds
     }

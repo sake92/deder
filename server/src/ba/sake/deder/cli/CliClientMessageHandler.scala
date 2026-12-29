@@ -570,7 +570,7 @@ class CliClientMessageHandler(
       // connecting to this dying server during the flush sleep below
       stopAcceptingClients()
 
-      projectState.notifyBspClientsShuttingDown()
+      projectState.bspConnections.initiateShutdown()
       Thread.sleep(500) // flush window for BSP clients to process disconnect
       projectState.shutdown()
     }

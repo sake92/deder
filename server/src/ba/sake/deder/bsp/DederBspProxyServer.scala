@@ -6,7 +6,7 @@ import ba.sake.deder.scalanative.ScalaNativeTasks
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.channels.{AsynchronousCloseException, ServerSocketChannel, SocketChannel}
-import java.nio.file.{Files, Path, Paths}
+import java.nio.file.{Files, Paths}
 import java.nio.channels.Channels
 import org.eclipse.lsp4j.jsonrpc.{Launcher, MessageConsumer}
 import org.eclipse.lsp4j.jsonrpc.messages.{Either as JEither, Message, NotificationMessage, RequestMessage, ResponseMessage}
@@ -68,10 +68,10 @@ class DederBspProxyServer(
             }
             .create()
           localServer.client = launcher.getRemoteProxy
-          projectState.registerBspServer(localServer)
+          projectState.bspConnections.add(localServer)
           launcher.startListening().get() // listen until BSP session is over
         } finally {
-          projectState.unregisterBspServer(localServer)
+          projectState.bspConnections.remove(localServer)
           if localServer != null then localServer.stopRunningApps()
           if clientChannel != null && clientChannel.isOpen then clientChannel.close()
           if output != null then output.close()
