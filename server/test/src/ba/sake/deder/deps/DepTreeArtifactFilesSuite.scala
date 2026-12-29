@@ -59,4 +59,29 @@ class DepTreeArtifactFilesSuite extends munit.FunSuite {
 
     assertEquals(DependencyResolver.mainArtifactFiles(Seq(core), files), Map("org.example:core:1.0-SNAPSHOT" -> main))
   }
+
+  test("dependencies are paired with their own files, without the POM-only ones") {
+    val pomOnly = dep("org.example", "bom", "1.0.0")
+    val asm = dep("org.ow2.asm", "asm", "9.10.1")
+    val truffle = dep("org.graalvm.truffle", "truffle-api", "25.0.1")
+    val asmFile = file("org.ow2.asm", "asm", "9.10.1")
+    val truffleFile = file("org.graalvm.truffle", "truffle-api", "25.0.1")
+
+    assertEquals(
+      DependencyResolver.withArtifactFiles(Seq(pomOnly, asm, truffle), Seq(truffleFile, asmFile)),
+      Seq(asm -> asmFile, truffle -> truffleFile)
+    )
+  }
+
+  test("a dependency with a classifier is paired with the file that has it") {
+    val main = dep("org.example", "core", "1.0.0")
+    val linux = dep("org.example", "core", "1.0.0").withClassifier("linux")
+    val mainFile = file("org.example", "core", "1.0.0")
+    val linuxFile = file("org.example", "core", "1.0.0", "-linux.jar")
+
+    assertEquals(
+      DependencyResolver.withArtifactFiles(Seq(main, linux), Seq(linuxFile, mainFile)),
+      Seq(main -> mainFile, linux -> linuxFile)
+    )
+  }
 }
