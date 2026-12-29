@@ -8,10 +8,7 @@ import scala.util.Using
 import scala.util.control.NonFatal
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
-import ch.epfl.scala.bsp4j
 import ch.epfl.scala.bsp4j.*
-import dependency.ScalaParameters
-import coursierapi.error.DownloadingArtifactsError
 import io.opentelemetry.api.trace.StatusCode as OtelStatusCode
 import ba.sake.deder.{CompileResult => _, _}
 import ba.sake.deder.config.DederProject
@@ -37,6 +34,8 @@ class DederBspServer(
       BspConnection,
       StrictLogging {
 
+  import BspTargets.*
+
   // set by DederBspProxyServer
   var client: BuildClient = compiletime.uninitialized
 
@@ -49,65 +48,14 @@ class DederBspServer(
   // so overlapping requests (including subsets like [A,B] vs [B]) are correctly buffered.
   private val inFlightCompilations = new ConcurrentHashMap[String, InFlightCompilation]
 
-  // moduleId -> URIs of files last published by renderCompileResult.
-  // Lets us publish empty resets for files that left the module (renamed/deleted) —
-  // the only way a BSP client clears stale IDE markers.
-  private val lastPublishedDiagnosticFiles = new ConcurrentHashMap[String, Set[String]]
-
   // Compile, test and run requests that haven't finished. A request can execute tasks of many modules, and
   // `projectState.cancelRequest` stops only the current one.
   private val activeRequests = ConcurrentHashMap.newKeySet[ActiveRequest]()
 
-  private class ActiveRequest(val originId: String) {
-    @volatile var cancelled = false
-    def cancel(): Unit = cancelled = true
-  }
+  private val notifications = BspNotifications(() => client, targetIdOf)
 
-  private class RunningApp(originId: String) extends ActiveRequest(originId) {
-    @volatile private var process: Option[os.SubProcess] = None
-
-    def start(spawn: => os.SubProcess): Option[os.SubProcess] = synchronized {
-      if !cancelled then process = Some(spawn)
-      process
-    }
-
-    override def cancel(): Unit = synchronized {
-      cancelled = true
-      process.foreach { p =>
-        p.wrapped.descendants().forEach(d => { d.destroy(); () })
-        p.wrapped.destroy()
-      }
-    }
-  }
-
-  private case class InFlightCompilation(
-      modulesBeingCompiled: Set[String],
-      primaryOriginId: String,
-      compileFuture: CompletableFuture[CompileResult],
-      pendingRequests: ConcurrentLinkedQueue[PendingRequest]
-  ) {
-    private var finished = false
-
-    /** False if the compilation has just finished: nobody would answer the request any more. */
-    def addPending(request: PendingRequest): Boolean = synchronized {
-      if !finished then pendingRequests.add(request)
-      !finished
-    }
-
-    def finish(): Seq[PendingRequest] = synchronized {
-      finished = true
-      val pending = pendingRequests.asScala.toSeq
-      pendingRequests.clear()
-      pending
-    }
-  }
-
-  private case class PendingRequest(
-      params: CompileParams,
-      resultFuture: CompletableFuture[CompileResult]
-  ) {
-    def originId: String = params.getOriginId
-  }
+  private val diagnostics =
+    BspDiagnostics(() => client, targetIdOf, () => withLastGoodState(_ => Set.empty[String])(visibleModuleIds))
 
   // Java JSON-RPC callbacks and CompletableFuture workers do not inherit Ox fork locals.
   private val projectContext = ProjectContext.requireCurrent
@@ -136,97 +84,6 @@ class DederBspServer(
 
     // Also try to cancel the primary in-flight compilation
     projectState.cancelRequest(originId)
-  }
-
-  // fresh one for each BSP request!
-  private def makeServerNotificationsLogger(
-      originId: Option[String] = None,
-      taskId: Option[TaskId] = None,
-      moduleId: Option[String] = None,
-      onCompileResult: (Int, Int) => Unit = (_, _) => ()
-  ) = {
-    // required by the protocol, also when a compile was triggered by another request
-    val notificationTaskId = taskId.getOrElse(TaskId(s"task-${UUID.randomUUID}"))
-    ServerNotificationsLogger { sn =>
-      sn match {
-        case n: ServerNotification.Log =>
-          // Forward non-zinc errors and warnings to BSP client.
-          // Zinc compile log spam is suppressed — compile diagnostics are sent separately.
-          if n.source != Some("zinc") then {
-            n.level match
-              case ServerNotification.LogLevel.ERROR =>
-                client.onBuildShowMessage(new ShowMessageParams(MessageType.ERROR, n.message))
-              case ServerNotification.LogLevel.WARNING =>
-                client.onBuildShowMessage(new ShowMessageParams(MessageType.WARNING, n.message))
-              case _ => // info/debug/trace not forwarded
-          }
-        case cs: ServerNotification.CompileStarted =>
-          // dont send notification if compile was triggered transitively by another task
-          // e.g. mainClasses -> compile
-          // or for dependent modules, we only care about the module being compiled directly!
-          val targetId = resolveModule(cs.moduleId).map(buildTargetId)
-          val isRelevantCompileNotification = moduleId.contains(cs.moduleId)
-          if isRelevantCompileNotification then {
-            val taskStartParams = TaskStartParams(notificationTaskId)
-            taskStartParams.setEventTime(System.currentTimeMillis())
-            taskStartParams.setOriginId(originId.orNull)
-            taskStartParams.setMessage(s"Compiling ${cs.moduleId} ...")
-            taskStartParams.setDataKind(TaskStartDataKind.COMPILE_TASK)
-            taskStartParams.setData(new CompileTask(targetId.orNull))
-            client.onBuildTaskStart(taskStartParams)
-            // Diagnostics are published in bulk by renderCompileResult() at compilation end.
-            // No per-file reset needed here — renderCompileResult sends reset=true per file.
-          }
-        case tp: ServerNotification.TaskProgress =>
-          val targetId = resolveModule(tp.moduleId).map(buildTargetId)
-          val isRelevantCompileNotification = moduleId.contains(tp.moduleId)
-          if isRelevantCompileNotification then {
-            val params = TaskProgressParams(notificationTaskId)
-            params.setOriginId(originId.orNull)
-            params.setEventTime(System.currentTimeMillis())
-            params.setDataKind("compile-progress")
-            params.setData(new CompileTask(targetId.orNull))
-            params.setProgress(tp.progress)
-            params.setTotal(tp.total)
-            val percentage = tp.progress.toDouble / tp.total.toDouble * 100
-            params.setMessage(f"${tp.moduleId}.${tp.taskName}: ${percentage}%.2f%%")
-            client.onBuildTaskProgress(params)
-          }
-        case cd: ServerNotification.CompileDiagnostic =>
-        // no need to spam client with diagnostics popups
-        // issues are rendered in bulk by renderCompileResult() at compilation end anyway
-        case cf: ServerNotification.CompileFinished =>
-          val targetId = resolveModule(cf.moduleId).map(buildTargetId)
-          val isRelevantCompileNotification = moduleId.contains(cf.moduleId)
-          if isRelevantCompileNotification then {
-            onCompileResult(cf.errors, cf.warnings)
-            val status = if cf.errors == 0 then StatusCode.OK else StatusCode.ERROR
-            val taskFinishParams = TaskFinishParams(notificationTaskId, status)
-            taskFinishParams.setEventTime(System.currentTimeMillis())
-            taskFinishParams.setOriginId(originId.orNull)
-            taskFinishParams.setMessage(s"Finished compiling ${cf.moduleId}")
-            taskFinishParams.setDataKind(TaskFinishDataKind.COMPILE_REPORT)
-            taskFinishParams.setData(new CompileReport(targetId.orNull, cf.errors, cf.warnings))
-            client.onBuildTaskFinish(taskFinishParams)
-          }
-        case cf: ServerNotification.CompileFailed =>
-          val targetId = resolveModule(cf.moduleId).map(buildTargetId)
-          val isRelevantCompileNotification = moduleId.contains(cf.moduleId)
-          if isRelevantCompileNotification then {
-            onCompileResult(cf.errors, cf.warnings)
-            val taskFinishParams = TaskFinishParams(notificationTaskId, StatusCode.ERROR)
-            taskFinishParams.setEventTime(System.currentTimeMillis())
-            taskFinishParams.setOriginId(originId.orNull)
-            taskFinishParams.setMessage(s"Finished compiling ${cf.moduleId}")
-            taskFinishParams.setDataKind(TaskFinishDataKind.COMPILE_REPORT)
-            taskFinishParams.setData(new CompileReport(targetId.orNull, cf.errors, cf.warnings))
-            client.onBuildTaskFinish(taskFinishParams)
-          }
-        case n: ServerNotification.RequestFinished => // do nothing
-        case n: ServerNotification.Output          => // do nothing
-        case n: ServerNotification.RunSubprocess   => // do nothing
-      }
-    }
   }
 
   override def buildInitialize(params: InitializeBuildParams): CompletableFuture[InitializeBuildResult] =
@@ -313,7 +170,7 @@ class DederBspServer(
       val sourcesItems = withLastGoodState(_ => List.empty) { projectStateData =>
         resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
           val moduleId = module.id
-          val serverNotificationsLogger = makeServerNotificationsLogger()
+          val serverNotificationsLogger = notifications.logger()
           val sourceDirs = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.sourcesTask)(Seq.empty)
           val sourceItems = sourceDirs.flatMap { srcDir =>
             val srcDirPath = srcDir.absPath
@@ -343,7 +200,7 @@ class DederBspServer(
     javaFuture("buildTargetInverseSources") {
       logger.debug(s"buildTargetInverseSources for params: ${params}")
       ensureRunning()
-      val serverNotificationsLogger = makeServerNotificationsLogger()
+      val serverNotificationsLogger = notifications.logger()
       val targetIds = withLastGoodState(_ => List.empty) { projectStateData =>
         val visibleIds = visibleModuleIds(projectStateData)
         val modules = projectStateData.tasksResolver.allModules.filter { m =>
@@ -367,7 +224,7 @@ class DederBspServer(
       logger.debug(s"buildTargetResources for params: ${params}")
       ensureRunning()
       val resourcesItems = withLastGoodState(_ => List.empty) { projectStateData =>
-        val serverNotificationsLogger = makeServerNotificationsLogger()
+        val serverNotificationsLogger = notifications.logger()
         resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).flatMap { case (targetId, module) =>
           val moduleId = module.id
           val resourceDirs = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.resourcesTask)(Seq.empty)
@@ -410,12 +267,12 @@ class DederBspServer(
           val subtaskId = TaskId(s"compile-${moduleId}-${UUID.randomUUID}")
           subtaskId.setParents(List(taskId.getId).asJava)
           logger.debug(s"buildTargetCompile subtaskId ${subtaskId}")
-          val serverNotificationsLogger = makeServerNotificationsLogger(
+          val serverNotificationsLogger = notifications.logger(
             originId = Option(params.getOriginId),
             taskId = Some(subtaskId),
             moduleId = Some(moduleId)
           )
-          val targetIdForRender = resolveModule(moduleId).map(buildTargetId).orNull
+          val targetIdForRender = targetIdOf(moduleId).orNull
           // The TaskEvaluationException catch below synthesizes a CompileResult without a
           // diagnostics picture (diagnostics = Nil); rendering it would wipe all previously
           // published diagnostics for the module, hiding real code errors. Skip rendering then.
@@ -439,7 +296,7 @@ class DederBspServer(
             startP.setData(new CompileTask(targetIdForRender))
             client.onBuildTaskStart(startP)
 
-            renderCompileResult(moduleId, compileResult, targetIdForRender)
+            diagnostics.publishCompileResult(moduleId, compileResult, targetIdForRender)
 
             val cStatus = if compileResult.errors == 0 then StatusCode.OK else StatusCode.ERROR
             val finishP = TaskFinishParams(subtaskId, cStatus)
@@ -453,7 +310,7 @@ class DederBspServer(
             // Live path already streamed start/diagnostics/finish via notifications. Finalize with
             // the complete map so warnings on files an incremental compile didn't recompile (and
             // that CompileStarted reset) are restored.
-            renderCompileResult(moduleId, compileResult, targetIdForRender)
+            diagnostics.publishCompileResult(moduleId, compileResult, targetIdForRender)
           }
           if compileResult.errors > 0 then allCompileSucceeded = false
         }
@@ -524,29 +381,15 @@ class DederBspServer(
     }
     val activeEntries = inFlightEntries.filter(!_.compileFuture.isDone)
 
-    if activeEntries.isEmpty then {
-      // Scenario A: No overlap — start a new compilation
-      val compileFuture = createCompileFuture(params, requestedModules)
-      val inFlight = InFlightCompilation(
-        requestedModules,
-        params.getOriginId,
-        compileFuture,
-        new ConcurrentLinkedQueue[PendingRequest]()
-      )
-      requestedModules.foreach { modId =>
-        inFlightCompilations.put(modId, inFlight)
-      }
-      registerFanOut(compileFuture, inFlight)
-      compileFuture
-    } else if requestedModules.subsetOf(activeEntries.flatMap(_.modulesBeingCompiled)) then {
-      // Scenario B: All requested modules are covered by in-flight compilations — buffer this request
+    if requestedModules.subsetOf(activeEntries.flatMap(_.modulesBeingCompiled)) then {
+      // All requested modules are covered by in-flight compilations — buffer this request
       // All in-flight entries covering these modules point to the same InFlightCompilation object
       val inFlight = activeEntries.head
       val pendingFuture = new CompletableFuture[CompileResult]()
       if inFlight.addPending(PendingRequest(params, pendingFuture)) then pendingFuture
       else buildTargetCompile(params)
     } else {
-      // Scenario B-prime: Partial overlap — proceed normally (will block on TaskInstance locks)
+      // No or partial overlap — start a new compilation (a partial overlap will block on TaskInstance locks)
       val compileFuture = createCompileFuture(params, requestedModules)
       val inFlight = InFlightCompilation(
         requestedModules,
@@ -585,7 +428,7 @@ class DederBspServer(
     logger.debug(s"buildTargetDependencyModules for params: ${params}")
     ensureRunning()
     val items = withLastGoodState(_ => List.empty) { projectStateData =>
-      val serverNotificationsLogger = makeServerNotificationsLogger()
+      val serverNotificationsLogger = notifications.logger()
       resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
         val moduleId = module.id
         try {
@@ -633,7 +476,7 @@ class DederBspServer(
     logger.debug(s"buildTargetDependencySources for params ${params}")
     ensureRunning()
     val items = withLastGoodState(_ => List.empty) { projectStateData =>
-      val serverNotificationsLogger = makeServerNotificationsLogger()
+      val serverNotificationsLogger = notifications.logger()
       resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
         val moduleId = module.id
         val sourceArtifactFiles =
@@ -670,7 +513,7 @@ class DederBspServer(
       logger.debug(s"buildTargetJavacOptions for params ${params}")
       ensureRunning()
       val javacOptionsItems = withLastGoodState(_ => List.empty) { projectStateData =>
-        val serverNotificationsLogger = makeServerNotificationsLogger()
+        val serverNotificationsLogger = notifications.logger()
         resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).flatMap { case (targetId, module) =>
           val moduleId = module.id
           val classesDir = DederGlobals.classesDir(moduleId).toNIO.toUri.toString
@@ -710,7 +553,7 @@ class DederBspServer(
     logger.debug(s"buildTargetScalaMainClasses for params ${params}")
     ensureRunning()
     val items = withLastGoodState(_ => List.empty) { projectStateData =>
-      val serverNotificationsLogger = makeServerNotificationsLogger()
+      val serverNotificationsLogger = notifications.logger()
       resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
         val moduleId = module.id
         val jvmOptions = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.jvmOptionsTask)(Seq.empty)
@@ -738,7 +581,7 @@ class DederBspServer(
         case m: DederProject.ScalaTestModule => m.id
         case m: DederProject.JavaTestModule  => m.id
       }
-      val serverNotificationsLogger = makeServerNotificationsLogger()
+      val serverNotificationsLogger = notifications.logger()
       visibleTargets.filter((_, module) => testModuleIds.contains(module.id)).flatMap { case (targetId, module) =>
         val moduleId = module.id
         try {
@@ -765,7 +608,7 @@ class DederBspServer(
       logger.debug(s"buildTargetScalacOptions for params ${params}")
       ensureRunning()
       val scalacOptionsItems = withLastGoodState(_ => List.empty) { projectStateData =>
-        val serverNotificationsLogger = makeServerNotificationsLogger()
+        val serverNotificationsLogger = notifications.logger()
         resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).flatMap { case (targetId, module) =>
           val moduleId = module.id
           val scalaVersion = executeTask(serverNotificationsLogger, moduleId, coreTasks.scalaVersionTask)
@@ -824,7 +667,7 @@ class DederBspServer(
     logger.debug(s"buildTargetJvmCompileClasspath for params ${params}")
     ensureRunning()
     val items = withLastGoodState(_ => List.empty) { projectStateData =>
-      val serverNotificationsLogger = makeServerNotificationsLogger()
+      val serverNotificationsLogger = notifications.logger()
       resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
         val moduleId = module.id
         val compileClasspath =
@@ -846,7 +689,7 @@ class DederBspServer(
       logger.debug(s"buildTargetJvmRunEnvironment for params ${params}")
       ensureRunning()
       val items = withLastGoodState(_ => List.empty) { projectStateData =>
-        val serverNotificationsLogger = makeServerNotificationsLogger()
+        val serverNotificationsLogger = notifications.logger()
         resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
           val moduleId = module.id
           val mainClasses = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.bspMainClassesTask)(Seq.empty)
@@ -885,7 +728,7 @@ class DederBspServer(
       logger.debug(s"buildTargetJvmTestEnvironment for params ${params}")
       ensureRunning()
       val items = withLastGoodState(_ => List.empty) { projectStateData =>
-        val serverNotificationsLogger = makeServerNotificationsLogger()
+        val serverNotificationsLogger = notifications.logger()
         resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
           val moduleId = module.id
           val testClasses =
@@ -952,7 +795,7 @@ class DederBspServer(
     // its own id: when the compilation finishes, the app is only about to start
     val compileTaskId = TaskId(s"compile-${module.id}-${UUID.randomUUID}")
     compileTaskId.setParents(List(taskId.getId).asJava)
-    val serverNotificationsLogger = makeServerNotificationsLogger(
+    val serverNotificationsLogger = notifications.logger(
       originId = Option(params.getOriginId),
       taskId = Some(compileTaskId),
       moduleId = Some(module.id)
@@ -1047,7 +890,7 @@ class DederBspServer(
             val subtaskId = TaskId(s"test-${moduleId}-${UUID.randomUUID}")
             subtaskId.setParents(List(taskId.getId).asJava)
             val serverNotificationsLogger =
-              makeServerNotificationsLogger(
+              notifications.logger(
                 originId = Option(params.getOriginId),
                 taskId = Some(subtaskId),
                 moduleId = Some(moduleId)
@@ -1078,11 +921,6 @@ class DederBspServer(
       result
     }
 
-  private def moduleForkEnv(module: DederModule): Map[String, String] = module match {
-    case m: DederProject.JavaModule => m.forkEnv.asScala.toMap
-    case _                          => Map.empty
-  }
-
   override def debugSessionStart(params: DebugSessionParams): CompletableFuture[DebugSessionAddress] =
     javaFuture("debugSessionStart") {
       logger.debug(s"debugSessionStart for params ${params}")
@@ -1111,61 +949,16 @@ class DederBspServer(
     }
   }
 
-  /** Called by projectState when CLI shutdown is requested — gracefully ends the BSP session */
-  /** Show plugin load failures in the IDE (they'd otherwise only be visible in `deder plugins` / CLI output). */
-  // file URI -> build target its build problems were last published under
-  private var lastBuildProblemTargets = Map.empty[String, BuildTargetIdentifier]
+  override def publishBuildProblems(problems: Seq[BuildProblem]): Unit =
+    diagnostics.publishBuildProblems(problems)
 
-  /** Publishes build problems (dependencies that don't resolve, config errors) as diagnostics in the config files.
-    * Each file's problems go under one build target, so the same problem isn't listed once per module: the first
-    * affected visible module, or any visible module for a problem of the whole project. A file that has no problems
-    * any more gets an empty reset under the target it had.
-    */
-  def publishBuildProblems(problems: Seq[ba.sake.deder.BuildProblem]): Unit = synchronized {
-    try {
-      val visibleIds = withLastGoodState(_ => Set.empty[String])(visibleModuleIds).toSeq.sorted
-      val byFile: Map[String, (BuildTargetIdentifier, Seq[ba.sake.deder.BuildProblem])] =
-        problems.groupBy(_.file).toSeq.flatMap { (file, ps) =>
-          val affected = ps.flatMap(_.moduleIds).distinct.sorted
-          val owner = affected.find(visibleIds.contains).orElse(visibleIds.headOption)
-          owner.flatMap(resolveModule).map(m => file.toNIO.toUri.toString -> (buildTargetId(m), ps))
-        }.toMap
-      lastBuildProblemTargets.foreach { (uri, target) =>
-        if !byFile.get(uri).exists(_._1 == target) then
-          client.onBuildPublishDiagnostics(
-            PublishDiagnosticsParams(TextDocumentIdentifier(uri), target, List.empty.asJava, true)
-          )
-      }
-      byFile.foreach { case (uri, (target, ps)) =>
-        client.onBuildPublishDiagnostics(
-          PublishDiagnosticsParams(TextDocumentIdentifier(uri), target, ps.map(buildProblemDiagnostic).asJava, true)
-        )
-      }
-      lastBuildProblemTargets = byFile.map { case (uri, (target, _)) => uri -> target }
-    } catch {
-      case NonFatal(e) => logger.warn(s"Failed to publish build problems to BSP client: ${e.getMessage}")
-    }
-  }
-
-  private def buildProblemDiagnostic(p: ba.sake.deder.BuildProblem): Diagnostic = {
-    val range = Range(Position(p.line, p.startColumn), Position(p.line, p.endColumn))
-    val modules = if p.moduleIds.isEmpty then "" else s" (${p.moduleIds.mkString(", ")})"
-    val lines = p.message.linesIterator.toSeq
-    val message = (lines.headOption.map(_ + modules).toSeq ++ lines.drop(1)).mkString("\n")
-    val d = new Diagnostic(range, message)
-    d.setSeverity(DiagnosticSeverity.ERROR)
-    d.setSource("deder")
-    d
-  }
-
-  def showPluginWarnings(warnings: Seq[String]): Unit =
+  override def showPluginWarnings(warnings: Seq[String]): Unit =
     warnings.foreach { warning =>
       try client.onBuildShowMessage(new ShowMessageParams(MessageType.WARNING, warning))
       catch { case NonFatal(e) => logger.warn(s"Failed to send plugin warning to BSP client: ${e.getMessage}") }
     }
 
-  /** Tell the client which build targets a `deder.pkl` reload created, deleted or changed. */
-  def notifyBuildTargetsChanged(oldModules: Seq[DederModule], newModules: Seq[DederModule]): Unit = {
+  override def notifyBuildTargetsChanged(oldModules: Seq[DederModule], newModules: Seq[DederModule]): Unit = {
     val rootUri = DederGlobals.projectRootDir.toURI.toString
     val events = BspTargetChanges.events(oldModules, newModules, rootUri)
     if events.nonEmpty then
@@ -1173,7 +966,7 @@ class DederBspServer(
       catch { case NonFatal(e) => logger.warn(s"Failed to notify BSP client about config change: ${e.getMessage}") }
   }
 
-  def initiateShutdown(): Unit = {
+  override def initiateShutdown(): Unit = {
     logger.info("Initiating BSP server shutdown (CLI shutdown requested)...")
     running.set(false)
     cancelInFlightCompilationsOnShutdown()
@@ -1190,8 +983,7 @@ class DederBspServer(
       })
   }
 
-  /** Removes completed (stale) in-flight compilation entries and returns the count. */
-  private[deder] def cleanupCompletedInFlight(): Int = {
+  private[deder] override def cleanupCompletedInFlight(): Int = {
     val stale = inFlightCompilations.values().asScala.toSet.filter(_.compileFuture.isDone)
     stale.foreach { s =>
       s.modulesBeingCompiled.foreach { modId =>
@@ -1228,78 +1020,6 @@ class DederBspServer(
     if !running.get then throw DederException("BSP server is shut down, not accepting more requests")
   }
 
-  private def isTestModule(module: DederModule): Boolean =
-    val testModuleTypes =
-      Set(ModuleType.JAVA_TEST, ModuleType.SCALA_TEST, ModuleType.SCALA_JS_TEST, ModuleType.SCALA_NATIVE_TEST)
-    testModuleTypes.contains(module.`type`)
-
-  private def buildTarget(
-      module: DederModule,
-      projectStateData: DederProjectStateData,
-      visibleModuleIds: Set[String]
-  ): BuildTarget = {
-    val id = buildTargetId(module)
-    val isTestModule0 = isTestModule(module)
-
-    val isAppModule = module.`type` match {
-      case ModuleType.JAVA | ModuleType.SCALA => true
-      case _                                  => false
-    }
-    val tags = List(
-      List(BuildTargetTag.APPLICATION).filter(_ => isAppModule),
-      List(BuildTargetTag.TEST).filter(_ => isTestModule0),
-      List(BuildTargetTag.LIBRARY).filter(_ => !isTestModule0 && !isAppModule)
-    ).flatten
-    val languageIds = module.`type` match {
-      case ModuleType.SCALA | ModuleType.SCALA_TEST | ModuleType.SCALA_JS | ModuleType.SCALA_JS_TEST |
-          ModuleType.SCALA_NATIVE | ModuleType.SCALA_NATIVE_TEST =>
-        List("scala", "java")
-      case ModuleType.JAVA | ModuleType.JAVA_TEST => List("java")
-    }
-    val dependencies = module.moduleDeps.asScala.filter(dep => visibleModuleIds.contains(dep.id)).map(buildTargetId)
-    val capabilities = new BuildTargetCapabilities()
-    capabilities.setCanCompile(true)
-    capabilities.setCanRun(isAppModule)
-    capabilities.setCanTest(isTestModule0)
-    capabilities.setCanDebug(false) // Metals does it for us https://github.com/scalameta/metals/issues/5928
-    val buildTarget = new BuildTarget(id, tags.asJava, languageIds.asJava, dependencies.asJava, capabilities)
-    buildTarget.setDisplayName(module.id)
-    buildTarget.setBaseDirectory(DederPath(module.root).absPath.toNIO.toUri.toString)
-    module match {
-      case m: DederProject.ScalaJsModule =>
-        val binaryVersion = ScalaParameters(m.scalaVersion).scalaBinaryVersion
-        val scalaBuildTarget =
-          new ScalaBuildTarget("org.scala-lang", m.scalaVersion, binaryVersion, ScalaPlatform.JS, List.empty.asJava)
-        buildTarget.setData(scalaBuildTarget)
-        buildTarget.setDataKind(BuildTargetDataKind.SCALA)
-      case m: DederProject.ScalaNativeModule =>
-        val binaryVersion = ScalaParameters(m.scalaVersion).scalaBinaryVersion
-        val scalaBuildTarget =
-          new ScalaBuildTarget("org.scala-lang", m.scalaVersion, binaryVersion, ScalaPlatform.NATIVE, List.empty.asJava)
-        buildTarget.setData(scalaBuildTarget)
-        buildTarget.setDataKind(BuildTargetDataKind.SCALA)
-      case m: DederProject.ScalaModule =>
-        val binaryVersion = ScalaParameters(m.scalaVersion).scalaBinaryVersion
-        val scalaBuildTarget =
-          new ScalaBuildTarget("org.scala-lang", m.scalaVersion, binaryVersion, ScalaPlatform.JVM, List.empty.asJava)
-        buildTarget.setData(scalaBuildTarget)
-        buildTarget.setDataKind(BuildTargetDataKind.SCALA)
-      case m: DederProject.JavaModule =>
-        val jvmBuildTarget = new JvmBuildTarget()
-        jvmBuildTarget.setJavaHome(m.javaHome)
-        jvmBuildTarget.setJavaVersion(m.javaVersion)
-        buildTarget.setData(jvmBuildTarget)
-        buildTarget.setDataKind(BuildTargetDataKind.JVM)
-      case _ =>
-    }
-    buildTarget
-  }
-
-  private def buildTargetId(module: DederModule): BuildTargetIdentifier =
-    BuildTargetIdentifier(
-      DederGlobals.projectRootDir.toURI.toString + "#" + module.id
-    )
-
   private def visibleModuleIds(projectStateData: DederProjectStateData): Set[String] =
     BspVisibleTargets.visibleModuleIds(projectStateData.projectConfig.modules.asScala.toSeq)
 
@@ -1327,9 +1047,9 @@ class DederBspServer(
     }
   }
 
-  private def resolveModule(moduleId: String): Option[DederModule] =
+  private def targetIdOf(moduleId: String): Option[BuildTargetIdentifier] =
     withLastGoodState(_ => None) { projectStateData =>
-      projectStateData.tasksResolver.modulesMap.get(moduleId)
+      projectStateData.tasksResolver.modulesMap.get(moduleId).map(buildTargetId)
     }
 
   private def withLastGoodState[T](onError: String => T)(f: DederProjectStateData => T): T =
@@ -1353,16 +1073,6 @@ class DederBspServer(
   )(fallback: => T): T =
     try executeTask(serverNotificationsLogger, moduleId, task, args)
     catch case _: TaskEvaluationException => fallback
-
-  private def tryExecuteTask[T](
-      serverNotificationsLogger: ServerNotificationsLogger,
-      moduleId: String,
-      task: Task[T, ?, ?],
-      args: Seq[String],
-      originId: String
-  )(onError: TaskEvaluationException => Unit): Unit =
-    try executeTask(serverNotificationsLogger, moduleId, task, args, originId)
-    catch case e: TaskEvaluationException => onError(e)
 
   private def executeTask[T](
       serverNotificationsLogger: ServerNotificationsLogger,
@@ -1403,50 +1113,6 @@ class DederBspServer(
     (r.res, r.fromCache)
   }
 
-  private def bspDiagnostic(d: ba.sake.deder.CompileDiagnostic): Diagnostic = {
-    val range = new bsp4j.Range(
-      new bsp4j.Position(d.range.startLine, d.range.startChar),
-      new bsp4j.Position(d.range.endLine, d.range.endChar)
-    )
-    val out = new Diagnostic(range, d.message)
-    out.setSeverity(d.severity match {
-      case ba.sake.deder.CompileSeverity.Error   => DiagnosticSeverity.ERROR
-      case ba.sake.deder.CompileSeverity.Warning => DiagnosticSeverity.WARNING
-      case ba.sake.deder.CompileSeverity.Info    => DiagnosticSeverity.INFORMATION
-      case ba.sake.deder.CompileSeverity.Hint    => DiagnosticSeverity.HINT
-    })
-    d.code.foreach(out.setCode)
-    out.setSource("deder")
-    out
-  }
-
-  /** Render the complete diagnostics picture for a module from a CompileResult: publish each known source file with
-    * reset=true. Clean files (empty list) thereby clear stale IDE markers; files with diagnostics set them. Files that
-    * were published before but are no longer part of the picture (renamed/deleted) receive an explicit empty reset —
-    * without it the client never clears their stale markers. Used on cache hits and to finalize cache-miss compiles, so
-    * both converge on identical, complete state.
-    */
-  private def renderCompileResult(
-      moduleId: String,
-      result: ba.sake.deder.CompileResult,
-      targetId: BuildTargetIdentifier
-  ): Unit = {
-    val currentUris = result.diagnostics.map(fd => fd.file.absPath.toNIO.toUri.toString).toSet
-    val previousUris = Option(lastPublishedDiagnosticFiles.put(moduleId, currentUris)).getOrElse(Set.empty)
-    (previousUris -- currentUris).foreach { uri =>
-      client.onBuildPublishDiagnostics(
-        PublishDiagnosticsParams(TextDocumentIdentifier(uri), targetId, List.empty.asJava, true)
-      )
-    }
-    result.diagnostics.foreach { fd =>
-      val uri = fd.file.absPath.toNIO.toUri.toString
-      val diags = fd.diagnostics.map(bspDiagnostic).asJava
-      client.onBuildPublishDiagnostics(
-        PublishDiagnosticsParams(TextDocumentIdentifier(uri), targetId, diags, true)
-      )
-    }
-  }
-
   /** Silent background compilation of all visible modules on BSP init. Suppresses task progress notifications (no
     * onBuildTaskStart/Progress/Finish) — only diagnostics are published. Called asynchronously from
     * [[onBuildInitialized]] so the IDE sees errors immediately.
@@ -1459,10 +1125,10 @@ class DederBspServer(
         val visibleIds = BspVisibleTargets.visibleModuleIds(projectStateData.projectConfig.modules.asScala.toSeq)
         visibleIds.foreach { moduleId =>
           try {
-            val silentLogger = makeServerNotificationsLogger(moduleId = Some(moduleId))
+            val silentLogger = notifications.logger(moduleId = Some(moduleId))
             val (compileResult, _) = executeCompileTask(silentLogger, moduleId, originId = null)
-            resolveModule(moduleId).map(buildTargetId).foreach { targetId =>
-              renderCompileResult(moduleId, compileResult, targetId)
+            targetIdOf(moduleId).foreach { targetId =>
+              diagnostics.publishCompileResult(moduleId, compileResult, targetId)
             }
           } catch {
             case _: TaskEvaluationException =>
@@ -1527,9 +1193,5 @@ class DederBspServer(
       RequestContext.traceparent.remove()
       span.end()
     }
-  }
-
-  extension (id: BuildTargetIdentifier) {
-    def moduleId: String = id.getUri.split("#").last
   }
 }
