@@ -20,6 +20,7 @@ _site/
 .flatmark-cache
 docs/static/**/*.pkl
 docs/static/tooling-protocol/
+docs/static/code-health/
 docs/superpowers/
 
 .deder/

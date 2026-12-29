@@ -82,6 +82,8 @@ howtos:
     url: "/howtos/doc-site.html"
   - label: "Plugins"
     url: "/howtos/plugins.html"
+  - label: "Profile a build"
+    url: "/howtos/profile-builds.html"
   - label: "OTEL tracing/logging/metrics"
     url: "/howtos/otel.html"
   - label: "Alpine Scala Native image"

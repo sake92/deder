@@ -1,0 +1,11 @@
+projects:
+  server:
+    root: .
+    source: semanticdb
+    skip-tests: true
+    inputs:
+      - .deder/out/server/compile/semanticdb
+    include:
+      - ba.sake.deder
+    exclude:
+      - ba.sake.deder.tooling.generated

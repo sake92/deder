@@ -351,7 +351,8 @@ final class PluginTaskConverter(pluginId: String, compiler: PluginCompiler) {
         description = spec.description,
         category = spec.category,
         kind = kind,
-        cacheVersion = spec.cacheVersion
+        cacheVersion = spec.cacheVersion,
+        usesArgs = true // the plugin API doesn't say whether a task reads them
       )
     else
       TaskImpl[T, Tuple, MultiModuleResults[T]](

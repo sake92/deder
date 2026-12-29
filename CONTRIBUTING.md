@@ -44,6 +44,9 @@ deder exec -t test -m server-test
 ## Running unit tests on deder-common
 deder exec -t test -m deder-common-test
 
+## Running unit tests on client
+deder exec -t test -m client-test
+
 ## Running integration tests
 
 This will build the server and client, and run the integration tests:

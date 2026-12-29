@@ -12,6 +12,7 @@ import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule
 import ba.sake.deder.deps.DependencyResolver
+import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.StatusCode
 import io.opentelemetry.context.Context
 
@@ -186,6 +187,9 @@ class TasksExecutor(
 
     val taskStartNanos = System.nanoTime()
     val taskSpan = OTEL.TRACER.spanBuilder(ti.id).setParent(parentContext).startSpan()
+    if taskSpan.isRecording then
+      val dependencyIds = tasksGraph.outgoingEdgesOf(ti).asScala.map(tasksGraph.getEdgeTarget(_).id).toSeq.sorted
+      taskSpan.setAttribute(TasksExecutor.DependsOnAttribute, dependencyIds.asJava)
 
     try {
       DederGlobals.runningTaskThreads
@@ -214,6 +218,7 @@ class TasksExecutor(
           ti.task.cleanupAfterCancellation(ti.module)
           throw TaskCancelledException(cancelledMessage(ti))
         }
+        taskSpan.setAttribute(TasksExecutor.FromCacheAttribute, fromCache)
         val taskDuration = Duration.ofNanos(System.nanoTime() - taskStartNanos)
         val isUnsuccessful = !ti.task.isResultSuccessfulUnsafe(taskRes.value)
         val errMsg = if isUnsuccessful then Some(TaskExecResult.UnsuccessfulResultError) else None
@@ -336,6 +341,10 @@ class TasksExecutor(
 }
 
 object TasksExecutor {
+
+  // attributes of the task spans, used by docs/content/howtos/profile-builds.md
+  private val DependsOnAttribute = AttributeKey.stringArrayKey("task.dependsOn")
+  private val FromCacheAttribute = AttributeKey.booleanKey("task.fromCache")
 
   /** @param results one per target task instance
     * @param durations how long each target task instance took (not its dependencies), by task instance id

@@ -19,6 +19,7 @@
     "When the Deder server won't start, a command hangs, or the build or IDE behaves oddly, run deder doctor and follow its hints. It exits with 1 when a check fails. deder shutdown stops a stuck server; server logs are in .deder/logs/server.log.",
     "Put deder options (-t, -m, --format, --log-level, --watch) before task arguments. Everything after the first task argument is passed to the task, e.g. deder exec -t run -m app -- --port 8080.",
     "Edits to deder.pkl and to local .pkl files it imports or amends are reloaded automatically; do not run deder shutdown after them. Only changes to .deder/server.properties or to environment variables read by deder.pkl need deder shutdown.",
-    "A test selector that matches no test in any module fails the run with \"No tests matched selector(s)\". Use fully qualified suite names, and when that error appears fix the selector instead of assuming the tests ran."
+    "A test selector that matches no test in any module fails the run with \"No tests matched selector(s)\". Use fully qualified suite names, and when that error appears fix the selector instead of assuming the tests ran.",
+    "To find out why a Deder build is slow, don't guess from the console output: follow the \"Profile a build\" how-to. It records an OTEL trace to a file and uses jq to show the slowest tasks and the longest chain of dependent tasks, which decides how long the build takes."
   ]
 }

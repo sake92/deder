@@ -13,6 +13,8 @@ If your OTEL collector supports it, you can also see logs and metrics from the s
 ![](/images/grafana_trace.png)
 
 
+To write traces to a file instead, without a collector, see [Profile a build](/howtos/profile-builds.html).
+
 ##  Grafana LGTM 
 Grafana LGTM has support for traces, logs and metrics!
 

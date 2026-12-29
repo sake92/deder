@@ -286,6 +286,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     )
     .withDescription("Resolved dependency tree with sizes and version conflicts")
     .dependsOn(allDependenciesTask)
+    .withArgs
     .build { ctx =>
       val allResolved = ctx.depResults._1
       val resolver = ctx.dependencyResolver
