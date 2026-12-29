@@ -121,14 +121,16 @@ deder exec -t publishLocal -m mylib  # builds and publishes to ~/.m2, without si
       <span class="hljs-bullet">-</span> <span class="hljs-attr">uses:</span> <span class="hljs-string">Homebrew/actions/setup-homebrew@main</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">brew</span> <span class="hljs-string">install</span> <span class="hljs-string">sake92/tap/deder</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">test</span>
+      <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">publishLocal</span> <span class="hljs-string">-m</span> <span class="hljs-string">mylib</span>   <span class="hljs-comment"># build everything before uploading anything</span>
       <span class="hljs-bullet">-</span> <span class="hljs-attr">run:</span> <span class="hljs-string">deder</span> <span class="hljs-string">exec</span> <span class="hljs-string">-t</span> <span class="hljs-string">publish</span> <span class="hljs-string">-m</span> <span class="hljs-string">mylib</span>
 </code></pre>
-   <p>Replace <code>mylib</code> with your publishable modules, e.g. <code>-m mylib -m mylib-extras</code>, or <code>-m mylib%</code>.</p>
+   <p>Replace <code>mylib</code> with your publishable modules, e.g. <code>-m mylib -m mylib-extras</code>, or <code>-m mylib%</code>, in both commands.</p>
+   <p>Each module is uploaded separately. The <code>publishLocal</code> step makes sure that all of them build and package first, so a module that doesn't compile can't leave you with a partial release.</p>
    <h2 id="6-release">6. Release<a href="#6-release" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-shell hljs" data-highlighted="yes">git tag v0.1.0
 git push origin v0.1.0
 </code></pre>
-   <p>Deder uploads the release and Maven Central publishes it once its checks pass, usually within minutes. Check the deployment's status at <a href="https://central.sonatype.com">central.sonatype.com</a> if it doesn't show up.</p>
+   <p>Deder uploads the release and Maven Central publishes it once its checks pass, usually within minutes. Deder doesn't wait for that: it prints the deployment ID of each module. If a release doesn't show up, check its status at <a href="https://central.sonatype.com/publishing/deployments">central.sonatype.com</a>.</p>
    <h2 id="extend-an-expired-key">Extend an expired key<a href="#extend-an-expired-key" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>gpg</code> gives new keys an expiry date by default. Deder refuses to sign with an expired key, before uploading anything. Extend the key, using its fingerprint from the error message, and publish it again:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">gpg --quick-set-expire &lt;fingerprint&gt; 2y
