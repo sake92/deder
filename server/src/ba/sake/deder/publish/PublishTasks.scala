@@ -175,16 +175,37 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       depsJarPath
     }
 
+  // only for watch mode: source files must be inside the project, but the rules file can be anywhere
   private val shadeRulesFileTask = SourceFilesTask(
     name = "shadeRulesFile",
     supportedModuleTypes = Set(ModuleType.JAVA, ModuleType.JAVA_TEST, ModuleType.SCALA, ModuleType.SCALA_TEST),
     internal = true,
     execute = { ctx =>
       val module = ctx.module.asInstanceOf[JavaModule]
-      val moduleRoot = DederPath(module.root).absPath
-      Option(module.shadeRulesFile).toSeq.map(path => DederPath(os.Path(path, moduleRoot)))
+      Option(module.shadeRulesFile).toSeq
+        .map(ModulePaths.resolve(module, _))
+        .filter(_.startsWith(DederGlobals.projectRootDir))
+        .map(DederPath(_))
     }
   )
+
+  // Uncached: the result hash covers the contents of the file, so editing it reruns assembly.
+  private val shadeRulesTask = TaskBuilder
+    .make[Option[os.Path]](
+      name = "shadeRules",
+      supportedModuleTypes = Set(ModuleType.JAVA, ModuleType.JAVA_TEST, ModuleType.SCALA, ModuleType.SCALA_TEST),
+      internal = true
+    )
+    .dependsOn(shadeRulesFileTask)
+    .build { ctx =>
+      val module = ctx.module.asInstanceOf[JavaModule]
+      Option(module.shadeRulesFile).map { path =>
+        val file = ModulePaths.resolve(module, path)
+        if !os.isFile(file) then
+          throw DederException(s"`shadeRulesFile` of module `${module.id}` not found: ${file}")
+        file
+      }
+    }
 
   val assemblyTask = CachedTaskBuilder
     .make[DederPath](
@@ -196,9 +217,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(finalManifestSettingsTask)
     .dependsOn(assemblyDepsTask)
     .dependsOn(allJarsTask)
-    .dependsOn(shadeRulesFileTask)
+    .dependsOn(shadeRulesTask)
     .build { ctx =>
-      val (manifestEntries, assemblyDepsJar, allModulesJars, shadeRulesFiles) = ctx.depResults
+      val (manifestEntries, assemblyDepsJar, allModulesJars, shadeRulesFile) = ctx.depResults
       val t0 = System.currentTimeMillis()
       os.makeDir.all(ctx.out)
       val mergedJar = ctx.out / "mergedJar.jar"
@@ -209,8 +230,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         skipAssemblyEntry
       )
       val resultJarPath = ctx.out / "out.jar"
-      
-      val rules = JarUtils.resolveShadeRules(shadeRulesFiles.headOption.map(_.absPath.toString), DederGlobals.projectRootDir)
+
+      val rules = shadeRulesFile.toSeq.flatMap(JarUtils.parseShadeRules)
       val shadeRulesOpt = Option.when(rules.nonEmpty)(rules)
 
       shadeRulesOpt match {
@@ -682,6 +703,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     allJarsTask,
     assemblyDepsTask,
     shadeRulesFileTask,
+    shadeRulesTask,
     assemblyTask,
     moduleDepsPomSettingsTask,
     sourcesJarTask,

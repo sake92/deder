@@ -610,6 +610,7 @@ class CliClientMessageHandler(
             serverMessages.put(CliServerMessage.Log(s"Failed to load project config: $error", LogLevel.ERROR))
             serverMessages.put(CliServerMessage.Exit(1))
           case Right(state) =>
+            projectState.warnIfUsingLastGood(msg => serverMessages.put(CliServerMessage.Log(msg, LogLevel.WARNING)))
             val configuredTools = Option(state.projectConfig.tools).map(_.asScala.toMap).getOrElse(Map.empty)
             val allTools = BuiltinTool.all(state.projectConfig.tools)
             toolName match {

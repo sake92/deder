@@ -11,8 +11,9 @@ import java.util.jar.JarOutputStream
 import com.eed3si9n.jarjarabrams.{ShadeRule, Shader, ShadeTarget}
 import com.typesafe.scalalogging.StrictLogging
 import scala.io.Source
-import ba.sake.deder.OTEL
+import ba.sake.deder.{DederException, OTEL}
 import scala.util.Using
+import scala.util.control.NonFatal
 import java.util.zip.Deflater
 
 object JarUtils extends StrictLogging{
@@ -170,30 +171,9 @@ object JarUtils extends StrictLogging{
 
   }
 
-  def resolveShadeRules(shadeRulesFileOpt: Option[String], moduleRoot: os.Path): Seq[ShadeRule] = {
-    shadeRulesFileOpt match {
-      case None => Seq()
-      case Some(rulesPath) =>
-        val rulesFile = if (java.nio.file.Paths.get(rulesPath).isAbsolute) {
-          os.Path(rulesPath)
-        } else {
-          moduleRoot / rulesPath
-        }
-        
-        if (os.exists(rulesFile)) {
-          try {
-            Shader.parseRulesFile(rulesFile.toNIO)
-          } catch {
-            case e: Exception =>
-              logger.warn(s"Failed to load shade rules from $rulesFile: ${e.getMessage}")
-              Seq()
-          }
-        } else {
-          logger.warn(s"Shade rules file not found: $rulesFile")
-          Seq()
-        }
-    }
-  }
+  def parseShadeRules(rulesFile: os.Path): Seq[ShadeRule] =
+    try Shader.parseRulesFile(rulesFile.toNIO)
+    catch case NonFatal(e) => throw DederException(s"Invalid shade rules file ${rulesFile}: ${e.getMessage}", e)
 
   /** Deduplicate lines in a META-INF/services/ file.
     * Keeps comments (#) and non-empty unique service provider entries.

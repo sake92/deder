@@ -38,8 +38,8 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
       ctx.module match {
         case m: JavaModule if m.graalvm != null =>
           Option(m.graalvm.graalvmHome)
-            .map(os.Path(_))
-            .orElse(sys.env.get("GRAALVM_HOME").map(os.Path(_)))
+            .map(ModulePaths.absolute(m, "graalvm.graalvmHome", _))
+            .orElse(sys.env.get("GRAALVM_HOME").map(ModulePaths.absolute(m, "GRAALVM_HOME", _)))
         case _ => None
       }
     }

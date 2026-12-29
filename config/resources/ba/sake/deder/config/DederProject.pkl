@@ -61,8 +61,8 @@ maxConcurrentTestForks: Int(isBetween(0, 64)) = 0
 /// Tools run as long-lived subprocesses, independent of any module.
 /// Deder has built-in `tui` (terminal dashboard) and `webui` (web dashboard, `deder tool webui -- --port 8080`) tools,
 /// which ship in the server and read it over the Deder Tooling Protocol. A tool defined here with the same name
-/// replaces the built-in one.
-tools: Mapping<String, ServerTool>
+/// replaces the built-in one. Names can't contain `/` or `\`.
+tools: Mapping<String(validToolName(this)), ServerTool>
 
 /// Base class for publish repository configuration.
 /// Credentials for the repository are looked up by `id` in `~/.deder/credentials.pkl`.
@@ -148,6 +148,13 @@ typealias CompileOrder = "java-then-scala" | "scala-then-java" | "mixed"
 /// `maven` — Maven/SBT/Gradle convention: sources under `src/main/<lang>/` and `src/test/<lang>/`.
 typealias DirLayout =
   "default" | "maven" | "sbt" | "sbt-cross-full" | "sbt-cross-pure" | "sbt-cross-dummy"
+
+/// Validates a tool name: it is also used as a folder name.
+const function validToolName(value: String): Boolean =
+  if (value.isEmpty || value == "." || value == ".." || value.contains("/") || value.contains("\\"))
+    throw("Tool name can't be empty, `.` or `..`, or contain `/` or `\\`, but got: `\(value)`")
+  else
+    true
 
 /// Validates that a scalaVersion is in `major.minor.patch` format, e.g. "3.7.4" or "2.13.18+3".
 const function validScalaVersion(value: String): Boolean =
