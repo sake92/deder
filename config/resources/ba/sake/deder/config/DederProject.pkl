@@ -165,6 +165,13 @@ const function validScalaVersion(value: String): Boolean =
       "scalaVersion must be in `major.minor.patch` format, e.g. \"3.7.4\" or \"2.13.18+3\", but got: \(value)"
     )
 
+/// Validates a Java version in `multiReleaseSources`: the JVM supports multi-release JARs since Java 9.
+const function validMultiReleaseVersion(value: String): Boolean =
+  if (value.matches(Regex("[1-9]\\d{0,3}")) && value.toInt() >= 9)
+    true
+  else
+    throw("Java versions in `multiReleaseSources` must be 9 or newer, e.g. \"22\", but got: `\(value)`")
+
 class PomLicense {
   /// SPDX identifier or full license name, e.g. "MIT" or "MIT License"
   name: String(!isEmpty)
@@ -229,6 +236,14 @@ class JUnitXmlReportSettings {
   outputDir: String?
 }
 
+/// Java sources of a multi-release JAR for one Java version.
+class MultiReleaseSources {
+  /// Source directories, relative to module root, e.g. `src-java22`. Only for Java sources.
+  sources: Listing<String>(!isEmpty)
+  /// Added to the module's `javacOptions`, e.g. "--add-modules=jdk.incubator.vector".
+  javacOptions: Listing<String> = new Listing {}
+}
+
 open class MvnApp {
   /// Maven dependencies, e.g. "org.scalameta:scalafmt-cli_2.13:3.8.6"
   deps: Listing<String> = new Listing {}
@@ -267,6 +282,12 @@ open class JavaModule extends DederModule {
   /// `mixed`: compile Java and Scala together. Required when there are circular dependencies.
   compileOrder: CompileOrder = "java-then-scala"
   javacOptions: Listing<String> = new Listing {}
+  /// Sources of a multi-release JAR, by Java version: classes that replace those from `sources` on that Java version and newer.
+  /// Each version is compiled with its own `--release`, into `META-INF/versions/<version>` of the JAR, e.g.
+  /// `multiReleaseSources { ["22"] { sources { "src-java22" } } }`.
+  /// Versions must be newer than `javaVersion`, and need a JDK (see `javaHome`) that can compile for them.
+  /// Tests and `run` use the classes for the Java version they run on. Not used by Scala.js and Scala Native modules.
+  multiReleaseSources: Mapping<String(validMultiReleaseVersion(this)), MultiReleaseSources>
   /// Environment variables to set when running/testing the app, e.g. "ENV_VAR" -> "value".
   forkEnv: Mapping<String, String> = new Mapping {}
   /// Main class to run
@@ -330,6 +351,7 @@ open class JavaModule extends DederModule {
     type = "java-test"
     deps = new Listing {}
     moduleDeps = new Listing {}
+    multiReleaseSources = new {}
     mainClass = null
     publish = false
     pomSettings = null
@@ -376,6 +398,7 @@ open class ScalaModule extends JavaModule {
     type = "scala-test"
     deps = new Listing {}
     moduleDeps = new Listing {}
+    multiReleaseSources = new {}
     mainClass = null
     publish = false
     pomSettings = null
@@ -494,6 +517,7 @@ open class ScalaJsModule extends ScalaModule {
     type = "scala-js-test"
     deps = new Listing {}
     moduleDeps = new Listing {}
+    multiReleaseSources = new {}
     mainClass = null
     publish = false
     pomSettings = null
@@ -564,6 +588,7 @@ open class ScalaNativeModule extends ScalaModule {
     type = "scala-native-test"
     deps = new Listing {}
     moduleDeps = new Listing {}
+    multiReleaseSources = new {}
     mainClass = null
     publish = false
     pomSettings = null

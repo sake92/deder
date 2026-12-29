@@ -330,6 +330,47 @@ class MavenImporterSuite extends FunSuite {
     )
   }
 
+  test("compiler executions with multiReleaseOutput become multiReleaseSources") {
+    def execution(id: String, configuration: String) =
+      s"<execution><id>$id</id><goals><goal>compile</goal></goals><configuration>$configuration</configuration></execution>"
+    val common = "<arg>-Xlint</arg>"
+    val xml = withPlugins(
+      project("lib", "", "<properties><maven.compiler.release>21</maven.compiler.release></properties>"),
+      s"""<plugin><artifactId>maven-compiler-plugin</artifactId><executions>
+         |  ${execution(
+          "compile-java22",
+          s"""<release>22</release><multiReleaseOutput>true</multiReleaseOutput>
+             |<compileSourceRoots><compileSourceRoot>$root/src/main/java22</compileSourceRoot></compileSourceRoots>
+             |<compilerArgs>$common<arg>--add-modules</arg><arg>jdk.incubator.vector</arg></compilerArgs>""".stripMargin
+        )}
+         |  ${execution("default-compile", s"<compilerArgs>$common</compilerArgs>")}
+         |</executions></plugin>""".stripMargin
+    )
+    val (build, analyzer) = analyze(xml)
+    val m = build.modules.head
+    assertEquals(m.javaVersion, Some("21"))
+    assertEquals(m.javacOptions, Seq("-Xlint"))
+    assertEquals(
+      m.multiReleaseSources,
+      Seq(MavenMultiReleaseSources("22", Seq("src/main/java22"), Seq("--add-modules", "jdk.incubator.vector")))
+    )
+    assertEquals(analyzer.warnings, Seq.empty)
+    val pkl = MavenPklRenderer.render(build)
+    val expected =
+      """    multiReleaseSources {
+        |      ["22"] {
+        |        sources {
+        |          "src/main/java22"
+        |        }
+        |        javacOptions {
+        |          "--add-modules"
+        |          "jdk.incubator.vector"
+        |        }
+        |      }
+        |    }""".stripMargin
+    assert(pkl.contains(expected), pkl)
+  }
+
   test("formatDependency adds classifier, type and exclusions") {
     val dep = PomDependency(
       groupId = "org.foo",

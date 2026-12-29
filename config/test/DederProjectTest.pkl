@@ -35,6 +35,18 @@ facts {
       test.catchOrNull(() -> DederProject.validToolName(name)) != null)
   }
 
+  ["multiReleaseSources stay in the main module"] {
+    local mod = new DederProject.JavaModule { multiReleaseSources { ["21"] { sources { "src-java21" } } } }
+    local result = (new DederProject.CreateJavaModules { root = "mylib"; template = mod }).get
+    result.main.multiReleaseSources["21"].sources.toList() == List("src-java21")
+    result.test.multiReleaseSources.isEmpty
+  }
+
+  ["multiReleaseSources need Java 9 or newer, and sources"] {
+    test.catchOrNull(() -> new DederProject.JavaModule { multiReleaseSources { ["8"] { sources { "src-java8" } } } }.multiReleaseSources) != null
+    test.catchOrNull(() -> new DederProject.JavaModule { multiReleaseSources { ["21"] {} } }.multiReleaseSources["21"].sources) != null
+  }
+
   // Test version prefix extraction indirectly via scalaModules
   ["scalaModules default layout"] {
     local mod = new DederProject.ScalaModule { scalaVersion = "3.7.4"; id = "x" }

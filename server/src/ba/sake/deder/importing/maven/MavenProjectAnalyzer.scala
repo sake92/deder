@@ -19,6 +19,7 @@ case class MavenModuleDef(
     javaVersion: Option[String],
     testJavaVersion: Option[String], // when it differs from javaVersion
     javacOptions: Seq[String],
+    multiReleaseSources: Seq[MavenMultiReleaseSources],
     scalacOptions: Seq[String],
     bomDeps: Seq[String],
     forcedVersions: Seq[String],
@@ -40,6 +41,9 @@ case class MavenModuleDef(
     mainClass: Option[String],
     publish: Option[MavenPublish]
 )
+
+/** An execution of the compiler plugin with `multiReleaseOutput`. */
+case class MavenMultiReleaseSources(javaVersion: String, sources: Seq[String], javacOptions: Seq[String])
 
 case class MavenPublish(info: PublishInfo, repository: Option[MavenPublishRepo])
 case class MavenPublishRepo(id: String, url: String)
@@ -214,7 +218,10 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       warn(s"${p.artifactId}: TestNG tests are not supported by Deder, they won't run")
 
     val compiler = compilerPlugin(p)
-    warnAdditionalExecutions(p)
+    val mainJavacOptions = compiler.toSeq.flatMap(javacOptions)
+    val (multiReleaseExecutions, multiReleaseSources) =
+      findMultiReleaseSources(p, base, buildDir, mainJavacOptions).unzip
+    warnAdditionalExecutions(p, except = multiReleaseExecutions.toSet)
     val scalaPlugin = p.plugins.find(_.artifactId == "scala-maven-plugin")
 
     val (extraSources, extraTestSources) = {
@@ -251,7 +258,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       scalaVersion = scalaVersion,
       javaVersion = detectJavaVersion(p),
       testJavaVersion = detectTestJavaVersion(p).filterNot(detectJavaVersion(p).contains),
-      javacOptions = compiler.toSeq.flatMap(javacOptions),
+      javacOptions = mainJavacOptions,
+      multiReleaseSources = multiReleaseSources,
       scalacOptions = scalaPlugin.toSeq.flatMap(pl => pl.configTexts("args", "arg") ++ pl.configTexts("addScalacArgs")),
       bomDeps = managed.boms.map(_.coordinate),
       forcedVersions = forcedVersions,
@@ -335,6 +343,36 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     (args ++ single ++ parameters).distinct
   }
 
+  /** Executions of the compiler plugin for a multi-release JAR, by id, with what they compile. */
+  private def findMultiReleaseSources(
+      p: PomProject,
+      base: os.Path,
+      buildDir: Option[os.Path],
+      mainJavacOptions: Seq[String]
+  ): Seq[(String, MavenMultiReleaseSources)] =
+    for
+      plugin <- p.plugin("maven-compiler-plugin").toSeq
+      execution <- plugin.additionalExecutions("compile")
+      if !execution.phase.contains("none")
+      config <- execution.configuration
+      if PomDom.childText(config, "multiReleaseOutput").contains("true")
+      release <- PomDom.childText(config, "release")
+      if release.toIntOption.exists(_ >= 9)
+      // the execution as the only one, to read it like the main configuration
+      executionPlugin = plugin.copy(configuration = None, executions = Seq(execution))
+      sources = extraDirs(
+        executionPlugin.configTexts("compileSourceRoots", "compileSourceRoot"),
+        base,
+        buildDir,
+        standard = Set.empty
+      )
+      if sources.nonEmpty
+    yield execution.id -> MavenMultiReleaseSources(
+      release,
+      sources,
+      javacOptions(executionPlugin).diff(mainJavacOptions) // the effective POM merges in the plugin's configuration
+    )
+
   /** Deder compiles all sources in the source directories. */
   private def warnSourceFilters(p: PomProject, compiler: PomPlugin): Unit =
     Seq("includes" -> "include", "excludes" -> "exclude", "testIncludes" -> "testInclude", "testExcludes" -> "testExclude")
@@ -374,7 +412,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     p.plugin("maven-surefire-plugin").map(_.withoutAdditionalExecutions("test"))
 
   /** Deder compiles and tests a module once. */
-  private def warnAdditionalExecutions(p: PomProject): Unit =
+  private def warnAdditionalExecutions(p: PomProject, except: Set[String]): Unit =
     for
       (artifactId, goal) <- Seq(
         "maven-compiler-plugin" -> "compile",
@@ -383,7 +421,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       )
       plugin <- p.plugin(artifactId)
       execution <- plugin.additionalExecutions(goal)
-      if !execution.phase.contains("none")
+      if !execution.phase.contains("none") && !(goal == "compile" && except.contains(execution.id))
     do warn(s"${p.artifactId}: skipped execution '${execution.id}' of $artifactId: Deder runs only the default one")
 
   /** Surefire's `argLine`, from its configuration or the `argLine` property it reads by default, and its

@@ -1,0 +1,39 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const lib = new CreateJavaModules {
+  root = "lib"
+  template = new JavaModule {
+    javaVersion = "11"
+    multiReleaseSources {
+      ["21"] { sources { "src-java21" } }
+      ["17"] { sources { "src-java17" }; javacOptions { "-parameters" } }
+    }
+    pomSettings = new PomSettings {
+      groupId = "com.example"
+      artifactId = "lib"
+      version = "1.0.0"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "17"
+    deps { "com.github.sbt:junit-interface:0.13.3" }
+  }
+}.get
+
+// the same tests, on the classes for older Java versions
+local const libOldJavaTest: JavaTestModule = (lib.test) {
+  id = "lib-old-java-test"
+  jvmOptions { "-Djdk.util.jar.version=11" }
+}
+
+local const app: JavaModule = new {
+  id = "app"
+  javaVersion = "11"
+  moduleDeps { lib.main }
+}
+
+modules {
+  ...lib.all
+  libOldJavaTest
+  app
+}

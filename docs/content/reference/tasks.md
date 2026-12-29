@@ -20,7 +20,7 @@ These tasks compile source code.
 
 | Task | Module types | What it does |
 |---|---|---|
-| `compile` | all | Compiles Scala/Java sources with Zinc, incrementally. Also writes SemanticDB files when `semanticdbEnabled` is set. Cached. |
+| `compile` | all | Compiles Scala/Java sources with Zinc, incrementally. Also writes SemanticDB files when `semanticdbEnabled` is set, and compiles the `multiReleaseSources`. Cached. |
 
 ---
 
@@ -33,6 +33,7 @@ They are useful in `deder plan` output and can be inspected directly.
 |---|---|---|
 | `sources` | all | Returns the list of configured source root directories. |
 | `sourceFiles` | all | Returns all `.scala`/`.java` source files found under the source roots. Cached. |
+| `multiReleaseSources` | all | Returns the source directories for newer Java versions, see [multi-release JARs](/howtos/multi-release-jars.html). |
 | `resources` | all | Returns the list of configured resource root directories. |
 | `javaHome` | all | Returns the configured JDK home path (`javaHome` in `deder.pkl`), or `None`. |
 | `javaVersion` | all | Returns the configured Java version for `javac`: `--release`, or `-source` and `-target` when `javacOptions` have `--add-exports`, `--add-reads` or `--patch-module` for a JDK module. |

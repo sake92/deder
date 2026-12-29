@@ -45,6 +45,9 @@ object MavenPklRenderer {
       m.javaVersion.map(v => s"javaVersion = ${str(v)}"),
       listing("scalacOptions", m.scalacOptions),
       listing("javacOptions", m.javacOptions),
+      Option.when(m.multiReleaseSources.nonEmpty)(
+        block("multiReleaseSources", m.multiReleaseSources.map(renderMultiReleaseSources)).mkString("\n")
+      ),
       m.mainClass.map(c => s"mainClass = ${str(c)}"),
       listing("sources", m.extraSources),
       listing("resources", m.extraResources),
@@ -79,6 +82,12 @@ object MavenPklRenderer {
     lines += "}.get"
     lines.result().mkString("\n")
   }
+
+  private def renderMultiReleaseSources(s: MavenMultiReleaseSources): String =
+    block(
+      s"[${str(s.javaVersion)}]",
+      Seq(listing("sources", s.sources), listing("javacOptions", s.javacOptions)).flatten
+    ).mkString("\n")
 
   private def renderPublish(p: MavenPublish): Seq[String] = {
     val info = p.info
