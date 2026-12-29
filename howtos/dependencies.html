@@ -50,6 +50,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-add-a-scalajs-library-dependency">How to add a Scala.js library dependency?</a></li>
           <li><a href="#how-to-add-a-scala-native-library-dependency">How to add a Scala Native library dependency?</a></li>
           <li><a href="#how-to-add-a-scalac-plugin-dependency">How to add a Scalac plugin dependency?</a></li>
+          <li><a href="#how-to-add-a-dependency-only-for-compilation">How to add a dependency only for compilation?</a></li>
           <li><a href="#how-to-use-a-module-as-a-scalac-plugin">How to use a module as a Scalac plugin?</a></li>
           <li><a href="#how-to-use-a-bom">How to use a BOM?</a></li>
           <li><a href="#how-to-force-the-version-of-a-library">How to force the version of a library?</a></li>
@@ -105,6 +106,13 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <p>If this is a Scala <code>3.7.2</code> module, then it resolves to <code>"org.wartremover:wartremover_3.7.2:3.5.0"</code>.</p>
    <p>Notice how it adds the <em>full Scala version</em> suffix <code>_3.7.2</code>, not just the binary version. This is because compiler plugins depend on compiler internals, so they have to use a specific version.</p>
+   <h2 id="how-to-add-a-dependency-only-for-compilation">How to add a dependency only for compilation?<a href="#how-to-add-a-dependency-only-for-compilation" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>List it in <code>compileOnlyDeps</code>, e.g. annotations, or a library that is optional for the users of your module:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">compileOnlyDeps</span> {
+  <span class="hljs-string">"com.google.errorprone:error_prone_annotations:2.42.0"</span>
+}
+</code></pre>
+   <p>It isn't on the runtime classpath, or on the one of modules that depend on this one. Test modules that need it list it in <code>deps</code>. In a published POM it has the scope <code>provided</code>, so users of your module don't get it transitively.</p>
    <h2 id="how-to-use-a-module-as-a-scalac-plugin">How to use a module as a Scalac plugin?<a href="#how-to-use-a-module-as-a-scalac-plugin" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>A Scala compiler plugin can be a module of the same project:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">myPlugin</span>: <span class="hljs-type"><span class="hljs-type">ScalaModule</span> </span>= <span class="hljs-property">new</span> {
@@ -157,7 +165,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>If a library is listed twice, the last one wins, so a module can change a version from its template.</li>
    </ul>
    <p>Forced versions also apply to modules that depend on this one with <code>moduleDeps</code>, even to versions declared there. A module's own forced versions go first. Test modules made with <code>asTest()</code> keep the ones of the main module.</p>
-   <p>In a published POM, forced versions are listed in <code>dependencyManagement</code>. Not every build tool uses that for transitive dependencies, so users of your library may still get another version. If they need this one, declare it in <code>deps</code> too.</p>
+   <p>In a published POM, the forced versions of libraries that the module uses, also transitively, are listed in <code>dependencyManagement</code>. Not every build tool uses that for transitive dependencies, so users of your library may still get another version. If they need this one, declare it in <code>deps</code> too.</p>
    <h2 id="how-to-add-a-local-jar">How to add a local JAR?<a href="#how-to-add-a-local-jar" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>For a JAR that isn't in any repository (e.g. a vendor SDK), commit it to your repo and list it in <code>jars</code>, relative to the module root:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">jars</span> {

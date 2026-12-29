@@ -45,6 +45,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
        <ul>
         <li><a href="#multi-release-jars">Multi-release JARs</a>
          <ul>
+          <li><a href="#incubator-modules">Incubator modules</a></li>
           <li><a href="#test-all-versions">Test all versions</a></li>
           <li><a href="#assembly">Assembly</a></li>
          </ul></li>
@@ -84,6 +85,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>Only Java sources are supported, also in Scala modules. Scala.js and Scala Native modules ignore <code>multiReleaseSources</code>.</li>
     <li>IDEs don't get these directories from Deder, because they would see each class twice.</li>
    </ul>
+   <h3 id="incubator-modules">Incubator modules<a href="#incubator-modules" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>Incubator modules of the JDK, like the Vector API, are not loaded by default. Besides <code>--add-modules</code> in <code>javacOptions</code>, the Deder server needs it too, because it loads the compiled classes for incremental compilation. Add it to <code>.deder/server.properties</code> and restart the server with <code>deder shutdown</code>:</p>
+   <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">JAVA_OPTS</span>=<span class="hljs-string">--add-modules=jdk.incubator.vector</span>
+</code></pre>
+   <p>Modules that run such code need <code>"--add-modules=jdk.incubator.vector"</code> in <code>jvmOptions</code>.</p>
    <h2 id="test-all-versions">Test all versions<a href="#test-all-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>The JVM looks for versioned classes only in JARs. So <code>run</code>, <code>test</code> and other tasks that need the runtime classpath use a JAR of such a module instead of its classes directory, and get the classes for the Java version they run on.</p>
    <p>To test the classes for an older Java version too, run the same tests again and tell the JVM which version to use:</p>
