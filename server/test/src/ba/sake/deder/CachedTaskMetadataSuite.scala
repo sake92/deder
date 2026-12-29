@@ -27,7 +27,8 @@ class CachedTaskMetadataSuite extends munit.FunSuite {
 
   private def execute[T, Deps <: Tuple, S](
       task: Task[T, Deps, S],
-      dependencies: Seq[TaskResult[?]] = Seq(inputResult)
+      dependencies: Seq[TaskResult[?]] = Seq(inputResult),
+      args: Seq[String] = Seq.empty
   ): (TaskResult[T], Boolean, Boolean) =
     task.executeUnsafe(
       project,
@@ -35,7 +36,7 @@ class CachedTaskMetadataSuite extends munit.FunSuite {
       dependencies,
       Seq.empty,
       Seq.empty,
-      Seq.empty,
+      args,
       false,
       notifications,
       resolver
@@ -57,6 +58,34 @@ class CachedTaskMetadataSuite extends munit.FunSuite {
       assertEquals(execute(defaultTask), (legacyResult, false, true))
       assertEquals(execute(zeroTask), (legacyResult, false, true))
       assertEquals(os.read(metadata(root)), storedJson)
+    }
+  }
+
+  test("arguments don't invalidate a task that doesn't use them") {
+    withProject { _ =>
+      val task = CachedTaskBuilder.make[String]("producer").dependsOn(input).build(_.args.mkString(","))
+
+      val first = execute(task, args = Seq("MySuite"))
+      assertEquals(first._1.value, "", "The task must not see arguments that are not in its cache key")
+      assertEquals(execute(task, args = Seq("OtherSuite")), (first._1, false, true))
+      assertEquals(execute(task), (first._1, false, true))
+    }
+  }
+
+  test("a task that uses arguments runs again when they change") {
+    withProject { _ =>
+      // also checks that the setting survives the other builder methods
+      val task = CachedTaskBuilder
+        .make[String]("producer")
+        .withArgs
+        .dependsOn(input)
+        .withCliReplay((_, _, _) => ())
+        .build(_.args.mkString(","))
+
+      assertEquals(execute(task, args = Seq("a"))._1.value, "a")
+      assertEquals(execute(task, args = Seq("a"))._3, true)
+      val changed = execute(task, args = Seq("b"))
+      assertEquals((changed._1.value, changed._3), ("b", false))
     }
   }
 

@@ -114,7 +114,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
     kind: TaskKind,
     internal: Boolean,
     cliReplayFn: Option[(T, String, ServerNotificationsLogger) => Unit] = None,
-    cacheVersion: Int = 0
+    cacheVersion: Int = 0,
+    usesArgs: Boolean = false
 )(using ev: TaskDeps[Deps] =:= true, summarizable: Summarizable[T, S]) {
   def dependsOn[T2](t: AbstractTask[T2]): CachedTaskBuilder[T, Deps :* AbstractTask[T2], S] =
     CachedTaskBuilder(
@@ -129,7 +130,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
       kind,
       internal,
       cliReplayFn,
-      cacheVersion
+      cacheVersion,
+      usesArgs
     )
 
   def withCliReplay(f: (T, String, ServerNotificationsLogger) => Unit): CachedTaskBuilder[T, Deps, S] =
@@ -145,7 +147,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
       kind,
       internal,
       cliReplayFn = Some(f),
-      cacheVersion = cacheVersion
+      cacheVersion = cacheVersion,
+      usesArgs = usesArgs
     )
 
   def withDescription(value: String): CachedTaskBuilder[T, Deps, S] =
@@ -156,6 +159,12 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
     */
   def withCacheVersion(version: Int): CachedTaskBuilder[T, Deps, S] =
     copy(cacheVersion = version)
+
+  /** For tasks that read `ctx.args`: they run again when the arguments change. Without it, the task sees no arguments
+    * and its cached result is reused whatever the arguments of the command are, e.g. `compile` before `test MySuite`.
+    */
+  def withArgs: CachedTaskBuilder[T, Deps, S] =
+    copy(usesArgs = true)
 
   /** Requires nonempty dependencies because caching only makes sense if there are inputs to hash. If there are no
     * dependencies, the task will always execute...
@@ -174,7 +183,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
       kind = kind,
       internal = internal,
       cliReplayFn = cliReplayFn,
-      cacheVersion = cacheVersion
+      cacheVersion = cacheVersion,
+      usesArgs = usesArgs
     )
 
   /** Like [[build]], but attaches a custom summary type `S2` instead of the default `MultiModuleResults[T]`. Requires
@@ -200,7 +210,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
       internal = internal,
       cliReplayFn = cliReplayFn,
       cacheVersion = cacheVersion,
-      isResultReusable = isResultReusable
+      isResultReusable = isResultReusable,
+      usesArgs = usesArgs
     )
 }
 
@@ -419,7 +430,9 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
     val cliReplayFn: Option[(T, String, ServerNotificationsLogger) => Unit] = None,
     val cacheVersion: Int = 0,
     // when false, the task runs again even if its inputs did not change
-    val isResultReusable: T => Boolean = (_: T) => true
+    val isResultReusable: T => Boolean = (_: T) => true,
+    // when false, the task gets no arguments and they are not part of its cache key
+    val usesArgs: Boolean = false
 )(using
     summarizable: Summarizable[T, S],
     ev: TaskDeps[Deps] =:= true
@@ -445,7 +458,8 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
     val outDir = DederGlobals.projectRootDir / ".deder/out" / module.id / name
 
     val allDepResults = depResults ++ transitiveResults.headOption.getOrElse(Seq.empty) // only first level for hashing
-    val inputsPayload = CacheInputsHash(allDepResults.map(_.outputHash), args)
+    val taskArgs = if usesArgs then args else Seq.empty
+    val inputsPayload = CacheInputsHash(allDepResults.map(_.outputHash), taskArgs)
     val inputsJson = inputsPayload.toJson(spaces = 0, sort = true)
     // Keep the exact legacy key for unversioned tasks, including restored caches.
     val versionedInputs = if cacheVersion == 0 then inputsJson else s"$cacheVersion:$inputsJson"
@@ -463,7 +477,7 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
           depResultsUnsafe,
           transitiveResultsUnsafe.map(_.map(_.value)),
           dependentModulesTree,
-          args,
+          taskArgs,
           watch,
           serverNotificationsLogger,
           outDir,
