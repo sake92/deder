@@ -1,5 +1,6 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.RepoRoot
 import java.util.concurrent.*
 import scala.compiletime.uninitialized
 import scala.concurrent.duration.*
@@ -26,7 +27,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
   }
 
   override def beforeAll(): Unit = {
-    testDir = os.pwd / "tmp" / s"multi-bsp-${System.currentTimeMillis()}"
+    testDir = RepoRoot.path / "tmp" / s"multi-bsp-${System.currentTimeMillis()}"
     stageTestProject(os.RelPath("sample-projects/multi"), testDir)
     os.write.over(
       testDir / ".deder/server.properties",
@@ -171,7 +172,7 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
     assertEquals(item.getClasses.asScala.toSet, Set("uber.MyTest"))
   }
 
-  test("buildTargetJvmRunEnvironment and buildTargetJvmTestEnvironment return forkEnv") {
+  test("buildTargetJvmRunEnvironment and buildTargetJvmTestEnvironment return forkEnv and the working directory") {
     val targets = List(targetId("uber"), targetId("uber-test"), targetId("common")).asJava
     val runItems = buildServer
       .buildTargetJvmRunEnvironment(new JvmRunEnvironmentParams(targets))
@@ -189,6 +190,13 @@ class BspIntegrationSuite extends BaseIntegrationSuite {
       assertEquals(envByModule("uber-test"), Map("MY_VAR" -> "true"))
       assertEquals(envByModule("common"), Map.empty[String, String])
     }
+    // like the `run` and `test` tasks: apps start in the project root, tests in the root of their module
+    def workingDir(items: Iterable[JvmEnvironmentItem], module: String) =
+      os.Path(java.nio.file.Path.of(java.net.URI.create(
+        items.find(_.getTarget.getUri.endsWith(s"#$module")).get.getWorkingDirectory
+      )))
+    assertEquals(workingDir(runItems, "uber"), testDir)
+    assertEquals(workingDir(testItems, "uber-test"), testDir / "uber/test")
   }
 
   test("buildTargetCompile emits task progress notifications") {

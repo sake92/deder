@@ -10,7 +10,7 @@ class NewProjectPlatformsSuite extends NewProjectSupport {
     super.munitTests().map(_.tag(new munit.Tag("Slow")))
 
   test("every template creates exactly its files") {
-    val parent = os.pwd / "tmp" / s"new-all-${System.nanoTime()}"
+    val parent = RepoRoot.path / "tmp" / s"new-all-${System.nanoTime()}"
     os.makeDir.all(parent)
     val list = executeDederCommand(parent, "new", "--list")
     assert(list.exitCode == 0, list.err.text())

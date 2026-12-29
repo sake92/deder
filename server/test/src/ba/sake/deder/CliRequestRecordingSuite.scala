@@ -10,7 +10,7 @@ import io.opentelemetry.sdk.metrics.SdkMeterProvider
 /** What `deder exec` records in the request history, which the dashboards and the Tooling Protocol show. */
 class CliRequestRecordingSuite extends munit.FunSuite {
 
-  private val projectDir = os.pwd / "server/test/resources/sample-projects/multi"
+  private val projectDir = RepoRoot.path / "server/test/resources/sample-projects/multi"
 
   private def withState(test: (DederProjectState, DederProjectInternalsImpl) => Unit): Unit = {
     val sdk = OpenTelemetrySdk.builder().setMeterProvider(SdkMeterProvider.builder().build()).build()

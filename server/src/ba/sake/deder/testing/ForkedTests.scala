@@ -1,7 +1,7 @@
 package ba.sake.deder.testing
 
 import scala.jdk.CollectionConverters.*
-import ba.sake.deder.{DederGlobals, OutputCaptureContext, RequestContext, ServerNotificationsLogger}
+import ba.sake.deder.{DederGlobals, DederPath, OutputCaptureContext, RequestContext, ServerNotificationsLogger}
 import ba.sake.deder.config.DederProject.{DederModule, JavaTestModule, ScalaTestModule}
 import ba.sake.deder.testing.forked.ForkedTestOrchestrator
 
@@ -9,6 +9,13 @@ import ba.sake.deder.testing.forked.ForkedTestOrchestrator
   * may pass a different runtime classpath, e.g. one with instrumented classes.
   */
 object ForkedTests {
+
+  /** The directory the module's test JVMs start in: the module root, like in Maven, Gradle and sbt. */
+  def workingDir(module: DederModule): os.Path = {
+    val moduleRoot = DederPath(module.root).absPath
+    // the root doesn't have to exist, e.g. when all sources are generated or in other directories
+    if os.isDir(moduleRoot) then moduleRoot else DederGlobals.projectRootDir
+  }
 
   def run(
       module: DederModule,
@@ -36,6 +43,7 @@ object ForkedTests {
       val forkedRun = ForkedTestOrchestrator.run(
         discoveredTests = discoveredTests,
         runtimeClasspath = runClasspath,
+        workingDir = workingDir(module),
         jvmOptions = jvmOptions,
         envVars = mergedEnv,
         javaHome = javaHome.map(_.toString),

@@ -88,7 +88,7 @@ class PluginConfigWatchSuite extends BaseIntegrationSuite {
   }
 
   private def withConsumer(test: os.Path => Unit): Unit = {
-    val tempParent = os.pwd / "tmp" / s"plugin-config-watch-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"plugin-config-watch-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
     // its own artifact: PluginIntegrationSuite can publish deder-hello-plugin at the same time

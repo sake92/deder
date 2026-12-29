@@ -5,7 +5,7 @@ import java.security.MessageDigest
 /** The versions are fake: the same server JAR, put in a separate global cache under different versions. */
 class ServerVersionChangeSuite extends BaseIntegrationSuite {
 
-  private val cacheDir = os.pwd / "tmp" / s"version-change-cache-${System.nanoTime()}"
+  private val cacheDir = RepoRoot.path / "tmp" / s"version-change-cache-${System.nanoTime()}"
   private val env = Map("DEDER_CACHE" -> cacheDir.toString)
 
   override def beforeAll(): Unit =

@@ -1,5 +1,6 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.RepoRoot
 import java.util.concurrent.*
 import scala.jdk.CollectionConverters.*
 import ch.epfl.scala.bsp4j.*
@@ -9,7 +10,7 @@ import ba.sake.deder.BaseIntegrationSuite
 class BspConfigReloadSuite extends BaseIntegrationSuite {
 
   test("editing deder.pkl sends buildTarget/didChange with only the affected targets") {
-    val testDir = os.pwd / "tmp" / s"bsp-config-reload-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-config-reload-${System.currentTimeMillis()}"
     try {
       stageTestProject(os.RelPath("sample-projects/multi"), testDir)
       os.write.over(

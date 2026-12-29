@@ -26,7 +26,7 @@ class SourceGeneratorsSuite extends munit.FunSuite {
   val graalvmNativeImageTasks = GraalVmNativeImageTasks(coreTasks)
 
   override def beforeAll(): Unit = {
-    testProjectDir = os.pwd / "server/test/resources/sample-projects/multi"
+    testProjectDir = RepoRoot.path / "server/test/resources/sample-projects/multi"
   }
 
   test("FanInTask reports its collectKind via dynamicDeps") {
@@ -91,7 +91,7 @@ class SourceGeneratorsSuite extends munit.FunSuite {
     val tasksRegistry = TasksRegistry(coreTasks.all ++ Seq(genA, genB, resGen, fanInSources))
 
     val configParser = ba.sake.deder.config.ConfigParser(writeJson = false)
-    val testProjectsDir = os.pwd / "server/test/resources/sample-projects"
+    val testProjectsDir = RepoRoot.path / "server/test/resources/sample-projects"
     val parsed = configParser.parse(testProjectsDir / "multi" / "deder.pkl").toOption.get
     val tasksResolver = TasksResolver(parsed, tasksRegistry)
 

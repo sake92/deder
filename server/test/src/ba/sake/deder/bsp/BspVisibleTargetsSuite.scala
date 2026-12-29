@@ -1,12 +1,13 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.RepoRoot
 import scala.jdk.CollectionConverters.*
 import ba.sake.deder.config.ConfigParser
 import ba.sake.deder.config.DederProject.DederModule
 
 class BspVisibleTargetsSuite extends munit.FunSuite {
 
-  private val testProjectsDir = os.pwd / "server/test/resources/sample-projects"
+  private val testProjectsDir = RepoRoot.path / "server/test/resources/sample-projects"
 
   test("simple module graph with no projection: all modules stay visible by default") {
     val modules = parseModules(testProjectsDir / "simple" / "deder.pkl")

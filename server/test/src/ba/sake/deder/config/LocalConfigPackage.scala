@@ -1,9 +1,10 @@
 package ba.sake.deder.config
 
+import ba.sake.deder.RepoRoot
 /** The Deder config package from this repo, for tests that use it as a local Pkl project dependency. */
 object LocalConfigPackage {
 
-  val pklProject: os.Path = os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "PklProject"
+  val pklProject: os.Path = RepoRoot.path / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "PklProject"
 
   /** A temp dir for a Pkl project that depends on [[pklProject]].
     *
@@ -12,7 +13,7 @@ object LocalConfigPackage {
     * scheme `d:` ("does not match any entry in the module allowlist").
     */
   def tempProjectDir(): os.Path = {
-    val parent = os.pwd / "tmp" / "pkl-tests"
+    val parent = RepoRoot.path / "tmp" / "pkl-tests"
     os.makeDir.all(parent)
     os.temp.dir(dir = parent, deleteOnExit = false)
   }

@@ -7,7 +7,7 @@ import scala.util.Using
 class PluginIntegrationSuite extends BaseIntegrationSuite {
 
   test("deder should publish hello-plugin to ./tmp/m2 and load its typed task in consumer") {
-    val tempParent = os.pwd / "tmp" / s"hello-plugin-sync-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"hello-plugin-sync-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
 
@@ -48,7 +48,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
   }
 
   test("a plugin compiles sources with Deder's compiler and gets the errors") {
-    val tempParent = os.pwd / "tmp" / s"hello-plugin-compile-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"hello-plugin-compile-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
     def compileCopy(extraLine: String): String = {
@@ -75,7 +75,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
   }
 
   test("a plugin uses the TaskContext requests and sees compile warnings") {
-    val tempParent = os.pwd / "tmp" / s"hello-plugin-requests-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"hello-plugin-requests-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
     try {
@@ -95,7 +95,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
   }
 
   test("exec fails when a plugin task name clashes with a built-in task, project still loads") {
-    val tempParent = os.pwd / "tmp" / s"hello-plugin-clash-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"hello-plugin-clash-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
     // Separate artifactId so this broken plugin never overwrites the shared deder-hello-plugin artifact.
@@ -137,7 +137,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
   }
 
   test("exec fails when plugin deps don't resolve, and works when they do, without a config change") {
-    val tempParent = os.pwd / "tmp" / s"hello-plugin-bad-deps-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"hello-plugin-bad-deps-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
     def rewrite(file: os.Path): Unit = {
@@ -180,7 +180,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
   }
 
   test("a running watch shows a plugin error and continues when the plugin loads again") {
-    val tempParent = os.pwd / "tmp" / s"hello-plugin-watch-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"hello-plugin-watch-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
     val dederPkl = consumerPath / "deder.pkl"
@@ -218,7 +218,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
   }
 
   test("plugins are reloaded on every deder.pkl change") {
-    val tempParent = os.pwd / "tmp" / s"full-reload-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"full-reload-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
 
@@ -259,7 +259,7 @@ class PluginIntegrationSuite extends BaseIntegrationSuite {
   }
 
   test("plugin-generated resources are packaged and invalidate JARs and assemblies") {
-    val tempParent = os.pwd / "tmp" / s"generated-resource-packaging-${System.currentTimeMillis()}"
+    val tempParent = RepoRoot.path / "tmp" / s"generated-resource-packaging-${System.currentTimeMillis()}"
     val pluginPath = stageSiblingProject(tempParent, "hello-plugin")
     val consumerPath = stageSiblingProject(tempParent, "hello-plugin-consumer")
     val expectedInitial = "hello from generated resource\n"

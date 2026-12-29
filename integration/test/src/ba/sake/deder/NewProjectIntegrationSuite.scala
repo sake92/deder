@@ -32,7 +32,7 @@ class NewProjectIntegrationSuite extends NewProjectSupport {
   }
 
   test("refuses a non-empty directory, an unknown template and an invalid name") {
-    val dir = os.pwd / "tmp" / s"new-errors-${System.nanoTime()}"
+    val dir = RepoRoot.path / "tmp" / s"new-errors-${System.nanoTime()}"
     os.makeDir.all(dir / "taken")
     os.write(dir / "taken/file.txt", "x")
 

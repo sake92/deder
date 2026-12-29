@@ -4,7 +4,7 @@ trait NewProjectSupport extends BaseIntegrationSuite {
 
   /** Creates a project from a template in tmp/, pointed at this repo's schema and server. */
   protected def withNewProject(template: String, extraArgs: String*)(testCode: os.Path => Unit): Unit = {
-    val parent = os.pwd / "tmp" / s"new-$template-${System.nanoTime()}"
+    val parent = RepoRoot.path / "tmp" / s"new-$template-${System.nanoTime()}"
     os.makeDir.all(parent)
     val name = if template == "plugin" then "my-plugin" else s"my-$template"
     val res = executeDederCommand(parent, Seq("new", name, "-t", template) ++ extraArgs*)

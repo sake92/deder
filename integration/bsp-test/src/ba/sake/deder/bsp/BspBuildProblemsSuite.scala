@@ -1,5 +1,6 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.RepoRoot
 import java.util.concurrent.*
 import scala.concurrent.duration.*
 import scala.jdk.CollectionConverters.*
@@ -93,7 +94,7 @@ class BspBuildProblemsSuite extends BaseIntegrationSuite {
   private def withProject(name: String)(
       testCode: (os.Path, BspServerAll, CapturingBuildClient) => Unit
   ): Unit = {
-    val testDir = os.pwd / "tmp" / s"$name-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"$name-${System.currentTimeMillis()}"
     try {
       stageTestProject(os.RelPath("sample-projects/multi"), testDir)
       os.write.over(

@@ -151,6 +151,17 @@ Example: `maxTestForks=4`, `testParallelism=8`, `maxConcurrentTestForks=16` — 
 
 ---
 
+## Working directory
+
+Tests run by the `test` task start in the `root` of their test module, like in Maven, Gradle and sbt.
+So `Path.of("src/test/resources/data.json")` works in a module with the `maven` layout.
+With the default layout the root of the test module is its `test` folder, e.g. `common/test`.
+
+Relative paths in `jvmOptions` (e.g. `-javaagent:lib/agent.jar`) start from the same directory.
+`testInMemory` runs in the server's JVM, so it uses the server's working directory.
+
+---
+
 ## Stdout capture
 
 ### In-process tests (`testInMemory`)
