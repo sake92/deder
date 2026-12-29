@@ -140,6 +140,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </ul>
    <p>BOMs also apply to the transitive dependencies of modules that depend on this one with <code>moduleDeps</code>; a module's own BOMs go first. Dependencies <em>declared</em> without a version need the BOM in their own module, so put <code>bomDeps</code> in your shared template if many modules use it. Test modules made with <code>asTest()</code> keep the BOMs of the main module.</p>
    <p>In a published POM, dependencies have their real versions, and the BOMs are imported in <code>dependencyManagement</code>. See the chosen versions with <code>deder exec -t depsTree -m mymodule</code>.</p>
+   <p>To publish a BOM for your own modules, see <a href="https://sake92.github.io/deder/tutorials/publishing.html#publish-a-bom">Publish a BOM</a>.</p>
    <h2 id="how-to-force-the-version-of-a-library">How to force the version of a library?<a href="#how-to-force-the-version-of-a-library" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Use <code>forcedVersions</code> when a library that you don't depend on directly has the wrong version, e.g. to fix a vulnerability before the library that brings it in is updated:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">deps</span> {

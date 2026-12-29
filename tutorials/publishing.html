@@ -48,6 +48,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#git-driven-versioning">Git driven versioning</a></li>
           <li><a href="#publish-to-local-maven-repository">Publish to Local Maven Repository</a></li>
           <li><a href="#publish-to-sonatype-maven-central">Publish to Sonatype Maven Central</a></li>
+          <li><a href="#publish-a-bom">Publish a BOM</a></li>
           <li><a href="#publish-to-nexus-artifactory-or-github-packages">Publish to Nexus, Artifactory or GitHub Packages</a>
            <ul>
             <li><a href="#github-packages">GitHub Packages</a></li>
@@ -141,6 +142,43 @@ export DEDER_SONATYPE_PGP_PASSPHRASE="..."
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t publish
 </code></pre>
    <p>For a full example, you can check out the <a href="https://github.com/sake92/deder/tree/main/examples/publish">publish example</a>.</p>
+   <h2 id="publish-a-bom">Publish a BOM<a href="#publish-a-bom" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>If you publish several modules, a BOM ("bill of materials") lets users set the version only once. Add a <code>BomModule</code> that lists them:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">bom</span>: <span class="hljs-type"><span class="hljs-type">BomModule</span> </span>= <span class="hljs-property">new</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"bom"</span>
+  <span class="hljs-property">managedModules</span> {
+    core
+    http
+  }
+  <span class="hljs-property">pomSettings</span> {
+    <span class="hljs-property">groupId</span> = <span class="hljs-string">"com.example"</span>
+    <span class="hljs-property">artifactId</span> = <span class="hljs-string">"mylibrary-bom"</span>
+    <span class="hljs-comment">// and the rest, same as for other modules</span>
+  }
+}
+
+<span class="hljs-property">modules</span> {
+  core
+  http
+  bom
+}
+</code></pre>
+   <p><code>publish</code> and <code>publishLocal</code> then publish it as a POM, without any JARs. The modules in it must have <code>publish = true</code>. They can use different Scala versions and platforms (JVM, Scala.js, Scala Native).</p>
+   <p>A <code>BomModule</code> can't have <code>deps</code> or <code>moduleDeps</code>. To add more to it, use:</p>
+   <ul>
+    <li><code>forcedVersions</code> for versions of other libraries, e.g. <code>"org.slf4j:slf4j-api:2.0.17"</code></li>
+    <li><code>bomDeps</code> to import other BOMs</li>
+   </ul>
+   <p>Users add the BOM and leave out the versions, see <a href="https://sake92.github.io/deder/howtos/dependencies.html#how-to-use-a-bom">How to use a BOM</a>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">bomDeps</span> {
+  <span class="hljs-string">"com.example:mylibrary-bom:1.0.0"</span>
+}
+<span class="hljs-property">deps</span> {
+  <span class="hljs-string">"com.example::core"</span>
+  <span class="hljs-string">"com.example::http"</span>
+}
+</code></pre>
+   <p>Publish the listed modules together with the BOM: <code>-m bom</code> publishes only the BOM itself.</p>
    <h2 id="publish-to-nexus-artifactory-or-github-packages">Publish to Nexus, Artifactory or GitHub Packages<a href="#publish-to-nexus-artifactory-or-github-packages" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Use <code>MavenRepo</code> for any other Maven repository:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">publishTo</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepo</span> {
