@@ -95,7 +95,7 @@ class ConfigParser(writeJson: Boolean) {
     case e: Throwable if causedByStackOverflow(e) =>
       // e.g. a moduleDeps cycle makes the config an infinite object graph, converting it to Java never ends
       val reason = findModuleDepsCycle(moduleSource, projectDir) match {
-        case Some(cycle) => s"Cyclic module dependencies (in moduleDeps, javacAnnotationProcessorModuleDeps or scalacPluginModuleDeps): ${cycle.mkString(" -> ")}"
+        case Some(cycle) => s"Cyclic module dependencies (in moduleDeps, javacAnnotationProcessorModuleDeps, scalacPluginModuleDeps or managedModules): ${cycle.mkString(" -> ")}"
         case None        => "infinite recursion while evaluating the config (StackOverflowError)"
       }
       Left(s"Failed to parse config file: $reason")
@@ -113,7 +113,7 @@ class ConfigParser(writeJson: Boolean) {
   private def causedByStackOverflow(e: Throwable): Boolean =
     Iterator.iterate(e)(_.getCause).takeWhile(_ != null).take(20).exists(_.isInstanceOf[StackOverflowError])
 
-  /** Evaluates only module ids and the ids of modules they depend on, also as annotation processors or compiler plugins (finite even when modules form a cycle) and returns the first
+  /** Evaluates only module ids and the ids of modules they depend on, also as annotation processors, compiler plugins or in a BOM (finite even when modules form a cycle) and returns the first
     * cycle found, e.g. Seq("a", "b", "a").
     */
   private[config] def findModuleDepsCycle(
@@ -124,7 +124,8 @@ class ConfigParser(writeJson: Boolean) {
       """modules.toList().map((m) ->
         |  let (processors = if (m is JavaModule) m.javacAnnotationProcessorModuleDeps.toList() else List())
         |  let (plugins = if (m is ScalaModule) m.scalacPluginModuleDeps.toList() else List())
-        |    m.id + "=" + (m.moduleDeps.toList() + processors + plugins).map((d) -> d.id).join(",")
+        |  let (managed = if (m is BomModule) m.managedModules.toList() else List())
+        |    m.id + "=" + (m.moduleDeps.toList() + processors + plugins + managed).map((d) -> d.id).join(",")
         |).join("\n")""".stripMargin
     val text = Using.resource(PklEvaluators.builder(projectDir).build())(_.evaluateExpressionString(moduleSource, expr))
     val deps: Seq[(String, Seq[String])] = text.linesIterator.filter(_.nonEmpty).toSeq.map { line =>

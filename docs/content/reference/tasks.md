@@ -127,7 +127,7 @@ Publishing tasks build JARs, assemble uber-JARs, and publish Maven artifacts.
 | `sourcesJar` | all | Builds a `-sources.jar`. Only produced when `pomSettings` is configured. Cached. |
 | `javadocJar` | all | Builds a `-javadoc.jar`. Only produced when `pomSettings` is configured. Fails when Scaladoc or javadoc reports errors, like `docSite`. Cached. |
 | `docSite` | all | HTML API docs of the module and of all the modules it depends on, in one site (`.deder/out/<module>/docSite/site/`). See [API docs site](/howtos/doc-site.html). Cached. |
-| `publishArtifacts` | all | Assembles all artifacts (JAR, sources JAR, Javadoc JAR, POM XML) into a staging directory ready for publishing. Only produces output when `pomSettings` is configured. Cached. |
+| `publishArtifacts` | all | Assembles all artifacts (JAR, sources JAR, Javadoc JAR, POM XML) into a staging directory ready for publishing. Only produces output when `pomSettings` is configured. Cached. A `BomModule` has only the POM. |
 | `version` | all | Returns the resolved module version: `pomSettings.version` if set, otherwise auto-detected from git tags (SemVer); always a `-SNAPSHOT` when `DEDER_VERSION_SNAPSHOT=true` is set for the CLI command. Always runs. |
 | `finalManifest` | all | Merges `manifest` config with the resolved main class and version. Cached. |
 | `publishLocal` | all | Publishes the module to the local Maven repository (`~/.m2/repository`) or configured `publishLocalTo` path. Requires `publish = true` in `deder.pkl`. Always runs. |

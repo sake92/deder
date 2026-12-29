@@ -133,6 +133,8 @@ Test modules made with `asTest()` keep the BOMs of the main module.
 In a published POM, dependencies have their real versions, and the BOMs are imported in `dependencyManagement`.
 See the chosen versions with `deder exec -t depsTree -m mymodule`.
 
+To publish a BOM for your own modules, see [Publish a BOM](/tutorials/publishing.html#publish-a-bom).
+
 ## How to force the version of a library?
 
 Use `forcedVersions` when a library that you don't depend on directly has the wrong version,
