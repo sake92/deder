@@ -7,7 +7,8 @@ target/
 .bloop/
 .metals/
 .bsp/
-.vscode/
+.vscode/*
+!.vscode/settings.json
 .basamake/
 
 out/
@@ -22,6 +23,9 @@ docs/static/tooling-protocol/
 docs/superpowers/
 
 .deder/
+
+# empty lock file (no dependencies), created by the Pkl VS Code extension
+config/resources/ba/sake/deder/config/PklProject.deps.json
 
 
 # JS

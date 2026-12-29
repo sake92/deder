@@ -1,0 +1,7 @@
+{
+  "pkl.projects.excludedDirectories": [
+    ".worktrees",
+    "**/.deder",
+    "client/resources/ba/sake/deder/client/templates"
+  ]
+}
