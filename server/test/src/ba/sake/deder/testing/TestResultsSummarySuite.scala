@@ -1,7 +1,7 @@
 package ba.sake.deder.testing
 
 import java.time.Duration
-import ba.sake.deder.{ModuleFailure, PlainTextWritable, Summarizable}
+import ba.sake.deder.core.{ModuleFailure, PlainTextWritable, Summarizable}
 
 class TestResultsSummarySuite extends munit.FunSuite {
 

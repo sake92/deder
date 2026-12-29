@@ -1,7 +1,7 @@
 package ba.sake.deder.deps
 
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.PlainTextWritable
+import ba.sake.deder.core.PlainTextWritable
 
 case class DepNode(
     org: String,

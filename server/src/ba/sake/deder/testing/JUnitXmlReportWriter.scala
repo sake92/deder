@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Paths
 import javax.xml.stream.{XMLOutputFactory, XMLStreamWriter}
 import scala.util.Using
-import ba.sake.deder.DederPath
+import ba.sake.deder.core.DederPath
 import ba.sake.deder.config.DederProject.{DederModule, JavaTestModule, JUnitXmlReportSettings, ScalaJsTestModule, ScalaNativeTestModule, ScalaTestModule}
 
 object JUnitXmlReportWriter {

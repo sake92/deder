@@ -1,6 +1,7 @@
 package ba.sake.deder.cli
 
 import ba.sake.tupson.*
+import ba.sake.deder.core.LogLevel
 
 class CliClientSocketWriterSuite extends munit.FunSuite {
 

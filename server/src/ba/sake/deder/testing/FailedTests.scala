@@ -3,7 +3,8 @@ package ba.sake.deder.testing
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
-import ba.sake.deder.{DederGlobals, RequestContext, ServerNotification, ServerNotificationsLogger, WildcardUtils}
+import ba.sake.deder.WildcardUtils
+import ba.sake.deder.core.{DederGlobals, RequestContext, ServerNotification, ServerNotificationsLogger}
 
 /** Remembers which tests of a module failed, so `deder exec -t test --failed` can run only them.
   *

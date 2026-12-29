@@ -31,7 +31,18 @@ import xsbti.compile.{
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import sbt.internal.inc.ScalaInstance
-import ba.sake.deder.{CacheStatsRegistry, DederGlobals, DederPath, FileDiagnostics, LargeStack, OTEL, RequestContext, ServerNotification, ServerNotificationsLogger, TaskCancelledException}
+import ba.sake.deder.core.{
+  CacheStatsRegistry,
+  DederGlobals,
+  DederPath,
+  FileDiagnostics,
+  LargeStack,
+  OTEL,
+  RequestContext,
+  ServerNotification,
+  ServerNotificationsLogger,
+  TaskCancelledException
+}
 import scala.jdk.CollectionConverters.*
 
 object ZincCompiler {
@@ -405,7 +416,7 @@ class ZincCompiler(
       else ServerNotification.CompileFinished(moduleId, errorsCount, warningsCount)
     )
 
-    val diagnosticsMap: Map[DederPath, List[ba.sake.deder.CompileDiagnostic]] =
+    val diagnosticsMap: Map[DederPath, List[ba.sake.deder.core.CompileDiagnostic]] =
       lastAnalysis match {
         case Some(analysis: sbt.internal.inc.Analysis) =>
           // SourceInfos is the complete, Zinc-maintained per-file picture: reported problems for

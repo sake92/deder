@@ -1,6 +1,6 @@
 package ba.sake.deder.importing
 
-import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.cli.ImportBuildTool
 import ba.sake.deder.importing.maven.MavenImporter
 import ba.sake.deder.importing.scalacli.ScalaCliImporter

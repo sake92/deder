@@ -4,6 +4,7 @@ import scala.jdk.CollectionConverters.*
 import org.jgrapht.graph.DefaultDirectedGraph
 import org.jgrapht.graph.DefaultEdge
 import org.jgrapht.graph.SimpleDirectedGraph
+import ba.sake.deder.core.*
 
 class GraphUtilsSuite extends munit.FunSuite {
 

@@ -3,6 +3,7 @@ package ba.sake.deder
 import scala.concurrent.duration.*
 import scala.util.Properties
 import ba.sake.tupson.*
+import ba.sake.deder.core.MultiModuleResults
 
 class ScalaJsIntegrationSuite extends BaseIntegrationSuite {
 

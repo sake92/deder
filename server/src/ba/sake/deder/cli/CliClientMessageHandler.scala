@@ -7,9 +7,9 @@ import scala.util.boundary
 import scala.util.chaining.*
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ba.sake.deder.importing.Importer
 import io.opentelemetry.api.trace.{Span, SpanBuilder, StatusCode}
-import ba.sake.deder.OTEL
 import ba.sake.deder.deps.Dependency
 import ba.sake.deder.testing.FailedTests
 

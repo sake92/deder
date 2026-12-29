@@ -10,7 +10,8 @@ import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
 import ch.epfl.scala.bsp4j.*
 import io.opentelemetry.api.trace.StatusCode as OtelStatusCode
-import ba.sake.deder.{CompileResult => _, _}
+import ba.sake.deder.*
+import ba.sake.deder.core.{CompileResult as _, *}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule
 import ba.sake.deder.deps.{Dependency, DependencyJars, DependencyResolver}
@@ -284,7 +285,7 @@ class DederBspServer(
               case _: TaskEvaluationException =>
                 isSynthesizedFailure = true
                 val classesDir = DederPath(DederGlobals.classesDir(moduleId))
-                (ba.sake.deder.CompileResult(classesDir, errors = 1, warnings = 0, sourceCount = 0), false)
+                (ba.sake.deder.core.CompileResult(classesDir, errors = 1, warnings = 0, sourceCount = 0), false)
             }
           if fromCache then {
             // compiler was skipped -> no live notifications fired -> replay the full picture.
@@ -1100,7 +1101,7 @@ class DederBspServer(
       serverNotificationsLogger: ServerNotificationsLogger,
       moduleId: String,
       originId: String
-  ): (res: ba.sake.deder.CompileResult, fromCache: Boolean) = {
+  ): (res: ba.sake.deder.core.CompileResult, fromCache: Boolean) = {
     val r = projectState.executeTask(
       moduleId,
       coreTasks.compileTask,

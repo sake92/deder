@@ -5,7 +5,7 @@ import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ch.epfl.scala.bsp4j.{CompileResult as _, *}
-import ba.sake.deder.{BuildProblem, CompileDiagnostic, CompileResult as DederCompileResult, CompileSeverity}
+import ba.sake.deder.core.{BuildProblem, CompileDiagnostic, CompileResult as DederCompileResult, CompileSeverity}
 
 /** Publishes compile diagnostics and build problems to a BSP client, and resets the ones that are gone.
   *

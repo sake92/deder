@@ -1,6 +1,6 @@
 package ba.sake.deder.scalajs
 
-import ba.sake.deder.DederException
+import ba.sake.deder.core.DederException
 import ScalaJsWorkerLoader.{baselineVersion, toolVersionFor}
 
 class ScalaJsWorkerLoaderSuite extends munit.FunSuite {

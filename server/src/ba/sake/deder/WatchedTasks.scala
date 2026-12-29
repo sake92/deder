@@ -4,6 +4,7 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
+import ba.sake.deder.core.*
 
 case class WatchedTaskData(
     ctx: RequestContext,

@@ -7,6 +7,7 @@ import java.util.concurrent.BlockingQueue
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.*
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ox.*
 
 class CliClientSocketReader(
@@ -94,7 +95,7 @@ class CliClientSocketReader(
           .constructEither(m.args, autoPrintHelpAndExit = None)
           .toOption
         val outputFormat = opts.map(_.format).getOrElse(OutputFormat.PlainText)
-        val logLevel = opts.map(_.logLevel).getOrElse(cli.LogLevel.INFO)
+        val logLevel = opts.map(_.logLevel).getOrElse(LogLevel.INFO)
         val noColor = m.envVars.contains("NO_COLOR") || opts.exists(_.noColor.value)
         RequestContext(clientId, requestId, m.envVars, outputFormat, logLevel, noColor)
       case m =>

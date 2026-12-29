@@ -13,6 +13,7 @@ import scala.util.Using
 import com.typesafe.scalalogging.StrictLogging
 import io.opentelemetry.api.trace.StatusCode
 import scala.jdk.CollectionConverters.*
+import ba.sake.deder.core.*
 import ba.sake.deder.config.{ConfigParser, DederProject}
 import ba.sake.deder.bsp.BspConnections
 import ba.sake.deder.cli.TabCompleter

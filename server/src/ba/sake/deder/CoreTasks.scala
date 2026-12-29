@@ -1,5 +1,6 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.{*, given}
 import ba.sake.deder.plugin.Hashable
 
 import scala.jdk.CollectionConverters.*
@@ -13,7 +14,6 @@ import ba.sake.deder.deps.{Boms, Dependency, DependencyJars, DepsUpdates, Forced
 import ba.sake.deder.deps.{DepTree, given}
 import ba.sake.deder.testing.*
 import ba.sake.deder.testing.inmemory.InMemoryTestOrchestrator
-import ba.sake.deder.CacheStatsRegistry
 
 class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) extends ConfigTasks, StrictLogging {
 

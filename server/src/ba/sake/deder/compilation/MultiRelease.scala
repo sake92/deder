@@ -2,7 +2,14 @@ package ba.sake.deder.compilation
 
 import scala.jdk.CollectionConverters.*
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.{DederException, DederPath, ModulePaths, ServerNotification, ServerNotificationsLogger, hashStr}
+import ba.sake.deder.core.{
+  DederException,
+  DederPath,
+  ModulePaths,
+  ServerNotification,
+  ServerNotificationsLogger,
+  hashStr
+}
 import ba.sake.deder.config.DederProject.{DederModule, JavaModule, ScalaJsModule, ScalaNativeModule}
 import ba.sake.deder.plugin.Hashable
 import ba.sake.deder.zinc.JdkUtils

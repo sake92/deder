@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class ServerPropertiesSuite extends munit.FunSuite {
 
   test("parses properties with defaults") {

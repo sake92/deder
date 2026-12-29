@@ -4,6 +4,7 @@ import java.util.concurrent.TimeUnit
 import scala.collection.mutable.ArrayBuffer
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
+import ba.sake.deder.core.*
 
 /** Deletes task outputs in `.deder/out`, for `deder clean`. Holds the locks of the tasks meanwhile.
   *

@@ -1,6 +1,6 @@
 package ba.sake.deder.scalajs
 
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.scalajs.workerapi.JsLogger
 
 class DederScalaJsLogger(

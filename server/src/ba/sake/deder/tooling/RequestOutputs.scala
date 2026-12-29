@@ -7,7 +7,7 @@ import scala.collection.mutable
 import scala.jdk.OptionConverters.*
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
-import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.tooling.generated.models as dtp
 import ba.sake.deder.zinc.DiagnosticConversion
 

@@ -4,6 +4,7 @@ import java.time.Duration
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.core.*
 import ba.sake.deder.testing.TestResultsSummary
 
 /** Shows the results of a CLI request: the errors, and the cross-module summary in the requested output format. */

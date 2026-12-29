@@ -2,6 +2,7 @@ package ba.sake.deder
 
 import coursierapi.error.{DownloadingArtifactsError, SimpleResolutionError}
 import scala.jdk.CollectionConverters.*
+import ba.sake.deder.core.*
 
 class BuildProblemsSuite extends munit.FunSuite {
 

@@ -2,6 +2,7 @@ package ba.sake.deder
 
 import org.jgrapht.graph.*
 import scala.jdk.CollectionConverters.*
+import ba.sake.deder.core.*
 
 class ExecutionPlanner(
     tasksGraph: SimpleDirectedGraph[TaskInstance, DefaultEdge],

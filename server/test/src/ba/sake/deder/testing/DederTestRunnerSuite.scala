@@ -18,7 +18,7 @@ import sbt.testing.{
   TaskDef,
   TestSelector
 }
-import ba.sake.deder.{ProjectContext, RequestContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ProjectContext, RequestContext, ServerNotification, ServerNotificationsLogger}
 
 class DederTestRunnerSuite extends munit.FunSuite {
 

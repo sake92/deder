@@ -1,5 +1,6 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
 import ba.sake.deder.config.ConfigParser
 import ba.sake.deder.config.DederProject.DederModule
 

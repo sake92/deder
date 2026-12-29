@@ -4,6 +4,7 @@ import java.util.concurrent.{CountDownLatch, TimeUnit}
 import java.util.concurrent.atomic.AtomicBoolean
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
+import ba.sake.deder.core.*
 import ba.sake.deder.config.ConfigParser
 import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.deps.DependencyResolver

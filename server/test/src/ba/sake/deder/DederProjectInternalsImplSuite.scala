@@ -6,6 +6,7 @@ import scala.jdk.DurationConverters.*
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 import ba.sake.tupson.{*, given}
+import ba.sake.deder.core.*
 
 class DederProjectInternalsImplSuite extends munit.FunSuite {
 

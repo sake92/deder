@@ -1,6 +1,6 @@
 package ba.sake.deder.zinc
 
-import ba.sake.deder.{CompileSeverity, CompileRange, DederPath}
+import ba.sake.deder.core.{CompileSeverity, CompileRange, DederPath}
 import java.util.Optional
 import xsbti.{Problem, Position, Severity as XSeverity}
 

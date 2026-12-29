@@ -5,6 +5,7 @@ import java.util.Properties
 import java.util.zip.ZipFile
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
+import ba.sake.deder.core.*
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
 object ScalafixUtils {

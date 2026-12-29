@@ -2,7 +2,7 @@ package ba.sake.deder.publish
 
 import ba.sake.deder.plugin.Hashable
 
-import ba.sake.deder.hashStr
+import ba.sake.deder.core.hashStr
 import ba.sake.tupson.JsonRW
 
 case class PomSettings(

@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap
 import scala.reflect.ClassTag
 import scala.util.Using
 import com.typesafe.scalalogging.StrictLogging
+import ba.sake.deder.core.*
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
 /** Loads a tool "worker" (e.g. a Scala.js or Scala Native linker bridge) together with the tool version a module needs,

@@ -1,7 +1,7 @@
 package ba.sake.deder.zinc
 
 import javax.tools.ToolProvider
-import ba.sake.deder.{CacheStatsRegistry, ProjectContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{CacheStatsRegistry, ProjectContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.deps.{Dependency, DependencyResolver}
 
 class ZincCompilerOutcomeSuite extends munit.FunSuite {
@@ -94,7 +94,7 @@ class ZincCompilerOutcomeSuite extends munit.FunSuite {
   private val warn = """processingEnv.getMessager().printMessage(Diagnostic.Kind.WARNING, "careful");"""
 
   test("Java problems are reported with the real source file") {
-    import ba.sake.deder.CompileSeverity
+    import ba.sake.deder.core.CompileSeverity
     withModule { (module, root) =>
       val file = root / "src" / "A.java"
 

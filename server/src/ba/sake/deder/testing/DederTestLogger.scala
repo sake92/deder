@@ -1,8 +1,7 @@
 package ba.sake.deder.testing
 
 import sbt.testing.Logger
-import ba.sake.deder.ServerNotificationsLogger
-import ba.sake.deder.ServerNotification
+import ba.sake.deder.core.{ServerNotificationsLogger, ServerNotification}
 
 class DederTestLogger(
     serverNotificationsLogger: ServerNotificationsLogger,

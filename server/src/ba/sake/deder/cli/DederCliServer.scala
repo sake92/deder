@@ -9,6 +9,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 
 import java.util.UUID
 import scala.compiletime.uninitialized

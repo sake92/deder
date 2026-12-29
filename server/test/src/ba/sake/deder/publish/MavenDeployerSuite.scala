@@ -1,6 +1,6 @@
 package ba.sake.deder.publish
 
-import ba.sake.deder.DederException
+import ba.sake.deder.core.DederException
 
 class MavenDeployerSuite extends munit.FunSuite {
 

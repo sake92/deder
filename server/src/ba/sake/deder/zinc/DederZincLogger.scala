@@ -1,7 +1,7 @@
 package ba.sake.deder.zinc
 
 import java.util.function.Supplier
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 class DederZincLogger(notifications: ServerNotificationsLogger, moduleId: String) extends xsbti.Logger {
 

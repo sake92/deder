@@ -3,7 +3,7 @@ package ba.sake.deder.scalajs
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.scalajs.workerapi.{JsModuleKind, ScalaJsWorker}
-import ba.sake.deder.{DederGlobals, ExecutableUtils, RequestContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, ExecutableUtils, RequestContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.config.DederProject.ScalaJsModuleKind
 import ba.sake.deder.testing.*
 

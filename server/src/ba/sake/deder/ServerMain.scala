@@ -15,7 +15,7 @@ import com.typesafe.scalalogging.StrictLogging
 import mainargs.*
 
 import io.opentelemetry.api.GlobalOpenTelemetry
-import ba.sake.deder.TeePrintStream
+import ba.sake.deder.core.*
 import ba.sake.deder.cli.DederCliServer
 import ba.sake.deder.bsp.DederBspProxyServer
 import ba.sake.deder.publish.PublishTasks

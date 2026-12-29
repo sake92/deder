@@ -2,7 +2,7 @@ package ba.sake.deder.scalajs
 
 import java.util.Optional
 import scala.jdk.CollectionConverters.*
-import ba.sake.deder.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.config.DederProject.ScalaJsModuleKind
 import ba.sake.deder.scalajs.workerapi.*
 

@@ -3,7 +3,7 @@ package ba.sake.deder.tooling
 import ba.sake.deder.RepoRoot
 import ba.sake.tupson.{*, given}
 import ba.sake.ekser.RpcContext
-import ba.sake.deder.ServerNotification
+import ba.sake.deder.core.ServerNotification
 import ba.sake.deder.tooling.generated.servers.ToolingServer
 
 /** tooling-protocol/openrpc.json defines the Deder Tooling Protocol; the models, client and routes are generated from

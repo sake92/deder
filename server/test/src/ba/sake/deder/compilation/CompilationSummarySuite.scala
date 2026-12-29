@@ -1,7 +1,7 @@
 package ba.sake.deder.compilation
 
 import java.time.Duration
-import ba.sake.deder.{CompileResult, DederPath, ModuleFailure, PlainTextWritable, Summarizable}
+import ba.sake.deder.core.{CompileResult, DederPath, ModuleFailure, PlainTextWritable, Summarizable}
 
 class CompilationSummarySuite extends munit.FunSuite {
 

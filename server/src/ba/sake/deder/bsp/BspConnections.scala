@@ -4,7 +4,7 @@ import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
-import ba.sake.deder.BuildProblem
+import ba.sake.deder.core.BuildProblem
 import ba.sake.deder.config.DederProject.DederModule
 
 /** What the server tells a connected BSP client on its own, outside of the client's requests. */

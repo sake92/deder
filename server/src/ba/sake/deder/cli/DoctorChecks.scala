@@ -2,6 +2,7 @@ package ba.sake.deder.cli
 
 import scala.jdk.CollectionConverters.*
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 
 /** Server-side part of `deder doctor`. The client checks java/server.properties/sockets/.bsp before connecting. */
 object DoctorChecks {

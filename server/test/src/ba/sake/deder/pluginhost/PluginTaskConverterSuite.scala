@@ -1,6 +1,7 @@
 package ba.sake.deder.pluginhost
 
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ba.sake.deder.config.ConfigParser
 import ba.sake.deder.deps.DependencyResolver
 import ba.sake.deder.plugin as api

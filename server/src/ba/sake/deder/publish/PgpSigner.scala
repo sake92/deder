@@ -1,6 +1,7 @@
 package ba.sake.deder.publish
 
-import ba.sake.deder.{DederException, IsolatedWorkerLoader, ServerNotificationsLogger}
+import ba.sake.deder.IsolatedWorkerLoader
+import ba.sake.deder.core.{DederException, ServerNotificationsLogger}
 import ba.sake.deder.deps.DependencyResolverApi
 import ba.sake.deder.publish.pgpworkerapi.PgpSignerWorker
 

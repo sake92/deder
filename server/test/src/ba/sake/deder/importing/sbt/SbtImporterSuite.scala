@@ -1,11 +1,11 @@
 package ba.sake.deder.importing.sbt
 
-import ba.sake.deder.ServerNotificationsLogger
+import ba.sake.deder.core.ServerNotificationsLogger
 import munit.FunSuite
 
 class SbtImporterSuite extends FunSuite {
 
-  private val noopLogger = ba.sake.deder.ServerNotificationsLogger(_ => ())
+  private val noopLogger = ba.sake.deder.core.ServerNotificationsLogger(_ => ())
 
   private def projectExportJson(id: String, base: String, scalaVersion: String): String =
     s"""{

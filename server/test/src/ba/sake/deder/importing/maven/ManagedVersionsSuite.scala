@@ -1,7 +1,7 @@
 package ba.sake.deder.importing.maven
 
 import munit.FunSuite
-import ba.sake.deder.{ProjectContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{ProjectContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.deps.Dependency
 
 class ManagedVersionsSuite extends FunSuite {

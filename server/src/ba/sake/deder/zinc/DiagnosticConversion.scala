@@ -1,6 +1,6 @@
 package ba.sake.deder.zinc
 
-import ba.sake.deder.{CompileDiagnostic, CompileRange, CompileSeverity, DederPath}
+import ba.sake.deder.core.{CompileDiagnostic, CompileRange, CompileSeverity, DederPath}
 import xsbti.{Problem, Severity as XSeverity}
 
 object DiagnosticConversion {

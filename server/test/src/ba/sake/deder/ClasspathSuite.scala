@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class ClasspathSuite extends munit.FunSuite {
   private def p(s: String) = os.Path(s)
 

@@ -1,7 +1,7 @@
 package ba.sake.deder.deps
 
 import coursierapi.MavenRepository
-import ba.sake.deder.CacheStatsRegistry
+import ba.sake.deder.core.CacheStatsRegistry
 
 class ForcedVersionsSuite extends munit.FunSuite {
 

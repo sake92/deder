@@ -3,7 +3,7 @@ package ba.sake.deder.deps
 import java.time.Duration
 import java.util.concurrent.{CountDownLatch, ExecutionException, FutureTask, TimeUnit, TimeoutException}
 import java.util.concurrent.atomic.AtomicInteger
-import ba.sake.deder.{CacheStatsRegistry, ServerNotificationsLogger}
+import ba.sake.deder.core.{CacheStatsRegistry, ServerNotificationsLogger}
 import coursierapi.{Artifact, Dependency as CoursierDependency, FetchResult}
 
 class DependencyResolverCacheSuite extends munit.FunSuite {

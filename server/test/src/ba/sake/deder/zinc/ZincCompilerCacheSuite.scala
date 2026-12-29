@@ -3,7 +3,7 @@ package ba.sake.deder.zinc
 import java.util.concurrent.{CountDownLatch, Executors, TimeUnit, TimeoutException}
 import java.util.concurrent.atomic.AtomicInteger
 import scala.util.Using
-import ba.sake.deder.{CacheStatsRegistry, ProjectContext, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{CacheStatsRegistry, ProjectContext, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.deps.{Dependency, DependencyResolver}
 
 class ZincCompilerCacheSuite extends munit.FunSuite {

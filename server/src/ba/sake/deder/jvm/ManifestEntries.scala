@@ -3,7 +3,7 @@ package ba.sake.deder.jvm
 import ba.sake.deder.plugin.Hashable
 
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.hashStr
+import ba.sake.deder.core.hashStr
 
 case class ManifestEntries(
     mainAttributes: Map[String, String],

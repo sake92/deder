@@ -8,13 +8,13 @@ import scala.util.Using
 import org.jgrapht.graph.{DefaultEdge, SimpleDirectedGraph}
 import com.typesafe.scalalogging.StrictLogging
 import ox.{supervised, forkUser}
+import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule
 import ba.sake.deder.deps.DependencyResolver
 import io.opentelemetry.api.common.AttributeKey
 import io.opentelemetry.api.trace.StatusCode
 import io.opentelemetry.context.Context
-import ba.sake.deder.TaskCancelledException
 
 class TasksExecutor(
     projectConfig: DederProject,

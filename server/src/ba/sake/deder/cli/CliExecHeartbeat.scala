@@ -5,8 +5,7 @@ import java.time.format.DateTimeFormatter
 import java.time.ZoneId
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicReference}
 
-import ba.sake.deder.ServerNotification
-import ba.sake.deder.RequestContext
+import ba.sake.deder.core.{ServerNotification, RequestContext}
 
 final class CliExecHeartbeat(
     quietPeriod: Duration = Duration.ofSeconds(60),

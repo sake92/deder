@@ -2,7 +2,8 @@ package ba.sake.deder.cli
 
 import java.time.Duration
 
-import ba.sake.deder.{RequestContext, ServerNotification, toPrettyString}
+import ba.sake.deder.core.{LogLevel, RequestContext, ServerNotification}
+import ba.sake.deder.toPrettyString
 
 final class CliCompileProgress(
     intervalMs: Long,

@@ -1,7 +1,7 @@
 package ba.sake.deder.deps
 
 import dependency.api.ops.*
-import ba.sake.deder.ServerNotificationsLogger
+import ba.sake.deder.core.ServerNotificationsLogger
 
 /** BOMs (`bomDeps`): POMs that list library versions, used to fill in missing versions and to pick the versions of
   * transitive dependencies.

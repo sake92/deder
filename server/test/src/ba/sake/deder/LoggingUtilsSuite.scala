@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class LoggingUtilsSuite extends munit.FunSuite {
 
   test("plain date pattern gets a server. prefix and .log extension") {

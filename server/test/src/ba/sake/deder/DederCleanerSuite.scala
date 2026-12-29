@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class DederCleanerSuite extends munit.FunSuite {
   val tmpDir = os.temp.dir(prefix = "deder-cleaner-test")
 

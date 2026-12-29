@@ -1,6 +1,6 @@
 package ba.sake.deder.jvm
 
-import ba.sake.deder.DederException
+import ba.sake.deder.core.DederException
 import java.util.jar.JarFile
 import scala.util.Using
 import munit.FunSuite

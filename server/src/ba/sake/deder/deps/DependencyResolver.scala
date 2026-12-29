@@ -16,8 +16,7 @@ import coursierapi.ResolutionParams
 import coursierapi.Dependency as CoursierDependency
 import coursierapi.{MavenRepository as CsMavenRepository, Repository as CsRepository}
 import dependency.api.ops.*
-import ba.sake.deder.{OTEL, ServerNotificationsLogger, CacheStatsRegistry, ErrorMessages}
-import ba.sake.deder.ServerNotification
+import ba.sake.deder.core.{OTEL, ServerNotificationsLogger, CacheStatsRegistry, ErrorMessages, ServerNotification}
 import ba.sake.deder.deps.{DepTree, DepNode, DepConflict}
 import com.typesafe.scalalogging.StrictLogging
 

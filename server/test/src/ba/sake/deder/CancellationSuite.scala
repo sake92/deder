@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class CancellationSuite extends munit.FunSuite {
 
   test("sleep task is cancelled within grace period after cancelRequest") {

@@ -1,5 +1,7 @@
 package ba.sake.deder
 
+import ba.sake.deder.core.*
+
 class ExecutableUtilsSuite extends munit.FunSuite {
 
   test("findOnPath finds an executable on PATH") {

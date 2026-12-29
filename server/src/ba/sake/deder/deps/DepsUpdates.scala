@@ -4,7 +4,7 @@ import scala.util.control.NonFatal
 import ox.{supervised, forkUser}
 import dependency.api.ops.*
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.{ErrorMessages, PlainTextWritable}
+import ba.sake.deder.core.{ErrorMessages, PlainTextWritable}
 
 /** A declared dependency with newer versions available. `name` is how it's declared without the version, e.g.
   * `com.lihaoyi::os-lib`, or `scalaVersion`. `artifact` is the resolved `org:name`, with the Scala suffix.

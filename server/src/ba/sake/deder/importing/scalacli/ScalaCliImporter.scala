@@ -2,7 +2,7 @@ package ba.sake.deder.importing.scalacli
 
 import scala.util.control.NonFatal
 import ba.sake.tupson.parseJson
-import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 
 /** Imports a Scala CLI project: runs `scala-cli --power export --json` and maps it to a module and a test module.
   *

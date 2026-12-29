@@ -1,7 +1,13 @@
 package ba.sake.deder.testing
 
 import java.time.Duration
-import ba.sake.deder.{ModuleFailure, ServerNotification, ServerNotificationsLogger, PlainTextWritable, Summarizable}
+import ba.sake.deder.core.{
+  ModuleFailure,
+  ServerNotification,
+  ServerNotificationsLogger,
+  PlainTextWritable,
+  Summarizable
+}
 import ba.sake.deder.toPrettyString
 import ba.sake.tupson.JsonRW
 

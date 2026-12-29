@@ -10,6 +10,7 @@ import ba.sake.tupson.JsonRW
 import ba.sake.deder.config.DederProject.{DederModule, ModuleType, ScalaNativeModule, ScalaNativeTestModule}
 import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, TestResultsSummary}
 import ba.sake.deder.*
+import ba.sake.deder.core.*
 import ba.sake.deder.deps.DependencyResolverApi
 
 class ScalaNativeTasks(coreTasks: CoreTasks) {

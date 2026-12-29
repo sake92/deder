@@ -2,7 +2,7 @@ package ba.sake.deder.publish
 
 import java.util.Base64
 import scala.util.Properties
-import ba.sake.deder.{CacheStatsRegistry, DederException, ExecutableUtils, ServerNotificationsLogger}
+import ba.sake.deder.core.{CacheStatsRegistry, DederException, ExecutableUtils, ServerNotificationsLogger}
 import ba.sake.deder.deps.DependencyResolver
 
 /** Signs with Bouncy Castle loaded on demand by [[PgpSignerWorkerLoader]], verified by the `gpg` CLI. */

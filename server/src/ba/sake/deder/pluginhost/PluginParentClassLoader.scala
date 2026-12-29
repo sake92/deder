@@ -3,7 +3,7 @@ package ba.sake.deder.pluginhost
 import java.net.{URL, URLClassLoader}
 import scala.jdk.CollectionConverters.*
 import dependency.Module
-import ba.sake.deder.ClassLoaderUtils
+import ba.sake.deder.core.ClassLoaderUtils
 
 /** Parent of every plugin classloader. It shares only the plugin API and the libraries in its signatures with the
   * server, and hides everything else on the server classpath (zinc, coursier, logback, ...). A plugin then always runs
