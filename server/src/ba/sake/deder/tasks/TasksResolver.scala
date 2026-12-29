@@ -1,4 +1,4 @@
-package ba.sake.deder
+package ba.sake.deder.tasks
 
 import scala.jdk.CollectionConverters.*
 import org.jgrapht.graph.*

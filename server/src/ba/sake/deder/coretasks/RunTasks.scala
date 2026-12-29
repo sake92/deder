@@ -1,8 +1,9 @@
-package ba.sake.deder
+package ba.sake.deder.coretasks
 
 import java.io.File
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject.{
   CompileOrder => ConfigCompileOrder,

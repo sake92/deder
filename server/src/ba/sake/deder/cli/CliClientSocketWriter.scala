@@ -5,7 +5,7 @@ import java.nio.channels.*
 import java.util.concurrent.BlockingQueue
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.writeJson
-import ba.sake.deder.DederProjectState
+import ba.sake.deder.project.DederProjectState
 
 class CliClientSocketWriter(
     projectState: DederProjectState,

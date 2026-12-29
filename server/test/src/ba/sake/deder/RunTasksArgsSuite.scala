@@ -1,7 +1,7 @@
 package ba.sake.deder
 
 class RunTasksArgsSuite extends munit.FunSuite {
-  import RunTasks.appArgs
+  import ba.sake.deder.coretasks.RunTasks.appArgs
 
   test("the first -- separates and is dropped, like for test tasks") {
     assertEquals(appArgs(Seq("--", "--port", "8080")), Seq("--port", "8080"))

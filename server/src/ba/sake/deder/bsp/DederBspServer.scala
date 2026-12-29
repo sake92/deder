@@ -10,7 +10,9 @@ import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
 import ch.epfl.scala.bsp4j.*
 import io.opentelemetry.api.trace.StatusCode as OtelStatusCode
-import ba.sake.deder.*
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.project.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.{CompileResult as _, *}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule

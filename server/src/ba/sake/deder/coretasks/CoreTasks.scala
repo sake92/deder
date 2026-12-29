@@ -1,5 +1,7 @@
-package ba.sake.deder
+package ba.sake.deder.coretasks
 
+import ba.sake.deder.OutputCaptureContext
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.{*, given}
 import ba.sake.deder.plugin.Hashable
 
@@ -162,7 +164,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
 
   // resolved compile-only deps with scala version
   val compileOnlyDependenciesTask = CachedTaskBuilder
-    .make[Seq[deps.Dependency]](
+    .make[Seq[Dependency]](
       name = "compileOnlyDependencies",
       category = "Dependencies",
       internal = true
@@ -204,7 +206,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
 
   // applied deps, with scala version resolved
   val dependenciesTask = CachedTaskBuilder
-    .make[Seq[deps.Dependency]](
+    .make[Seq[Dependency]](
       name = "dependencies",
       category = "Dependencies",
       internal = true
@@ -232,14 +234,14 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       scalaVersion: String,
       scalaJsVersion: Option[String],
       scalaNativeVersion: Option[String]
-  ): Seq[deps.Dependency] = {
+  ): Seq[Dependency] = {
     val platformSuffix = PlatformDependencies.artifactSuffix(scalaJsVersion, scalaNativeVersion)
     val exclusion = scalaNativeVersion.flatMap(PlatformDependencies.nativeScalalibExclusion(scalaVersion, _)).getOrElse("")
     declarations.map(depDecl => Dependency.make(depDecl + exclusion, scalaVersion, platformSuffix))
   }
 
   val allDependenciesTask = CachedTaskBuilder
-    .make[Seq[deps.Dependency]](
+    .make[Seq[Dependency]](
       name = "allDependencies",
       transitive = true,
       category = "Dependencies",
@@ -294,7 +296,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     }
 
   val mandatoryDependenciesTask = CachedTaskBuilder
-    .make[Seq[deps.Dependency]](
+    .make[Seq[Dependency]](
       name = "mandatoryDependencies",
       category = "Dependencies",
       internal = true
@@ -328,7 +330,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
 
   // A Java module doesn't have a Scala library of its own, but needs the one of a Scala module it depends on.
   private val allMandatoryDependenciesTask = CachedTaskBuilder
-    .make[Seq[deps.Dependency]](
+    .make[Seq[Dependency]](
       name = "allMandatoryDependencies",
       transitive = true,
       category = "Dependencies",

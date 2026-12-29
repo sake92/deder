@@ -1,6 +1,9 @@
 package ba.sake.deder
 
 import scala.jdk.CollectionConverters.*
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.project.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.{*, given}
 import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.publish.PublishTasks

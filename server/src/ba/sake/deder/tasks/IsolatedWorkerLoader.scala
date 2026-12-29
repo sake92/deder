@@ -1,4 +1,4 @@
-package ba.sake.deder
+package ba.sake.deder.tasks
 
 import java.net.{URL, URLClassLoader}
 import java.util.concurrent.ConcurrentHashMap

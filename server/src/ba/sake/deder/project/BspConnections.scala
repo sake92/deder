@@ -1,4 +1,4 @@
-package ba.sake.deder.bsp
+package ba.sake.deder.project
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*

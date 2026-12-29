@@ -1,5 +1,7 @@
 package ba.sake.deder.scalanative
 
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.plugin.Hashable
 
 import scala.util.chaining.*

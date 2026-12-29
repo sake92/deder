@@ -4,7 +4,7 @@ import scala.jdk.CollectionConverters.*
 import org.jgrapht.Graph
 import org.jgrapht.graph.DefaultEdge
 import ba.sake.tupson.JsonRW
-import ba.sake.deder.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject.DederModule
 

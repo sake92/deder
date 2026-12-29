@@ -8,7 +8,7 @@ import java.nio.file.{Files, Paths}
 import java.util.concurrent.LinkedBlockingQueue
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
-import ba.sake.deder.*
+import ba.sake.deder.project.*
 import ba.sake.deder.core.*
 
 import java.util.UUID

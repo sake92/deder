@@ -1,5 +1,7 @@
 package ba.sake.deder.scalajs
 
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.config.DederProject.{ModuleType, ScalaJsModule, ScalaJsModuleKind, ScalaJsTestModule}
 import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, TestResultsSummary}
 import ba.sake.deder.*

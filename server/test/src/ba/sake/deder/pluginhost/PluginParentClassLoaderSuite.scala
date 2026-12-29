@@ -26,7 +26,7 @@ class PluginParentClassLoaderSuite extends munit.FunSuite {
 
   test("server internals and the server's other libraries are hidden from plugins") {
     for name <- Seq(
-        "ba.sake.deder.Task",
+        "ba.sake.deder.tasks.Task",
         "ba.sake.deder.pluginhost.PluginLoader",
         "ba.sake.deder.plugins.FakePluginConfig",
         "org.jgrapht.Graph",

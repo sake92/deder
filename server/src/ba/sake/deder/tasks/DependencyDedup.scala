@@ -1,4 +1,4 @@
-package ba.sake.deder
+package ba.sake.deder.tasks
 
 import ba.sake.deder.deps.Dependency
 

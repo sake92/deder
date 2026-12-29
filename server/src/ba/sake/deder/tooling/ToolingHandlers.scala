@@ -5,7 +5,8 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import scala.jdk.CollectionConverters.*
 import com.typesafe.scalalogging.StrictLogging
-import ba.sake.deder.*
+import ba.sake.deder.project.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.ekser.{RpcError, RpcException}
 import ba.sake.deder.tooling.generated.models as dtp

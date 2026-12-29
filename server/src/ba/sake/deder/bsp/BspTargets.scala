@@ -3,7 +3,7 @@ package ba.sake.deder.bsp
 import scala.jdk.CollectionConverters.*
 import ch.epfl.scala.bsp4j.*
 import dependency.ScalaParameters
-import ba.sake.deder.DederProjectStateData
+import ba.sake.deder.project.DederProjectStateData
 import ba.sake.deder.core.{DederGlobals, DederPath}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.{DederModule, ModuleType}

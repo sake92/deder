@@ -6,6 +6,8 @@ import scala.jdk.CollectionConverters.*
 import scala.util.boundary
 import scala.util.chaining.*
 import com.typesafe.scalalogging.StrictLogging
+import ba.sake.deder.project.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.*
 import ba.sake.deder.core.*
 import ba.sake.deder.importing.Importer

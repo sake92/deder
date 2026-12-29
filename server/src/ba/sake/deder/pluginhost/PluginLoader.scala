@@ -6,7 +6,7 @@ import scala.util.Try
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import org.pkl.core.PObject
-import ba.sake.deder.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.ModuleType

@@ -1,4 +1,4 @@
-package ba.sake.deder
+package ba.sake.deder.tasks
 
 import java.util.concurrent.{ConcurrentLinkedQueue, LinkedBlockingQueue}
 import java.time.Duration

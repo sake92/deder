@@ -1,4 +1,4 @@
-package ba.sake.deder
+package ba.sake.deder.coretasks
 
 import java.io.File
 import java.util.Properties

@@ -3,7 +3,6 @@ package ba.sake.deder.testing
 import java.lang.annotation.Annotation
 import java.lang.reflect.Modifier
 import sbt.testing.*
-import ba.sake.deder.*
 
 class DederTestDiscovery(
     classLoader: ClassLoader,

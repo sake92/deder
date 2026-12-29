@@ -2,6 +2,9 @@ package ba.sake.deder
 
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
+import ba.sake.deder.coretasks.*
+import ba.sake.deder.project.*
+import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.publish.PublishTasks
 import io.opentelemetry.sdk.OpenTelemetrySdk
