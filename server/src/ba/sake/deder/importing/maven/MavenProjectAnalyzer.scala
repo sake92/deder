@@ -213,7 +213,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     }
 
     val testDepsSeq = testDeps.result()
-    val testFrameworkDeps = testFrameworkInterfaces(p)
+    val testFrameworkDeps = testFrameworkInterfaces(p, base)
     if p.dependencies.exists(d => d.scope == "test" && d.groupId == "org.testng") then
       warn(s"${p.artifactId}: TestNG tests are not supported by Deder, they won't run")
 
@@ -510,14 +510,36 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
   }
 
   /** The sbt test interfaces that let Deder run JUnit tests: Maven runs them with Surefire instead. */
-  private def testFrameworkInterfaces(p: PomProject): Seq[String] = {
+  private def testFrameworkInterfaces(p: PomProject, base: os.Path): Seq[String] = {
     val testDeps = p.dependencies.filter(_.scope == "test")
     val jupiter = testDeps.find(d => d.groupId == "org.junit.jupiter" || d.groupId == "org.junit.vintage")
     val junit4 = testDeps.exists(d => d.groupId == "junit" && d.artifactId == "junit")
-    jupiter.map { d =>
-      val v = if d.version.exists(_.startsWith("6.")) then "0.20.0" else "0.16.0"
+    val junit4Interface = "com.github.sbt:junit-interface:0.13.3"
+    def jupiterInterface(version: Option[String]) = {
+      val v = if version.exists(_.startsWith("6.")) then "0.20.0" else "0.16.0"
       s"com.github.sbt.junit:jupiter-interface:$v"
-    }.toSeq ++ Option.when(junit4 && jupiter.isEmpty)("com.github.sbt:junit-interface:0.13.3")
+    }
+    if jupiter.isDefined then Seq(jupiterInterface(jupiter.flatMap(_.version)))
+    else if junit4 then Seq(junit4Interface)
+    else {
+      // JUnit can come from another dependency, e.g. `spring-boot-starter-test`, so look at what the tests use
+      val imports = testImports(p, base)
+      if imports.exists(_.startsWith("org.junit.jupiter.")) then {
+        val managed = p.managedDependencies.find(d => d.groupId == "org.junit.jupiter" && d.version.isDefined)
+        Seq(jupiterInterface(managed.flatMap(_.version)))
+      } else if imports.exists(MavenProjectAnalyzer.JUnit4Imports.contains) then Seq(junit4Interface)
+      else Seq.empty
+    }
+  }
+
+  private def testImports(p: PomProject, base: os.Path): Set[String] = {
+    val dirs = p.testSourceDirectory.map(os.Path(_)).toSeq ++ Seq(base / "src/test/java", base / "src/test/scala")
+    dirs.distinct
+      .filter(os.isDir(_))
+      .flatMap(os.walk(_))
+      .filter(f => os.isFile(f) && Set("java", "scala").contains(f.ext))
+      .flatMap(f => MavenProjectAnalyzer.ImportRegex.findAllMatchIn(new String(os.read.bytes(f), "UTF-8")).map(_.group(1)))
+      .toSet
   }
 
   private def uniqueIds(modules: Seq[PomProject]): Seq[String] = {
@@ -530,6 +552,9 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
 }
 
 object MavenProjectAnalyzer {
+
+  private val ImportRegex = """(?m)^\s*import\s+(?:static\s+)?([\w.]+)""".r
+  private val JUnit4Imports = Set("org.junit.Test", "org.junit.runner.RunWith")
 
   private val CentralUrls = Set(
     "https://repo.maven.apache.org/maven2",
