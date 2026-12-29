@@ -103,23 +103,37 @@ class SuiteOutputCapture(reporter: ForkedTestReporter, flushIntervalMs: Long = 0
   def setCapturingStream(ps: PrintStream): Unit = capturingStream = ps
 
   def startSuite(suiteName: String): Unit = {
-    suiteNameTL.set(suiteName)
-    suiteBuffers.put(suiteName, new ByteArrayOutputStream())
+    attachThread(suiteName)
+    openSuite(suiteName)
     val cs = capturingStream
     // In case a test (or framework) forgets to restore it, reset it here
     if cs != null && (System.out ne cs) then System.setOut(cs)
   }
 
   def finishSuite(): String = {
-    val name = suiteNameTL.get()
-    suiteNameTL.remove()
-    val buf = if name != null then suiteBuffers.remove(name) else null
+    val name = attachThread(null)
+    if name == null then "" else closeSuite(name)
+  }
+
+  /** Starts capturing the output of a suite, from the threads attached to it. */
+  def openSuite(suiteName: String): Unit = suiteBuffers.put(suiteName, new ByteArrayOutputStream())
+
+  /** Returns the output that was not flushed yet. */
+  def closeSuite(suiteName: String): String = {
+    val buf = suiteBuffers.remove(suiteName)
     if buf == null then ""
     else buf.synchronized {
       val text = buf.toString(StandardCharsets.UTF_8)
       buf.reset()
       text
     }
+  }
+
+  /** Output of the current thread now goes to this suite (null: to none). Returns the previous one, or null. */
+  def attachThread(suiteName: String): String = {
+    val previous = suiteNameTL.get()
+    if suiteName == null then suiteNameTL.remove() else suiteNameTL.set(suiteName)
+    previous
   }
 
   override def write(b: Int): Unit = {
