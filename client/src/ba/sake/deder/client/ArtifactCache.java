@@ -50,6 +50,8 @@ public class ArtifactCache {
 
 	// For atomic check-then-act operations
 	private final Path cacheBasePath;
+	private final String apiUrl;
+	private final String downloadUrl;
 	
 	// Release info file for GitHub API freshness check
 	private static final String RELEASE_INFO_FILE = ".release-info";
@@ -77,6 +79,11 @@ public class ArtifactCache {
 	}
 
 	public ArtifactCache(java.util.function.Consumer<String> logger) {
+		this(logger, defaultCacheDir().resolve("artifacts"), GITHUB_API_URL, GITHUB_DOWNLOAD_URL);
+	}
+
+	/** For tests: another cache directory, and a local server instead of GitHub. */
+	ArtifactCache(java.util.function.Consumer<String> logger, Path cacheBasePath, String apiUrl, String downloadUrl) {
 		this.logger = msg -> {
 			logger.accept(msg);
 			// Also log important messages to stderr
@@ -84,7 +91,9 @@ public class ArtifactCache {
 				System.err.println(msg);
 			}
 		};
-		this.cacheBasePath = defaultCacheDir().resolve("artifacts");
+		this.cacheBasePath = cacheBasePath;
+		this.apiUrl = apiUrl;
+		this.downloadUrl = downloadUrl;
 		log("Initializing cache at: " + cacheBasePath);
 	}
 
@@ -153,7 +162,7 @@ public class ArtifactCache {
 			if (verifyCachedChecksum(version, type)) {
 				// For early-access, check freshness via GitHub API
 				if ("early-access".equals(version)) {
-					if (!isEarlyAccessReleaseStale(version)) {
+					if (!isEarlyAccessReleaseStale(version, type)) {
 						System.err.println("Using cached early-access " + type.getName() + ".jar");
 						return cachedPath;
 					}
@@ -182,7 +191,7 @@ public class ArtifactCache {
 			try {
 				String remoteUpdatedAt = fetchReleaseUpdatedAt(version);
 				if (remoteUpdatedAt != null) {
-					writeReleaseTimestamp(version, "updated_at", remoteUpdatedAt);
+					writeReleaseTimestamp(version, releaseInfoKey(type, "updated_at"), remoteUpdatedAt);
 				}
 			} catch (Exception e) {
 				log("Could not update release metadata: " + e.getMessage());
@@ -245,10 +254,10 @@ public class ArtifactCache {
 			}
 
 			// Download artifact to temp file
-			String downloadUrl = GITHUB_DOWNLOAD_URL + "/" + version + "/" + artifactFileName;
-			log("Downloading from: " + downloadUrl);
+			String artifactUrl = downloadUrl + "/" + version + "/" + artifactFileName;
+			log("Downloading from: " + artifactUrl);
 
-			downloadFile(downloadUrl, tempDownload);
+			downloadFile(artifactUrl, tempDownload);
 			log("Downloaded artifact to temp: " + tempDownload);
 
 			// Verify checksum on temp file
@@ -287,7 +296,7 @@ public class ArtifactCache {
 	 * Fetches checksums from GitHub releases
 	 */
 	private Map<String, String> fetchChecksums(String version) throws Exception {
-		String checksumsUrl = GITHUB_DOWNLOAD_URL + "/" + version + "/checksums_sha256.txt";
+		String checksumsUrl = downloadUrl + "/" + version + "/checksums_sha256.txt";
 		log("Fetching checksums from: " + checksumsUrl);
 
 		try {
@@ -514,15 +523,15 @@ public class ArtifactCache {
 	 *
 	 * @return true if the cached artifact is stale (should re-download), false if fresh
 	 */
-	private boolean isEarlyAccessReleaseStale(String version) {
+	private boolean isEarlyAccessReleaseStale(String version, ArtifactType type) {
 		try {
 			// Check cooldown: skip API call if recently checked
-			String lastCheck = readReleaseTimestamp(version, "last_check");
+			String lastCheck = readReleaseTimestamp(version, releaseInfoKey(type, "last_check"));
 			if (lastCheck != null) {
 				Instant lastCheckTime = Instant.parse(lastCheck);
 				if (Duration.between(lastCheckTime, Instant.now()).compareTo(API_CHECK_COOLDOWN) < 0) {
 					log("Skipping API freshness check (cooldown active, last checked: " + lastCheck + ")");
-					String storedUpdatedAt = readReleaseTimestamp(version, "updated_at");
+					String storedUpdatedAt = readReleaseTimestamp(version, releaseInfoKey(type, "updated_at"));
 					// If we have no stored timestamp, treat as stale to be safe
 					return storedUpdatedAt == null;
 				}
@@ -531,7 +540,7 @@ public class ArtifactCache {
 			// Fetch current release metadata from GitHub API
 			String remoteUpdatedAt = fetchReleaseUpdatedAt(version);
 			// Record that we checked
-			writeReleaseTimestamp(version, "last_check", Instant.now().toString());
+			writeReleaseTimestamp(version, releaseInfoKey(type, "last_check"), Instant.now().toString());
 
 			if (remoteUpdatedAt == null) {
 				// API call failed — treat as stale to trigger re-download (safe fallback)
@@ -539,7 +548,7 @@ public class ArtifactCache {
 				return true;
 			}
 
-			String storedUpdatedAt = readReleaseTimestamp(version, "updated_at");
+			String storedUpdatedAt = readReleaseTimestamp(version, releaseInfoKey(type, "updated_at"));
 			if (storedUpdatedAt == null) {
 				// No stored timestamp — treat as stale (first run)
 				log("No stored release timestamp, treating cache as stale");
@@ -563,11 +572,11 @@ public class ArtifactCache {
 	 */
 	private String fetchReleaseUpdatedAt(String version) {
 		try {
-			String apiUrl = GITHUB_API_URL + "tags/" + version;
-			log("Fetching release metadata from: " + apiUrl);
+			String releaseUrl = apiUrl + "tags/" + version;
+			log("Fetching release metadata from: " + releaseUrl);
 
 			HttpRequest request = HttpRequest.newBuilder()
-					.uri(URI.create(apiUrl))
+					.uri(URI.create(releaseUrl))
 					.header("Accept", "application/vnd.github+json")
 					.GET()
 					.timeout(Duration.ofSeconds(10))
@@ -596,11 +605,19 @@ public class ArtifactCache {
 	}
 
 	/**
+	 * Key in the .release-info file. Each artifact has its own timestamps: with shared
+	 * ones, downloading a new server would make an old test-runner look fresh.
+	 */
+	private static String releaseInfoKey(ArtifactType type, String name) {
+		return type.getName() + "." + name;
+	}
+
+	/**
 	 * Reads a metadata value from the .release-info file for a given version.
 	 * The file stores key=value pairs, one per line.
 	 *
 	 * @param version the version tag
-	 * @param key     the metadata key (e.g., "updated_at", "last_check")
+	 * @param key     the metadata key (e.g., "server.updated_at")
 	 * @return the value, or null if not found
 	 */
 	private String readReleaseTimestamp(String version, String key) {

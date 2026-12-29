@@ -98,7 +98,7 @@ jobs:
           deder exec -t assembly -m test-runner
           echo "testRunnerLocalPath=$(realpath .deder/out/test-runner/assembly/out.jar)" >> .deder/server.properties
           deder shutdown && sleep 1
-          deder exec -t test -m server-test -m deder-common-test
+          deder exec -t test -m server-test -m deder-common-test -m client-test
           pkl test config/test/DederProjectTest.pkl
       - name: Binary compatibility of the plugin API
         if: success() || failure() # also when tests fail
@@ -239,7 +239,7 @@ jobs:
       - name: Unit tests
         env:
           SUITE: ${{ inputs.windows-suite }}
-        run: deder exec --log-level warning --no-color -t test -m server-test -m deder-common-test ${SUITE:+"$SUITE"}
+        run: deder exec --log-level warning --no-color -t test -m server-test -m deder-common-test -m client-test ${SUITE:+"$SUITE"}
       - name: Upload Windows unit test reports
         if: success() || failure()
         uses: actions/upload-artifact@v7

@@ -74,6 +74,11 @@ echo '{"jsonrpc":"2.0","id":2,"method":"requests/history","params":{"limit":5}}'
 echo '{"jsonrpc":"2.0","id":3,"method":"requests/output","params":{"requestId":"<id>"}}' | deder api
 ```
 
+## Find out why a build is slow
+
+Agents can record what the server does to a file, and read it with `jq`: the slowest tasks, and the chain of dependent tasks
+that decides how long the build takes. There is no collector or UI to run. See [Profile a build](/howtos/profile-builds.html).
+
 ## Diagnose problems
 
 When the server won't start, the build behaves strangely, or the IDE won't connect, run:
@@ -132,6 +137,7 @@ For Deder docs, use Context7 library `/sake92/deder` (https://context7.com/sake9
 - If the server won't start or the build behaves strangely, run `deder doctor` and follow its hints.
   `deder shutdown` stops a stuck server, logs are in `.deder/logs/server.log`.
   Never run `deder shutdown --all` unless asked to: it also stops the servers of other projects.
+- To find out why a build is slow, record a trace and look at its longest chain of tasks: https://sake92.github.io/deder/howtos/profile-builds.html
 - Format with `deder exec -t runMvnApp -m <module> fmt`, lint with `deder exec -t fix -m <module>`.
 - Clean a module's cached outputs with `deder clean -m <module>` (add `-t <task>` for one task).
 ````

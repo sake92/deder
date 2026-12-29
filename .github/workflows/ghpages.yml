@@ -36,6 +36,16 @@ jobs:
           # pushes its "Releasing version" commit (with the config Pkl package metadata in docs/static/pkl/) on top of it.
           ref: ${{ github.event_name == 'workflow_run' && 'main' || github.sha }}
           fetch-depth: 0
+      # The code health page. Without it the docs are still deployed, e.g. when main doesn't compile.
+      - uses: ./.github/actions/setup-deder
+        continue-on-error: true
+        with:
+          cache-name: docs
+      - name: Generate the code health page
+        continue-on-error: true
+        run: |
+          ./scripts/code-health.sh
+          deder shutdown
       - name: Build
         env: 
           FLATMARK_BASE_URL: https://sake92.github.io/deder
