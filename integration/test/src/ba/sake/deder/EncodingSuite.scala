@@ -12,7 +12,9 @@ class EncodingSuite extends BaseIntegrationSuite {
   test("ASCII locale preserves analysis across restarts and incremental Java and Scala edits") {
     val osName = System.getProperty("os.name")
     assume(osName.startsWith("Linux"), s"LC_ALL=C selects an ASCII filesystem encoding on Linux; found $osName")
-    val project = stagedServerProject("sample-projects/multi", Map("logLevel" -> "DEBUG"))
+    // monthly log files: the test reads new lines by their position, which changes when the log rolls over
+    val serverProperties = Map("logLevel" -> "DEBUG", "logRolloverPattern" -> "%d{yyyy-MM}")
+    val project = stagedServerProject("sample-projects/multi", serverProperties)
     val common = project / "common/src/Common.scala"
     val javaSource = project / "common/src/JavaValue.java"
     val main = project / "uber/src/Main.scala"
