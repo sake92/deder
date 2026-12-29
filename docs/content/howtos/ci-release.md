@@ -97,11 +97,15 @@ jobs:
       - uses: Homebrew/actions/setup-homebrew@main
       - run: brew install sake92/tap/deder
       - run: deder exec -t test
+      - run: deder exec -t publishLocal -m mylib   # build everything before uploading anything
       - run: deder exec -t publish -m mylib
 ```
 {% endraw %}
 
-Replace `mylib` with your publishable modules, e.g. `-m mylib -m mylib-extras`, or `-m mylib%`.
+Replace `mylib` with your publishable modules, e.g. `-m mylib -m mylib-extras`, or `-m mylib%`, in both commands.
+
+Each module is uploaded separately. The `publishLocal` step makes sure that all of them build and package first, so a
+module that doesn't compile can't leave you with a partial release.
 
 ## 6. Release
 
@@ -111,7 +115,8 @@ git push origin v0.1.0
 ```
 
 Deder uploads the release and Maven Central publishes it once its checks pass, usually within minutes.
-Check the deployment's status at [central.sonatype.com](https://central.sonatype.com) if it doesn't show up.
+Deder doesn't wait for that: it prints the deployment ID of each module. If a release doesn't show up, check its status at
+[central.sonatype.com](https://central.sonatype.com/publishing/deployments).
 
 ## Extend an expired key
 
