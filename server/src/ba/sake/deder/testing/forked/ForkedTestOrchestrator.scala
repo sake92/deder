@@ -37,6 +37,7 @@ object ForkedTestOrchestrator extends StrictLogging {
   def run(
       discoveredTests: Seq[DiscoveredFrameworkTests],
       runtimeClasspath: Seq[os.Path],
+      workingDir: os.Path,
       jvmOptions: Seq[String],
       envVars: Map[String, String],
       javaHome: Option[String],
@@ -118,6 +119,7 @@ object ForkedTestOrchestrator extends StrictLogging {
             slice = slice,
             javaBinary = javaBinary,
             fullClasspath = fullClasspath,
+            workingDir = workingDir,
             jvmOptions = jvmOptions,
             envVars = envVars,
             testOptions = testOptions,
@@ -144,6 +146,7 @@ object ForkedTestOrchestrator extends StrictLogging {
       slice: Seq[DiscoveredFrameworkTests],
       javaBinary: String,
       fullClasspath: String,
+      workingDir: os.Path,
       jvmOptions: Seq[String],
       envVars: Map[String, String],
       testOptions: DederTestOptions,
@@ -171,6 +174,7 @@ object ForkedTestOrchestrator extends StrictLogging {
         originalSlice = slice,
         javaBinary = javaBinary,
         fullClasspath = fullClasspath,
+        workingDir = workingDir,
         jvmOptions = jvmOptions,
         envVars = envVars,
         testOptions = testOptions,
@@ -194,6 +198,7 @@ object ForkedTestOrchestrator extends StrictLogging {
       originalSlice: Seq[DiscoveredFrameworkTests],
       javaBinary: String,
       fullClasspath: String,
+      workingDir: os.Path,
       jvmOptions: Seq[String],
       envVars: Map[String, String],
       testOptions: DederTestOptions,
@@ -242,6 +247,7 @@ object ForkedTestOrchestrator extends StrictLogging {
           slice = currentSlice,
           javaBinary = javaBinary,
           fullClasspath = fullClasspath,
+          workingDir = workingDir,
           jvmOptions = jvmOptions,
           envVars = envVars,
           testOptions = testOptions,
@@ -343,6 +349,7 @@ object ForkedTestOrchestrator extends StrictLogging {
       slice: Seq[DiscoveredFrameworkTests],
       javaBinary: String,
       fullClasspath: String,
+      workingDir: os.Path,
       jvmOptions: Seq[String],
       envVars: Map[String, String],
       testOptions: DederTestOptions,
@@ -389,7 +396,7 @@ object ForkedTestOrchestrator extends StrictLogging {
     val proc = os
       .proc(cmd)
       .spawn(
-        cwd = DederGlobals.projectRootDir,
+        cwd = workingDir,
         env = envVars,
         stdout = os.Pipe,
         stderr = os.Pipe

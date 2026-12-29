@@ -23,26 +23,24 @@ Few and noisy runs; 246 CLI tests still failed in Deder.
 
 In priority order:
 
-1. [ ] Forked tests run in the project root, Maven runs them in the module directory. Tests that read `src/test/resources/...` fail.
-   Make it configurable, or change the default (can break existing builds). `-Duser.dir` is not enough: `java.io.File` ignores it
-2. [ ] Run all JUnit classes of a fork in one JUnit Platform launch, now each class is a separate launch (`jupiter-interface`)
+1. [ ] Run all JUnit classes of a fork in one JUnit Platform launch, now each class is a separate launch (`jupiter-interface`)
    - `@Isolated` has no effect across classes, so `testParallelism > 1` is not safe for such tests
    - then one JVM with several threads is possible, instead of many JVMs. Probably faster (less repeated JIT), not measured
    - [ ] `System.out` set by a test helper once per JVM is lost in the next class: `SuiteOutputCapture.startSuite` resets it,
      and so does `OutputCapture` in `jupiter-interface`
-3. [ ] Multi-release JARs: compile e.g. `src/main/java22` with its own `--release` into `META-INF/versions/22`,
+2. [ ] Multi-release JARs: compile e.g. `src/main/java22` with its own `--release` into `META-INF/versions/22`,
    and a way to run tests against the JAR
-4. [ ] Use a module of the build as an annotation processor / javac plugin (e.g. own ErrorProne checks).
+3. [ ] Use a module of the build as an annotation processor / javac plugin (e.g. own ErrorProne checks).
    Now it must be published to a local repository first
-5. [ ] Source includes/excludes: `fuzz` compiles only a few files of `core/src/test/java`
-6. [ ] Resource filtering (`${project.version}`, git revision in `.properties` files), maybe as a plugin
-7. [ ] `javadocJar` doesn't pass `--add-exports` from `javacOptions`, so `publishLocal` fails for modules that use JDK internals
+4. [ ] Source includes/excludes: `fuzz` compiles only a few files of `core/src/test/java`
+5. [ ] Resource filtering (`${project.version}`, git revision in `.properties` files), maybe as a plugin
+6. [ ] `javadocJar` doesn't pass `--add-exports` from `javacOptions`, so `publishLocal` fails for modules that use JDK internals
 
 Maven import:
 
 - [ ] `javaVersion` is taken from any `maven-compiler-plugin` execution: `core` got 22 from `compile-java22` instead of 21
 - [ ] Surefire `systemPropertyVariables` are dropped without a warning, add them to `jvmOptions` as `-D`
-- [ ] processors that are modules of the build become Maven coordinates that can't be resolved (see 4)
+- [ ] processors that are modules of the build become Maven coordinates that can't be resolved (see 3)
 - [ ] `javaVersion` together with `--add-exports` of JDK modules doesn't compile (`--release` forbids it): use `-source`/`-target`
 - [ ] `argLine` with `@file` becomes an absolute path of this machine
 - [ ] a SNAPSHOT server writes a config version that isn't released (0.28.1) to `PklProject`, so the build doesn't load.

@@ -7,7 +7,7 @@ trait BaseIntegrationSuite extends munit.FunSuite {
 
   override def munitTimeout = 10.minute
 
-  val testResourceDir: os.Path = os.pwd / "integration/test/resources"
+  val testResourceDir: os.Path = RepoRoot.path / "integration/test/resources"
 
   val dederClientPath: String = sys.env("DEDER_CLIENT_PATH")
   val dederServerPath: String = sys.env("DEDER_SERVER_PATH")
@@ -38,7 +38,7 @@ trait BaseIntegrationSuite extends munit.FunSuite {
       extraProperties: Map[String, String] = Map.empty,
       dirSuffix: String = System.currentTimeMillis().toString
   ): os.Path = {
-    val tempDir = os.pwd / "tmp" / s"${testProjectPath.last}-$dirSuffix"
+    val tempDir = RepoRoot.path / "tmp" / s"${testProjectPath.last}-$dirSuffix"
     stageTestProject(testProjectPath, tempDir)
     val allServerProperties = extraProperties ++ Map(
       "localPath" -> dederServerPath,
@@ -99,7 +99,7 @@ trait BaseIntegrationSuite extends munit.FunSuite {
     val content = os.read(pklProject)
     val remote = """\["deder"\] \{ uri = "package://sake92\.github\.io/deder/pkl/config@[^"]+" \}""".r
     assert(remote.findFirstIn(content).isDefined, content)
-    val local = os.pwd / "config/resources/ba/sake/deder/config/PklProject"
+    val local = RepoRoot.path / "config/resources/ba/sake/deder/config/PklProject"
     os.write.over(pklProject, remote.replaceFirstIn(content, s"""["deder"] = import("${local.toNIO.toUri}")"""))
   }
 }

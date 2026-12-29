@@ -9,7 +9,7 @@ import ba.sake.deder.config.DederProject.*
  */
 class InternalTaskSuite extends munit.FunSuite {
 
-  private val testProjectsDir = os.pwd / "server/test/resources/sample-projects"
+  private val testProjectsDir = RepoRoot.path / "server/test/resources/sample-projects"
 
   /** A minimal internal task that depends on `scalaVersion` (public) and is itself
    *  depended upon by `compile` (public) via a single intermediate internal hop.

@@ -10,7 +10,7 @@ import ba.sake.deder.deps.DependencyResolver
 
 class TasksExecutorSuite extends munit.FunSuite {
 
-  private val projectRoot = os.pwd / "server/test/resources/sample-projects/simple"
+  private val projectRoot = RepoRoot.path / "server/test/resources/sample-projects/simple"
   private val projectConfig =
     ConfigParser(writeJson = false)
       .parse(projectRoot / "deder.pkl")
@@ -317,7 +317,7 @@ class TasksExecutorSuite extends munit.FunSuite {
 
   // "app" depends on "core"
   private lazy val dependentConfig = {
-    val configPath = (os.pwd / "config/resources/ba/sake/deder/config/DederProject.pkl").toNIO.toUri.toString
+    val configPath = (RepoRoot.path / "config/resources/ba/sake/deder/config/DederProject.pkl").toNIO.toUri.toString
     ConfigParser(writeJson = false)
       .parse(
         org.pkl.core.ModuleSource.text(

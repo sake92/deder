@@ -9,7 +9,7 @@ import ba.sake.deder.zinc.ZincCompilersCache
 class PluginTaskConverterSuite extends munit.FunSuite {
 
   private lazy val project = ConfigParser(writeJson = false)
-    .parse(os.pwd / "server/test/resources/sample-projects/multi/deder.pkl")
+    .parse(RepoRoot.path / "server/test/resources/sample-projects/multi/deder.pkl")
     .fold(error => fail(error), identity)
   private val notifications = ServerNotificationsLogger(_ => ())
   private val resolver = DependencyResolver(Seq.empty, CacheStatsRegistry())

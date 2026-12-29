@@ -20,6 +20,7 @@ import ba.sake.deder.deps.{Dependency, DependencyJars}
 import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.scalajs.ScalaJsTasks
 import ba.sake.deder.scalanative.ScalaNativeTasks
+import ba.sake.deder.testing.ForkedTests
 
 class DederBspServer(
     coreTasks: CoreTasks,
@@ -880,7 +881,7 @@ class DederBspServer(
               .map(_.toNIO.toUri.toString)
               .toList
           val jvmOptions = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.jvmOptionsTask)(Seq.empty)
-          val workingDirectory = DederGlobals.projectRootDir.toNIO.toUri.toString
+          val workingDirectory = ForkedTests.workingDir(module).toNIO.toUri.toString
           val environmentVariables = moduleForkEnv(module)
           val item = JvmEnvironmentItem(
             targetId,

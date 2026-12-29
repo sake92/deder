@@ -19,7 +19,7 @@ class RelocationSuite extends BaseIntegrationSuite {
       withWarning: Boolean = false
   ): (os.Path, os.Path) = {
     val original = stagedServerProject("sample-projects/multi", props, dirSuffix = s"reloc-src-${System.nanoTime()}")
-    val relocated = os.pwd / "tmp" / s"multi-reloc-dst-${System.nanoTime()}"
+    val relocated = RepoRoot.path / "tmp" / s"multi-reloc-dst-${System.nanoTime()}"
     val config = original / "deder.pkl"
     os.write.over(config, os.read(config).replace("3.7.1", scalaVersion))
     // One changed source must not recompile this unrelated source in the same module.
@@ -234,7 +234,7 @@ class RelocationSuite extends BaseIntegrationSuite {
 
   test("relocation: warmed runtime classpaths follow copies and repeated moves") {
     val (original, relocated) = compileAndRelocate(warmRuntime = true, keepOriginal = true)
-    val second = os.pwd / "tmp" / s"multi-reloc-second-${System.nanoTime()}"
+    val second = RepoRoot.path / "tmp" / s"multi-reloc-second-${System.nanoTime()}"
     try {
       assertNoop(relocated)
       edit(relocated, "common/src/Common.scala", "komon1", "copied-value")

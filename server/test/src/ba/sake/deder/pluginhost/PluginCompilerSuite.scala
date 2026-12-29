@@ -14,7 +14,7 @@ class PluginCompilerSuite extends munit.FunSuite {
   private val resolver = DependencyResolver(Seq.empty, registry)
   private val compiler = PluginCompiler(ZincCompilersCache(registry))
   private lazy val module = ConfigParser(writeJson = false)
-    .parse(os.pwd / "server/test/resources/sample-projects/multi/deder.pkl")
+    .parse(RepoRoot.path / "server/test/resources/sample-projects/multi/deder.pkl")
     .fold(error => fail(error), _.modules.get(0))
 
   private def scalaLibrary(scalaVersion: String): Seq[os.Path] = {

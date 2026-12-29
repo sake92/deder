@@ -1,5 +1,6 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.RepoRoot
 import java.util.concurrent.*
 import scala.compiletime.uninitialized
 import scala.concurrent.duration.*
@@ -24,7 +25,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
     )
 
   test("BSP client re-launch connects to still-running server") {
-    val testDir = os.pwd / "tmp" / s"bsp-relaunch-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-relaunch-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -49,7 +50,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("server restart: new BSP client auto-starts server") {
-    val testDir = os.pwd / "tmp" / s"bsp-restart-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-restart-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -78,7 +79,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("concurrent buildTargetSources requests complete successfully") {
-    val testDir = os.pwd / "tmp" / s"bsp-concurrent-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-concurrent-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -101,7 +102,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("unknown build target request is rejected with BSP error but server stays alive") {
-    val testDir = os.pwd / "tmp" / s"bsp-unknown-target-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-unknown-target-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -137,7 +138,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("buildTargetCompile after reconnect maintains state correctness") {
-    val testDir = os.pwd / "tmp" / s"bsp-compile-reconnect-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-compile-reconnect-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -168,7 +169,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("compile notifications arrive in order: start -> progress -> finish") {
-    val testDir = os.pwd / "tmp" / s"bsp-notify-order-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-notify-order-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -202,7 +203,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("failing compilation emits error diagnostics and finish with error status") {
-    val testDir = os.pwd / "tmp" / s"bsp-compile-fail-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-compile-fail-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -239,7 +240,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("rapid successive buildTargetCompile requests both complete without hanging") {
-    val testDir = os.pwd / "tmp" / s"bsp-rapid-compile-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-rapid-compile-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -276,7 +277,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("rapid buildTargetCompile requests each get correct originId on result") {
-    val testDir = os.pwd / "tmp" / s"bsp-originid-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-originid-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -324,7 +325,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("buildTargetCompile with overlapping target sets completes correctly") {
-    val testDir = os.pwd / "tmp" / s"bsp-overlap-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-overlap-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -362,7 +363,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("simulated AI agent burst: many compiles, all originIds correct, server stays alive") {
-    val testDir = os.pwd / "tmp" / s"bsp-aiburst-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-aiburst-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -407,7 +408,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("compile finish notification is sent even when compilation fails with errors") {
-    val testDir = os.pwd / "tmp" / s"bsp-finish-guarantee-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-finish-guarantee-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)
@@ -437,7 +438,7 @@ class BspResilienceSuite extends BaseIntegrationSuite {
   }
 
   test("manual kill during in-flight compile returns CANCELLED instead of hanging") {
-    val testDir = os.pwd / "tmp" / s"bsp-kill-inflight-${System.currentTimeMillis()}"
+    val testDir = RepoRoot.path / "tmp" / s"bsp-kill-inflight-${System.currentTimeMillis()}"
     try {
       stageMultiProject(testDir)
       writeServerProperties(testDir)

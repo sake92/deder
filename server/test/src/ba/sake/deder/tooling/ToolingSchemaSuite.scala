@@ -1,5 +1,6 @@
 package ba.sake.deder.tooling
 
+import ba.sake.deder.RepoRoot
 import ba.sake.tupson.{*, given}
 import ba.sake.ekser.RpcContext
 import ba.sake.deder.ServerNotification
@@ -10,7 +11,7 @@ import ba.sake.deder.tooling.generated.servers.ToolingServer
   */
 class ToolingSchemaSuite extends munit.FunSuite {
 
-  private val document: Json.Obj = os.read(os.pwd / "tooling-protocol" / "openrpc.json").parseJson[Json] match {
+  private val document: Json.Obj = os.read(RepoRoot.path / "tooling-protocol" / "openrpc.json").parseJson[Json] match {
     case obj: Json.Obj => obj
     case _             => fail("openrpc.json is not a JSON object")
   }

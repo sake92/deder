@@ -12,7 +12,7 @@ class ShutdownAllSuite extends BaseIntegrationSuite {
 
   test("shutdown --all stops the servers of all projects, from a directory without a project") {
     assume(!scala.util.Properties.isWin, "not supported on Windows")
-    val base = os.pwd / "tmp" / s"shutdown-all-${System.nanoTime()}"
+    val base = RepoRoot.path / "tmp" / s"shutdown-all-${System.nanoTime()}"
     val projects = Seq(base / "one", base / "two")
     projects.foreach { project =>
       stageTestProject(os.rel / "sample-projects/multi", project)

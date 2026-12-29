@@ -1,8 +1,9 @@
 package ba.sake.deder.config
 
+import ba.sake.deder.RepoRoot
 class ConfigParserCycleSuite extends munit.FunSuite {
 
-  private val schema = (os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "DederProject.pkl").toNIO.toUri
+  private val schema = (RepoRoot.path / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "DederProject.pkl").toNIO.toUri
 
   private def parseBoth(body: String): Seq[Either[String, DederProject]] = {
     val dir = os.temp.dir()

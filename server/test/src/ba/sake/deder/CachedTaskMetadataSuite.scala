@@ -11,7 +11,7 @@ import ba.sake.deder.deps.DependencyResolver
 class CachedTaskMetadataSuite extends munit.FunSuite {
 
   private lazy val project = ConfigParser(writeJson = false)
-    .parse(os.pwd / "server/test/resources/sample-projects/multi/deder.pkl")
+    .parse(RepoRoot.path / "server/test/resources/sample-projects/multi/deder.pkl")
     .fold(error => fail(error), identity)
   private val input = TaskBuilder.make[String]("input").build(_ => "input")
   private val inputResult = TaskResult("input", "", "input-hash")

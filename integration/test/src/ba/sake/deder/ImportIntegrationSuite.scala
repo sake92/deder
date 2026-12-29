@@ -63,7 +63,7 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
     val fixturePath = os.RelPath("sample-projects") / fixtureName
     // if initGit then use outside temp dit, coz sbt-typelevel would look at deder git repo tags..
     val tempDir = if initGit then os.temp.dir(prefix = s"$fixtureName-${System.currentTimeMillis()}") / "tmp" / fixtureName
-      else os.pwd / "tmp" / s"$fixtureName-${System.currentTimeMillis()}"
+      else RepoRoot.path / "tmp" / s"$fixtureName-${System.currentTimeMillis()}"
     
     println(s"Testing import for fixture '$fixtureName' in temp dir: $tempDir")
 
@@ -81,7 +81,7 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
         os.proc("git", "config", "user.name", "Test").call(cwd = tempDir)
         os.proc("git", "add", ".").call(cwd = tempDir)
         os.proc("git", "commit", "-m", "init").call(cwd = tempDir, check = false)
-        os.copy.over(os.pwd / "config", tempDir / "../../config", createFolders = true, replaceExisting = true)
+        os.copy.over(RepoRoot.path / "config", tempDir / "../../config", createFolders = true, replaceExisting = true)
       }
 
       // Write server properties
@@ -149,12 +149,12 @@ class ImportIntegrationSuite extends BaseIntegrationSuite {
   /** Clone a repo at a specific tag, run deder import, validate output. */
   private def testImport(repoUrl: String, gitRef: String, expectedMinModules: Int): Unit = {
     val repoName = repoUrl.split("/").last.stripSuffix(".git")
-    val tempDir = os.pwd / "tmp" / s"import-$repoName-${System.currentTimeMillis()}"
+    val tempDir = RepoRoot.path / "tmp" / s"import-$repoName-${System.currentTimeMillis()}"
 
     try {
       val cloneRes = os
         .proc("git", "clone", "--depth", "1", "--branch", gitRef, repoUrl, tempDir.toString)
-        .call(cwd = os.pwd, stderr = os.Pipe, check = false)
+        .call(cwd = RepoRoot.path, stderr = os.Pipe, check = false)
       assertEquals(cloneRes.exitCode, 0, s"git clone $repoUrl@$gitRef failed:\n${cloneRes.err.text()}")
 
       val serverProps =

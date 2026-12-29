@@ -5,7 +5,7 @@ import ba.sake.deder.config.DederProject.*
 
 class ExecutionPlannerSuite extends munit.FunSuite {
 
-  private val testProjectsDir = os.pwd / "server/test/resources/sample-projects"
+  private val testProjectsDir = RepoRoot.path / "server/test/resources/sample-projects"
 
   val tasksRegistry = TasksRegistry(CoreTasks().all)
 

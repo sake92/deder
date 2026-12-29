@@ -1,5 +1,6 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.RepoRoot
 import scala.jdk.CollectionConverters.*
 import ch.epfl.scala.bsp4j.BuildTargetEventKind
 import ch.epfl.scala.bsp4j.BuildTargetEventKind.*
@@ -9,7 +10,7 @@ import ba.sake.deder.config.DederProject.DederModule
 class BspTargetChangesSuite extends munit.FunSuite {
 
   private val rootUri = "file:///project/"
-  private val schema = (os.pwd / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "DederProject.pkl").toNIO.toUri
+  private val schema = (RepoRoot.path / "config" / "resources" / "ba" / "sake" / "deder" / "config" / "DederProject.pkl").toNIO.toUri
 
   private def modules(modulesBlock: String): Seq[DederModule] = {
     val dir = os.temp.dir()

@@ -1,5 +1,6 @@
 package ba.sake.deder.bsp
 
+import ba.sake.deder.RepoRoot
 import java.util.concurrent.*
 import scala.compiletime.uninitialized
 import scala.jdk.CollectionConverters.*
@@ -19,7 +20,7 @@ class BspRunTestCancelSuite extends BaseIntegrationSuite {
   private def targetId(module: String) = BuildTargetIdentifier(s"${testDir.toNIO.toUri}#$module")
 
   override def beforeAll(): Unit = {
-    testDir = os.pwd / "tmp" / s"bsp-run-test-cancel-${System.currentTimeMillis()}"
+    testDir = RepoRoot.path / "tmp" / s"bsp-run-test-cancel-${System.currentTimeMillis()}"
     stageTestProject(os.RelPath("sample-projects/multi"), testDir)
     os.write(
       testDir / "uber/src/Other.scala",

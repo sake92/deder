@@ -10,7 +10,7 @@ import ba.sake.deder.publish.PublishTasks
   */
 class TasksResolverSuite extends munit.FunSuite {
 
-  private val testProjectsDir = os.pwd / "server/test/resources/sample-projects"
+  private val testProjectsDir = RepoRoot.path / "server/test/resources/sample-projects"
 
   // multi: common <- frontend, backend <- uber <- uber-test (SCALA_TEST)
   private lazy val multiConfig: DederProject = {

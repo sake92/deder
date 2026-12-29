@@ -28,7 +28,7 @@ class ConcurrencySuite extends munit.FunSuite {
   val graalvmNativeImageTasks = GraalVmNativeImageTasks(coreTasks)
 
   override def beforeAll(): Unit = {
-    testProjectDir = os.pwd / "server/test/resources/sample-projects/multi"
+    testProjectDir = RepoRoot.path / "server/test/resources/sample-projects/multi"
   }
 
   test("executeTask should guard against concurrent executions of the same task") {
