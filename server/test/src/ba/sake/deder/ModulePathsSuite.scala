@@ -7,7 +7,7 @@ class ModulePathsSuite extends munit.FunSuite {
 
   // the "uber-test" module has a nested root: uber/test
   private lazy val module: DederModule = {
-    val configFile = os.pwd / "server/test/resources/sample-projects/multi/deder.pkl"
+    val configFile = RepoRoot.path / "server/test/resources/sample-projects/multi/deder.pkl"
     val parsed = ConfigParser(writeJson = false).parse(configFile)
     val modules = parsed.fold(err => fail(err), _.modules)
     modules.stream().filter(_.root == "uber/test").findFirst().get()
