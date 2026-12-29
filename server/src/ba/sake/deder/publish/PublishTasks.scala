@@ -567,7 +567,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(coreTasks.bomsTask)
     .dependsOn(coreTasks.forcedCoordinatesTask)
     .dependsOn(managedModulesTask)
-    .withCacheVersion(1) // classifier and type of dependencies in the POM
+    .dependsOn(coreTasks.allDependenciesTask)
+    .dependsOn(coreTasks.compileOnlyDependenciesTask)
+    .withCacheVersion(2) // provided dependencies, and only the forced versions that are used in the POM
     .build { ctx =>
       val (
         scalaVersion,
@@ -580,7 +582,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         javadocJarOpt,
         boms,
         forcedVersions,
-        managedModules
+        managedModules,
+        transitiveDependencies,
+        compileOnlyDependencies
       ) = ctx.depResults
       pomOpt.zip(sourcesJarOpt).zip(javadocJarOpt).map { case ((pom, sourcesJar), javadocJar) =>
         val artifactBaseName = s"${pom.artifactId}-${pom.version}"
@@ -597,6 +601,16 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
           case jm: JavaModule => jm.pomSettings
         }
         val allDependencies = ForcedVersions.applyTo(mandatoryDependencies, forcedVersions) ++ dependencies
+        // Forced versions are often shared by all modules, users of this one only need those of its own libraries.
+        val usedForcedVersions =
+          if isBom || forcedVersions.isEmpty then forcedVersions
+          else {
+            val used = ctx.dependencyResolver
+              .resolveTransitiveCoordinates(mandatoryDependencies ++ transitiveDependencies, Some(ctx.notifications))
+              .map((org, name, _) => s"$org:$name")
+              .toSet
+            forcedVersions.filter(coordinate => used(coordinate.split(":", 3).take(2).mkString(":")))
+          }
         // drop index 0 (self), keep index 1 (direct module deps' pom settings)
         val moduleDepsPomSettingsClean = moduleDepsPomSettings.drop(1).flatten
         val pomXmlContent =
@@ -608,9 +622,10 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             pomSettings,
             moduleDepsPomSettingsClean,
             boms,
-            forcedVersions,
+            usedForcedVersions,
             packaging = if isBom then "pom" else "jar",
-            managedModules = managedModules
+            managedModules = managedModules,
+            providedDependencies = compileOnlyDependencies
           )
         val pomXmlPath = artifactsDir / s"${artifactBaseName}.pom"
         os.write.over(pomXmlPath, pomXmlContent)

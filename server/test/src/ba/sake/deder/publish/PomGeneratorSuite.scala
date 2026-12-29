@@ -54,6 +54,18 @@ class PomGeneratorSuite extends munit.FunSuite {
     )
   }
 
+  test("compile-only dependencies are published as provided, unless they are also normal ones") {
+    val pom = PomGenerator.generate(
+      "com.example", "lib", "1.0.0", Seq(Dependency.make("org.foo:both:1.0", "3.3.6")), pomSettings, Seq.empty,
+      providedDependencies = Seq(Dependency.make("org.foo:both:1.0", "3.3.6"), Dependency.make("org.foo::api:2.0", "3.3.6"))
+    )
+    val model = new MavenXpp3Reader().read(new java.io.StringReader(pom))
+    assertEquals(
+      model.getDependencies.asScala.toSeq.map(d => (d.getArtifactId, d.getVersion, Option(d.getScope))),
+      Seq(("both", "1.0", None), ("api_3", "2.0", Some("provided")))
+    )
+  }
+
   test("BOMs are imported in the published POM") {
     val dependencies = Seq(Dependency.make("org.example:lib:2.0", "3.3.6"))
     def model(boms: Seq[String]) = {

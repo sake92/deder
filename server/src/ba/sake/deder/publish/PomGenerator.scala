@@ -19,7 +19,8 @@ object PomGenerator {
       boms: Seq[String] = Seq.empty,
       forcedVersions: Seq[String] = Seq.empty,
       packaging: String = "jar",
-      managedModules: Seq[PomSettings] = Seq.empty
+      managedModules: Seq[PomSettings] = Seq.empty,
+      providedDependencies: Seq[Dependency] = Seq.empty
   ): String = {
     val model = new Model()
     model.setModelVersion("4.0.0")
@@ -52,7 +53,7 @@ object PomGenerator {
     }
 
     val mavenDependencies = new java.util.ArrayList[org.apache.maven.model.Dependency]()
-    dependencies.foreach { dep =>
+    def addDependency(dep: Dependency, defaultScope: Option[String]): Unit = {
       val coursierDep = dep.applied
       val d = new org.apache.maven.model.Dependency()
       d.setGroupId(coursierDep.module.organization)
@@ -61,15 +62,19 @@ object PomGenerator {
       dep.classifier.foreach(d.setClassifier)
       // Maven has no separate extension, an unknown type is used as the extension
       dep.artifactType.orElse(dep.artifactExtension).foreach(d.setType)
-      d.setScope(coursierDep.userParamsMap.getOrElse("scope", Seq.empty).headOption.flatten.orNull)
+      d.setScope(coursierDep.userParamsMap.getOrElse("scope", Seq.empty).headOption.flatten.orElse(defaultScope).orNull)
       coursierDep.exclude.toSeq.map(m => (m.organization, m.name)).sorted.foreach { (organization, name) =>
         val exclusion = new org.apache.maven.model.Exclusion()
         exclusion.setGroupId(organization)
         exclusion.setArtifactId(name)
         d.addExclusion(exclusion)
       }
-      mavenDependencies.add(d)
+      // Maven allows a library only once, e.g. not both at runtime and as provided
+      if !mavenDependencies.asScala.exists(_.getManagementKey == d.getManagementKey) || defaultScope.isEmpty then
+        mavenDependencies.add(d)
     }
+    dependencies.foreach(addDependency(_, defaultScope = None))
+    providedDependencies.foreach(addDependency(_, defaultScope = Some("provided")))
     moduleDepsPomSettings.foreach { moduleDep =>
       val d = new org.apache.maven.model.Dependency()
       d.setGroupId(moduleDep.groupId)
