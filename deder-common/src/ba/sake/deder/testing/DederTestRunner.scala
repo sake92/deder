@@ -290,12 +290,12 @@ class DederTestEventHandler(logger: TestRunnerLogger, frameworkName: String) ext
     handleEvent(event, DederTestNames.normalizeSuiteName(event.fullyQualifiedName()))
 
   private def handleEvent(event: Event, suiteName: String): Unit = {
-    val testCaseName = event.selector() match {
+    val testCaseName = DederTestNames.withoutLoneSurrogates(event.selector() match {
       case s: TestSelector       => s.testName()
       case s: NestedTestSelector => s.testName()
       case _: SuiteSelector      => suiteName
       case _                     => suiteName
-    }
+    })
     val testName =
       if frameworkName == "Jupiter" &&
         testCaseName != suiteName &&

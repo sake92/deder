@@ -18,9 +18,32 @@ import sbt.testing.{
   TaskDef,
   TestSelector
 }
+import ba.sake.tupson.{*, given}
 import ba.sake.deder.core.{ProjectContext, RequestContext, ServerNotification, ServerNotificationsLogger}
 
 class DederTestRunnerSuite extends munit.FunSuite {
+
+  test("results with half a surrogate pair in a test's name or failure can be written") {
+    val logger = new DederTestLogger(ServerNotificationsLogger(_ => ()), "test")
+    val handler = new DederTestEventHandler(logger, "Jupiter")
+    def event(name: String, error: Option[Throwable]) = new Event {
+      override def fullyQualifiedName(): String = "MySuite"
+      override def fingerprint(): Fingerprint = null
+      override def selector(): Selector = new TestSelector(name)
+      override def status(): Status = if error.isDefined then Status.Failure else Status.Success
+      override def throwable(): OptionalThrowable = error.fold(new OptionalThrowable())(new OptionalThrowable(_))
+      override def duration(): Long = 1
+    }
+    handler.handle(event("lone \ud834", None))
+    handler.handle(event("pair \ud834\udf06", Some(new RuntimeException("got \udf06"))))
+
+    val payload = forked.ForkedTestResultsPayload(DederTestResults.aggregate(handler.results), handler.perClassStats)
+    val out = new java.io.ByteArrayOutputStream()
+    payload.writeJson(out)
+    val cases = out.toByteArray.parseJson[forked.ForkedTestResultsPayload].results.suites.flatMap(_.testCases)
+    assertEquals(cases.map(_.name).toSet, Set("lone \ufffd", "pair \ud834\udf06"))
+    assertEquals(cases.flatMap(_.failure).flatMap(_.message), Seq("got \ufffd"))
+  }
 
   test("testParallelism=1 runs tasks serially on the calling thread") {
     val threadIds = ConcurrentHashMap.newKeySet[Long]()
