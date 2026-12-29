@@ -97,7 +97,9 @@ class DederTestDiscovery(
           val superCls = classLoader.loadClass(sub.superclassName())
           superCls.isAssignableFrom(cls) && sub.isModule == isModule(cls)
         case f: AnnotatedFingerprint =>
-          val annotationCls = classLoader.loadClass(f.annotationName()).asInstanceOf[Class[Annotation]]
+          val loadedCls = classLoader.loadClass(f.annotationName())
+          if !loadedCls.isAnnotation then return f.isModule == isModule(cls) && hasJUnitBootstrapper(className)
+          val annotationCls = loadedCls.asInstanceOf[Class[Annotation]]
           f.isModule == isModule(cls) && (
             cls.isAnnotationPresent(annotationCls) ||
               cls.getDeclaredMethods.exists(_.isAnnotationPresent(annotationCls)) ||
@@ -111,6 +113,16 @@ class DederTestDiscovery(
     }
   }
 
+  /** `org.junit.Test` of Scala.js and Scala Native is a Scala annotation, which reflection can't see. Their JUnit
+    * compiler plugins generate a bootstrapper for each test class, and the framework runs only classes that have one.
+    */
+  private def hasJUnitBootstrapper(className: String): Boolean = {
+    val classFile = testClassesDir / os.SubPath(className.replace('.', '/'))
+    DederTestDiscovery.JUnitBootstrapperSuffixes.exists { suffix =>
+      os.exists(classFile / os.up / s"${classFile.last}$suffix.class")
+    }
+  }
+
   private def isModule(cls: Class[?]): Boolean = {
     cls.getName.endsWith("$")
   }
@@ -118,4 +130,13 @@ class DederTestDiscovery(
   private def discoverJupiterTests = {
     DiscoverJunit5Tests.discover(classLoader, testClassesDir, testClasspath)
   }
+}
+
+object DederTestDiscovery {
+
+  // Scala 3's own Scala.js JUnit support leaves out the last `$`
+  private val JUnitBootstrapperSuffixes = for
+    platform <- Seq("scalajs", "scalanative")
+    end <- Seq("$", "")
+  yield s"$$$platform$$junit$$bootstrapper$end"
 }
