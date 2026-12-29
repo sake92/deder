@@ -269,8 +269,8 @@ object DashboardView {
           val blockedBy = r.lockProgress.flatMap(_.blockingOn).map(b => s"waiting for $b").getOrElse("waiting for locks")
           (blockedBy, Color.Yellow)
         case ApiRequestState.Executing =>
-          val stage = r.taskProgress.filter(_.totalStages > 0).map(t => s", stage ${t.currentStage}/${t.totalStages}")
-          (s"executing${stage.getOrElse("")}", Color.Blue)
+          val progress = r.taskProgress.filter(_.totalStages > 0).map(t => s" ${t.currentStage}/${t.totalStages} tasks")
+          (s"executing${progress.getOrElse("")}", Color.Blue)
         case ApiRequestState.Unknown => ("unknown", Muted)
       }
       val mark = if r.state == ApiRequestState.Executing then spinnerFrame else "·"

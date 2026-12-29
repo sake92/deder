@@ -874,7 +874,7 @@ private object PlanOutput:
     def write(value: PlanOutput): String =
       value.stages
         .map { case (idx, taskIds) =>
-          s"Stage #${idx}:\n" + taskIds.map(s => s"  $s").mkString("\n")
+          s"Level #${idx}:\n" + taskIds.map(s => s"  $s").mkString("\n")
         }
         .mkString("\n")
 
@@ -892,7 +892,7 @@ private object PlanOutput:
       GraphUtils.generateMermaidWithSubgraphs(
         value.graph, value.groups,
         v => v.id, v => s"${v.task.name} (#${value.stageIdxByTask(v)})",
-        extraLines = Seq("%% #0 = evaluated first stage"),
+        extraLines = Seq("%% #N = level: a task only depends on tasks in lower levels, and starts as soon as those are done"),
         vertexCssClassProvider = v => Some(s"stage${value.stageIdxByTask(v)}"),
         classDefs = stageClassDefs
       )

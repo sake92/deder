@@ -107,8 +107,8 @@ The core abstraction is `Task[T, Deps]` (`server/src/ba/sake/deder/Task.scala`).
 
 ### Task Execution Flow
 1. `TasksResolver` builds a JGraphT `SimpleDirectedGraph[TaskInstance, DefaultEdge]` from modules × tasks
-2. `ExecutionPlanner` computes topologically-sorted execution stages (parallelizable groups)
-3. `TasksExecutor` runs stages concurrently using a fixed thread pool, with per-`TaskInstance` locking
+2. `ExecutionPlanner` computes topologically-sorted execution stages (shown by `deder plan`)
+3. `TasksExecutor` starts each task as soon as its own dependencies are done (stages are not barriers), on virtual threads, with per-`TaskInstance` locking. A task that reads another task's output must `dependsOn` it: nothing else orders them
 
 ### Configuration
 - Project config: `deder.pkl` (`amends "@deder/DederProject.pkl"`, from the Deder config Pkl package declared in `PklProject`; its source is `config/resources/ba/sake/deder/config/DederProject.pkl`)

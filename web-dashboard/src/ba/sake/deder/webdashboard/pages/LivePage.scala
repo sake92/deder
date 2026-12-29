@@ -144,7 +144,7 @@ object LivePage {
       val pct = if p.totalStages > 0 then (p.currentStage * 100) / p.totalStages else 100
       html"""
         <progress value="${p.currentStage}" max="${p.totalStages}"></progress>
-        <small>Stage ${p.currentStage}/${p.totalStages} — done: ${p.completed}, fail: ${p.failed}, run: ${p.running}, pending: ${p.pending}</small>
+        <small>${p.currentStage}/${p.totalStages} tasks — done: ${p.completed}, fail: ${p.failed}, run: ${p.running}, pending: ${p.pending}</small>
       """
     }.getOrElse(html"""<small>Executing...</small>""")
     html"""
