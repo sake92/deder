@@ -388,7 +388,9 @@ class ZincCompiler(
           notifications.add(ServerNotification.CompileFailed(moduleId, 0, warningsCount))
           e match {
             case NonFatal(_) => throw e
-            case _           => throw RuntimeException(s"Compiler crashed: $e", e)
+            case _ =>
+              val hint = JavacOptions.missingModuleHint(e).map(h => s". $h").getOrElse("")
+              throw RuntimeException(s"Compiler crashed: $e$hint", e)
           }
         }
     } finally {

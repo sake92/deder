@@ -30,6 +30,20 @@ class JavacOptionsSuite extends munit.FunSuite {
       assertEquals(JavacOptions.forJavaVersion("17", options), Seq("--release", "17"))
   }
 
+  test("debug info is on, unless javacOptions say otherwise") {
+    assertEquals(JavacOptions.withDebugInfo(Seq("-Xlint")), Seq("-g", "-Xlint"))
+    for options <- Seq(Seq("-g"), Seq("-Xlint", "-g:none"), Seq("-g:source,lines")) do
+      assertEquals(JavacOptions.withDebugInfo(options), options)
+  }
+
+  test("a class from a JDK module that is not loaded gets a hint") {
+    def hint(className: String) = JavacOptions.missingModuleHint(new NoClassDefFoundError(className))
+    assert(hint("jdk/incubator/vector/Vector").exists(_.contains("--add-modules=jdk.incubator.vector")))
+    assertEquals(hint("java/lang/String"), None) // loaded
+    assertEquals(hint("com/example/Missing"), None)
+    assertEquals(hint(null), None)
+  }
+
   test("javadoc gets only the options about modules") {
     assertEquals(
       JavacOptions.forJavadoc(Seq("-Xlint", "--add-modules", "java.sql", "-parameters", "--add-reads=a=b")),

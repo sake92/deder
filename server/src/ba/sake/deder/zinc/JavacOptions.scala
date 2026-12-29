@@ -27,6 +27,36 @@ object JavacOptions {
     else Seq("--release", javaVersion)
   }
 
+  /** Adds debug info for local variables, like Maven, Gradle and scalac do: javac by default has only lines and file
+    * names. Debuggers then don't show variables. Any `-g` option in `javacOptions` wins, e.g. `-g:none`.
+    */
+  def withDebugInfo(javacOptions: Seq[String]): Seq[String] =
+    if javacOptions.exists(o => o == "-g" || o.startsWith("-g:")) then javacOptions
+    else "-g" +: javacOptions
+
+  /** How to fix a class that wasn't found because its JDK module isn't loaded by default, e.g. `jdk.incubator.vector`.
+    * Zinc loads the compiled classes into the server's JVM, together with the types in their signatures.
+    */
+  def missingModuleHint(error: Throwable): Option[String] =
+    error match {
+      case e: NoClassDefFoundError =>
+        val className = Option(e.getMessage).getOrElse("").replace('/', '.')
+        val packageName = className.split('.').dropRight(1).mkString(".")
+        moduleOfPackage.get(packageName).filterNot(ModuleLayer.boot().findModule(_).isPresent).map { module =>
+          s"The code uses the JDK module `$module`, which the Deder server doesn't load by default. " +
+            s"Add `--add-modules=$module` to `JAVA_OPTS` in `.deder/server.properties` and run `deder shutdown`."
+        }
+      case _ => None
+    }
+
+  private lazy val moduleOfPackage: Map[String, String] = {
+    val modules = Map.newBuilder[String, String]
+    ModuleFinder.ofSystem().findAll().forEach { m =>
+      m.descriptor().packages().forEach(p => modules += p -> m.descriptor().name())
+    }
+    modules.result()
+  }
+
   /** The options that javadoc needs to resolve the same modules and packages as javac. */
   def forJavadoc(javacOptions: Seq[String]): Seq[String] =
     moduleOptions(javacOptions).map((name, value) => s"$name=$value").distinct

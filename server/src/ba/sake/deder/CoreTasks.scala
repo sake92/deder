@@ -1048,7 +1048,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     )
     .withDescription("Compile Scala and Java sources with Zinc")
     // 1: a compiler crash after a warning used to be cached as a success
-    .withCacheVersion(1)
+    // 2: javac gets `-g` by default
+    .withCacheVersion(2)
     .dependsOn(sourceFilesTask)
     // NOT generatedSourcesTask: that's THIS module's javac-annotation-processing output dir,
     // which compile creates and writes — content-hashing it as an input is self-referential
@@ -1177,7 +1178,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             processors: Seq[os.Path],
             generatedDir: os.Path
         ): Seq[String] =
-          options ++
+          JavacOptions.withDebugInfo(options) ++
             Option
               .when(processors.nonEmpty)(
                 Seq("-s", generatedDir.toString, "-processorpath", processors.mkString(File.pathSeparator))

@@ -37,7 +37,7 @@ They are useful in `deder plan` output and can be inspected directly.
 | `resources` | all | Returns the list of configured resource root directories. |
 | `javaHome` | all | Returns the configured JDK home path (`javaHome` in `deder.pkl`), or `None`. |
 | `javaVersion` | all | Returns the configured Java version for `javac`: `--release`, or `-source` and `-target` when `javacOptions` have `--add-exports`, `--add-reads` or `--patch-module` for a JDK module. |
-| `javacOptions` | all | Returns the `javacOptions` list from `deder.pkl`. |
+| `javacOptions` | all | Returns the `javacOptions` list from `deder.pkl`. `compile` adds `-g` (debug info) if it has no `-g` option. |
 | `scalacOptions` | Scala | Returns the `scalacOptions` list from `deder.pkl`. |
 | `scalaVersion` | Scala | Returns the Scala version configured for the module. |
 | `jvmOptions` | all | Returns the `jvmOptions` list from `deder.pkl` (passed to `java` on `run` / `test`). |

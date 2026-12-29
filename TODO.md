@@ -1,9 +1,6 @@
 - release new prerelease
 - then plugins!
 
-Possible plugins: import sorting (impsort), Java API compatibility reports (japicmp) and resource filtering
-(`${project.version}`, git revision in `.properties` files) with `TaskBuilder.resourceGenerator`.
-
 ## Waiting for demand
 
 - Java modules (JPMS): no module path support found
@@ -11,12 +8,10 @@ Possible plugins: import sorting (impsort), Java API compatibility reports (japi
 
 ## Building Hardwood (https://github.com/hardwood-hq/hardwood)
 
-Tried on 2026-12-28 with a 0.28.1-SNAPSHOT server, Hardwood commit `0c55a4d`. Inspired by
-https://www.morling.dev/notes/speeding-up-a-maven-build/. All 22 modules compile, with workarounds, and all unit tests pass
-since 2026-12-29. Integration tests, native CLI build and publishing were not tried.
+Done on 2026-12-29, Hardwood `f93d6779`: all modules compile, unit, integration and native CLI tests pass, `publishLocal` works.
+The build is the `deder-build` branch of https://github.com/sake92/hardwood, timings are in its `DEDER.md`.
 
-Clean build + unit tests, 10-core Mac, `maxTestForks = 4`: Deder 145s, without stages 109s and 129s, Maven 80s and 101s.
-Few and noisy runs, from before all tests passed in Deder.
+- [ ] when the next version is released: use the published Pkl packages of Deder and `deder-japicmp` there, instead of local paths
 
 ## WONT DO
 
