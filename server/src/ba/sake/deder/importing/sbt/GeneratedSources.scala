@@ -52,8 +52,8 @@ object GeneratedSources {
     Generated(
       Key(pe.id, pe.scalaVersion, isTest),
       if !pe.isFromMatrix then os.Path(pe.base).last.stripPrefix(".")
-      else if SbtProjectAnalyzer.isScalaJs(pe) then "js"
-      else if SbtProjectAnalyzer.isScalaNative(pe) then "native" else "jvm",
+      else if SbtPlatforms.isScalaJs(pe) then "js"
+      else if SbtPlatforms.isScalaNative(pe) then "native" else "jvm",
       files,
       files.map((relPath, file) => relPath -> os.read(file))
     )

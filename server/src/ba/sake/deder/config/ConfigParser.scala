@@ -6,7 +6,7 @@ import scala.util.Using
 import scala.jdk.CollectionConverters.*
 import org.pkl.config.java.ConfigEvaluator
 import org.pkl.config.java.mapper.ConversionException
-import org.pkl.core.{EvaluatorBuilder, ModuleSource, OutputFormat, PklException}
+import org.pkl.core.{ModuleSource, OutputFormat, PklException}
 import org.pkl.core.module.{ModuleKey, ModuleKeyFactory}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.{DederGlobals, GraphUtils}
@@ -39,7 +39,7 @@ class ConfigParser(writeJson: Boolean) {
       builder
     })(evaluate(_, ModuleSource.file(configFile.toIO), Some(projectDir)))
     // the Pkl project files even when missing, so creating PklProject reloads too
-    val pklProjectFiles = Set(projectDir / PklEvaluators.ProjectFileName, projectDir / PklEvaluators.DepsFileName)
+    val pklProjectFiles = Set(projectDir / PklProjectFiles.ProjectFileName, projectDir / PklProjectFiles.DepsFileName)
     (result, files.asScala.toSet ++ Set(configFile) ++ pklProjectFiles)
   }
 

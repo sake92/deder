@@ -3,20 +3,14 @@ package ba.sake.deder.cli
 import java.io.*
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
-import java.nio.channels.{AsynchronousCloseException, Channels, ServerSocketChannel, SocketChannel}
-import java.nio.file.{Files, Path, Paths}
-import java.nio.charset.StandardCharsets
-import java.nio.ByteBuffer
-import java.util.concurrent.{BlockingQueue, LinkedBlockingQueue}
-import scala.util.control.NonFatal
+import java.nio.channels.{AsynchronousCloseException, ServerSocketChannel}
+import java.nio.file.{Files, Paths}
+import java.util.concurrent.LinkedBlockingQueue
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.tupson.{*, given}
 import ba.sake.deder.*
-import ba.sake.deder.importing.Importer
-import io.opentelemetry.api.trace.StatusCode
 
 import java.util.UUID
-import scala.util.Using
 import scala.compiletime.uninitialized
 
 class DederCliServer(projectState: DederProjectState) extends StrictLogging {
@@ -41,7 +35,7 @@ class DederCliServer(projectState: DederProjectState) extends StrictLogging {
         val clientId = UUID.randomUUID().toString
         logger.info(s"Client $clientId connected")
         val serverMessages = new LinkedBlockingQueue[CliServerMessage]()
-        val handler = new CliClientMessageHandler(projectState, serverMessages, this)
+        val handler = new CliClientMessageHandler(projectState, serverMessages, () => stopAccepting())
         val clientReadRunner =
           new CliClientSocketReader(projectState, handler, clientChannel, clientId, serverMessages)
         val clientWriteRunner = new CliClientSocketWriter(projectState, clientChannel, clientId, serverMessages)

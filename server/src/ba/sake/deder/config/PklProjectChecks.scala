@@ -28,7 +28,7 @@ object PklProjectChecks {
     * it is not a Pkl project or everything is fine.
     */
   def check(projectDir: os.Path, serverVersion: Option[String]): Seq[String] = {
-    val depsFile = projectDir / PklEvaluators.DepsFileName
+    val depsFile = projectDir / PklProjectFiles.DepsFileName
     if !os.exists(depsFile) then Seq.empty
     else {
       val all = resolved(depsFile)
@@ -74,7 +74,7 @@ object PklProjectChecks {
   // <cacheDir>/package-2/<host>/<path>@<version>/<name>@<version>.json
   private def packageDependencies(pkg: Resolved): Seq[String] = {
     val name = pkg.path.split('/').last
-    val metadata = PklEvaluators.cacheDir / "package-2" / os.RelPath(s"${pkg.path}@${pkg.version}") /
+    val metadata = PklProjectFiles.cacheDir / "package-2" / os.RelPath(s"${pkg.path}@${pkg.version}") /
       s"$name@${pkg.version}.json"
     Try(os.read(metadata).parseJson[PackageMetadata]).toOption.toSeq.flatMap(_.dependencies.values.map(_.uri))
   }
