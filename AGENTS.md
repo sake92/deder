@@ -88,6 +88,8 @@ Check out @README.md @CONTRIBUTING.md @docs/content/reference/server-properties.
 - If the server won't start, hangs, or the build/IDE behaves oddly, run `deder doctor` first and follow its hints (exits 1 on failure). `deder shutdown && sleep 1` stops a stuck server; logs are in `.deder/logs/server.log`.
 - Note: the CLI `--log-level` takes `warning`, but `logLevel` in `.deder/server.properties` takes `WARN` (`WARNING` there silently falls back to `DEBUG`; `deder doctor` flags it).
 
+- To find out why a build is slow, or if a change made Deder slower, record a trace to a file and read it with `jq`: `docs/content/howtos/profile-builds.md`. Use `localPath` to profile a local server build.
+
 User-facing docs for these live in `docs/content/howtos/ai-agents.md` and `docs/content/reference/doctor.md`; keep them in sync when adding CLI flags, output formats, or doctor checks.
 
 ### Task DAG
@@ -131,7 +133,7 @@ CLI communication uses newline-delimited JSON over Unix sockets. Message types a
 
 - **Scala 3.9.0 LTS** (keep Scala on the LTS line for future updates) with `os-lib` for filesystem ops, `tupson` for JSON serialization, `mainargs` for CLI parsing
 - **Logging**: `StrictLogging` trait from scala-logging (backed by Logback)
-- **OpenTelemetry**: tracing spans wrap BSP/CLI requests (`OTEL.TRACER`, see `OTEL.scala`). Use `traced()` / `javaFuture()` wrappers in BSP server
+- **OpenTelemetry**: tracing spans wrap BSP/CLI requests (`OTEL.TRACER`, see `OTEL.scala`). Use `traced()` / `javaFuture()` wrappers in BSP server. The jq script in `docs/content/howtos/profile-builds.md` reads the task spans (`task.dependsOn`, `task.fromCache`), keep it working when changing them
 - **Test framework**: munit for both unit and integration tests
 - **Examples**: `examples/` contains working sample projects (multi-module, cross-platform, ScalaJS, etc.). Each has a `reset.sh` that copies the server JAR and runs `deder bsp install`
 - **Git**: Do not commit anything without explicit user permission
