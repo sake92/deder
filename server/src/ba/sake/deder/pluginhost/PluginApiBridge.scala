@@ -193,7 +193,7 @@ final class TaskContextImpl[Deps <: Tuple](ctx: TaskExecContext[?, ?], deps: Tup
     ctx.dependencyResolver.fetchFiles(request.dependencies.map(PluginApiConversions.fromApi), Some(ctx.notifications))
   def runTests(request: api.TestRequest): api.TestResults = {
     val (jvmOptions, javaHome) = ctx.module match {
-      case m: JavaModule => (m.jvmOptions.asScala.toSeq, Option(m.javaHome).map(os.Path(_)))
+      case m: JavaModule => (m.jvmOptions.asScala.toSeq, Option(m.javaHome).map(ModulePaths.absolute(m, "javaHome", _)))
       case _             => (Seq.empty, None)
     }
     val results = ForkedTests.run(

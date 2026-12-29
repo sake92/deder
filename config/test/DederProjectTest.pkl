@@ -26,6 +26,15 @@ facts {
     test.catchOrNull(() -> DederProject.validScalaVersion("")) != null
   }
 
+  ["validToolName accepts ordinary names"] {
+    DederProject.validToolName("scala-fmt 3.8")
+  }
+
+  ["validToolName rejects names that aren't a single folder name"] {
+    List("", ".", "..", "team/fmt", "team\\fmt").every((name) ->
+      test.catchOrNull(() -> DederProject.validToolName(name)) != null)
+  }
+
   // Test version prefix extraction indirectly via scalaModules
   ["scalaModules default layout"] {
     local mod = new DederProject.ScalaModule { scalaVersion = "3.7.4"; id = "x" }

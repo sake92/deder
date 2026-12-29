@@ -46,7 +46,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         case m: JavaModule => m.sources.asScala.toSeq
         case _             => Seq.empty
       }
-      sources.map(s => DederPath(os.SubPath(s"${ctx.module.root}/${s}")))
+      sources.map(ModulePaths.resolveInProject(ctx.module, "sources", _))
     },
     description = "Source folders of the module",
     category = "Configuration"
@@ -131,7 +131,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         case m: JavaModule => m.resources.asScala.toSeq
         case _             => Seq.empty
       }
-      resources.map(s => DederPath(os.SubPath(s"${ctx.module.root}/${s}")))
+      resources.map(ModulePaths.resolveInProject(ctx.module, "resources", _))
     },
     description = "Resource folders of the module",
     category = "Configuration"
@@ -145,15 +145,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         case m: JavaModule => m.jars.asScala.toSeq
         case _             => Seq.empty
       }
-      val moduleRoot = DederPath(ctx.module.root).absPath
-      jars.map { jar =>
-        val jarPath = os.Path(jar, moduleRoot)
-        if !jarPath.startsWith(DederGlobals.projectRootDir) then
-          throw DederException(
-            s"Local JAR `${jar}` of module `${ctx.module.id}` is outside the project: ${jarPath}"
-          )
-        DederPath(jarPath)
-      }
+      jars.map(ModulePaths.resolveInProject(ctx.module, "jars", _))
     },
     description = "Local JAR files of the module",
     category = "Dependencies"
@@ -181,7 +173,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     name = "javaHome",
     execute = { ctx =>
       ctx.module match {
-        case m: JavaModule => Option(m.javaHome).map(p => os.Path(p))
+        case m: JavaModule => Option(m.javaHome).map(ModulePaths.absolute(m, "javaHome", _))
         case _             => None
       }
     },

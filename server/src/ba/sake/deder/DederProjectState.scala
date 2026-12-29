@@ -126,7 +126,7 @@ class DederProjectState(
     withStateLock { current.orElse(lastGood) }
 
   /** Tells the user when an operation falls back to the last valid config because the current one has errors. */
-  private def warnIfUsingLastGood(onOutput: String => Unit): Unit =
+  def warnIfUsingLastGood(onOutput: String => Unit): Unit =
     withStateLock(current.left.toOption).foreach { err =>
       onOutput(s"⚠️  deder.pkl has errors, using the last valid configuration:\n$err")
     }
