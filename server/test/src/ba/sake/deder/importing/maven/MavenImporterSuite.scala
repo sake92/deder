@@ -256,6 +256,35 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(build.modules.head.extraResources, Seq.empty)
   }
 
+  test("JUnit that comes from another dependency is found in the test sources") {
+    def testInterfaces(testSource: String, managedVersion: Option[String]): Seq[String] = {
+      val dir = os.temp.dir()
+      try {
+        os.write(dir / "src/test/java/demo/MyTest.java", testSource, createFolders = true)
+        val managed = managedVersion.fold("") { v =>
+          s"""<dependencyManagement><dependencies><dependency>
+             |<groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter-api</artifactId><version>$v</version>
+             |</dependency></dependencies></dependencyManagement>""".stripMargin
+        }
+        val starter = """<dependencies><dependency>
+                        |<groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-test</artifactId>
+                        |<version>4.0.0</version><scope>test</scope>
+                        |</dependency></dependencies>""".stripMargin
+        val xml = noPlugins(project("app", "", managed + starter)).replace(root.toString, dir.toString)
+        val build = new MavenProjectAnalyzer(dir).analyze(EffectivePom.parse(projects(xml)))
+        build.modules.head.testDeps.filter(_.contains("-interface"))
+      } finally os.remove.all(dir)
+    }
+    val jupiterTest = "package demo;\nimport org.junit.jupiter.api.Test;\nclass MyTest {}\n"
+    assertEquals(testInterfaces(jupiterTest, Some("6.0.1")), Seq("com.github.sbt.junit:jupiter-interface:0.20.0"))
+    assertEquals(testInterfaces(jupiterTest, None), Seq("com.github.sbt.junit:jupiter-interface:0.16.0"))
+    assertEquals(
+      testInterfaces("import org.junit.Test;\nclass MyTest {}\n", None),
+      Seq("com.github.sbt:junit-interface:0.13.3")
+    )
+    assertEquals(testInterfaces("class NotATest {}\n", None), Seq.empty)
+  }
+
   test("Surefire argLine becomes the test module's jvmOptions") {
     val xml = noPlugins(
       project(
