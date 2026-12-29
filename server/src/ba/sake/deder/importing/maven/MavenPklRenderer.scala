@@ -53,6 +53,7 @@ object MavenPklRenderer {
       listing("deps", m.deps),
       listing("compileOnlyDeps", m.compileOnlyDeps),
       listing("javacAnnotationProcessorDeps", m.annotationProcessorDeps),
+      refListing("javacAnnotationProcessorModuleDeps", m.annotationProcessorModuleDeps),
       listing("jars", m.jars),
       refListing("moduleDeps", m.moduleDeps)
     ).flatten ++ m.publish.toSeq.flatMap(renderPublish)

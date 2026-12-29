@@ -291,6 +291,9 @@ open class JavaModule extends DederModule {
   /// Deder hashes their contents, so replacing a JAR triggers a recompile. They are not published: a published POM can't refer to them.
   jars: Listing<String> = new Listing {}
   javacAnnotationProcessorDeps: Listing<String> = new Listing {}
+  /// Modules of this project to use as Java annotation processors or javac plugins, e.g. your own ErrorProne checks.
+  /// Their dependencies are included. They are only used by the compiler: they don't go on the classpath of this module.
+  javacAnnotationProcessorModuleDeps: Listing<JavaModule> = new Listing {}
   javaSemanticdbVersion: String = "0.11.1"
   /// Whether to generate SemanticDB during compilation (used by BSP/IDE features and scalafix).
   /// Defaults to true in local development, false in CI environments.
@@ -361,6 +364,10 @@ open class ScalaModule extends JavaModule {
   hidden scalaVersionValidation = (value: String) -> validScalaVersion(value)
   scalacOptions: Listing<String> = new Listing {}
   scalacPluginDeps: Listing<String> = new Listing {}
+  /// Modules of this project to use as Scala compiler plugins. Their dependencies are included.
+  /// They must have the same `scalaVersion` as this module, and the compiler in `compileOnlyDeps`.
+  /// They are only used by the compiler: they don't go on the classpath of this module.
+  scalacPluginModuleDeps: Listing<JavaModule> = new Listing {}
   scalaSemanticdbVersion: String?
   /// Scalafix version used by the `fix` and `fixCheck` tasks.
   /// Scalafix rule dependencies are built for a specific Scalafix version, so keep them in sync.

@@ -308,6 +308,11 @@ sealed trait Task[T, Deps <: Tuple, S](using
     * the current module.
     */
   def dynamicDeps(siblingTasks: Seq[Task[?, ?, ?]], moduleType: ModuleType): Seq[Task[?, ?, ?]] = Seq.empty
+
+  /** Tasks of other modules this task depends on, apart from the same task in `moduleDeps` modules (see `transitive`).
+    * Their results are appended to depResults at execution time, in this order. Used by [[OtherModulesTask]].
+    */
+  def otherModulesDeps(module: DederModule): Seq[(DederModule, Task[?, ?, ?])] = Seq.empty
   def execute: TaskExecContext[T, Deps] => T
   override def isResultSuccessful: T => Boolean = _ => true
   private[deder] def executeUnsafe(
@@ -648,6 +653,53 @@ class FanInTask[T: JsonRW: Hashable](
   }
 
   override def toString(): String = s"FanInTask($name, kind=$collectKind)"
+}
+
+/** Results of `task` in the modules that a module refers to by something other than `moduleDeps`, e.g. the modules it
+  * uses as annotation processors.
+  */
+class OtherModulesTask[T: JsonRW: Hashable](
+    val name: String,
+    modules: DederModule => Seq[DederModule],
+    // by name: it can be a task defined later, that itself needs the results of this one in its own module
+    task: => Task[T, ?, ?],
+    val description: String = "",
+    val category: String = "",
+    override val internal: Boolean = false
+)(using S: Summarizable[Seq[T], MultiModuleResults[Seq[T]]])
+    extends Task[Seq[T], EmptyTuple, MultiModuleResults[Seq[T]]](using
+      summon[JsonRW[Seq[T]]],
+      S,
+      summon[TaskDeps[EmptyTuple] =:= true]
+    ) {
+  val taskDeps: EmptyTuple = EmptyTuple
+  val transitive: Boolean = false
+  val singleton: Boolean = false
+  val kind: TaskKind = TaskKind.Standard
+  val supportedModuleTypes: Set[ModuleType] = Set.empty
+  val enabled: PartialFunction[DederModule, Boolean] = { case _ => true }
+  val execute: TaskExecContext[Seq[T], EmptyTuple] => Seq[T] = _ => Seq.empty
+
+  override def otherModulesDeps(module: DederModule): Seq[(DederModule, Task[?, ?, ?])] =
+    modules(module).map(_ -> task)
+
+  override private[deder] def executeUnsafe(
+      project: DederProject,
+      module: DederModule,
+      depResults: Seq[TaskResult[?]],
+      transitiveResults: Seq[Seq[TaskResult[?]]],
+      dependentModulesTree: Seq[Seq[DederModule]],
+      args: Seq[String],
+      watch: Boolean,
+      serverNotificationsLogger: ServerNotificationsLogger,
+      dependencyResolver: DependencyResolverApi
+  ): (res: TaskResult[Seq[T]], changed: Boolean, fromCache: Boolean) = {
+    serverNotificationsLogger.add(ServerNotification.logDebug(s"Executing ${name}", Some(module.id)))
+    val collected = depResults.map(_.value.asInstanceOf[T])
+    (TaskResult(collected, "", Hashable[Seq[T]].hash(collected)), true, false)
+  }
+
+  override def toString(): String = s"OtherModulesTask($name, task=${task.name})"
 }
 
 // dynamic, for each module

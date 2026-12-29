@@ -1,0 +1,4 @@
+<plugin>
+  <name>names</name>
+  <classname>plugin2.NamesPlugin</classname>
+</plugin>

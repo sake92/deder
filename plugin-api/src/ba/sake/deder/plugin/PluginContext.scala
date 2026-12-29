@@ -77,7 +77,7 @@ trait CoreTasks {
   /** Options passed to the Scala compiler, as configured for the module (`scalacOptions`). Empty for Java modules. */
   def scalacOptions: TaskRef[Seq[String]]
 
-  /** Resolved Scala compiler-plugin JARs (from `scalacPluginDeps`, plus the Scala.js and Scala Native plugins where
+  /** Scala compiler-plugin JARs (from `scalacPluginDeps` and `scalacPluginModuleDeps`, plus the Scala.js and Scala Native plugins where
     * needed), passed to the compiler with `-Xplugin:`.
     */
   def scalacPlugins: TaskRef[Seq[os.Path]]

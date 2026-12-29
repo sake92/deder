@@ -25,6 +25,7 @@ case class MavenModuleDef(
     deps: Seq[String],
     compileOnlyDeps: Seq[String],
     annotationProcessorDeps: Seq[String],
+    annotationProcessorModuleDeps: Seq[String],
     jars: Seq[String],
     moduleDeps: Seq[String],
     testDeps: Seq[String],
@@ -232,10 +233,14 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       )
     }
 
-    val configuredProcessors = compiler.toSeq.flatMap(annotationProcessors(p, _, managed))
+    val processorPaths = compiler.toSeq.flatMap(_.configElements("annotationProcessorPaths", "path"))
+    val (processorModules, externalProcessorPaths) = processorPaths.partitionMap { path =>
+      reactor.get(processorId(path)).toLeft(path)
+    }
+    val configuredProcessors = externalProcessorPaths.flatMap(annotationProcessor(p, _, managed))
     // javac doesn't look for processors on the classpath when annotationProcessorPaths are set
     val (mainProcessors, testProcessors) =
-      if configuredProcessors.nonEmpty then (configuredProcessors, Seq.empty)
+      if configuredProcessors.nonEmpty || processorModules.nonEmpty then (configuredProcessors, Seq.empty)
       else (classpathProcessors.result(), testClasspathProcessors.result())
     compiler.foreach(warnSourceFilters(p, _))
 
@@ -253,6 +258,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       deps = deps.result().distinct,
       compileOnlyDeps = compileOnlyDeps.result().distinct,
       annotationProcessorDeps = mainProcessors.distinct,
+      annotationProcessorModuleDeps = processorModules.distinct.map(v => s"$v.main"),
       jars = jars.result().distinct,
       moduleDeps = moduleDeps.result().distinct,
       testDeps = (testDepsSeq ++ testFrameworkDeps).distinct,
@@ -345,20 +351,21 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
           )
       }
 
-  private def annotationProcessors(p: PomProject, compiler: PomPlugin, managed: ManagedVersions): Seq[String] =
-    compiler.configElements("annotationProcessorPaths", "path").flatMap { path =>
-      val g = PomDom.childText(path, "groupId").getOrElse("")
-      val a = PomDom.childText(path, "artifactId").getOrElse("")
-      def managedDep = p.managedDependencies.find(d => d.groupId == g && d.artifactId == a)
-      PomDom.childText(path, "version").orElse(managedDep.flatMap(_.version)) match {
-        case Some(_) if PomDom.childText(path, "version").isEmpty && managedDep.exists(managed.providedByBom) =>
-          Some(s"$g:$a")
-        case Some(version) => Some(s"$g:$a:$version")
-        case None =>
-          warn(s"${p.artifactId}: skipped annotation processor $g:$a: no version")
-          None
-      }
+  private def processorId(path: Xpp3Dom): (String, String) =
+    (PomDom.childText(path, "groupId").getOrElse(""), PomDom.childText(path, "artifactId").getOrElse(""))
+
+  private def annotationProcessor(p: PomProject, path: Xpp3Dom, managed: ManagedVersions): Option[String] = {
+    val (g, a) = processorId(path)
+    def managedDep = p.managedDependencies.find(d => d.groupId == g && d.artifactId == a)
+    PomDom.childText(path, "version").orElse(managedDep.flatMap(_.version)) match {
+      case Some(_) if PomDom.childText(path, "version").isEmpty && managedDep.exists(managed.providedByBom) =>
+        Some(s"$g:$a")
+      case Some(version) => Some(s"$g:$a:$version")
+      case None =>
+        warn(s"${p.artifactId}: skipped annotation processor $g:$a: no version")
+        None
     }
+  }
 
   private def compilerPlugin(p: PomProject): Option[PomPlugin] =
     p.plugin("maven-compiler-plugin").map(_.withoutAdditionalExecutions("compile", "testCompile"))

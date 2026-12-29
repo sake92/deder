@@ -1,0 +1,43 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const scala3 = "3.7.4"
+local const scala2 = "2.13.18"
+
+// plain Java, shared by both plugins
+local const names: JavaModule = new {
+  id = "names"
+}
+
+local const plugin3: ScalaModule = new {
+  id = "plugin3"
+  scalaVersion = scala3
+  moduleDeps { names }
+  compileOnlyDeps { "org.scala-lang::scala3-compiler:\(scala3)" }
+}
+
+local const app3: ScalaModule = new {
+  id = "app3"
+  scalaVersion = scala3
+  scalacPluginModuleDeps { plugin3 }
+}
+
+local const plugin2: ScalaModule = new {
+  id = "plugin2"
+  scalaVersion = scala2
+  moduleDeps { names }
+  compileOnlyDeps { "org.scala-lang:scala-compiler:\(scala2)" }
+}
+
+local const app2: ScalaModule = new {
+  id = "app2"
+  scalaVersion = scala2
+  scalacPluginModuleDeps { plugin2 }
+}
+
+modules {
+  names
+  plugin3
+  app3
+  plugin2
+  app2
+}

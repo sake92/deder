@@ -12,6 +12,7 @@ import dependency.ScalaVersion
 import ba.sake.deder.compilation.CompilationSummary
 import ba.sake.deder.zinc.{DederZincLogger, JavacOptions, JdkUtils, ZincCompilersCache}
 import xsbti.compile.CompileOrder
+import ba.sake.deder.jvm.{JarManifest, JarUtils}
 import ba.sake.deder.publish.GitSemVer
 import ba.sake.deder.config.DederProject.{
   CompileOrder => ConfigCompileOrder,
@@ -815,12 +816,13 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
   )
 
   // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
-  val javacAnnotationProcessorsTask = TaskBuilder
+  val javacAnnotationProcessorJarsTask = TaskBuilder
     .make[DependencyJars](
-      name = "javacAnnotationProcessors",
-      category = "Dependencies"
+      name = "javacAnnotationProcessorJars",
+      category = "Dependencies",
+      internal = true
     )
-    .withDescription("Resolved Java annotation-processor JARs")
+    .withDescription("Resolved JARs of `javacAnnotationProcessorDeps`")
     .dependsOn(scalaVersionTask)
     .dependsOn(javacAnnotationProcessorDepsTask)
     .dependsOn(bomsTask)
@@ -828,16 +830,40 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .build { ctx =>
       val (scalaVersion, javacAnnotationProcessorDeps, boms, forced) = ctx.depResults
       val declared = javacAnnotationProcessorDeps.map(d => Dependency.make(d, scalaVersion))
-      val processorJars = ctx.dependencyResolver.fetchFiles(
-        Boms.applyTo(
+      val withVersions = Boms.applyTo(
         ForcedVersions.applyTo(declared, forced),
         boms,
         ctx.dependencyResolver,
         Some(ctx.notifications)
-      ),
-        Some(ctx.notifications)
       )
-      DependencyJars(processorJars)
+      DependencyJars(ctx.dependencyResolver.fetchFiles(withVersions, Some(ctx.notifications)))
+    }
+
+  val javacAnnotationProcessorModulesTask: OtherModulesTask[Seq[os.Path]] = OtherModulesTask[Seq[os.Path]](
+    name = "javacAnnotationProcessorModules",
+    modules = {
+      case m: JavaModule => m.javacAnnotationProcessorModuleDeps.asScala.toSeq
+      case _             => Seq.empty
+    },
+    task = runClasspathTask,
+    description = "Runtime classpaths of the modules in `javacAnnotationProcessorModuleDeps`",
+    category = "Dependencies",
+    internal = true
+  )
+
+  // DependencyJars' Hashable hashes the contents of the modules' class and resource directories, so only a real change
+  // of a processor recompiles the modules that use it.
+  val javacAnnotationProcessorsTask = TaskBuilder
+    .make[DependencyJars](
+      name = "javacAnnotationProcessors",
+      category = "Dependencies"
+    )
+    .withDescription("Classpath of the Java annotation processors: resolved JARs, and modules compiled for it")
+    .dependsOn(javacAnnotationProcessorJarsTask)
+    .dependsOn(javacAnnotationProcessorModulesTask)
+    .build { ctx =>
+      val (jars, moduleClasspaths) = ctx.depResults
+      DependencyJars((moduleClasspaths.flatten.filter(os.exists(_)) ++ jars.files).distinct)
     }
 
   val scalacPluginDepsTask = ConfigValueTask[Seq[String]](
@@ -853,12 +879,13 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
   )
 
   // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
-  val scalacPluginsTask = TaskBuilder
+  val scalacPluginJarsTask = TaskBuilder
     .make[DependencyJars](
-      name = "scalacPlugins",
-      category = "Dependencies"
+      name = "scalacPluginJars",
+      category = "Dependencies",
+      internal = true
     )
-    .withDescription("Resolved Scala compiler-plugin JARs")
+    .withDescription("Resolved JARs of `scalacPluginDeps`, and of the Scala.js and Scala Native plugins")
     .dependsOn(scalaVersionTask)
     .dependsOn(scalacPluginDepsTask)
     .dependsOn(scalaJsVersionTask)
@@ -894,6 +921,31 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           )
         res
       })
+    }
+
+  val scalacPluginModulesTask: OtherModulesTask[DederPath] = OtherModulesTask(
+    name = "scalacPluginModules",
+    modules = {
+      case m: ScalaModule => m.scalacPluginModuleDeps.asScala.toSeq
+      case _              => Seq.empty
+    },
+    task = compilerPluginJarTask,
+    description = "JARs of the modules in `scalacPluginModuleDeps`",
+    category = "Dependencies",
+    internal = true
+  )
+
+  val scalacPluginsTask = TaskBuilder
+    .make[DependencyJars](
+      name = "scalacPlugins",
+      category = "Dependencies"
+    )
+    .withDescription("Scala compiler-plugin JARs: resolved ones, and those of modules")
+    .dependsOn(scalacPluginJarsTask)
+    .dependsOn(scalacPluginModulesTask)
+    .build { ctx =>
+      val (jars, moduleJars) = ctx.depResults
+      DependencyJars(jars.files ++ moduleJars.map(_.absPath))
     }
 
   // Uncached: new versions get published while the build stays the same.
@@ -1223,6 +1275,48 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       (Classpath(localRunClasspath) ++ Classpath(ctx.transitiveResults.flatten.flatten)).directoriesFirst.entries
     }
 
+  // Scalac loads each plugin from one JAR. Not `assembly`: its manifest has the module version, often from git, so every
+  // commit would recompile the modules that use the plugin.
+  val compilerPluginJarTask: Task[DederPath, ?, ?] = CachedTaskBuilder
+    .make[DederPath](
+      name = "compilerPluginJar",
+      category = "Build",
+      internal = true
+    )
+    .withDescription("JAR with the module and its dependencies, for modules that use it as a Scala compiler plugin")
+    .dependsOn(runClasspathTask)
+    .build { ctx =>
+      val (dirs, jars) = ctx.depResults._1.filter(os.exists(_)).partition(os.isDir(_))
+      val descriptors = Seq("scalac-plugin.xml", "plugin.properties")
+      if !dirs.exists(dir => descriptors.exists(d => os.exists(dir / d))) then
+        throw DederException(
+          s"Module '${ctx.module.id}' is used as a Scala compiler plugin, but its resources have no " +
+            "scalac-plugin.xml (Scala 2) or plugin.properties (Scala 3)"
+        )
+      // the compiler that loads the plugin already has these
+      val providedPrefixes = Seq("scala-library-", "scala-reflect-", "scala-compiler-", "scala3-library_3-", "scala3-compiler_3-")
+      val bundledJars = jars.filterNot(jar => providedPrefixes.exists(jar.last.startsWith))
+      val isSignature = (name: String) => name.startsWith("META-INF/") && Seq(".SF", ".RSA", ".DSA").exists(name.endsWith)
+      // A new file name for each version: the JVM can still have the previous JAR open, from an earlier compilation.
+      // Overwriting it breaks reading both ("invalid LOC header"), and scalac then silently skips the plugin.
+      val resultJar = ctx.out / s"${ctx.inputsHash}.jar"
+      val oldJars = if os.exists(ctx.out) then os.list(ctx.out).filter(f => f.ext == "jar" && f != resultJar) else Seq.empty
+      oldJars.foreach { jar =>
+        try os.remove(jar)
+        catch case NonFatal(e) => logger.debug(s"Could not delete $jar, probably still open on Windows: ${e.getMessage}")
+      }
+      val modulesJar = ctx.out / "modules.jar.tmp"
+      JarUtils.createJar(modulesJar, dirs)
+      JarUtils.mergeJars(
+        resultJar,
+        modulesJar +: bundledJars,
+        JarManifest.Default,
+        skip = name => name == "META-INF/MANIFEST.MF" || isSignature(name)
+      )
+      os.remove(modulesJar)
+      DederPath(resultJar)
+    }
+
   val mainClassesTask = CachedTaskBuilder
     .make[Seq[String]](
       name = "mainClasses",
@@ -1500,7 +1594,11 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     forcedCoordinatesTask, // same
     javacAnnotationProcessorDepsTask,
     scalacPluginDepsTask,
+    javacAnnotationProcessorJarsTask,
+    javacAnnotationProcessorModulesTask,
     javacAnnotationProcessorsTask,
+    scalacPluginJarsTask,
+    scalacPluginModulesTask,
     scalacPluginsTask,
     depsTask,
     repositoriesTask,
@@ -1519,6 +1617,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     compileClasspathTask,
     compileTask,
     runClasspathTask,
+    compilerPluginJarTask,
     mainClassTask,
     mainClassesTask,
     finalMainClassTask,
