@@ -1,49 +1,24 @@
 package ba.sake.deder
 
 import ba.sake.deder.plugin.Hashable
-import ba.sake.tupson.JsonRW
 
-import java.io.File
-import java.util.function.Supplier
 import scala.jdk.CollectionConverters.*
-import scala.util.Using
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
-import dependency.ScalaVersion
-import ba.sake.deder.compilation.{
-  CompilationSummary,
-  MultiRelease,
-  MultiReleaseJar,
-  MultiReleaseVersion,
-  SingleCompilationNotifications
-}
-import ba.sake.deder.zinc.{DederZincLogger, JavacOptions, JdkUtils, ZincCompilersCache}
-import xsbti.compile.CompileOrder
+import ba.sake.deder.compilation.{CompilationSummary, ModuleCompiler, MultiRelease, MultiReleaseJar}
+import ba.sake.deder.zinc.ZincCompilersCache
 import ba.sake.deder.jvm.{JarManifest, JarUtils}
-import ba.sake.deder.publish.GitSemVer
-import ba.sake.deder.config.DederProject.{
-  CompileOrder => ConfigCompileOrder,
-  JavaModule,
-  JavaTestModule,
-  ModuleType,
-  ScalaJsModule,
-  ScalaJsTestModule,
-  ScalaModule,
-  ScalaNativeModule,
-  ScalaNativeTestModule,
-  ScalaTestModule
-}
-import ba.sake.deder.config.DederProject
-import ba.sake.deder.deps.{Boms, Dependency, DependencyJars, DepsUpdates, ForcedVersions}
+import ba.sake.deder.config.DederProject.{JavaModule, JavaTestModule, ModuleType, ScalaModule, ScalaTestModule}
+import ba.sake.deder.deps.{Boms, Dependency, DependencyJars, DepsUpdates, ForcedVersions, PlatformDependencies}
 import ba.sake.deder.deps.{DepTree, given}
 import ba.sake.deder.testing.*
-import ba.sake.deder.testing.forked.ForkedTestOrchestrator
 import ba.sake.deder.testing.inmemory.InMemoryTestOrchestrator
 import ba.sake.deder.CacheStatsRegistry
 
-class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) extends StrictLogging {
+class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) extends ConfigTasks, StrictLogging {
 
   private[deder] val zincCompilersCache = ZincCompilersCache(cacheStatsRegistry)
+  private val moduleCompiler = ModuleCompiler(zincCompilersCache)
   private val inMemoryTestOrchestrator = InMemoryTestOrchestrator(cacheStatsRegistry)
 
   /** source folders */
@@ -58,12 +33,6 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     },
     description = "Source folders of the module",
     category = "Configuration"
-  )
-
-  val multiReleaseVersionsTask = ConfigValueTask[Seq[MultiReleaseVersion]](
-    name = "multiReleaseVersions",
-    execute = ctx => MultiRelease.versions(ctx.module),
-    internal = true
   )
 
   /** source folders of all versions of a multi-release JAR */
@@ -191,226 +160,6 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       (jars ++ ctx.transitiveResults.flatten.flatten).distinct
     }
 
-  val javaHomeTask = ConfigValueTask[Option[os.Path]](
-    name = "javaHome",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => Option(m.javaHome).map(ModulePaths.absolute(m, "javaHome", _))
-        case _             => None
-      }
-    },
-    description = "Configured JDK home for compilation and execution",
-    category = "Configuration"
-  )(using summon[JsonRW[Option[os.Path]]], JvmUtils.javaHomeHashable)
-
-  val javaVersionTask = ConfigValueTask[Option[String]](
-    name = "javaVersion",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => Option(m.javaVersion)
-        case _             => None
-      }
-    },
-    description = "Configured Java release target",
-    category = "Configuration"
-  )
-
-  private val compileOrderTask = ConfigValueTask[String](
-    name = "compileOrder",
-    internal = true,
-    execute = ctx => ctx.module.asInstanceOf[JavaModule].compileOrder.name()
-  )
-
-  val javacOptionsTask = ConfigValueTask[Seq[String]](
-    name = "javacOptions",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.javacOptions.asScala.toSeq
-        case _             => Seq.empty
-      }
-    },
-    description = "Java compiler options",
-    category = "Configuration"
-  )
-
-  val scalacOptionsTask = ConfigValueTask[Seq[String]](
-    name = "scalacOptions",
-    execute = { ctx =>
-      ctx.module match {
-        case m: ScalaModule => m.scalacOptions.asScala.toSeq
-        case _              => Seq.empty
-      }
-    },
-    description = "Scala compiler options",
-    category = "Configuration"
-  )
-
-  val scalaVersionTask = ConfigValueTask[String](
-    name = "scalaVersion",
-    execute = { ctx =>
-      ctx.module match {
-        case m: ScalaModule => m.scalaVersion
-        case _              => "2.13.17" // dummy default scala version
-      }
-    },
-    description = "Scala version used by the module",
-    category = "Configuration"
-  )
-
-  // Config inputs for cached tasks below. A CachedTask's key only covers its dependencies' outputs,
-  // so every config value a cached task reads must come through a dependency like these.
-
-  // Static task deps must exist on every module, so these are defined for all modules (None if not applicable).
-  val scalaJsVersionTask = ConfigValueTask[Option[String]](
-    name = "scalaJsVersion",
-    execute = { ctx =>
-      ctx.module match {
-        case m: ScalaJsModule => Some(m.scalaJsVersion)
-        case _                => None
-      }
-    },
-    internal = true
-  )
-
-  val scalaNativeVersionTask = ConfigValueTask[Option[String]](
-    name = "scalaNativeVersion",
-    execute = { ctx =>
-      ctx.module match {
-        case m: ScalaNativeModule => Some(m.scalaNativeVersion)
-        case _                    => None
-      }
-    },
-    internal = true
-  )
-
-  private val configuredScalaSemanticdbVersionTask = ConfigValueTask[Option[String]](
-    name = "configuredScalaSemanticdbVersion",
-    execute = { ctx =>
-      ctx.module match {
-        case m: ScalaModule => Option(m.scalaSemanticdbVersion)
-        case _              => None
-      }
-    },
-    internal = true
-  )
-
-  private val testFrameworksTask = ConfigValueTask[Seq[String]](
-    name = "testFrameworks",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaTestModule        => m.testFrameworks.asScala.toSeq
-        case m: ScalaTestModule       => m.testFrameworks.asScala.toSeq
-        case m: ScalaJsTestModule     => m.testFrameworks.asScala.toSeq
-        case m: ScalaNativeTestModule => m.testFrameworks.asScala.toSeq
-        case _                        => Seq.empty
-      }
-    },
-    supportedModuleTypes = Set(
-      ModuleType.JAVA_TEST,
-      ModuleType.SCALA_TEST,
-      ModuleType.SCALA_JS_TEST,
-      ModuleType.SCALA_NATIVE_TEST
-    ),
-    internal = true
-  )
-
-  val depsTask = ConfigValueTask[Seq[String]](
-    name = "deps",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.deps.asScala.toSeq
-        case _             => Seq.empty
-      }
-    },
-    description = "Declared module dependencies",
-    category = "Dependencies"
-  )
-
-  val bomDepsTask = ConfigValueTask[Seq[String]](
-    name = "bomDeps",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.bomDeps.asScala.toSeq
-        case _             => Seq.empty
-      }
-    },
-    description = "BOMs that provide the versions of dependencies",
-    category = "Dependencies"
-  )
-
-  /** `org:name:version` of the module's BOMs. */
-  val bomsTask = ConfigValueTask[Seq[String]](
-    name = "boms",
-    execute = { ctx =>
-      ctx.module match {
-        case m: ScalaModule => Boms.coordinates(m.bomDeps.asScala.toSeq, m.scalaVersion)
-        case m: JavaModule  => Boms.coordinates(m.bomDeps.asScala.toSeq, "2.13.17") // Java modules can't use `::`
-        case _              => Seq.empty
-      }
-    },
-    internal = true
-  )
-
-  val forcedVersionsTask = ConfigValueTask[Seq[String]](
-    name = "forcedVersions",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.forcedVersions.asScala.toSeq
-        case _             => Seq.empty
-      }
-    },
-    description = "Library versions that win over all others",
-    category = "Dependencies"
-  )
-
-  /** `org:name:version` of the module's forced versions. */
-  val forcedCoordinatesTask = ConfigValueTask[Seq[String]](
-    name = "forcedCoordinates",
-    execute = { ctx =>
-      def coordinates(m: JavaModule, scalaVersion: String, platform: Option[String] = None) =
-        ForcedVersions.coordinates(m.forcedVersions.asScala.toSeq, scalaVersion, platform)
-      ctx.module match {
-        case m: ScalaJsModule => coordinates(m, m.scalaVersion, scalaPlatformSuffix(Some(m.scalaJsVersion), None))
-        case m: ScalaNativeModule =>
-          coordinates(m, m.scalaVersion, scalaPlatformSuffix(None, Some(m.scalaNativeVersion)))
-        case m: ScalaModule => coordinates(m, m.scalaVersion)
-        case m: JavaModule  => coordinates(m, "2.13.17") // Java modules can't use `::`
-        case _              => Seq.empty
-      }
-    },
-    internal = true
-  )
-
-  // project-level configured Maven repositories
-  val repositoriesTask = ConfigValueTask[Seq[String]](
-    name = "repositories",
-    execute = { ctx =>
-      val userRepos = ctx.project.repositories.asScala.map(_.url).toSeq
-      val includeDefaults = ctx.project.includeDefaultRepos
-      val repoList = Seq.newBuilder[String]
-      repoList ++= userRepos
-      if includeDefaults then
-        if userRepos.nonEmpty then repoList += "Maven Central + Ivy2 local (defaults)"
-        else repoList += "Maven Central + Ivy2 local (defaults, no custom repos configured)"
-      repoList.result()
-    },
-    description = "Effective Maven and Ivy repositories",
-    category = "Dependencies"
-  )
-
-  // compile-only deps: used for compilation, excluded from runtime classpath
-  val compileOnlyDepsTask = ConfigValueTask[Seq[String]](
-    name = "compileOnlyDeps",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.compileOnlyDeps.asScala.toSeq
-        case _             => Seq.empty
-      }
-    },
-    description = "Compile-only dependency declarations",
-    category = "Dependencies"
-  )
-
   // resolved compile-only deps with scala version
   val compileOnlyDependenciesTask = CachedTaskBuilder
     .make[Seq[deps.Dependency]](
@@ -484,18 +233,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       scalaJsVersion: Option[String],
       scalaNativeVersion: Option[String]
   ): Seq[deps.Dependency] = {
-    val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
-    val exclusion = scalaNativeVersion.flatMap(CoreTasks.nativeScalalibExclusion(scalaVersion, _)).getOrElse("")
+    val platformSuffix = PlatformDependencies.artifactSuffix(scalaJsVersion, scalaNativeVersion)
+    val exclusion = scalaNativeVersion.flatMap(PlatformDependencies.nativeScalalibExclusion(scalaVersion, _)).getOrElse("")
     declarations.map(depDecl => Dependency.make(depDecl + exclusion, scalaVersion, platformSuffix))
   }
-
-
-  /** Artifact suffix like `sjs1` or `native0.5`, None for JVM modules. */
-  private def scalaPlatformSuffix(scalaJsVersion: Option[String], scalaNativeVersion: Option[String]): Option[String] =
-    scalaJsVersion
-      .flatMap(ScalaVersion.jsBinary)
-      .map("sjs" + _)
-      .orElse(scalaNativeVersion.flatMap(ScalaVersion.nativeBinary).map("native" + _))
 
   val allDependenciesTask = CachedTaskBuilder
     .make[Seq[deps.Dependency]](
@@ -561,168 +302,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     // Cache inputs only: the body reads scalaJsVersion/scalaNativeVersion from the same config snapshot.
     .dependsOn(scalaJsVersionTask)
     .dependsOn(scalaNativeVersionTask)
-    .build { ctx =>
-      val scalaVersion = ctx.depResults._1
-      val scalaLibDeps =
-        if scalaVersion.startsWith("3.") then
-          ctx.module match {
-            case m: ScalaJsTestModule =>
-              Seq(
-                Dependency.make(
-                  s"org.scala-lang::scala3-library::${scalaVersion}",
-                  scalaVersion,
-                  ScalaVersion.jsBinary(m.scalaJsVersion).map("sjs" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-js::scalajs-library:${m.scalaJsVersion}",
-                  if m.scalaVersion.startsWith("3.") then "2.13" else m.scalaVersion
-                ),
-                Dependency.make(
-                  s"org.scala-js::scalajs-test-bridge:${m.scalaJsVersion}",
-                  if m.scalaVersion.startsWith("3.") then "2.13" else m.scalaVersion
-                )
-              )
-            case m: ScalaJsModule =>
-              Seq(
-                Dependency.make(
-                  s"org.scala-lang::scala3-library::${scalaVersion}",
-                  scalaVersion,
-                  ScalaVersion.jsBinary(m.scalaJsVersion).map("sjs" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-js::scalajs-library:${m.scalaJsVersion}",
-                  if m.scalaVersion.startsWith("3.") then "2.13" else m.scalaVersion
-                )
-              )
-            case m: ScalaNativeModule =>
-              val scalaSpecificVersion = s"${scalaVersion}+${m.scalaNativeVersion}"
-              val nativeDependencies = Seq(
-                Dependency.make(s"org.scala-lang::scala3-library:${scalaVersion}", scalaVersion),
-                Dependency.make(
-                  s"org.scala-native::scala3lib::${scalaSpecificVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                /*Dependency.make(
-                  s"org.scala-native::scalalib::${scalaSpecificVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),*/
-                Dependency.make(
-                  s"org.scala-native::javalib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::nativelib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::auxlib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::clib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::posixlib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                )
-              )
-              nativeDependencies ++ nativeTestInterfaceDependency(m, scalaVersion)
-            case m: ScalaModule => Seq(Dependency.make(s"org.scala-lang::scala3-library:${scalaVersion}", scalaVersion))
-            case _              => Seq.empty
-          }
-        else
-          ctx.module match {
-            case m: ScalaJsTestModule =>
-              Seq(
-                Dependency.make(
-                  s"org.scala-lang:scala-library:${scalaVersion}",
-                  scalaVersion,
-                  ScalaVersion.jsBinary(m.scalaJsVersion).map("sjs" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-js::scalajs-library:${m.scalaJsVersion}",
-                  if m.scalaVersion.startsWith("3.") then "2.13" else m.scalaVersion
-                ),
-                Dependency.make(
-                  s"org.scala-js::scalajs-test-bridge:${m.scalaJsVersion}",
-                  if m.scalaVersion.startsWith("3.") then "2.13" else m.scalaVersion
-                )
-              )
-            case m: ScalaJsModule =>
-              Seq(
-                Dependency.make(
-                  s"org.scala-lang:scala-library:${scalaVersion}",
-                  scalaVersion,
-                  ScalaVersion.jsBinary(m.scalaJsVersion).map("sjs" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-js::scalajs-library:${m.scalaJsVersion}",
-                  if m.scalaVersion.startsWith("3.") then "2.13" else m.scalaVersion
-                )
-              )
-            case m: ScalaNativeModule =>
-              val scalaSpecificVersion = s"${scalaVersion}+${m.scalaNativeVersion}"
-              val nativeDependencies = Seq(
-                Dependency.make(s"org.scala-lang:scala-library:${scalaVersion}", scalaVersion),
-                Dependency.make(
-                  s"org.scala-native::scalalib::${scalaSpecificVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::javalib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::nativelib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::auxlib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::clib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                ),
-                Dependency.make(
-                  s"org.scala-native::posixlib::${m.scalaNativeVersion}",
-                  scalaVersion,
-                  ScalaVersion.nativeBinary(m.scalaNativeVersion).map("native" + _)
-                )
-              )
-              nativeDependencies ++ nativeTestInterfaceDependency(m, scalaVersion)
-            case m: ScalaModule => Seq(Dependency.make(s"org.scala-lang:scala-library:${scalaVersion}", scalaVersion))
-            case _              => Seq.empty
-          }
-      scalaLibDeps
-    }
-
-  private def nativeTestInterfaceDependency(nativeModule: ScalaNativeModule, scalaVersion: String): Seq[deps.Dependency] =
-    nativeModule match {
-      case testModule: ScalaNativeTestModule =>
-        val artifactId =
-          s"test-interface_native${ScalaVersion.nativeBinary(testModule.scalaNativeVersion).get}_${ScalaVersion.binary(scalaVersion)}"
-        Seq(
-          Dependency.make(
-            s"org.scala-native:${artifactId}:${testModule.scalaNativeVersion}",
-            scalaVersion
-          )
-        )
-      case _ => Seq.empty
-    }
+    .build { ctx => PlatformDependencies.of(ctx.module, ctx.depResults._1) }
 
   // Uncached, so it resolves on every run: a SNAPSHOT that coursier re-downloads, or a version republished to the
   // local `.m2`, changes the JARs but not the coordinates. Cached tasks that use the JARs depend on this task, not on
@@ -799,18 +379,6 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       (Classpath(classDirs) ++ Classpath(depsJars)).entries
     }
 
-  val javaSemanticdbVersionTask = ConfigValueTask[String](
-    name = "javaSemanticdbVersion",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.javaSemanticdbVersion
-        case _             => "0.11.1"
-      }
-    },
-    description = "semanticdb-javac version",
-    category = "Configuration"
-  )
-
   val scalaSemanticdbVersionTask = CachedTaskBuilder
     .make[String](
       name = "scalaSemanticdbVersion",
@@ -843,30 +411,6 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         case _ => "4.14.5"
       }
     }
-
-  val semanticdbEnabledTask = ConfigValueTask[Boolean](
-    name = "semanticdbEnabled",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.semanticdbEnabled
-        case _             => false
-      }
-    },
-    description = "Whether SemanticDB generation is enabled",
-    category = "Configuration"
-  )
-
-  val javacAnnotationProcessorDepsTask = ConfigValueTask[Seq[String]](
-    name = "javacAnnotationProcessorDeps",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.javacAnnotationProcessorDeps.asScala.toSeq
-        case _             => Seq.empty
-      }
-    },
-    description = "Java annotation-processor declarations",
-    category = "Dependencies"
-  )
 
   // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
   val javacAnnotationProcessorJarsTask = TaskBuilder
@@ -918,18 +462,6 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       val (jars, moduleClasspaths) = ctx.depResults
       DependencyJars((moduleClasspaths.flatten.filter(os.exists(_)) ++ jars.files).distinct)
     }
-
-  val scalacPluginDepsTask = ConfigValueTask[Seq[String]](
-    name = "scalacPluginDeps",
-    execute = { ctx =>
-      ctx.module match {
-        case m: ScalaModule => m.scalacPluginDeps.asScala.toSeq
-        case _              => Seq.empty
-      }
-    },
-    description = "Scala compiler-plugin declarations",
-    category = "Dependencies"
-  )
 
   // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
   val scalacPluginJarsTask = TaskBuilder
@@ -1029,7 +561,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         bomDeps,
         forcedVersions
       ) = ctx.depResults
-      val platformSuffix = scalaPlatformSuffix(scalaJsVersion, scalaNativeVersion)
+      val platformSuffix = PlatformDependencies.artifactSuffix(scalaJsVersion, scalaNativeVersion)
       val libraries = (deps ++ compileOnlyDeps ++ forcedVersions).map(d => d -> Dependency.make(d, scalaVersion, platformSuffix))
       val tools = (bomDeps ++ processorDeps ++ pluginDeps).map(d => d -> Dependency.make(d, scalaVersion))
       val declared = (libraries ++ tools).collect {
@@ -1148,236 +680,30 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           multiReleaseVersions,
           _
         ) = ctx.depResults
-        // classes and semanticdb dirs are this task's OWN outputs — derive their paths instead of
-        // taking content-hashed dependencies on them (which would make the cache key self-referential).
-        val classesDir = ctx.out / "classes"
-        val semanticdbDir = DederPath(ctx.out / "semanticdb")
-        val generatedSourcesDir = DederPath(ctx.out / "generatedSources")
-
-        // Upstream module class dirs come from transitive compile outputs (this is a transitive
-        // task). Their change-detection is via the transitive results' outputHashes, not by us
-        // content-hashing the dirs. Own classes dir is added below for javac annotation processing.
-        val upstreamClassesDirs = ctx.transitiveResults.flatten.map(_.classesDir.absPath)
-        val depsJars = dependencyJars.files
-        // Own classes dir on the classpath so javac-annotation-processor-generated sources are
-        // visible to scalac within this same compile (the original reason for feeding own classes).
-        // Classpath.++ dedups keeping the last occurrence (shadowing order); upstream dirs from
-        // transitiveResults may repeat across depth levels — keep-last resolves them correctly.
-        val fullCompileClasspath =
-          (Classpath(Seq(classesDir)) ++ Classpath(upstreamClassesDirs) ++ Classpath(depsJars) ++ Classpath(
-            compileOnlyJars.files
-          )).entries
-
-        JdkUtils.checkCompat(JdkUtils.getVersion(scala.util.Properties.javaSpecVersion), scalaVersion)
-
-        val zincCacheFile = ctx.out / "zinc" / "inc_compile.zip"
-
-        // Zinc tracks the classpath JARs, but of compiler plugins and annotation processors only their paths in the
-        // options. A changed SNAPSHOT or republished `.m2` JAR keeps its path, so drop Zinc's analysis and this task's
-        // outputs to recompile everything.
-        val compilerPluginsHash = Hashable[(DependencyJars, DependencyJars)].hash((scalacPlugins, javacAnnotationProcessors))
-        val compilerPluginsHashFile = ctx.out / "zinc" / "compiler-plugins.hash"
-        if os.exists(compilerPluginsHashFile) && os.read(compilerPluginsHashFile) != compilerPluginsHash then {
-          ctx.notifications.add(
-            ServerNotification.logInfo(
-              "Compiler plugins or annotation processors changed, recompiling all sources",
-              Some(ctx.module.id)
-            )
-          )
-          os.remove.all(zincCacheFile)
-          os.remove.all(classesDir)
-          os.remove.all(generatedSourcesDir.absPath)
-        }
-        os.write.over(compilerPluginsHashFile, compilerPluginsHash, createFolders = true)
-
-        // annotation processors need generated sources dir to exist
-        os.makeDir.all(generatedSourcesDir.absPath)
-
-        val zincLogger = new DederZincLogger(ctx.notifications, ctx.module.id)
-
-        // semanticdb javac annotation processor (when enabled)
-        val semanticdbJavacJar =
-          if semanticdbEnabled then
-            ctx.dependencyResolver.fetchFiles(
-              Seq(Dependency.make(s"com.sourcegraph:semanticdb-javac:${javaSemanticdbVersion}", scalaVersion))
-            )
-          else Seq.empty
-        val allJavacAnnotationProcessors = javacAnnotationProcessors.files ++ semanticdbJavacJar
-
-        def makeJavacOptions(
-            options: Seq[String],
-            release: Option[String],
-            processors: Seq[os.Path],
-            generatedDir: os.Path
-        ): Seq[String] =
-          JavacOptions.withDebugInfo(options) ++
-            Option
-              .when(processors.nonEmpty)(
-                Seq("-s", generatedDir.toString, "-processorpath", processors.mkString(File.pathSeparator))
-              )
-              .toSeq
-              .flatten ++
-            release.map(JavacOptions.forJavaVersion(_, options)).getOrElse(Seq.empty)
-
-        val finalJavacOptions =
-          makeJavacOptions(javacOptions, javaVersion, allJavacAnnotationProcessors, generatedSourcesDir.absPath) ++
-          // https://github.com/sourcegraph/scip-java/issues/390
-          Option.when(semanticdbEnabled)(
-            s"-Xplugin:semanticdb -sourceroot:${DederGlobals.projectRootDir} -targetroot:${semanticdbDir.absPath} -build-tool:sbt"
-          )
-
-        // For Scala 2: add semanticdb-scalac plugin (when enabled)
-        val semanticdbScalacJar =
-          if semanticdbEnabled && !scalaVersion.startsWith("3.") then
-            ctx.dependencyResolver.fetchFiles(
-              Seq(Dependency.make(s"org.scalameta:::semanticdb-scalac:${scalaSemanticdbVersion}", scalaVersion))
-            )
-          else Seq.empty
-        val allScalacPlugins = scalacPlugins.files ++ semanticdbScalacJar
-
-        val semanticDbScalacOpts =
-          if !semanticdbEnabled then Seq.empty
-          else if scalaVersion.startsWith("3.") then
-            Seq(
-              "-Xsemanticdb",
-              "-sourceroot",
-              DederGlobals.projectRootDir.toString,
-              "-semanticdb-target",
-              semanticdbDir.absPath.toString
-            )
-          else
-            Seq(
-              "-Yrangepos",
-              s"-P:semanticdb:sourceroot:${DederGlobals.projectRootDir}",
-              s"-P:semanticdb:targetroot:${semanticdbDir.absPath}"
-            )
-        val platformSpecificScalacOptions = ctx.module match {
-          case module: ScalaJsModule => if scalaVersion.startsWith("3.") then Seq("-scalajs") else Seq.empty
-          case _                     => Seq.empty
-        }
-        val finalScalacOptions =
-          scalacOptions ++ allScalacPlugins
-            .map(p => s"-Xplugin:${p.toString}") ++ platformSpecificScalacOptions ++ semanticDbScalacOpts
-
-        val compileOrder = ConfigCompileOrder.valueOf(compileOrderName) match {
-          case ConfigCompileOrder.JAVA_THEN_SCALA => CompileOrder.JavaThenScala
-          case ConfigCompileOrder.SCALA_THEN_JAVA => CompileOrder.ScalaThenJava
-          case ConfigCompileOrder.MIXED           => CompileOrder.Mixed
-        }
-
-        val multiReleaseSourceFiles = multiReleaseVersions.map(v => v -> v.sourceFiles(ctx.module))
-        // Always compiled from scratch: there are only a few of these sources, and they replace classes that they are
-        // compiled against, which Zinc's analysis doesn't expect. Also deletes versions removed from the config.
-        val multiReleaseDir = DederGlobals.multiReleaseDir(ctx.module.id)
-        val multiReleaseClassesDir = DederGlobals.multiReleaseClassesDir(ctx.module.id)
-        os.remove.all(multiReleaseDir)
-
-        val sem = DederGlobals.compileSemaphore
-        sem.acquire()
-        val zincResults =
-          try {
-            val zincCompiler = zincCompilersCache.get(scalaVersion, ctx.dependencyResolver)
-            def compile(notifications: ServerNotificationsLogger) =
-              zincCompiler.compile(
-                javaHome = javaHome.map(_.toNIO),
-                scalaVersion = scalaVersion,
-                compilerJars = compilerJars.files,
-                compileClasspath = fullCompileClasspath,
-                zincCacheFile = zincCacheFile,
-                sources = (sourceFiles ++ allGeneratedSourceFiles).distinct.map(_.absPath),
-                classesDir = classesDir,
-                scalacOptions = finalScalacOptions,
-                javacOptions = finalJavacOptions,
-                compileOrder = compileOrder,
-                zincLogger = zincLogger,
-                moduleId = ctx.module.id,
-                notifications = notifications
-              )
-            // Zinc loads the classes to read their API, which fails when they are for a newer Java than the server's.
-            // It only needs the API for incremental compilation.
-            val versionZincLogger = new DederZincLogger(ctx.notifications, ctx.module.id) {
-              override def warn(msg: Supplier[String]): Unit =
-                if !msg.get().startsWith("Error reading API from class file") then super.warn(msg)
-            }
-            // `olderVersions`: classes of older versions, newest first, like the JVM looks them up
-            def compileVersion(
-                version: MultiReleaseVersion,
-                sources: Seq[os.Path],
-                olderVersions: Seq[os.Path],
-                notifications: ServerNotificationsLogger
-            ) = {
-              val versionClassesDir = multiReleaseClassesDir / MultiRelease.versionDir(version.version)
-              val versionGeneratedDir = multiReleaseDir / "generatedSources" / version.version.toString
-              os.makeDir.all(versionClassesDir)
-              os.makeDir.all(versionGeneratedDir)
-              zincCompiler.compile(
-                javaHome = javaHome.map(_.toNIO),
-                scalaVersion = scalaVersion,
-                compilerJars = compilerJars.files,
-                compileClasspath = (versionClassesDir +: olderVersions) ++ fullCompileClasspath,
-                zincCacheFile = multiReleaseDir / "zinc" / s"${version.version}.zip",
-                sources = sources,
-                classesDir = versionClassesDir,
-                scalacOptions = Seq.empty,
-                javacOptions = makeJavacOptions(
-                  javacOptions ++ version.javacOptions,
-                  Some(version.version.toString),
-                  javacAnnotationProcessors.files,
-                  versionGeneratedDir
-                ),
-                compileOrder = compileOrder,
-                zincLogger = versionZincLogger,
-                moduleId = ctx.module.id,
-                notifications = notifications
-              )
-            }
-
-            if multiReleaseVersions.isEmpty then Seq(compile(ctx.notifications))
-            else {
-              val notifications = SingleCompilationNotifications(ctx.notifications, ctx.module.id)
-              try {
-                val baseResult = compile(notifications)
-                multiReleaseSourceFiles.foldLeft((Seq(baseResult), Seq.empty[os.Path])) {
-                  case ((results, olderVersions), (version, sources)) =>
-                    if results.last.errors > 0 then (results, olderVersions)
-                    else
-                      (
-                        results ++ Seq(compileVersion(version, sources, olderVersions, notifications)),
-                        (multiReleaseClassesDir / MultiRelease.versionDir(version.version)) +: olderVersions
-                      )
-                }._1
-              } finally notifications.finish()
-            }
-          } finally {
-            sem.release()
-          }
-
-        CompileResult(
-          classesDir = DederPath(classesDir),
-          errors = zincResults.map(_.errors).sum,
-          warnings = zincResults.map(_.warnings).sum,
-          sourceCount = zincResults.map(_.sourceCount).sum,
-          diagnostics = zincResults.flatMap(_.diagnostics).toList,
-          // Output token: carry our own inputsHash so downstream/jar/publish key on input identity
-          // instead of re-hashing the (huge) classes dir. See Hashable[CompileResult].
-          inputsHash = ctx.inputsHash
+        val inputs = ModuleCompiler.Inputs(
+          sourceFiles = sourceFiles,
+          allGeneratedSourceFiles = allGeneratedSourceFiles,
+          javaHome = javaHome,
+          javaVersion = javaVersion,
+          javacOptions = javacOptions,
+          scalacOptions = scalacOptions,
+          scalaVersion = scalaVersion,
+          compilerJars = compilerJars,
+          dependencyJars = dependencyJars,
+          compileOnlyJars = compileOnlyJars,
+          scalacPlugins = scalacPlugins,
+          javacAnnotationProcessors = javacAnnotationProcessors,
+          javaSemanticdbVersion = javaSemanticdbVersion,
+          scalaSemanticdbVersion = scalaSemanticdbVersion,
+          semanticdbEnabled = semanticdbEnabled,
+          compileOrderName = compileOrderName,
+          multiReleaseVersions = multiReleaseVersions
         )
+        moduleCompiler.compile(ctx, inputs)
       },
       isResultSuccessful = _.errors == 0,
       isResultReusable = _.hasAllErrors
     )
-
-  val jvmOptionsTask = ConfigValueTask[Seq[String]](
-    name = "jvmOptions",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => m.jvmOptions.asScala.toSeq
-        case _             => Seq.empty
-      }
-    },
-    description = "JVM options used for run and test processes",
-    category = "Configuration"
-  )
 
   /** The module's own multi-release JAR, if it has `multiReleaseSources`, and those of the modules it depends on. */
   val multiReleaseJarsTask = CachedTaskBuilder
@@ -1493,18 +819,6 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       val classesDir = DederPath(DederGlobals.classesDir(ctx.module.id))
       MainClassesDiscovery.discover(Seq(classesDir.absPath))
     }
-
-  val mainClassTask = ConfigValueTask[Option[String]](
-    name = "mainClass",
-    execute = { ctx =>
-      ctx.module match {
-        case m: JavaModule => Option(m.mainClass)
-        case _             => None
-      }
-    },
-    description = "Configured main class",
-    category = "Run"
-  )
 
   val finalMainClassTask = CachedTaskBuilder
     .make[Option[String]](
@@ -1812,24 +1126,4 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     sleepTask
   )
 
-}
-
-object CoreTasks {
-
-  /** Scala Native publishes its Scala standard library once per Scala line: `scalalib_native0.5_2.13` for Scala 2.13
-    * and Scala 3 before 3.8, and `scalalib_native0.5_3` for Scala 3.8+, whose standard library is compiled with Scala 3.
-    * The two contain the same classes. A library built for the other line (e.g. `portable-scala-reflect_native0.5_2.13`,
-    * pulled in by munit) brings the other one along, and its classes can shadow the right ones at link time ("Unknown
-    * method scala.Option.orNull()"). The native artifacts' POMs exclude it only from their own subtrees, so, like
-    * sbt-scala-native's `excludeDependencies`, add the exclusion to every dependency, which excludes it everywhere.
-    */
-  def nativeScalalibExclusion(scalaVersion: String, scalaNativeVersion: String): Option[String] =
-    ScalaVersion.nativeBinary(scalaNativeVersion).flatMap { nativeBinary =>
-      val foreignSuffix = scalaVersion match {
-        case s"3.${minor}.${_}" if minor.toIntOption.exists(_ >= 8) => Some("2.13")
-        case s"2.13.${_}"                                            => Some("3")
-        case _                                                       => None
-      }
-      foreignSuffix.map(suffix => s",exclude=org.scala-native%scalalib_native${nativeBinary}_${suffix}")
-    }
 }
