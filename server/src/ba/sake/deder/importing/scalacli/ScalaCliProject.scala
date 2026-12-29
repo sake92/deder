@@ -1,6 +1,6 @@
 package ba.sake.deder.importing.scalacli
 
-import ba.sake.deder.importing.{DederPklRenderer, ImportingUtils, PklStrings}
+import ba.sake.deder.importing.common.{DederPklRenderer, ImportingUtils, PklStrings}
 
 /** A Scala CLI project mapped to a Deder module and its test module, with main code in `src/` and tests in `test/`.
   *

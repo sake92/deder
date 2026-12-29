@@ -1,4 +1,4 @@
-package ba.sake.deder.importing
+package ba.sake.deder.importing.common
 
 import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 

@@ -1,6 +1,21 @@
 package ba.sake.deder.importing
 
 import munit.FunSuite
+import ba.sake.deder.importing.common.{
+  PublishInfo,
+  ModuleDef,
+  ModuleDepRef,
+  ScmDef,
+  ConcreteModule,
+  TemplateOptionsReader,
+  LicenseDef,
+  DederBuild,
+  RepositoryDef,
+  DeveloperDef,
+  DepDef,
+  ModuleGroup,
+  DederPklRenderer
+}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.*
 import ba.sake.deder.config.{ConfigParser, LocalConfigPackage}

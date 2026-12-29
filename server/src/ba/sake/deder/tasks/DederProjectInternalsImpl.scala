@@ -10,7 +10,6 @@ import io.opentelemetry.api.metrics.{LongCounter, LongHistogram, Meter}
 import io.opentelemetry.api.common.{Attributes, AttributeKey}
 import com.typesafe.scalalogging.StrictLogging
 import ba.sake.deder.core.*
-import ba.sake.deder.tooling.RequestOutputs
 
 class DederProjectInternalsImpl private (
     private val startTime: Instant,

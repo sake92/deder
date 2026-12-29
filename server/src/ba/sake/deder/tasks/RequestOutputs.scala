@@ -1,4 +1,4 @@
-package ba.sake.deder.tooling
+package ba.sake.deder.tasks
 
 import java.time.Instant
 import java.util.concurrent.{ConcurrentHashMap, ConcurrentLinkedQueue}
@@ -87,7 +87,7 @@ object RequestOutputs {
   final case class Page(entries: Seq[dtp.OutputEntry], next: Long, finished: Boolean, truncated: Boolean)
 
   /** The output entry for a notification. */
-  private[tooling] def toEntry(notification: ServerNotification, seq: Long): Option[dtp.OutputEntry] = {
+  private[deder] def toEntry(notification: ServerNotification, seq: Long): Option[dtp.OutputEntry] = {
     import ServerNotification.*
     val now = Instant.now()
     notification match {

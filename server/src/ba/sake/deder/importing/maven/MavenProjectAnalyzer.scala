@@ -1,9 +1,9 @@
 package ba.sake.deder.importing.maven
 
-import ba.sake.deder.importing.{DeveloperDef, ImportingUtils, LicenseDef, PublishInfo, ScmDef}
 import java.util.regex.Pattern
 import scala.util.matching.Regex
 import org.codehaus.plexus.util.xml.Xpp3Dom
+import ba.sake.deder.importing.common.{DeveloperDef, ImportingUtils, LicenseDef, PublishInfo, ScmDef}
 
 /** A Deder build made from Maven projects: one main + test module pair per Maven module. */
 case class MavenBuild(

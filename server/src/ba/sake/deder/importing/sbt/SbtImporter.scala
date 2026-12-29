@@ -1,7 +1,7 @@
 package ba.sake.deder.importing.sbt
 
+import ba.sake.deder.importing.common.DederPklRenderer
 import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
-import ba.sake.deder.importing.DederPklRenderer
 
 class SbtImporter(
     serverNotificationsLogger: ServerNotificationsLogger,

@@ -18,7 +18,6 @@ import ba.sake.deder.coretasks.*
 import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
 import ba.sake.deder.config.{ConfigParser, DederProject}
-import ba.sake.deder.cli.TabCompleter
 import ba.sake.deder.deps.DependencyResolver
 import ba.sake.deder.pluginhost.{
   CoreTasksBridge,

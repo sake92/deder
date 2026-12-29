@@ -1,6 +1,8 @@
 package ba.sake.deder.cli
 
 import mainargs.*
+import ba.sake.deder.importing.common.ImportBuildTool
+import ba.sake.deder.project.ShellType
 import ba.sake.deder.core.{LogLevel, OutputFormat}
 
 given TokensReader.Simple[LogLevel] with {
@@ -114,11 +116,6 @@ case class DederCliExecOptions(
 )
 
 /** @param cliName the name on the command line, e.g. `--from scala-cli` */
-enum ImportBuildTool(val cliName: String):
-  case sbt extends ImportBuildTool("sbt")
-  case maven extends ImportBuildTool("maven")
-  case scalacli extends ImportBuildTool("scala-cli")
-
 given TokensReader.Simple[ImportBuildTool] with {
   def shortName = "buildTool"
   def read(strs: Seq[String]) = {
@@ -142,9 +139,6 @@ case class DederCliImportOptions(
     @arg(doc = "Disable terminal color output")
     noColor: Flag
 )
-
-enum ShellType:
-  case bash, zsh, fish, powershell
 
 given TokensReader.Simple[ShellType] with {
   def shortName = "shellType"

@@ -1,4 +1,4 @@
-package ba.sake.deder.importing
+package ba.sake.deder.importing.common
 
 import scala.jdk.CollectionConverters.*
 import ba.sake.deder.config.DederTpolecat
