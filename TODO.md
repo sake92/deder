@@ -34,15 +34,10 @@ In priority order:
    Now it must be published to a local repository first
 4. [ ] Source includes/excludes: `fuzz` compiles only a few files of `core/src/test/java`
 5. [ ] Resource filtering (`${project.version}`, git revision in `.properties` files), maybe as a plugin
-6. [ ] `javadocJar` doesn't pass `--add-exports` from `javacOptions`, so `publishLocal` fails for modules that use JDK internals
 
 Maven import:
 
-- [ ] `javaVersion` is taken from any `maven-compiler-plugin` execution: `core` got 22 from `compile-java22` instead of 21
-- [ ] Surefire `systemPropertyVariables` are dropped without a warning, add them to `jvmOptions` as `-D`
 - [ ] processors that are modules of the build become Maven coordinates that can't be resolved (see 3)
-- [ ] `javaVersion` together with `--add-exports` of JDK modules doesn't compile (`--release` forbids it): use `-source`/`-target`
-- [ ] `argLine` with `@file` becomes an absolute path of this machine
 - [ ] a SNAPSHOT server writes a config version that isn't released (0.28.1) to `PklProject`, so the build doesn't load.
   Now there is only a warning
 

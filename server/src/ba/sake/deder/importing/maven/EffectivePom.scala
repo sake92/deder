@@ -54,7 +54,7 @@ case class PomDeveloper(id: Option[String], name: Option[String], email: Option[
 case class PomScm(url: Option[String], connection: Option[String], developerConnection: Option[String])
 case class PomRepository(id: String, url: String)
 
-case class PomExecution(goals: Seq[String], configuration: Option[Xpp3Dom])
+case class PomExecution(id: String, phase: Option[String], goals: Seq[String], configuration: Option[Xpp3Dom])
 
 case class PomPlugin(
     groupId: String,
@@ -65,6 +65,17 @@ case class PomPlugin(
 
   /** The plugin-level configuration first, then those of its executions. */
   def configurations: Seq[Xpp3Dom] = configuration.toSeq ++ executions.flatMap(_.configuration)
+
+  /** Executions of `goal` that run in addition to the one Maven always has, `default-<goal>`. */
+  def additionalExecutions(goal: String): Seq[PomExecution] = {
+    val (default, others) = executions.filter(_.goals.contains(goal)).partition(_.id == s"default-$goal")
+    if default.exists(!_.phase.contains("none")) then others else Seq.empty
+  }
+
+  def withoutAdditionalExecutions(goals: String*): PomPlugin = {
+    val additional = goals.flatMap(additionalExecutions)
+    copy(executions = executions.filterNot(additional.contains))
+  }
 
   /** Elements at `path` in the configurations used by `goal`. */
   def goalConfigElements(goal: String, path: String*): Seq[Xpp3Dom] = {
@@ -154,7 +165,9 @@ object EffectivePom {
       groupId = opt(p.getGroupId).getOrElse("org.apache.maven.plugins"),
       artifactId = opt(p.getArtifactId).getOrElse(""),
       configuration = dom(p.getConfiguration),
-      executions = p.getExecutions.asScala.toSeq.map(e => PomExecution(e.getGoals.asScala.toSeq, dom(e.getConfiguration)))
+      executions = p.getExecutions.asScala.toSeq.map(e =>
+        PomExecution(e.getId, opt(e.getPhase), e.getGoals.asScala.toSeq, dom(e.getConfiguration))
+      )
     )
   }
 
