@@ -76,6 +76,19 @@ If this is a Scala `3.7.2` module, then it resolves to `"org.wartremover:wartrem
 Notice how it adds the *full Scala version* suffix `_3.7.2`, not just the binary version.
 This is because compiler plugins depend on compiler internals, so they have to use a specific version.
 
+## How to add a dependency only for compilation?
+
+List it in `compileOnlyDeps`, e.g. annotations, or a library that is optional for the users of your module:
+
+```pkl
+compileOnlyDeps {
+  "com.google.errorprone:error_prone_annotations:2.42.0"
+}
+```
+
+It isn't on the runtime classpath, or on the one of modules that depend on this one. Test modules that need it list it in `deps`.
+In a published POM it has the scope `provided`, so users of your module don't get it transitively.
+
 ## How to use a module as a Scalac plugin?
 
 A Scala compiler plugin can be a module of the same project:
@@ -158,7 +171,8 @@ forcedVersions {
 Forced versions also apply to modules that depend on this one with `moduleDeps`, even to versions declared there.
 A module's own forced versions go first. Test modules made with `asTest()` keep the ones of the main module.
 
-In a published POM, forced versions are listed in `dependencyManagement`. Not every build tool uses that for transitive
+In a published POM, the forced versions of libraries that the module uses, also transitively, are listed in
+`dependencyManagement`. Not every build tool uses that for transitive
 dependencies, so users of your library may still get another version. If they need this one, declare it in `deps` too.
 
 ## How to add a local JAR?

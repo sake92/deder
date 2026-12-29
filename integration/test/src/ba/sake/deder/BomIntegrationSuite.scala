@@ -6,6 +6,42 @@ import org.apache.maven.model.io.xpp3.MavenXpp3Reader
 
 class BomIntegrationSuite extends BaseIntegrationSuite {
 
+  test("the published POM has the forced versions that are used, and compile-only dependencies as provided") {
+    withTestProject("sample-projects/bom") { projectPath =>
+      val repo = projectPath / "local-repo"
+      Seq("1.0", "2.0").foreach(v => publish(repo, "core", v, ""))
+      publish(repo, "greeter", "1.0", s"<dependencies>${dependency("core", "1.0")}</dependencies>")
+      publish(repo, "annotations", "1.0", "")
+      val buildFile = projectPath / "deder.pkl"
+      os.write.over(
+        buildFile,
+        os.read(buildFile)
+          .replace("__LOCAL_REPO_URL__", repo.toNIO.toUri.toString)
+          .replace("\"com.example:bom:1.0\"", "")
+          .replace("\"com.example:greeter\"", "\"com.example:greeter:1.0\"")
+          .replace(
+            "  publish = true",
+            """  compileOnlyDeps { "com.example:annotations:1.0" }
+              |  forcedVersions { "com.example:core:2.0"; "com.example:not-used:1.0"; "com.example:annotations:1.0" }
+              |  publish = true""".stripMargin
+          )
+      )
+      val res = executeDederCommand(projectPath, "exec", "-t", "publishArtifacts", "-m", "lib")
+      assert(res.exitCode == 0, res.out.text() + res.err.text())
+      val pom = new MavenXpp3Reader().read(
+        new java.io.StringReader(os.read(projectPath / ".deder/out/lib/publishArtifacts/artifacts/lib-0.0.1.pom"))
+      )
+      assertEquals(
+        pom.getDependencies.asScala.toSeq.map(d => (d.getArtifactId, d.getVersion, Option(d.getScope))),
+        Seq(("greeter", "1.0", None), ("annotations", "1.0", Some("provided")))
+      )
+      assertEquals(
+        pom.getDependencyManagement.getDependencies.asScala.toSeq.map(d => d.getArtifactId -> d.getVersion),
+        Seq("core" -> "2.0")
+      )
+    }
+  }
+
   test("a BOM provides versions for its module, the modules that depend on it, and the published POM; forced versions win") {
     withTestProject("sample-projects/bom") { projectPath =>
       val repo = projectPath / "local-repo"
