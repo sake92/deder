@@ -271,6 +271,8 @@ local const integrationTest = new ScalaTestModule {
     ["DEDER_TMP_M2_REPO"] = read?("env:DEDER_TMP_M2_REPO") ?? "./tmp/m2"
     ["DEDER_PLUGIN_API_VERSION"] = "it-test-version"
   }
+  // Each suite starts its own Deder servers. With several per fork, CI ran 16 suites on 4 cores: a 6 s compile took 2 min.
+  testParallelism = 1
 } |> withMunit |> withJunitXmlReport
 
 local const bspIntegrationTest = new ScalaTestModule {
