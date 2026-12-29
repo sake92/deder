@@ -271,6 +271,65 @@ class MavenImporterSuite extends FunSuite {
     )
   }
 
+  test("Surefire system properties become -D, paths inside the project become relative to the module") {
+    val xml = withPlugins(
+      project("lib", "libs/lib", ""),
+      s"""<plugin><artifactId>maven-surefire-plugin</artifactId>
+         |  <configuration>
+         |    <argLine>@$root/.mvn/jvm.config -javaagent:$root/libs/lib/agent.jar=x -Dother=$root-other/a -Dover=$root/a:$root/b</argLine>
+         |    <systemPropertyVariables>
+         |      <tail>8</tail><empty/><base>$root/libs/lib</base><late>$${late.value}</late>
+         |    </systemPropertyVariables>
+         |  </configuration>
+         |</plugin>""".stripMargin
+    )
+    val (build, analyzer) = analyze(xml)
+    assertEquals(
+      build.modules.head.testJvmOptions,
+      Seq(
+        "@../../.mvn/jvm.config",
+        "-javaagent:agent.jar=x",
+        s"-Dother=$root-other/a",
+        "-Dover=../../a:../../b",
+        "-Dtail=8",
+        "-Dempty=",
+        "-Dbase=."
+      )
+    )
+    assertEquals(
+      analyzer.warnings,
+      Seq("lib: skipped system property late of maven-surefire-plugin: can't resolve ${late.value}")
+    )
+  }
+
+  test("additional executions of the compiler and Surefire are skipped") {
+    def execution(id: String, goal: String, configuration: String) =
+      s"<execution><id>$id</id><goals><goal>$goal</goal></goals><configuration>$configuration</configuration></execution>"
+    val xml = withPlugins(
+      project("lib", "", "<properties><maven.compiler.release>21</maven.compiler.release></properties>"),
+      s"""<plugin><artifactId>maven-compiler-plugin</artifactId><executions>
+         |  ${execution("compile-java22", "compile", "<release>22</release><compilerArgs><arg>-Xextra</arg></compilerArgs>")}
+         |  ${execution("default-compile", "compile", "<compilerArgs><arg>-Xlint</arg></compilerArgs>")}
+         |</executions></plugin>
+         |<plugin><artifactId>maven-surefire-plugin</artifactId><executions>
+         |  ${execution("zero-threads", "test", "<systemPropertyVariables><zero>true</zero></systemPropertyVariables>")}
+         |  ${execution("default-test", "test", "<systemPropertyVariables><tail>8</tail></systemPropertyVariables>")}
+         |</executions></plugin>""".stripMargin
+    )
+    val (build, analyzer) = analyze(xml)
+    val m = build.modules.head
+    assertEquals(m.javaVersion, Some("21"))
+    assertEquals(m.javacOptions, Seq("-Xlint"))
+    assertEquals(m.testJvmOptions, Seq("-Dtail=8"))
+    assertEquals(
+      analyzer.warnings,
+      Seq(
+        "lib: skipped execution 'compile-java22' of maven-compiler-plugin: Deder runs only the default one",
+        "lib: skipped execution 'zero-threads' of maven-surefire-plugin: Deder runs only the default one"
+      )
+    )
+  }
+
   test("formatDependency adds classifier, type and exclusions") {
     val dep = PomDependency(
       groupId = "org.foo",

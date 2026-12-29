@@ -1,6 +1,8 @@
 package ba.sake.deder.importing.maven
 
 import ba.sake.deder.importing.{DeveloperDef, ImportingUtils, LicenseDef, PublishInfo, ScmDef}
+import java.util.regex.Pattern
+import scala.util.matching.Regex
 import org.codehaus.plexus.util.xml.Xpp3Dom
 
 /** A Deder build made from Maven projects: one main + test module pair per Maven module. */
@@ -210,7 +212,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     if p.dependencies.exists(d => d.scope == "test" && d.groupId == "org.testng") then
       warn(s"${p.artifactId}: TestNG tests are not supported by Deder, they won't run")
 
-    val compilerPlugin = p.plugin("maven-compiler-plugin")
+    val compiler = compilerPlugin(p)
+    warnAdditionalExecutions(p)
     val scalaPlugin = p.plugins.find(_.artifactId == "scala-maven-plugin")
 
     val (extraSources, extraTestSources) = {
@@ -229,12 +232,12 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       )
     }
 
-    val configuredProcessors = compilerPlugin.toSeq.flatMap(annotationProcessors(p, _, managed))
+    val configuredProcessors = compiler.toSeq.flatMap(annotationProcessors(p, _, managed))
     // javac doesn't look for processors on the classpath when annotationProcessorPaths are set
     val (mainProcessors, testProcessors) =
       if configuredProcessors.nonEmpty then (configuredProcessors, Seq.empty)
       else (classpathProcessors.result(), testClasspathProcessors.result())
-    compilerPlugin.foreach(warnSourceFilters(p, _))
+    compiler.foreach(warnSourceFilters(p, _))
 
     MavenModuleDef(
       varName = varName,
@@ -243,7 +246,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       scalaVersion = scalaVersion,
       javaVersion = detectJavaVersion(p),
       testJavaVersion = detectTestJavaVersion(p).filterNot(detectJavaVersion(p).contains),
-      javacOptions = compilerPlugin.toSeq.flatMap(javacOptions),
+      javacOptions = compiler.toSeq.flatMap(javacOptions),
       scalacOptions = scalaPlugin.toSeq.flatMap(pl => pl.configTexts("args", "arg") ++ pl.configTexts("addScalacArgs")),
       bomDeps = managed.boms.map(_.coordinate),
       forcedVersions = forcedVersions,
@@ -256,8 +259,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       testAnnotationProcessorDeps = testProcessors.distinct,
       testModuleDeps = testModuleDeps.result().distinct,
       // Surefire runs test classes one after another unless `parallel` is set; many Maven test suites rely on that
-      serialTests = p.dependencies.exists(_.scope == "test") && p.plugin("maven-surefire-plugin").flatMap(_.configText("parallel")).isEmpty,
-      testJvmOptions = surefireArgLine(p),
+      serialTests = p.dependencies.exists(_.scope == "test") && surefirePlugin(p).flatMap(_.configText("parallel")).isEmpty,
+      testJvmOptions = surefireJvmOptions(p, base),
       extraSources = extraSources,
       extraTestSources = extraTestSources,
       extraResources = extraDirs(p.resources, base, buildDir, Set(base / "src/main/resources")),
@@ -294,14 +297,14 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
   }
 
   private def detectJavaVersion(p: PomProject): Option[String] = {
-    val configs = p.plugin("maven-compiler-plugin").toSeq.flatMap { pl =>
+    val configs = compilerPlugin(p).toSeq.flatMap { pl =>
       pl.configuration.toSeq ++ pl.executions.filterNot(_.goals.contains("testCompile")).flatMap(_.configuration)
     }
     findJavaVersion(configs, Seq("release", "target", "source"), p)
   }
 
   private def detectTestJavaVersion(p: PomProject): Option[String] = {
-    val compiler = p.plugin("maven-compiler-plugin").toSeq
+    val compiler = compilerPlugin(p).toSeq
     val testExecutions = compiler.flatMap(_.executions).filter(_.goals.contains("testCompile")).flatMap(_.configuration)
     findJavaVersion(testExecutions, Seq("testRelease", "release", "testTarget", "target"), p, withProperties = false)
       .orElse(findJavaVersion(compiler.flatMap(_.configuration), Seq("testRelease", "testTarget"), p))
@@ -357,16 +360,61 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       }
     }
 
-  /** Surefire's `argLine`, from its configuration or the `argLine` property it reads by default. Placeholders left
-    * for other plugins to fill in (e.g. JaCoCo's `@{argLine}`) are dropped.
+  private def compilerPlugin(p: PomProject): Option[PomPlugin] =
+    p.plugin("maven-compiler-plugin").map(_.withoutAdditionalExecutions("compile", "testCompile"))
+
+  private def surefirePlugin(p: PomProject): Option[PomPlugin] =
+    p.plugin("maven-surefire-plugin").map(_.withoutAdditionalExecutions("test"))
+
+  /** Deder compiles and tests a module once. */
+  private def warnAdditionalExecutions(p: PomProject): Unit =
+    for
+      (artifactId, goal) <- Seq(
+        "maven-compiler-plugin" -> "compile",
+        "maven-compiler-plugin" -> "testCompile",
+        "maven-surefire-plugin" -> "test"
+      )
+      plugin <- p.plugin(artifactId)
+      execution <- plugin.additionalExecutions(goal)
+      if !execution.phase.contains("none")
+    do warn(s"${p.artifactId}: skipped execution '${execution.id}' of $artifactId: Deder runs only the default one")
+
+  /** Surefire's `argLine`, from its configuration or the `argLine` property it reads by default, and its
+    * `systemPropertyVariables`. Placeholders left for other plugins to fill in (e.g. JaCoCo's `@{argLine}`) are dropped.
     */
-  private def surefireArgLine(p: PomProject): Seq[String] =
-    p.plugin("maven-surefire-plugin")
+  private def surefireJvmOptions(p: PomProject, base: os.Path): Seq[String] = {
+    val surefire = surefirePlugin(p)
+    val args = surefire
       .flatMap(_.configText("argLine"))
       .orElse(p.properties.get("argLine"))
       .toSeq
       .flatMap(splitArgs)
       .filterNot(a => a.contains("${") || a.contains("@{"))
+    val (unresolved, properties) = surefire.toSeq
+      .flatMap(_.configElements("systemPropertyVariables"))
+      .flatMap(_.getChildren)
+      .distinctBy(_.getName)
+      .map(e => e.getName -> PomDom.text(e).getOrElse(""))
+      .partition(_._2.contains("${"))
+    unresolved.foreach { (name, value) =>
+      warn(s"${p.artifactId}: skipped system property $name of maven-surefire-plugin: can't resolve $value")
+    }
+    (args ++ properties.map((name, value) => s"-D$name=$value")).map(relativePaths(_, base))
+  }
+
+  /** The effective POM has absolute paths. Tests start in the root of their module, so make those inside the project
+    * relative to it, to work on other machines too.
+    */
+  private def relativePaths(arg: String, base: os.Path): String = {
+    val pathInProject = (Pattern.quote(projectRoot.toString) + """([/\\][^:;,="']*)?(?=$|[:;,="'])""").r
+    pathInProject.replaceAllIn(
+      arg,
+      m => {
+        val relative = os.Path(m.matched).relativeTo(base).toString
+        Regex.quoteReplacement(if relative.isEmpty then "." else relative)
+      }
+    )
+  }
 
   private def detectMainClass(p: PomProject): Option[String] =
     MainClassPlugins.iterator
