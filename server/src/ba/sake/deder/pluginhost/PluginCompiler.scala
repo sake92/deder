@@ -31,7 +31,7 @@ final class PluginCompiler(zincCompilers: ZincCompilersCache) {
     )
 
     val javaHome = module match {
-      case m: JavaModule => Option(m.javaHome).map(os.Path(_).toNIO)
+      case m: JavaModule => Option(m.javaHome).map(ModulePaths.absolute(m, "javaHome", _).toNIO)
       case _             => None
     }
     val compilerJars = dependencyResolver.fetchFiles(ZincCompilersCache.compilerDeps(request.scalaVersion))

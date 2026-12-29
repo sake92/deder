@@ -1,5 +1,6 @@
 package ba.sake.deder.importing.maven
 
+import scala.util.control.NonFatal
 import ba.sake.deder.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.importing.ImportSummary
 
@@ -14,25 +15,46 @@ class MavenImporter(
 
   def doImport(): String = {
     val projectRoot = DederGlobals.projectRootDir
-    val effectivePom = os.temp(prefix = "deder-effective-pom-", suffix = ".xml")
+    importEffectivePom(effectivePom(projectRoot), projectRoot)
+  }
+
+  /** The effective POMs of the build, or only of `artifact` (`org:name:version`) from a repository. */
+  private def effectivePom(projectRoot: os.Path, artifact: Option[String] = None): String = {
+    val output = os.temp(prefix = "deder-effective-pom-", suffix = ".xml")
     try {
       val cmd = MavenImporter.mavenCommand(projectRoot) ++ Seq(
         "-B",
         "-q",
         s"org.apache.maven.plugins:maven-help-plugin:${MavenImporter.HelpPluginVersion}:effective-pom",
-        s"-Doutput=$effectivePom"
-      )
+        s"-Doutput=$output"
+      ) ++ artifact.map(a => s"-Dartifact=$a")
       val exitCode = runMaven(cmd, projectRoot)
       if exitCode != 0 then
         throw new IllegalStateException(s"'${cmd.mkString(" ")}' failed with exit code $exitCode.")
-      importEffectivePom(os.read(effectivePom), projectRoot)
-    } finally os.remove(effectivePom)
+      os.read(output)
+    } finally os.remove(output)
   }
+
+  /** The BOM with its versions, read by Maven so that its settings (mirrors, credentials) apply. */
+  private def readBom(coordinate: String, projectRoot: os.Path): Option[MavenBom] =
+    try {
+      serverNotificationsLogger.add(ServerNotification.logInfo(s"Reading the versions managed by $coordinate..."))
+      val managed = EffectivePom.parse(effectivePom(projectRoot, Some(coordinate))).flatMap(_.managedDependencies)
+      Option.when(managed.nonEmpty)(MavenBom(coordinate, managed)) // a parent POM may have only plugins
+    } catch {
+      case NonFatal(e) =>
+        serverNotificationsLogger.add(
+          ServerNotification.logWarning(
+            s"Could not read $coordinate, its versions are listed in `forcedVersions` instead of `bomDeps`: ${e.getMessage}"
+          )
+        )
+        None
+    }
 
   private[maven] def importEffectivePom(xml: String, projectRoot: os.Path): String = {
     val projects = EffectivePom.parse(xml)
     val analyzer = new MavenProjectAnalyzer(projectRoot)
-    val build = analyzer.analyze(projects)
+    val build = analyzer.analyze(projects, readBom(_, projectRoot))
     if build.modules.isEmpty then
       throw new IllegalStateException("No Maven modules with sources found (only `pom` packaging?)")
     analyzer.warnings.foreach(w => serverNotificationsLogger.add(ServerNotification.logWarning(w)))
