@@ -165,6 +165,8 @@ deder exec -t test uber.MyTestSuite1
 deder exec -t test uber.%
 <span class="hljs-meta prompt_"># </span><span class="language-bash">execute specific <span class="hljs-built_in">test</span> called <span class="hljs-string">"test1"</span> <span class="hljs-keyword">in</span> suite uber.MyTestSuite1</span>
 deder exec -t test uber.MyTestSuite1#test1
+<span class="hljs-meta prompt_"># </span><span class="language-bash">rerun only the tests that failed before</span>
+deder exec -t test --failed
 <span class="hljs-meta prompt_">
 #</span><span class="language-bash"><span class="hljs-comment">############### Output</span></span>
 <span class="hljs-meta prompt_"># </span><span class="language-bash">quiet output: only warnings and errors</span>

@@ -47,6 +47,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
          <ul>
           <li><a href="#tasks">Tasks</a></li>
           <li><a href="#selecting-tests">Selecting tests</a></li>
+          <li><a href="#rerunning-failed-tests">Rerunning failed tests</a></li>
           <li><a href="#framework-arguments">Framework arguments</a></li>
           <li><a href="#junit-xml-reports">JUnit XML reports</a></li>
           <li><a href="#execution-modes">Execution modes</a>
@@ -112,6 +113,20 @@ deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">tes
 deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> example.%               <span class="hljs-comment"># suites matching a prefix</span>
 </code></pre>
    <p>A selector usually matches suites in only some of the test modules, which is fine. But if a selector matches no test in <strong>any</strong> module, the run fails with <code>No tests matched selector(s): ...</code>, so a mistyped suite name in CI doesn't pass silently with 0 tests.</p>
+   <h2 id="rerunning-failed-tests">Rerunning failed tests<a href="#rerunning-failed-tests" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-sh hljs language-bash" data-highlighted="yes">deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> --failed                  <span class="hljs-comment"># only the tests that failed before, in all modules</span>
+deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> --failed -m app-test      <span class="hljs-comment"># in one module</span>
+deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> --failed example.%        <span class="hljs-comment"># of matching suites</span>
+deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> --failed --watch          <span class="hljs-comment"># after each change, until none are left</span>
+</code></pre>
+   <p>A failed test is remembered until it passes, also when you run other tests in between. Run all tests again before you rely on the result: <code>--failed</code> doesn't notice that a change broke a test that passed before.</p>
+   <ul>
+    <li>If there is nothing to rerun in a module, no tests run in it and it passes.</li>
+    <li>If the tests of a module never ran (or were cleaned), all of them run.</li>
+    <li>If a remembered test isn't found anymore, e.g. because it was renamed, the run fails. Run all tests, or its whole suite, to forget it.</li>
+    <li>Some frameworks (utest, weaver) can't run a single test, so its whole suite runs.</li>
+   </ul>
+   <p>The <code>test</code> and <code>testInMemory</code> tasks remember their failures separately, in <code>.deder/out/&lt;module-id&gt;/&lt;task&gt;/failed-tests.json</code>.</p>
    <h2 id="framework-arguments">Framework arguments<a href="#framework-arguments" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Test task arguments before a literal <code>--</code> select suites or tests. Arguments after it are passed unchanged to each test framework. For example, MUnit supports tag filters:</p>
    <pre><code class="language-sh hljs language-bash" data-highlighted="yes">deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> -m app-test example.MySuite -- --exclude-tags=Slow

@@ -80,6 +80,7 @@ deder exec -t test -m mymodule-test            # tests of one module
 deder exec -t test com.example.MySuite         # one suite
 deder exec -t test com.example.MySuite#myTest  # one test
 deder exec -t test com.example.%               # suites matching a prefix
+deder exec -t test --failed                    # only the tests that failed before
 </code></pre>
    <h2 id="explore-the-build-with-structured-output">Explore the build with structured output<a href="#explore-the-build-with-structured-output" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>modules</code>, <code>tasks</code>, <code>plan</code> and <code>exec</code> accept <code>--format</code> (<code>-f</code>): <code>plain</code>, <code>json</code>, <code>densejson</code>, <code>dot</code> or <code>mermaid</code>. <code>densejson</code> is JSON without whitespace, the most compact for agents:</p>
@@ -128,6 +129,7 @@ For Deder docs, use Context7 library <span class="hljs-code">`/sake92/deder`</sp
 <span class="hljs-bullet">-</span> Scope work with <span class="hljs-code">`-m &lt;module&gt;`</span> and <span class="hljs-code">`-t &lt;task&gt;`</span>, don't build the whole project.
   <span class="hljs-code">`%`</span> is a wildcard and <span class="hljs-code">`~`</span> excludes, e.g. <span class="hljs-code">`-m app% -m ~app-test`</span>.
 <span class="hljs-bullet">-</span> Run tests selectively: <span class="hljs-code">`deder exec -t test -m &lt;module&gt;`</span>, <span class="hljs-code">`deder exec -t test &lt;suite&gt;`</span>, <span class="hljs-code">`deder exec -t test &lt;suite&gt;#&lt;test&gt;`</span>.
+<span class="hljs-bullet">-</span> When fixing failing tests, repeat <span class="hljs-code">`deder exec -t test --failed -m &lt;module&gt;`</span> until they pass: it runs only the tests that failed before. Then run all tests of the affected modules, because <span class="hljs-code">`--failed`</span> doesn't notice newly broken tests.
 <span class="hljs-bullet">-</span> Explore the build with <span class="hljs-code">`deder modules`</span>, <span class="hljs-code">`deder tasks -m &lt;module&gt;`</span> and <span class="hljs-code">`deder plan -m &lt;module&gt; -t &lt;task&gt;`</span>, add <span class="hljs-code">`--format densejson`</span> for compact JSON.
 <span class="hljs-bullet">-</span> If the server won't start or the build behaves strangely, run <span class="hljs-code">`deder doctor`</span> and follow its hints.
   <span class="hljs-code">`deder shutdown`</span> stops a stuck server, logs are in <span class="hljs-code">`.deder/logs/server.log`</span>.
