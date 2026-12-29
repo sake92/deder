@@ -4,7 +4,8 @@ import java.time.Duration
 import java.util.concurrent.{CountDownLatch, ExecutionException, FutureTask, TimeUnit, TimeoutException}
 import java.util.concurrent.atomic.AtomicInteger
 import ba.sake.deder.core.{CacheStatsRegistry, ServerNotificationsLogger}
-import coursierapi.{Artifact, Dependency as CoursierDependency, FetchResult}
+import coursierapi.{Artifact, Dependency as CoursierDependency, FetchResult, MavenRepository, Repository}
+import coursierapi.error.ResolutionError
 
 class DependencyResolverCacheSuite extends munit.FunSuite {
 
@@ -102,7 +103,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
           boms: Seq[CoursierDependency],
-          forcedVersions: Seq[CoursierDependency]
+          forcedVersions: Seq[CoursierDependency],
+          repositories: Seq[Repository]
       ): FetchResult =
         if attempts.incrementAndGet() == 1 then
           throw new RuntimeException("wrapped", new java.nio.file.NoSuchFileException("/cache/x.pom"))
@@ -112,6 +114,38 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
     assertEquals(attempts.get(), 2)
   }
 
+  /** Records if `~/.m2` was among the repositories of each fetch. */
+  private class MavenLocalResolver(foundRemotely: Boolean)
+      extends DependencyResolver(DependencyResolver.assembleRepositories(Seq.empty, true), CacheStatsRegistry()) {
+    var usedMavenLocal = Seq.empty[Boolean]
+    override protected def fetchOnce(
+        dependencies: Seq[CoursierDependency],
+        notifications: Option[ServerNotificationsLogger],
+        boms: Seq[CoursierDependency],
+        forcedVersions: Seq[CoursierDependency],
+        repositories: Seq[Repository]
+    ): FetchResult = {
+      val hasMavenLocal = repositories.exists {
+        case m: MavenRepository => m.getBase.endsWith(".m2/repository")
+        case _                  => false
+      }
+      usedMavenLocal = usedMavenLocal ++ Seq(hasMavenLocal)
+      if foundRemotely || hasMavenLocal then stubResult() else throw ResolutionError.of("not found")
+    }
+  }
+
+  test("doFetch doesn't use ~/.m2 when the other repositories have everything") {
+    val resolver = new MavenLocalResolver(foundRemotely = true)
+    resolver.doFetch(Seq(CoursierDependency.of("example", "lib", "1.0")))
+    assertEquals(resolver.usedMavenLocal, Seq(false))
+  }
+
+  test("doFetch uses ~/.m2 for what the other repositories don't have") {
+    val resolver = new MavenLocalResolver(foundRemotely = false)
+    resolver.doFetch(Seq(CoursierDependency.of("example", "lib", "1.0")))
+    assertEquals(resolver.usedMavenLocal, Seq(false, true))
+  }
+
   test("doFetch does not retry other failures") {
     val attempts = new AtomicInteger()
     val resolver = new DependencyResolver(Seq.empty, CacheStatsRegistry()) {
@@ -119,7 +153,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
           boms: Seq[CoursierDependency],
-          forcedVersions: Seq[CoursierDependency]
+          forcedVersions: Seq[CoursierDependency],
+          repositories: Seq[Repository]
       ): FetchResult = {
         attempts.incrementAndGet()
         throw new RuntimeException("not found")
@@ -137,7 +172,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
           boms: Seq[CoursierDependency],
-          forcedVersions: Seq[CoursierDependency]
+          forcedVersions: Seq[CoursierDependency],
+          repositories: Seq[Repository]
       ): FetchResult = {
         maxRunning.accumulateAndGet(running.incrementAndGet(), math.max)
         Thread.sleep(50)
