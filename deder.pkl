@@ -244,6 +244,16 @@ local const client = new JavaModule {
   }
 }
 
+local const clientTest = new ScalaTestModule {
+  id = "client-test"
+  root = "client/test"
+  scalaVersion = scalaVer
+  moduleDeps { client }
+  deps {
+    "com.lihaoyi::os-lib:\(versions.osLib)"
+  }
+} |> withMunit |> withJunitXmlReport
+
 local const integrationTestSupport = new ScalaModule {
   id = "integration-test-support"
   root = "integration/test-support"
@@ -434,6 +444,7 @@ modules {
   testRunner
   ...serverModules.all
   client
+  clientTest
   integrationTestSupport
   integrationTest
   bspIntegrationTest
