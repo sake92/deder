@@ -124,6 +124,9 @@ CLI communication uses newline-delimited JSON over Unix sockets. Message types a
 ### Paths
 `DederPath` wraps project-root-relative `os.SubPath`. Always resolve to absolute via `.absPath`. The project root is set via `DederGlobals.projectRootDir` (from system property `DEDER_PROJECT_ROOT_DIR`).
 
+### Code health
+[Codeps](https://github.com/sake92/codeps) finds dependency cycles and hubs in the server: `./scripts/code-health.sh` adds a snapshot to `.codeps/server.ndjson` and generates the [code health page](https://sake92.github.io/deder/code-health/). The docs workflow generates the page for every push to `main`. Commit a snapshot of `main` only after a release or a big refactor, not in every PR. The full report is in `.codeps/out/` (not committed). Don't add cycles between files.
+
 ## Conventions
 
 - **Scala 3.9.0 LTS** (keep Scala on the LTS line for future updates) with `os-lib` for filesystem ops, `tupson` for JSON serialization, `mainargs` for CLI parsing

@@ -42,4 +42,6 @@ they show up in the IDE's Problems panel instead of only in a popup:
 - The same problem from several modules (e.g. a dependency in a template) is listed once. All of a file's build
   problems are published under one build target.
 
+## Code health
 
+The [code health page](/code-health/index.html) shows how the dependencies between the server's files and packages change over time: cycles, hubs and the size of the public API. It is made with [Codeps](https://github.com/sake92/codeps).
