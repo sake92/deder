@@ -8,18 +8,14 @@ title: Multi-release JARs
 A [multi-release JAR](https://openjdk.org/jeps/238) has some classes more than once, for different Java versions.
 A library can this way support Java 17, and still use an API that is new in Java 22 when it runs there.
 
-Put the sources for newer Java versions in their own directories, and list them in `multiReleaseSources`:
+Put the sources for newer Java versions in their own directories, and list the versions in `multiReleaseSources`:
 
 ```pkl
 local const mylib: JavaModule = new {
   id = "mylib"
   javaVersion = "17"
   multiReleaseSources {
-    ["22"] {
-      sources { "src-java22" }
-      // optional, added to the javacOptions of the module
-      javacOptions { "--add-modules=jdk.incubator.vector" }
-    }
+    ["22"] {} // sources in src-java22
   }
 }
 ```
@@ -28,6 +24,16 @@ local const mylib: JavaModule = new {
 mylib
 ├── src/mylib/Memory.java          # Java 17 and newer
 └── src-java22/mylib/Memory.java   # replaces it on Java 22 and newer
+```
+
+The default directory depends on the [layout](/reference/project-layout.html): `src-java22`, or `src/main/java22` with
+`layout = "maven"` and the `sbt` ones. A version can also have its own directories and `javacOptions`:
+
+```pkl
+["22"] {
+  sources { "src/main/java-22" } // instead of the default one
+  javacOptions { "--add-modules=jdk.incubator.vector" } // added to those of the module
+}
 ```
 
 The `compile` task compiles `src-java22` too, with `--release 22`. Its classes go to `META-INF/versions/22` in the `jar`
@@ -52,7 +58,7 @@ local const mylibModules = new CreateJavaModules {
   root = "mylib"
   template = new JavaModule {
     javaVersion = "17"
-    multiReleaseSources { ["22"] { sources { "src-java22" } } }
+    multiReleaseSources { ["22"] {} }
   }
 }.get
 

@@ -37,9 +37,15 @@ object MultiRelease {
     case _: (ScalaJsModule | ScalaNativeModule) => Seq.empty
     case m: JavaModule =>
       val versions = m.multiReleaseSources.asScala.toSeq
-        .map((version, config) =>
-          MultiReleaseVersion(version.toInt, config.sources.asScala.toSeq, config.javacOptions.asScala.toSeq)
-        )
+        .map { (version, config) =>
+          val sources = config.sources.asScala.toSeq
+          MultiReleaseVersion(
+            version.toInt,
+            // Maven and sbt layouts set their own default in DederProject.pkl
+            if sources.isEmpty then Seq(s"src-java$version") else sources,
+            config.javacOptions.asScala.toSeq
+          )
+        }
         .sortBy(_.version)
       for
         javaVersion <- Option(m.javaVersion)

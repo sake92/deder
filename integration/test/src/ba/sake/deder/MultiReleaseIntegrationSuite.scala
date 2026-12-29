@@ -85,14 +85,14 @@ class MultiReleaseIntegrationSuite extends BaseIntegrationSuite {
 
       val configFile = projectPath / "deder.pkl"
       val config = os.read(configFile)
-      val java21 = """["21"] { sources { "src-java21" } }"""
+      val java21 = """["21"] {}"""
       assert(config.contains(java21))
       os.write.over(configFile, config.replace(java21, ""))
       val removedOutput = exec(projectPath, "run", "app")
       assert(removedOutput.contains("app uses base/17 helper"), removedOutput)
 
       Seq(
-        java21.replace("src-java21", "src-java12") -> "directory not found",
+        """["21"] { sources { "src-java12" } }""" -> "directory not found",
         java21.replace("\"21\"", "\"11\"") -> "must be newer than its `javaVersion` (11)"
       ).foreach { (replacement, expectedError) =>
         os.write.over(configFile, config.replace(java21, replacement))
@@ -101,6 +101,19 @@ class MultiReleaseIntegrationSuite extends BaseIntegrationSuite {
         assert(res.exitCode != 0, output)
         assert(output.contains(expectedError), output)
       }
+    }
+  }
+
+  test("the Maven layout has the versioned sources next to src/main/java") {
+    withTestProject("sample-projects/multi-release") { projectPath =>
+      val lib = projectPath / "lib"
+      os.makeDir.all(lib / "src/main")
+      os.move(lib / "src/lib", lib / "src/main/java/lib", createFolders = true)
+      os.move(lib / "src-java21", lib / "src/main/java21")
+      val configFile = projectPath / "deder.pkl"
+      os.write.over(configFile, os.read(configFile).replace("""root = "lib"""", "root = \"lib\"\n  layout = \"maven\""))
+      val output = exec(projectPath, "run", "app")
+      assert(output.contains("app uses 21/17 helper"), output)
     }
   }
 

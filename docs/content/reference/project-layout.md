@@ -21,6 +21,9 @@ The layout is controlled by the `layout` parameter on `CreateScalaModules`, `Cre
 
 For Java modules, replace `scala` with `java` and note that `maven`/`sbt` layouts do **not** add `src/main/scala` as an extra source.
 
+Java sources for [multi-release JARs](/howtos/multi-release-jars.html) are in `src-java<version>` in the `default` layout, and in
+`src/main/java<version>` in the others, e.g. `src/main/java22`. Only the versions listed in `multiReleaseSources` are compiled.
+
 ## Flat-style (`default`)
 
 The default layout uses a flat directory structure — main sources go directly under `src/` at the module root, and the test module lives in a `test/` subdirectory.

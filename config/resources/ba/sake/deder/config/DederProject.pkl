@@ -238,8 +238,9 @@ class JUnitXmlReportSettings {
 
 /// Java sources of a multi-release JAR for one Java version.
 class MultiReleaseSources {
-  /// Source directories, relative to module root, e.g. `src-java22`. Only for Java sources.
-  sources: Listing<String>(!isEmpty)
+  /// Source directories, relative to module root. Only for Java sources.
+  /// Defaults to `src-java<version>`, or `src/main/java<version>` in the `maven` and `sbt` layouts.
+  sources: Listing<String> = new Listing {}
   /// Added to the module's `javacOptions`, e.g. "--add-modules=jdk.incubator.vector".
   javacOptions: Listing<String> = new Listing {}
 }
@@ -284,7 +285,7 @@ open class JavaModule extends DederModule {
   javacOptions: Listing<String> = new Listing {}
   /// Sources of a multi-release JAR, by Java version: classes that replace those from `sources` on that Java version and newer.
   /// Each version is compiled with its own `--release`, into `META-INF/versions/<version>` of the JAR, e.g.
-  /// `multiReleaseSources { ["22"] { sources { "src-java22" } } }`.
+  /// `multiReleaseSources { ["22"] {} }` for the sources in `src-java22`.
   /// Versions must be newer than `javaVersion`, and need a JDK (see `javaHome`) that can compile for them.
   /// Tests and `run` use the classes for the Java version they run on. Not used by Scala.js and Scala Native modules.
   multiReleaseSources: Mapping<String(validMultiReleaseVersion(this)), MultiReleaseSources>
@@ -650,6 +651,7 @@ const function resolveLayout(layout: DirLayout, lang: String): I.LayoutConfig =
           mainScalaSrcBase = "src/main/scala"
           testScalaSrcBase = "src/test/scala"
           mainExtraSrc { "src/main/java" }
+          mainJavaSrcBase = "src/main/java"
           testExtraSrc { "src/test/java" }
           mainResources { "src/main/resources" }
           testResources { "src/test/resources" }
@@ -662,6 +664,7 @@ const function resolveLayout(layout: DirLayout, lang: String): I.LayoutConfig =
           mainScalaSrcBase = "src/main/java"
           testScalaSrcBase = "src/test/java"
           mainExtraSrc {}
+          mainJavaSrcBase = "src/main/java"
           testExtraSrc {}
           mainResources { "src/main/resources" }
           testResources { "src/test/resources" }
@@ -681,6 +684,21 @@ const function resolveLayout(layout: DirLayout, lang: String): I.LayoutConfig =
         versionStyle = style
         crossType = ct
       }
+
+/// Fills in the layout's directories for the Java versions that don't set their `sources`.
+const function multiReleaseSourcesOf(
+  _template: JavaModule,
+  cfg: I.LayoutConfig,
+): Mapping<String, MultiReleaseSources> =
+  if (cfg.mainJavaSrcBase == null)
+    _template.multiReleaseSources
+  else
+    new Mapping {
+      for (version, config in _template.multiReleaseSources) {
+        [version] =
+          if (config.sources.isEmpty) (config) { sources { "\(cfg.mainJavaSrcBase)\(version)" } } else config
+      }
+    }
 
 class JavaModules {
   main: JavaModule
@@ -709,6 +727,7 @@ const function javaModules(
       main = (_template) {
         id = baseId
         root = _root
+        multiReleaseSources = multiReleaseSourcesOf(_template, cfg)
         sources = new Listing {
           cfg.mainScalaSrcBase
           ...(cfg.mainExtraSrc)
@@ -780,6 +799,7 @@ const function scalaModulesWithTestId(
       main = (_template) {
         id = mainId
         root = _root
+        multiReleaseSources = multiReleaseSourcesOf(_template, cfg)
         sources = new Listing {
           cfg.mainScalaSrcBase
           ...(cfg.mainExtraSrc)
@@ -1098,6 +1118,7 @@ const function crossModules(
       jvm = (_template) {
         id = "\(baseId)-jvm-\(sv)"
         root = _root
+        multiReleaseSources = multiReleaseSourcesOf(_template, cfg)
         sources = new Listing {
           ...I.crossPlatformSources(
             sharedMainBase,

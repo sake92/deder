@@ -88,6 +88,9 @@ class LayoutConfig {
   mainScalaSrcBase: String
   testScalaSrcBase: String
   mainExtraSrc: Listing<String>
+  /// Directory of the main Java sources. Those of a multi-release JAR go next to it, e.g. `src/main/java22`.
+  /// Null in the default layout: the server uses `src-java22` there, as for modules without a layout.
+  mainJavaSrcBase: String?
   testExtraSrc: Listing<String>
   mainResources: Listing<String>
   testResources: Listing<String>

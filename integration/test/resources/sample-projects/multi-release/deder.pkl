@@ -5,7 +5,7 @@ local const lib = new CreateJavaModules {
   template = new JavaModule {
     javaVersion = "11"
     multiReleaseSources {
-      ["21"] { sources { "src-java21" } }
+      ["21"] {} // src-java21
       ["17"] { sources { "src-java17" }; javacOptions { "-parameters" } }
     }
     pomSettings = new PomSettings {
