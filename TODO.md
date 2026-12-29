@@ -1,10 +1,6 @@
 - release new prerelease
 - then plugins!
 
-In priority order:
-
-1. [ ] Publishing a BOM, for multi-module libraries (gap compared to [Maven 4](https://maven.apache.org/whatsnewinmaven4.html))
-
 Possible plugins: import sorting (impsort), Java API compatibility reports (japicmp) and resource filtering
 (`${project.version}`, git revision in `.properties` files) with `TaskBuilder.resourceGenerator`.
 

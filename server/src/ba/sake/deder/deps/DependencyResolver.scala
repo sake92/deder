@@ -465,6 +465,29 @@ object DependencyResolver {
     }.toMap
   }
 
+  /** Pairs each resolved dependency with its artifact file, the one with its classifier if it has any. Files are matched
+    * as in [[mainArtifactFiles]]; dependencies without a file (e.g. POM-only ones) are left out.
+    */
+  private[deder] def withArtifactFiles(
+      resolvedDeps: Seq[coursierapi.Dependency],
+      files: Seq[os.Path]
+  ): Seq[(coursierapi.Dependency, os.Path)] = {
+    val mainFiles = mainArtifactFiles(resolvedDeps, files)
+    resolvedDeps.flatMap { dep =>
+      val name = dep.getModule.getName
+      val version = dep.getVersion
+      val classifier = Option(dep.getPublication).flatMap(p => Option(p.getClassifier)).filter(_.nonEmpty)
+      val mainFile = mainFiles.get(s"${dep.getModule.getOrganization}:$name:$version")
+      val file = classifier match {
+        case Some(c) =>
+          // in the same directory as the main one
+          files.find(f => mainFile.forall(m => m / os.up == f / os.up) && f.last.startsWith(s"$name-$version-$c.")).orElse(mainFile)
+        case None => mainFile
+      }
+      file.map(dep -> _)
+    }.distinct
+  }
+
   /** A dependency whose artifacts coursier may re-download in place. */
   private[deder] def isChanging(dependency: CoursierDependency): Boolean = {
     val version = dependency.getVersion

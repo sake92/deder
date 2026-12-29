@@ -377,6 +377,18 @@ class JavaTestModule extends JavaModule {
   }
 }
 
+/// A BOM (Maven "bill of materials") to publish: a POM with the versions of this project's modules.
+/// Users add it to their `bomDeps` (or import it in Maven and Gradle) and leave out the versions of the modules it lists.
+/// It has no code, so it publishes only a POM. `deps` and `moduleDeps` are not allowed.
+/// `forcedVersions` adds versions of other libraries to it, and `bomDeps` imports other BOMs.
+class BomModule extends JavaModule {
+  /// Modules of this project to list in the BOM. They must be published too (`publish = true`).
+  /// Listing a module doesn't compile it, and modules of different Scala versions and platforms can be in the same BOM.
+  managedModules: Listing<JavaModule> = new Listing {}
+  publish = true
+  bspVisible = false
+}
+
 typealias ScalaBinaryVersion = "2.12" | "2.13" | "3"
 
 open class ScalaModule extends JavaModule {

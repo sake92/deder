@@ -52,6 +52,20 @@ class PublishValidatorSuite extends munit.FunSuite {
     assert(!ex.getMessage.contains("org.example:stable:1.0.0"))
   }
 
+  test("snapshot versions in a BOM should fail") {
+    val pomFile = os.temp(
+      PomGenerator.generate(
+        "com.example", "bom", "1.0.0", Seq.empty, validPomSettings(), Seq.empty,
+        packaging = "pom",
+        managedModules = Seq(PomSettings("com.example", "core", "1.0.1-SNAPSHOT"))
+      )
+    )
+    val ex = intercept[RuntimeException] {
+      PublishValidator.validateForSonatypeCentral("bom", validPomSettings(), "1.0.0", pomFile)
+    }
+    assert(ex.getMessage.contains("com.example:core:1.0.1-SNAPSHOT"))
+  }
+
   test("null pomSettings") {
     val ex = intercept[RuntimeException] {
       PublishValidator.validateForSonatypeCentral("my-module", null, "1.0.0")

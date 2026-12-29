@@ -22,7 +22,11 @@ object PublishValidator {
   ): Unit = {
     val reader = new MavenXpp3Reader()
     val pom = reader.read(new StringReader(os.read(pomFile)))
-    validateForSonatypeCentral(moduleId, pomSettings, resolvedVersion, pom.getDependencies.asScala.toSeq)
+    // a BOM has only managed dependencies
+    val managed =
+      if pom.getPackaging == "pom" then Option(pom.getDependencyManagement).toSeq.flatMap(_.getDependencies.asScala)
+      else Seq.empty
+    validateForSonatypeCentral(moduleId, pomSettings, resolvedVersion, pom.getDependencies.asScala.toSeq ++ managed)
   }
 
   def validateForSonatypeCentral(

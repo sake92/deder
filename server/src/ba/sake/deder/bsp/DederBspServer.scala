@@ -16,7 +16,7 @@ import io.opentelemetry.api.trace.StatusCode as OtelStatusCode
 import ba.sake.deder.{CompileResult => _, _}
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.config.DederProject.DederModule
-import ba.sake.deder.deps.{Dependency, DependencyJars}
+import ba.sake.deder.deps.{Dependency, DependencyJars, DependencyResolver}
 import ba.sake.deder.config.DederProject.ModuleType
 import ba.sake.deder.scalajs.ScalaJsTasks
 import ba.sake.deder.scalanative.ScalaNativeTasks
@@ -588,14 +588,17 @@ class DederBspServer(
       resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
         val moduleId = module.id
         try {
-          val dependencies = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.dependenciesTask)(Seq.empty)
+          // same dependencies as on the classpath, see dependencyJarsTask
+          val dependencies =
+            tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.mandatoryDependenciesTask)(Seq.empty) ++
+              tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.allDependenciesTask)(Seq.empty)
           val fetchRes = projectStateData.dependencyResolver.fetch(dependencies)
-          // assuming that dependencies and artifacts are in the same order, 1:1 mapping
-          val depsWithArtifacts = fetchRes.getDependencies.asScala
-            .zip(fetchRes.getArtifacts.asScala)
-            .map { case (dep, entry) => (dep, entry.getKey, entry.getValue) }
-          val depItems = depsWithArtifacts.map { case (dep, artifact, file) =>
-            val mavenDependencyModuleArtifact = MavenDependencyModuleArtifact(file.toURI.toString)
+          val depsWithFiles = DependencyResolver.withArtifactFiles(
+            fetchRes.getDependencies.asScala.toSeq,
+            fetchRes.getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
+          )
+          val depItems = depsWithFiles.map { case (dep, file) =>
+            val mavenDependencyModuleArtifact = MavenDependencyModuleArtifact(file.toNIO.toUri.toString)
             if dep.getPublication != null then
               mavenDependencyModuleArtifact.setClassifier(dep.getPublication.getClassifier)
             val mavenDependencyModule = MavenDependencyModule(
@@ -633,7 +636,7 @@ class DederBspServer(
       resolveVisibleTargets(projectStateData, params.getTargets.asScala.toSeq).map { case (targetId, module) =>
         val moduleId = module.id
         val sourceArtifactFiles =
-          tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.depSourcesTask)(Seq.empty)
+          tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.depSourcesTask)(DependencyJars(Seq.empty)).files
             .map(_.toNIO.toUri.toString)
         DependencySourcesItem(targetId, sourceArtifactFiles.asJava)
       }

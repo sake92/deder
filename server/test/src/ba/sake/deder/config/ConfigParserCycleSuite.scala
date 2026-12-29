@@ -15,7 +15,7 @@ class ConfigParserCycleSuite extends munit.FunSuite {
   private def assertCycleError(results: Seq[Either[String, DederProject]], expectedCycle: String)(using munit.Location) =
     results.foreach { result =>
       val err = result.left.getOrElse(fail(s"expected an error, got $result"))
-      assert(err.contains(s"Cyclic module dependencies (in moduleDeps, javacAnnotationProcessorModuleDeps or scalacPluginModuleDeps): $expectedCycle"), err)
+      assert(err.contains(s"Cyclic module dependencies (in moduleDeps, javacAnnotationProcessorModuleDeps, scalacPluginModuleDeps or managedModules): $expectedCycle"), err)
     }
 
   test("reports a 2-module moduleDeps cycle instead of crashing") {
@@ -72,6 +72,17 @@ class ConfigParserCycleSuite extends munit.FunSuite {
           |""".stripMargin
       ),
       "app -> plugin -> app"
+    )
+  }
+
+  test("reports a BOM that lists itself") {
+    assertCycleError(
+      parseBoth(
+        """local const bom: BomModule = new { id = "bom"; managedModules { bom } }
+          |modules { bom }
+          |""".stripMargin
+      ),
+      "bom -> bom"
     )
   }
 

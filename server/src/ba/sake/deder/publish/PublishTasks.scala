@@ -271,6 +271,46 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       Seq(pom.toSeq, directDepsPoms)
     }
 
+  private val managedModulesPomSettingsTask: OtherModulesTask[Option[PomSettings]] = OtherModulesTask(
+    name = "managedModulesPomSettings",
+    modules = {
+      case m: BomModule => m.managedModules.asScala.toSeq
+      case _            => Seq.empty
+    },
+    task = pomSettingsTask,
+    description = "Publication coordinates of the modules in `managedModules`",
+    category = "Publishing",
+    internal = true
+  )
+
+  // Uncached: it checks settings that are not in its inputs
+  private val managedModulesTask = TaskBuilder
+    .make[Seq[PomSettings]](
+      name = "managedModules",
+      category = "Publishing",
+      internal = true
+    )
+    .withDescription("Checked publication coordinates of the modules listed in a BOM")
+    .dependsOn(managedModulesPomSettingsTask)
+    .build { ctx =>
+      ctx.module match {
+        case bom: BomModule =>
+          if !bom.deps.isEmpty || !bom.moduleDeps.isEmpty then
+            throw DederException(
+              s"BOM module '${bom.id}' can't have `deps` or `moduleDeps`. " +
+                "List modules in `managedModules`, and other libraries in `forcedVersions`."
+            )
+          val unpublished = bom.managedModules.asScala.toSeq.filterNot(_.publish).map(m => s"'${m.id}'")
+          if unpublished.nonEmpty then
+            throw DederException(
+              s"BOM module '${bom.id}' lists modules that are not published: ${unpublished.mkString(", ")}. " +
+                "Set `publish = true` on them, or remove them from `managedModules`."
+            )
+          ctx.depResults._1.flatten.distinct
+        case _ => Seq.empty
+      }
+    }
+
   val sourcesJarTask = CachedTaskBuilder
     .make[Option[DederPath]](name = "sourcesJar", category = "Publishing")
     .withDescription("Package module sources as a JAR")
@@ -526,6 +566,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(javadocJarTask)
     .dependsOn(coreTasks.bomsTask)
     .dependsOn(coreTasks.forcedCoordinatesTask)
+    .dependsOn(managedModulesTask)
     .withCacheVersion(1) // classifier and type of dependencies in the POM
     .build { ctx =>
       val (
@@ -538,16 +579,20 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
         sourcesJarOpt,
         javadocJarOpt,
         boms,
-        forcedVersions
+        forcedVersions,
+        managedModules
       ) = ctx.depResults
       pomOpt.zip(sourcesJarOpt).zip(javadocJarOpt).map { case ((pom, sourcesJar), javadocJar) =>
         val artifactBaseName = s"${pom.artifactId}-${pom.version}"
         val artifactsDir = ctx.out / "artifacts"
         os.remove.all(artifactsDir)
         os.makeDir.all(artifactsDir)
-        os.copy.over(jar.absPath, artifactsDir / s"${artifactBaseName}.jar")
-        os.copy.over(sourcesJar.absPath, artifactsDir / s"${artifactBaseName}-sources.jar")
-        os.copy.over(javadocJar.absPath, artifactsDir / s"${artifactBaseName}-javadoc.jar")
+        val isBom = ctx.module.isInstanceOf[BomModule]
+        if !isBom then {
+          os.copy.over(jar.absPath, artifactsDir / s"${artifactBaseName}.jar")
+          os.copy.over(sourcesJar.absPath, artifactsDir / s"${artifactBaseName}-sources.jar")
+          os.copy.over(javadocJar.absPath, artifactsDir / s"${artifactBaseName}-javadoc.jar")
+        }
         val pomSettings = ctx.module match {
           case jm: JavaModule => jm.pomSettings
         }
@@ -563,7 +608,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
             pomSettings,
             moduleDepsPomSettingsClean,
             boms,
-            forcedVersions
+            forcedVersions,
+            packaging = if isBom then "pom" else "jar",
+            managedModules = managedModules
           )
         val pomXmlPath = artifactsDir / s"${artifactBaseName}.pom"
         os.write.over(pomXmlPath, pomXmlContent)
@@ -740,6 +787,8 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     shadeRulesTask,
     assemblyTask,
     moduleDepsPomSettingsTask,
+    managedModulesPomSettingsTask,
+    managedModulesTask,
     sourcesJarTask,
     javadocJarTask,
     allSourcesTask,

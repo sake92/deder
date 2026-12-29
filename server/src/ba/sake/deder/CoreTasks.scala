@@ -1654,26 +1654,37 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       isResultSuccessful = _.success
     )
 
-  /** Source JARs for all transitive dependencies (used by BSP). Fetches source JARs in parallel with per-dep timeout so
-    * a single slow or missing-sources artifact never stalls the whole import.
+  /** Source JARs of everything on the compile classpath (used by BSP): the same dependencies as `dependencyJars`, plus
+    * the compile-only ones. Fetches source JARs in parallel with per-dep timeout so a single slow or missing-sources
+    * artifact never stalls the whole import.
+    *
+    * Uncached: a source JAR that failed to download would stay missing until the dependencies change.
     */
-  val depSourcesTask = CachedTaskBuilder
-    .make[Seq[os.Path]](
+  val depSourcesTask = TaskBuilder
+    .make[DependencyJars](
       name = "depSources",
       category = "Dependencies",
       internal = true
     )
-    .dependsOn(dependenciesTask)
+    .dependsOn(mandatoryDependenciesTask)
+    .dependsOn(allDependenciesTask)
+    .dependsOn(compileOnlyDependenciesTask)
     .build { ctx =>
-      val dependencies = ctx.depResults._1
-      if dependencies.isEmpty then Seq.empty
-      else
-        try ctx.dependencyResolver.fetchSourceFiles(dependencies, Some(ctx.notifications))
+      val (mandatoryDependencies, dependencies, compileOnlyDependencies) = ctx.depResults
+      def fetchSources(deps: Seq[Dependency]): Seq[os.Path] =
+        try ctx.dependencyResolver.fetchSourceFiles(deps, Some(ctx.notifications))
         catch {
           case NonFatal(e) =>
             logger.warn(s"[depSources] Failed to fetch source JARs: ${e.getMessage}")
             Seq.empty
         }
+      val sources = fetchSources(mandatoryDependencies ++ dependencies)
+      // Resolved separately, like compileOnlyJars, so they don't change the versions above.
+      // The classpath versions win: skip other versions of the same artifact (`<org>/<name>/<version>/<file>`).
+      val artifactDirs = sources.map(_ / os.up / os.up).toSet
+      val compileOnlySources =
+        fetchSources(compileOnlyDependencies).filterNot(f => artifactDirs.contains(f / os.up / os.up))
+      DependencyJars((sources ++ compileOnlySources).distinct)
     }
 
   /** Sleeps for N seconds. Useful for testing server/task locking.
