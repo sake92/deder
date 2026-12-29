@@ -37,27 +37,28 @@ object ForkedTests {
           (m.forkEnv.asScala.to(Map), resolve(m.testParallelism.toInt), resolve(m.maxTestForks.toInt))
         case _ => (Map.empty, cpus, cpus)
       }
-      val testOptions = DederTestOptions.fromArgs(args)
       val clientEnv = RequestContext.current.get().envVars
       val mergedEnv = clientEnv ++ forkEnv // forkEnv wins on conflict
-      val forkedRun = ForkedTestOrchestrator.run(
-        discoveredTests = discoveredTests,
-        runtimeClasspath = runClasspath,
-        workingDir = workingDir(module),
-        jvmOptions = jvmOptions,
-        envVars = mergedEnv,
-        javaHome = javaHome.map(_.toString),
-        testOptions = testOptions,
-        notifications = notifications,
-        moduleId = module.id,
-        outDir = outDir,
-        testParallelism = testParallelism,
-        maxTestForks = maxTestForks,
-        flushIntervalMs = DederGlobals.forkTestFlushIntervalMs
-      )
-      JUnitXmlReportWriter
-        .outputDir(module, forkedRun.runDir)
-        .foreach(JUnitXmlReportWriter.writeReports(forkedRun.results, _))
-      forkedRun.results.withUnmatchedSelectors(testOptions.testSelectors)
+      FailedTests.run(args, outDir, notifications, module.id) { testOptions =>
+        val forkedRun = ForkedTestOrchestrator.run(
+          discoveredTests = discoveredTests,
+          runtimeClasspath = runClasspath,
+          workingDir = workingDir(module),
+          jvmOptions = jvmOptions,
+          envVars = mergedEnv,
+          javaHome = javaHome.map(_.toString),
+          testOptions = testOptions,
+          notifications = notifications,
+          moduleId = module.id,
+          outDir = outDir,
+          testParallelism = testParallelism,
+          maxTestForks = maxTestForks,
+          flushIntervalMs = DederGlobals.forkTestFlushIntervalMs
+        )
+        JUnitXmlReportWriter
+          .outputDir(module, forkedRun.runDir)
+          .foreach(JUnitXmlReportWriter.writeReports(forkedRun.results, _))
+        forkedRun.results
+      }
     }
 }

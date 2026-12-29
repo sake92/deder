@@ -63,6 +63,7 @@ class TabCompleter(moduleIds: Seq[String], taskIds: Seq[String], toolNames: Seq[
       FlagDef("--log-level", Some("-l"), Some(ValueType.LogLevels)),
       FlagDef("--format", Some("-f"), Some(ValueType.OutputFormats)),
       FlagDef("--watch", Some("-w"), None),
+      FlagDef("--failed", None, None),
       FlagDef("--no-color", None, None)
     ),
     // handled by the client (ShutdownCommand.java)

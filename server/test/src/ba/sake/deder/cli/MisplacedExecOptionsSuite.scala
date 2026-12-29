@@ -20,6 +20,12 @@ class MisplacedExecOptionsSuite extends munit.FunSuite {
     assertEquals(taskArgs("-t", "test", "~my.Suite"), Right(Seq("~my.Suite")))
   }
 
+  test("accepts --failed only for test tasks") {
+    assertEquals(parseExecOptions(Seq("-t", "test", "--failed", "my.Suite")).map(_.failed.value), Right(true))
+    val compile = parseExecOptions(Seq("--failed"))
+    assert(compile.left.exists(_.contains("works only with tasks test and testInMemory, not with 'compile'")), compile)
+  }
+
   test("finds deder exec options among task args") {
     assertEquals(misplacedExecOptions(Seq("nope.Suite", "--format", "json")), Seq("--format"))
     assertEquals(misplacedExecOptions(Seq("Main", "-w", "--watch")), Seq("-w", "--watch"))

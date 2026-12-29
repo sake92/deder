@@ -70,7 +70,7 @@ object ForkedTestOrchestrator extends StrictLogging {
         discoveredTests.flatMap { dft =>
           val testClassNames = dft.testClasses.map(_.className)
           val classSelectors = testOptions.testSelectors.map { ts =>
-            ts.split("#") match {
+            ts.split("#", 2) match {
               case Array(classNameSelector, _) => classNameSelector
               case _                           => ts
             }

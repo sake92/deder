@@ -32,6 +32,25 @@ A selector usually matches suites in only some of the test modules, which is fin
 But if a selector matches no test in **any** module, the run fails with
 `No tests matched selector(s): ...`, so a mistyped suite name in CI doesn't pass silently with 0 tests.
 
+## Rerunning failed tests
+
+```sh
+deder exec -t test --failed                  # only the tests that failed before, in all modules
+deder exec -t test --failed -m app-test      # in one module
+deder exec -t test --failed example.%        # of matching suites
+deder exec -t test --failed --watch          # after each change, until none are left
+```
+
+A failed test is remembered until it passes, also when you run other tests in between.
+Run all tests again before you rely on the result: `--failed` doesn't notice that a change broke a test that passed before.
+
+- If there is nothing to rerun in a module, no tests run in it and it passes.
+- If the tests of a module never ran (or were cleaned), all of them run.
+- If a remembered test isn't found anymore, e.g. because it was renamed, the run fails. Run all tests, or its whole suite, to forget it.
+- Some frameworks (utest, weaver) can't run a single test, so its whole suite runs.
+
+The `test` and `testInMemory` tasks remember their failures separately, in `.deder/out/<module-id>/<task>/failed-tests.json`.
+
 ## Framework arguments
 
 Test task arguments before a literal `--` select suites or tests. Arguments after it

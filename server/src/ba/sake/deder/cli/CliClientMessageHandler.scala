@@ -15,6 +15,7 @@ import io.opentelemetry.api.trace.{Span, SpanBuilder, StatusCode}
 import ba.sake.deder.OTEL
 import ba.sake.deder.config.DederProject.DederModule
 import ba.sake.deder.deps.Dependency
+import ba.sake.deder.testing.FailedTests
 import org.jgrapht.Graph
 import org.jgrapht.graph.DefaultEdge
 
@@ -452,9 +453,10 @@ class CliClientMessageHandler(
                   )
                 )
               }
-              val argss =
+              val taskArgs =
                 if cliOptions.args.value.headOption == Some("--") then cliOptions.args.value.tail
                 else cliOptions.args.value
+              val argss = (if cliOptions.failed.value then Seq(FailedTests.Flag) else Seq.empty) ++ taskArgs
               projectState.executeCLI(
                 cliOptions.modules,
                 cliOptions.task,
@@ -694,7 +696,9 @@ object CliClientMessageHandler {
 
   // keep in sync with DederCliExecOptions
   private val execOptions =
-    Set("-t", "--task", "-m", "--modules", "-l", "--log-level", "-f", "--format", "-w", "--watch", "--no-color")
+    Set("-t", "--task", "-m", "--modules", "-l", "--log-level", "-f", "--format", "-w", "--watch", "--failed", "--no-color")
+
+  private val testTasks = Seq("test", "testInMemory")
 
   /** Parses exec options. mainargs stops at the first argument it doesn't know and passes the rest to the task, so a
     * mistyped option (`--wacth`) would be silently ignored: fail instead. Task args that look like options go after `--`.
@@ -702,6 +706,8 @@ object CliClientMessageHandler {
   private[cli] def parseExecOptions(args: Seq[String]): Either[String, DederCliExecOptions] =
     mainargs.Parser[DederCliExecOptions].constructEither(args, autoPrintHelpAndExit = None).flatMap { options =>
       options.args.value.headOption.filter(arg => arg.startsWith("-") && arg != "-" && arg != "--") match {
+        case None if options.failed.value && !testTasks.contains(options.task) =>
+          Left(s"Option '--failed' works only with tasks ${testTasks.mkString(" and ")}, not with '${options.task}'")
         case None => Right(options)
         case Some(arg) =>
           val name = arg.takeWhile(_ != '=')

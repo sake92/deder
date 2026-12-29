@@ -61,11 +61,19 @@ object TestResultsSummary {
           val failedTestsSummary = selectors
             .map(selector => s"       - $selector")
             .mkString("\n")
-          val counts = renderFailureCounts(res.failed, res.errors)
+          val counts = renderFailureCounts(res.failed, res.errors, res.notRerun.size)
+          val notRerunSummary =
+            if res.notRerun.isEmpty then ""
+            else
+              res.notRerun.map(selector => s"         - $selector").mkString(
+                "       Failed before, but not found now (renamed or removed?). Run all tests to forget them:\n",
+                "\n",
+                ""
+              )
           val rerunSummary = rerunPlan
             .map(plan => s"       Re-run:\n         ${renderRerunCommand(plan)}")
             .getOrElse("")
-          Seq(s"  🔴 FAILED $moduleId ($counts)", failedTestsSummary, rerunSummary)
+          Seq(s"  🔴 FAILED $moduleId ($counts)", failedTestsSummary, rerunSummary, notRerunSummary)
             .filter(_.trim.nonEmpty)
             .mkString("\n")
         }
@@ -104,10 +112,11 @@ object TestResultsSummary {
     if parts.isEmpty then "0 passed" else parts.mkString(", ")
   }
 
-  private def renderFailureCounts(failed: Int, errors: Int): String = {
+  private def renderFailureCounts(failed: Int, errors: Int, notRerun: Int): String = {
     val failurePart = Option.when(failed > 0)(s"$failed failed")
     val errorPart = Option.when(errors > 0)(s"$errors errored")
-    Seq(failurePart, errorPart).flatten.mkString(", ")
+    val notRerunPart = Option.when(notRerun > 0)(s"$notRerun not found")
+    Seq(failurePart, errorPart, notRerunPart).flatten.mkString(", ")
   }
 
   private def renderRerunCommand(plan: TestRerunPlan): String = {
@@ -123,24 +132,25 @@ object TestResultsSummary {
     }
     if safeCharacters then value
     else {
-      val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"")
+      val escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\\$").replace("`", "\\`")
       s"\"$escaped\""
     }
   }
 
   private def rerunPlan(moduleId: String, results: DederTestResults): Option[TestRerunPlan] = {
-    val selectors = results.suites
-      .flatMap { suite =>
-        suite.testCases.collect {
-          case testCase
-              if testCase.status == DederTestStatus.Failure || testCase.status == DederTestStatus.Error =>
-            renderSelector(suite.name, testCase.name)
-        }
-      }
-      .distinct
-      .sorted
+    val selectors = failedSelectors(results)
     Option.when(selectors.nonEmpty)(TestRerunPlan(moduleId, selectors))
   }
+
+  /** Selectors that run only the tests that failed. */
+  private[testing] def failedSelectors(results: DederTestResults): Seq[String] =
+    selectors(results, status => status == DederTestStatus.Failure || status == DederTestStatus.Error)
+
+  private[testing] def selectors(results: DederTestResults, include: DederTestStatus => Boolean): Seq[String] =
+    results.suites
+      .flatMap(suite => suite.testCases.filter(t => include(t.status)).map(t => renderSelector(suite.name, t.name)))
+      .distinct
+      .sorted
 
   private def renderSelector(suiteName: String, testCaseName: String): String = {
     val suitePrefix = s"$suiteName."

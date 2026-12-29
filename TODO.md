@@ -5,9 +5,8 @@
 
 In priority order:
 
-1. [ ] Rerun only failed tests: `test` always runs everything (Maven has `--resume`)
-2. [ ] Publishing a BOM, for multi-module libraries
-3. [ ] Java modules (JPMS): no module path support found. Wait for demand
+1. [ ] Publishing a BOM, for multi-module libraries
+2. [ ] Java modules (JPMS): no module path support found. Wait for demand
 
 ## Gaps found by building Hardwood (https://github.com/hardwood-hq/hardwood)
 

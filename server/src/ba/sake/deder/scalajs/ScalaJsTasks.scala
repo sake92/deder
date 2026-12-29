@@ -1,7 +1,7 @@
 package ba.sake.deder.scalajs
 
 import ba.sake.deder.config.DederProject.{ModuleType, ScalaJsModule, ScalaJsModuleKind, ScalaJsTestModule}
-import ba.sake.deder.testing.{DederTestOptions, DederTestResults, JUnitXmlReportWriter, TestResultsSummary}
+import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, TestResultsSummary}
 import ba.sake.deder.*
 
 class ScalaJsTasks(coreTasks: CoreTasks) {
@@ -159,18 +159,19 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
         val (linkedJsDir, discoveredTests) = ctx.depResults
         OutputCaptureContext.withCapture(ctx.notifications, ctx.module.id) {
           val jsModule = ctx.module.asInstanceOf[ScalaJsTestModule]
-          val testOptions = DederTestOptions.fromArgs(ctx.args)
           val worker = ScalaJsWorkerLoader.load(jsModule.scalaJsVersion, ctx.dependencyResolver, ctx.notifications)
           val runner = new ScalaJsTestRunner(worker, ctx.notifications, ctx.module.id)
-          val results = runner.run(
-            discoveredTests = discoveredTests,
-            linkedJsDir = linkedJsDir.absPath,
-            moduleKind = jsModule.moduleKind,
-            testOptions = testOptions,
-            testParallelism = { val n = jsModule.testParallelism.toInt; if n == 0 then Runtime.getRuntime.availableProcessors() else n }
-          )
-          JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
-          results.withUnmatchedSelectors(testOptions.testSelectors)
+          FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
+            val results = runner.run(
+              discoveredTests = discoveredTests,
+              linkedJsDir = linkedJsDir.absPath,
+              moduleKind = jsModule.moduleKind,
+              testOptions = testOptions,
+              testParallelism = { val n = jsModule.testParallelism.toInt; if n == 0 then Runtime.getRuntime.availableProcessors() else n }
+            )
+            JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
+            results
+          }
         }
       },
       isResultSuccessful = _.success

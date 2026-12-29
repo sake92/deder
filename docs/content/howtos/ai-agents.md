@@ -33,6 +33,7 @@ deder exec -t test -m mymodule-test            # tests of one module
 deder exec -t test com.example.MySuite         # one suite
 deder exec -t test com.example.MySuite#myTest  # one test
 deder exec -t test com.example.%               # suites matching a prefix
+deder exec -t test --failed                    # only the tests that failed before
 ```
 
 ## Explore the build with structured output
@@ -126,6 +127,7 @@ For Deder docs, use Context7 library `/sake92/deder` (https://context7.com/sake9
 - Scope work with `-m <module>` and `-t <task>`, don't build the whole project.
   `%` is a wildcard and `~` excludes, e.g. `-m app% -m ~app-test`.
 - Run tests selectively: `deder exec -t test -m <module>`, `deder exec -t test <suite>`, `deder exec -t test <suite>#<test>`.
+- When fixing failing tests, repeat `deder exec -t test --failed -m <module>` until they pass: it runs only the tests that failed before. Then run all tests of the affected modules, because `--failed` doesn't notice newly broken tests.
 - Explore the build with `deder modules`, `deder tasks -m <module>` and `deder plan -m <module> -t <task>`, add `--format densejson` for compact JSON.
 - If the server won't start or the build behaves strangely, run `deder doctor` and follow its hints.
   `deder shutdown` stops a stuck server, logs are in `.deder/logs/server.log`.
