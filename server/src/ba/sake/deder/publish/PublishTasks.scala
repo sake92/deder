@@ -8,6 +8,7 @@ import ba.sake.deder.config.DederCredentials.*
 import ba.sake.deder.config.CredentialsParser
 import ba.sake.deder.{*, given}
 import ba.sake.deder.jvm.*
+import ba.sake.deder.compilation.MultiRelease
 import dependency.ScalaVersion
 import ba.sake.deder.deps.{Dependency, DependencyJars, ForcedVersions}
 import ba.sake.deder.zinc.JavacOptions
@@ -90,8 +91,9 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .dependsOn(coreTasks.finalMainClassTask)
     .dependsOn(pomSettingsTask)
     .dependsOn(versionTask)
+    .dependsOn(coreTasks.multiReleaseVersionsTask)
     .build { ctx =>
-      val (manifestEntries, mainClass, pomSettings, version) = ctx.depResults
+      val (manifestEntries, mainClass, pomSettings, version, multiReleaseVersions) = ctx.depResults
       import java.util.jar.Attributes.Name as JarName
 
       // defaults from pom settings (when available)
@@ -112,8 +114,10 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       // main class entry (when available)
       val mainClassEntry = mainClass.map(mc => JarName.MAIN_CLASS.toString -> mc)
 
+      val multiReleaseEntry = Option.when(multiReleaseVersions.nonEmpty)(JarManifest.MultiRelease)
+
       // precedence: pomDefaults < mainClass < user manifest entries
-      val merged = pomDefaults ++ mainClassEntry ++ manifestEntries.mainAttributes
+      val merged = pomDefaults ++ mainClassEntry ++ multiReleaseEntry ++ manifestEntries.mainAttributes
       manifestEntries.copy(mainAttributes = merged)
     }
 
@@ -128,7 +132,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       val (localClasspath, resources, generatedResources, manifestEntries) = ctx.depResults
       val resultJarPath = ctx.out / s"${ctx.module.id}.jar"
       val jarInputPaths =
-        Seq(localClasspath.classesDir.absPath) ++ resources.map(_.absPath) ++ generatedResources.map(_.absPath)
+        Seq(localClasspath.classesDir.absPath, DederGlobals.multiReleaseClassesDir(ctx.module.id)) ++ resources.map(_.absPath) ++ generatedResources.map(_.absPath)
       JarUtils.createJar(
         resultJarPath,
         jarInputPaths,
@@ -167,6 +171,7 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
       category = "Publishing"
     )
     .withDescription("Merge dependency JARs for an assembly")
+    .withCacheVersion(1) // keeps Multi-Release of the dependencies
     .dependsOn(coreTasks.dependencyJarsTask)
     .build { ctx =>
       val depsJars = ctx.depResults._1.files
@@ -311,13 +316,22 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
     .withDescription("Package module sources as a JAR")
     .dependsOn(pomSettingsTask)
     .dependsOn(coreTasks.sourcesTask)
+    .dependsOn(coreTasks.multiReleaseVersionsTask)
+    .dependsOn(coreTasks.multiReleaseSourcesTask)
     .build { ctx =>
-      val (pomSettingsOpt, sources) = ctx.depResults
+      val (pomSettingsOpt, sources, multiReleaseVersions, _) = ctx.depResults
       pomSettingsOpt.map { pomSettings =>
         os.makeDir.all(ctx.out)
         val resultJarPath = ctx.out / s"${pomSettings.artifactId}-sources.jar"
         os.remove(resultJarPath)
-        os.zip(resultJarPath, sources.map(_.absPath).filter(os.exists(_)))
+        // the sources of a multi-release JAR go next to where their classes are in the main JAR
+        val versionedSources = multiReleaseVersions.flatMap { version =>
+          version
+            .sourceDirs(ctx.module)
+            .map(dir => os.zip.ZipSource.fromPathTuple(dir.absPath -> MultiRelease.versionDir(version.version)))
+        }
+        val mainSources = sources.map(_.absPath).filter(os.exists(_)).map(os.zip.ZipSource.fromPath)
+        os.zip(resultJarPath, mainSources ++ versionedSources)
         DederPath(resultJarPath)
       }
     }

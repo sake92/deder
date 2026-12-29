@@ -4,12 +4,19 @@ import ba.sake.deder.plugin.Hashable
 import ba.sake.tupson.JsonRW
 
 import java.io.File
+import java.util.function.Supplier
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import dependency.ScalaVersion
-import ba.sake.deder.compilation.CompilationSummary
+import ba.sake.deder.compilation.{
+  CompilationSummary,
+  MultiRelease,
+  MultiReleaseJar,
+  MultiReleaseVersion,
+  SingleCompilationNotifications
+}
 import ba.sake.deder.zinc.{DederZincLogger, JavacOptions, JdkUtils, ZincCompilersCache}
 import xsbti.compile.CompileOrder
 import ba.sake.deder.jvm.{JarManifest, JarUtils}
@@ -50,6 +57,20 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       sources.map(ModulePaths.resolveInProject(ctx.module, "sources", _))
     },
     description = "Source folders of the module",
+    category = "Configuration"
+  )
+
+  val multiReleaseVersionsTask = ConfigValueTask[Seq[MultiReleaseVersion]](
+    name = "multiReleaseVersions",
+    execute = ctx => MultiRelease.versions(ctx.module),
+    internal = true
+  )
+
+  /** source folders of all versions of a multi-release JAR */
+  val multiReleaseSourcesTask = SourceFilesTask(
+    name = "multiReleaseSources",
+    execute = ctx => MultiRelease.versions(ctx.module).flatMap(_.sourceDirs(ctx.module)),
+    description = "Source folders for newer Java versions, for a multi-release JAR",
     category = "Configuration"
   )
 
@@ -1057,6 +1078,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(scalaSemanticdbVersionTask)
     .dependsOn(semanticdbEnabledTask)
     .dependsOn(compileOrderTask)
+    .dependsOn(multiReleaseVersionsTask)
+    .dependsOn(multiReleaseSourcesTask)
     .withCliReplay { (result, moduleId, logger) =>
       result.diagnostics.foreach { fd =>
         fd.diagnostics.foreach { diag =>
@@ -1088,7 +1111,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           javaSemanticdbVersion,
           scalaSemanticdbVersion,
           semanticdbEnabled,
-          compileOrderName
+          compileOrderName,
+          multiReleaseVersions,
+          _
         ) = ctx.depResults
         // classes and semanticdb dirs are this task's OWN outputs — derive their paths instead of
         // taking content-hashed dependencies on them (which would make the cache key self-referential).
@@ -1146,19 +1171,23 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           else Seq.empty
         val allJavacAnnotationProcessors = javacAnnotationProcessors.files ++ semanticdbJavacJar
 
-        val finalJavacOptions = javacOptions ++
-          Option
-            .when(allJavacAnnotationProcessors.nonEmpty)(
-              Seq(
-                "-s",
-                generatedSourcesDir.absPath.toString,
-                "-processorpath",
-                allJavacAnnotationProcessors.map(_.toString).mkString(File.pathSeparator)
+        def makeJavacOptions(
+            options: Seq[String],
+            release: Option[String],
+            processors: Seq[os.Path],
+            generatedDir: os.Path
+        ): Seq[String] =
+          options ++
+            Option
+              .when(processors.nonEmpty)(
+                Seq("-s", generatedDir.toString, "-processorpath", processors.mkString(File.pathSeparator))
               )
-            )
-            .toSeq
-            .flatten ++
-          javaVersion.map(JavacOptions.forJavaVersion(_, javacOptions)).getOrElse(Seq.empty) ++
+              .toSeq
+              .flatten ++
+            release.map(JavacOptions.forJavaVersion(_, options)).getOrElse(Seq.empty)
+
+        val finalJavacOptions =
+          makeJavacOptions(javacOptions, javaVersion, allJavacAnnotationProcessors, generatedSourcesDir.absPath) ++
           // https://github.com/sourcegraph/scip-java/issues/390
           Option.when(semanticdbEnabled)(
             s"-Xplugin:semanticdb -sourceroot:${DederGlobals.projectRootDir} -targetroot:${semanticdbDir.absPath} -build-tool:sbt"
@@ -1203,13 +1232,20 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           case ConfigCompileOrder.MIXED           => CompileOrder.Mixed
         }
 
+        val multiReleaseSourceFiles = multiReleaseVersions.map(v => v -> v.sourceFiles(ctx.module))
+        // Always compiled from scratch: there are only a few of these sources, and they replace classes that they are
+        // compiled against, which Zinc's analysis doesn't expect. Also deletes versions removed from the config.
+        val multiReleaseDir = DederGlobals.multiReleaseDir(ctx.module.id)
+        val multiReleaseClassesDir = DederGlobals.multiReleaseClassesDir(ctx.module.id)
+        os.remove.all(multiReleaseDir)
+
         val sem = DederGlobals.compileSemaphore
         sem.acquire()
-        val zincResult =
+        val zincResults =
           try {
-            zincCompilersCache
-              .get(scalaVersion, ctx.dependencyResolver)
-              .compile(
+            val zincCompiler = zincCompilersCache.get(scalaVersion, ctx.dependencyResolver)
+            def compile(notifications: ServerNotificationsLogger) =
+              zincCompiler.compile(
                 javaHome = javaHome.map(_.toNIO),
                 scalaVersion = scalaVersion,
                 compilerJars = compilerJars.files,
@@ -1222,18 +1258,73 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
                 compileOrder = compileOrder,
                 zincLogger = zincLogger,
                 moduleId = ctx.module.id,
-                notifications = ctx.notifications
+                notifications = notifications
               )
+            // Zinc loads the classes to read their API, which fails when they are for a newer Java than the server's.
+            // It only needs the API for incremental compilation.
+            val versionZincLogger = new DederZincLogger(ctx.notifications, ctx.module.id) {
+              override def warn(msg: Supplier[String]): Unit =
+                if !msg.get().startsWith("Error reading API from class file") then super.warn(msg)
+            }
+            // `olderVersions`: classes of older versions, newest first, like the JVM looks them up
+            def compileVersion(
+                version: MultiReleaseVersion,
+                sources: Seq[os.Path],
+                olderVersions: Seq[os.Path],
+                notifications: ServerNotificationsLogger
+            ) = {
+              val versionClassesDir = multiReleaseClassesDir / MultiRelease.versionDir(version.version)
+              val versionGeneratedDir = multiReleaseDir / "generatedSources" / version.version.toString
+              os.makeDir.all(versionClassesDir)
+              os.makeDir.all(versionGeneratedDir)
+              zincCompiler.compile(
+                javaHome = javaHome.map(_.toNIO),
+                scalaVersion = scalaVersion,
+                compilerJars = compilerJars.files,
+                compileClasspath = (versionClassesDir +: olderVersions) ++ fullCompileClasspath,
+                zincCacheFile = multiReleaseDir / "zinc" / s"${version.version}.zip",
+                sources = sources,
+                classesDir = versionClassesDir,
+                scalacOptions = Seq.empty,
+                javacOptions = makeJavacOptions(
+                  javacOptions ++ version.javacOptions,
+                  Some(version.version.toString),
+                  javacAnnotationProcessors.files,
+                  versionGeneratedDir
+                ),
+                compileOrder = compileOrder,
+                zincLogger = versionZincLogger,
+                moduleId = ctx.module.id,
+                notifications = notifications
+              )
+            }
+
+            if multiReleaseVersions.isEmpty then Seq(compile(ctx.notifications))
+            else {
+              val notifications = SingleCompilationNotifications(ctx.notifications, ctx.module.id)
+              try {
+                val baseResult = compile(notifications)
+                multiReleaseSourceFiles.foldLeft((Seq(baseResult), Seq.empty[os.Path])) {
+                  case ((results, olderVersions), (version, sources)) =>
+                    if results.last.errors > 0 then (results, olderVersions)
+                    else
+                      (
+                        results ++ Seq(compileVersion(version, sources, olderVersions, notifications)),
+                        (multiReleaseClassesDir / MultiRelease.versionDir(version.version)) +: olderVersions
+                      )
+                }._1
+              } finally notifications.finish()
+            }
           } finally {
             sem.release()
           }
 
         CompileResult(
           classesDir = DederPath(classesDir),
-          errors = zincResult.errors,
-          warnings = zincResult.warnings,
-          sourceCount = zincResult.sourceCount,
-          diagnostics = zincResult.diagnostics,
+          errors = zincResults.map(_.errors).sum,
+          warnings = zincResults.map(_.warnings).sum,
+          sourceCount = zincResults.map(_.sourceCount).sum,
+          diagnostics = zincResults.flatMap(_.diagnostics).toList,
           // Output token: carry our own inputsHash so downstream/jar/publish key on input identity
           // instead of re-hashing the (huge) classes dir. See Hashable[CompileResult].
           inputsHash = ctx.inputsHash
@@ -1255,6 +1346,42 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     category = "Configuration"
   )
 
+  /** The module's own multi-release JAR, if it has `multiReleaseSources`, and those of the modules it depends on. */
+  val multiReleaseJarsTask = CachedTaskBuilder
+    .make[Seq[MultiReleaseJar]](
+      name = "multiReleaseJars",
+      transitive = true,
+      category = "Run",
+      internal = true
+    )
+    .withDescription("JARs that replace the classes of multi-release modules on the runtime classpath")
+    .dependsOn(compileTask)
+    .dependsOn(multiReleaseVersionsTask)
+    .build { ctx =>
+      val (compileResult, versions) = ctx.depResults
+      // A new file name for each version, because a JVM can still have the previous JAR open, see `compilerPluginJar`.
+      val jar = ctx.out / s"${ctx.inputsHash}.jar"
+      deleteOtherJars(ctx.out, keep = jar)
+      val ownJar = Option.when(versions.nonEmpty) {
+        JarUtils.createJar(
+          jar,
+          Seq(compileResult.classesDir.absPath, DederGlobals.multiReleaseClassesDir(ctx.module.id)),
+          JarManifest.Default.add(JarManifest.MultiRelease),
+          timestamp = Some(JarUtils.FixedTimestamp) // the same classes make the same JAR
+        )
+        MultiReleaseJar(compileResult.classesDir, DederPath(jar))
+      }
+      (ownJar.toSeq ++ ctx.transitiveResults.flatten.flatten).distinct
+    }
+
+  private def deleteOtherJars(dir: os.Path, keep: os.Path): Unit = {
+    val oldJars = if os.exists(dir) then os.list(dir).filter(f => f.ext == "jar" && f != keep) else Seq.empty
+    oldJars.foreach { jar =>
+      try os.remove(jar)
+      catch case NonFatal(e) => logger.debug(s"Could not delete $jar, probably still open on Windows: ${e.getMessage}")
+    }
+  }
+
   // Includes project-local classes/resources, so derive these paths for the current root too.
   val runClasspathTask = TaskBuilder
     .make[Seq[os.Path]](
@@ -1267,12 +1394,18 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(compileClasspathTask)
     .dependsOn(resourcesTask)
     .dependsOn(allGeneratedResourcesTask)
+    .dependsOn(multiReleaseJarsTask)
     .build { ctx =>
-      val (_, compileClasspath, resourceDirs, generatedResourceDirs) = ctx.depResults
+      val (_, compileClasspath, resourceDirs, generatedResourceDirs, multiReleaseJars) = ctx.depResults
       val resources = resourceDirs.map(_.absPath).filter(p => os.exists(p))
       val generatedResources = generatedResourceDirs.map(_.absPath).filter(p => os.exists(p))
       val localRunClasspath = compileClasspath ++ resources ++ generatedResources
-      (Classpath(localRunClasspath) ++ Classpath(ctx.transitiveResults.flatten.flatten)).directoriesFirst.entries
+      // The modules' multi-release JARs go where their classes directories would be, before the external JARs.
+      val jarOf = multiReleaseJars.map(j => j.classesDir.absPath -> j.jar.absPath).toMap
+      val classesDirOf = jarOf.map(_.swap)
+      val transitiveRunClasspath = ctx.transitiveResults.flatten.flatten.map(p => classesDirOf.getOrElse(p, p))
+      (Classpath(localRunClasspath) ++ Classpath(transitiveRunClasspath)).directoriesFirst.entries
+        .map(p => jarOf.getOrElse(p, p))
     }
 
   // Scalac loads each plugin from one JAR. Not `assembly`: its manifest has the module version, often from git, so every
@@ -1300,11 +1433,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       // A new file name for each version: the JVM can still have the previous JAR open, from an earlier compilation.
       // Overwriting it breaks reading both ("invalid LOC header"), and scalac then silently skips the plugin.
       val resultJar = ctx.out / s"${ctx.inputsHash}.jar"
-      val oldJars = if os.exists(ctx.out) then os.list(ctx.out).filter(f => f.ext == "jar" && f != resultJar) else Seq.empty
-      oldJars.foreach { jar =>
-        try os.remove(jar)
-        catch case NonFatal(e) => logger.debug(s"Could not delete $jar, probably still open on Windows: ${e.getMessage}")
-      }
+      deleteOtherJars(ctx.out, keep = resultJar)
       val modulesJar = ctx.out / "modules.jar.tmp"
       JarUtils.createJar(modulesJar, dirs)
       JarUtils.mergeJars(
@@ -1579,6 +1708,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
   // order matters for dependency resolution!!
   val all: Seq[Task[?, ?, ?]] = Seq(
     sourcesTask,
+    multiReleaseVersionsTask,
+    multiReleaseSourcesTask,
     sourceFilesTask,
     allGeneratedSourcesTask,
     allGeneratedSourceFilesTask,
@@ -1627,6 +1758,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     compilerJarsTask,
     compileClasspathTask,
     compileTask,
+    multiReleaseJarsTask,
     runClasspathTask,
     compilerPluginJarTask,
     mainClassTask,

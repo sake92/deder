@@ -18,6 +18,9 @@ import java.util.zip.Deflater
 
 object JarUtils extends StrictLogging{
 
+  /** For JARs that must not depend on when they were built: 1980-02-01, ZIP files can't have older entries than 1980. */
+  val FixedTimestamp: Long = 318211200000L
+
   // stolen from Mill
   /** Create a JAR file with default inflation level.
     *
@@ -87,6 +90,9 @@ object JarUtils extends StrictLogging{
     }
   }
 
+  /** Merges the contents of `jarPaths`. The result is a multi-release JAR if any of them is, unless `manifest` says
+    * otherwise.
+    */
   def mergeJars(resultJarPath: os.Path, jarPaths: Seq[os.Path], manifest: JarManifest, skip: String => Boolean): Unit = {
     val span = OTEL.TRACER.spanBuilder("JarUtils.mergeJars").startSpan()
     val t0 = System.currentTimeMillis()
@@ -95,9 +101,14 @@ object JarUtils extends StrictLogging{
     span.setAttribute("jar.totalSizeMB", totalSize / 1024 / 1024)
     logger.info(s"mergeJars: starting with ${jarPaths.size} jars (${totalSize / 1024 / 1024} MB total)")
     try {
+      val isMultiRelease = jarPaths.exists(jar => Using.resource(new JarFile(jar.toIO))(_.isMultiRelease))
+      val (multiReleaseKey, _) = JarManifest.MultiRelease
+      val finalManifest =
+        if isMultiRelease && !manifest.main.contains(multiReleaseKey) then manifest.add(JarManifest.MultiRelease)
+        else manifest
       val fos = Files.newOutputStream(resultJarPath.toNIO)
       val bos = new BufferedOutputStream(fos, 65536) // 64KB buffer
-      val out = new JarOutputStream(bos, manifest.build)
+      val out = new JarOutputStream(bos, finalManifest.build)
       out.setLevel(Deflater.BEST_SPEED) // faster compression at cost of slightly larger output
       val seenEntries = mutable.Set[String]()
       def skipEntry(name: String) = skip(name)

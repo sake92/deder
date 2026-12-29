@@ -36,6 +36,7 @@ children inherit.
 | `Foo_2.13` artifacts in a Scala 2.13 module                            | `org::Foo:version`                                           |
 | `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`), also of the test module |
 | `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
+| executions of `maven-compiler-plugin` with `multiReleaseOutput`         | `multiReleaseSources`, see [multi-release JARs](/howtos/multi-release-jars.html) |
 | `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build |
 | Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module                              |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
@@ -69,8 +70,8 @@ tree, Deder the highest. Compare `deder exec -t depsTree` with `mvn dependency:t
 ## What is not mapped
 
 The import warns about what it skips, including `excludes` and `testExcludes` of `maven-compiler-plugin`: Deder compiles
-all files in the source directories, so move or delete the excluded ones. It also skips additional executions of the
-compiler and Surefire plugins (e.g. for a multi-release JAR): Deder compiles and tests a module once. Some things it leaves out without a warning:
+all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the
+compiler and Surefire plugins: Deder compiles and tests a module once. Some things it leaves out without a warning:
 
 - other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html)
   or add a task

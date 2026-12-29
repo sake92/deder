@@ -32,6 +32,12 @@ object DederGlobals {
   def semanticdbDir(moduleId: String): os.Path = compileOutDir(moduleId) / "semanticdb"
   def generatedSourcesDir(moduleId: String): os.Path = compileOutDir(moduleId) / "generatedSources"
 
+  /** What the compile task makes from `multiReleaseSources`. */
+  def multiReleaseDir(moduleId: String): os.Path = compileOutDir(moduleId) / "multiRelease"
+
+  /** Has the classes of a multi-release JAR in `META-INF/versions/<version>`. Missing in other modules. */
+  def multiReleaseClassesDir(moduleId: String): os.Path = multiReleaseDir(moduleId) / "classes"
+
   /** Classes dirs for a module and all its (transitive) dependency modules, this module first, then dependents in the
     * order given by `dependentModuleIds` (flattened from `ctx.dependentModulesTree`, which is longest-path layered so
     * shared foundational deps come last). Replaces the old `classesTask`/`allClassesDirsTask` quasi-tasks: a pure

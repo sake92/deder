@@ -54,6 +54,9 @@ object JarManifest {
     )
   )
 
+  /** Without it, the JVM ignores `META-INF/versions` of the JAR. */
+  final val MultiRelease: (String, String) = java.util.jar.Attributes.Name.MULTI_RELEASE.toString -> "true"
+
   def apply(
              main: Map[String, String] = Map.empty,
              groups: Map[String, Map[String, String]] = Map.empty

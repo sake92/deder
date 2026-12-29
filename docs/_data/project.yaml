@@ -50,6 +50,8 @@ howtos:
     url: "/howtos/dependencies.html"
   - label: "Use annotation processors and ErrorProne"
     url: "/howtos/annotation-processors.html"
+  - label: "Multi-release JARs"
+    url: "/howtos/multi-release-jars.html"
   - label: "Clean output artifacts"
     url: "/howtos/clean-output.html"
   - label: "Set up shell completions"

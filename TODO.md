@@ -1,11 +1,6 @@
 - release new prerelease
 - then plugins!
 
-In priority order:
-
-1. [ ] Multi-release JARs: compile e.g. `src/main/java22` with its own `--release` into `META-INF/versions/22`,
-   and a way to run tests against the JAR (needed by Hardwood)
-
 Possible plugins: import sorting (impsort), Java API compatibility reports (japicmp) and resource filtering
 (`${project.version}`, git revision in `.properties` files) with `TaskBuilder.resourceGenerator`.
 

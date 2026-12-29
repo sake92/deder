@@ -35,6 +35,31 @@ facts {
       test.catchOrNull(() -> DederProject.validToolName(name)) != null)
   }
 
+  ["multiReleaseSources stay in the main module"] {
+    local mod = new DederProject.JavaModule { multiReleaseSources { ["21"] { sources { "src-java21" } } } }
+    local result = (new DederProject.CreateJavaModules { root = "mylib"; template = mod }).get
+    result.main.multiReleaseSources["21"].sources.toList() == List("src-java21")
+    result.test.multiReleaseSources.isEmpty
+  }
+
+  ["multiReleaseSources default to the directories of the layout"] {
+    local java = new DederProject.JavaModule { multiReleaseSources { ["21"] { javacOptions { "-Xlint" } }; ["22"] { sources { "custom" } } } }
+    local scala = new DederProject.ScalaModule { scalaVersion = "3.7.4"; multiReleaseSources { ["21"] {} } }
+    local maven = (new DederProject.CreateJavaModules { root = "mylib"; template = java; layout = "maven" }).get
+    maven.main.multiReleaseSources["21"].sources.toList() == List("src/main/java21")
+    maven.main.multiReleaseSources["21"].javacOptions.toList() == List("-Xlint")
+    maven.main.multiReleaseSources["22"].sources.toList() == List("custom")
+    maven.test.multiReleaseSources.isEmpty
+    (new DederProject.CreateScalaModules { root = "mylib"; template = scala; layout = "sbt" }).get.main.multiReleaseSources["21"].sources.toList() == List("src/main/java21")
+    (new DederProject.CreateCrossModules { root = "mylib"; template = scala; layout = "sbt-cross-pure"; jsTemplate { scalaJsVersion = "1.22.0" }; nativeTemplate { scalaNativeVersion = "0.5.13" } }).get.jvm.multiReleaseSources["21"].sources.toList() == List("src/main/java21")
+    // the server fills in src-java21
+    (new DederProject.CreateJavaModules { root = "mylib"; template = java }).get.main.multiReleaseSources["21"].sources.isEmpty
+  }
+
+  ["multiReleaseSources need Java 9 or newer"] {
+    test.catchOrNull(() -> new DederProject.JavaModule { multiReleaseSources { ["8"] { sources { "src-java8" } } } }.multiReleaseSources) != null
+  }
+
   // Test version prefix extraction indirectly via scalaModules
   ["scalaModules default layout"] {
     local mod = new DederProject.ScalaModule { scalaVersion = "3.7.4"; id = "x" }
