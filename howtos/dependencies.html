@@ -50,6 +50,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-add-a-scalajs-library-dependency">How to add a Scala.js library dependency?</a></li>
           <li><a href="#how-to-add-a-scala-native-library-dependency">How to add a Scala Native library dependency?</a></li>
           <li><a href="#how-to-add-a-scalac-plugin-dependency">How to add a Scalac plugin dependency?</a></li>
+          <li><a href="#how-to-use-a-module-as-a-scalac-plugin">How to use a module as a Scalac plugin?</a></li>
           <li><a href="#how-to-use-a-bom">How to use a BOM?</a></li>
           <li><a href="#how-to-force-the-version-of-a-library">How to force the version of a library?</a></li>
           <li><a href="#how-to-add-a-local-jar">How to add a local JAR?</a></li>
@@ -104,6 +105,22 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <p>If this is a Scala <code>3.7.2</code> module, then it resolves to <code>"org.wartremover:wartremover_3.7.2:3.5.0"</code>.</p>
    <p>Notice how it adds the <em>full Scala version</em> suffix <code>_3.7.2</code>, not just the binary version. This is because compiler plugins depend on compiler internals, so they have to use a specific version.</p>
+   <h2 id="how-to-use-a-module-as-a-scalac-plugin">How to use a module as a Scalac plugin?<a href="#how-to-use-a-module-as-a-scalac-plugin" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>A Scala compiler plugin can be a module of the same project:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">myPlugin</span>: <span class="hljs-type"><span class="hljs-type">ScalaModule</span> </span>= <span class="hljs-property">new</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"my-plugin"</span>
+  <span class="hljs-property">scalaVersion</span> = <span class="hljs-string">"3.7.4"</span>
+  <span class="hljs-property">compileOnlyDeps</span> { <span class="hljs-string">"org.scala-lang::scala3-compiler:3.7.4"</span> } <span class="hljs-comment">// Scala 2: "org.scala-lang:scala-compiler:2.13.18"</span>
+}
+
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">app</span>: <span class="hljs-type"><span class="hljs-type">ScalaModule</span> </span>= <span class="hljs-property">new</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"app"</span>
+  <span class="hljs-property">scalaVersion</span> = <span class="hljs-string">"3.7.4"</span>
+  <span class="hljs-property">scalacPluginModuleDeps</span> { myPlugin }
+}
+</code></pre>
+   <p>The plugin needs its descriptor in <code>my-plugin/resources</code>: <code>plugin.properties</code> for Scala 3, <code>scalac-plugin.xml</code> for Scala 2. Both modules must use the same <code>scalaVersion</code>. Dependencies of the plugin are included. When the plugin changes, Deder recompiles the modules that use it.</p>
+   <p>For Java see <a href="https://sake92.github.io/deder/howtos/annotation-processors.html#use-a-module-as-a-processor">Annotation processors</a>.</p>
    <h2 id="how-to-use-a-bom">How to use a BOM?<a href="#how-to-use-a-bom" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>A BOM ("bill of materials") is a list of library versions that are tested together, published as a Maven artifact. Spring Boot, Jackson, the AWS SDK, Netty and many others have one. Add it to <code>bomDeps</code>, and leave out the versions of the libraries it lists:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">bomDeps</span> {

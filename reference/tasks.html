@@ -230,7 +230,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td><code>scalacPlugins</code></td>
       <td>Scala</td>
-      <td>Fetches the Scalac plugin JARs. Not cached, so a changed SNAPSHOT or local <code>.m2</code> JAR is picked up (resolution is memoized).</td>
+      <td>Fetches the Scalac plugin JARs, and builds those of <code>scalacPluginModuleDeps</code>. Not cached, so a changed SNAPSHOT or local <code>.m2</code> JAR is picked up (resolution is memoized).</td>
      </tr>
      <tr>
       <td><code>javacAnnotationProcessorDeps</code></td>
@@ -240,7 +240,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td><code>javacAnnotationProcessors</code></td>
       <td>all</td>
-      <td>Fetches the annotation-processor JARs. Not cached, so a changed SNAPSHOT or local <code>.m2</code> JAR is picked up (resolution is memoized).</td>
+      <td>Fetches the annotation-processor JARs, and compiles the modules in <code>javacAnnotationProcessorModuleDeps</code>. Not cached, so a changed SNAPSHOT or local <code>.m2</code> JAR is picked up (resolution is memoized).</td>
      </tr>
      <tr>
       <td><code>compilerDeps</code></td>
