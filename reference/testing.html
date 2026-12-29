@@ -57,6 +57,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
             <li><a href="#server-wide-fork-cap-maxconcurrenttestforks">Server-wide fork cap (maxConcurrentTestForks)</a></li>
             <li><a href="#summary">Summary</a></li>
            </ul></li>
+          <li><a href="#working-directory">Working directory</a></li>
           <li><a href="#stdout-capture">Stdout capture</a>
            <ul>
             <li><a href="#in-process-tests-testinmemory">In-process tests (testInMemory)</a></li>
@@ -203,6 +204,10 @@ deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">tes
     </tbody>
    </table>
    <p>Example: <code>maxTestForks=4</code>, <code>testParallelism=8</code>, <code>maxConcurrentTestForks=16</code> — up to 4 JVMs for the module, each running 8 class threads, server allows at most 16 forks total across all modules.</p>
+   <hr>
+   <h2 id="working-directory">Working directory<a href="#working-directory" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Tests run by the <code>test</code> task start in the <code>root</code> of their test module, like in Maven, Gradle and sbt. So <code>Path.of("src/test/resources/data.json")</code> works in a module with the <code>maven</code> layout. With the default layout the root of the test module is its <code>test</code> folder, e.g. <code>common/test</code>.</p>
+   <p>Relative paths in <code>jvmOptions</code> (e.g. <code>-javaagent:lib/agent.jar</code>) start from the same directory. <code>testInMemory</code> runs in the server's JVM, so it uses the server's working directory.</p>
    <hr>
    <h2 id="stdout-capture">Stdout capture<a href="#stdout-capture" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <h3 id="in-process-tests-testinmemory">In-process tests (<code>testInMemory</code>)<a href="#in-process-tests-testinmemory" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
