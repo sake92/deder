@@ -14,7 +14,6 @@ import scala.util.Using
 import com.typesafe.scalalogging.StrictLogging
 import mainargs.*
 
-import io.opentelemetry.context.Context
 import io.opentelemetry.api.GlobalOpenTelemetry
 import ba.sake.deder.TeePrintStream
 import ba.sake.deder.cli.DederCliServer
@@ -158,11 +157,9 @@ object ServerMain extends StrictLogging {
       val tasksRegistry = TasksRegistry(allTasks)
       val projectState = DederProjectState(
         coreTasks,
-        runTasks,
         publishTasks,
         scalaJsTasks,
         scalaNativeTasks,
-        graalvmNativeImageTasks,
         tasksRegistry,
         cfg.maxInactiveSeconds,
         cfg.taskLockTimeoutSeconds,
@@ -174,7 +171,6 @@ object ServerMain extends StrictLogging {
       projectState.startBackgroundWorkers()
       internals.cancelFn = projectState.cancelRequest
       internals.purgeCachesFn = () => projectState.purgeInMemoryCachesImpl()
-      internals.projectState = Some(projectState)
 
       debounceThread = Thread.ofVirtual().name("watch-debounce").start(ProjectContext.runnable {
         var running = true
@@ -221,7 +217,7 @@ object ServerMain extends StrictLogging {
       // Platform thread — Runtime shutdown hooks must execute reliably during JVM teardown
       Runtime.getRuntime.addShutdownHook(new Thread(ProjectContext.runnable {
         logger.warn("JVM shutdown hook fired — best-effort BSP request cancellation")
-        try projectState.notifyBspClientsShuttingDown()
+        try projectState.bspConnections.initiateShutdown()
         catch { case NonFatal(e) => logger.warn(s"Failed to notify BSP clients during shutdown hook: ${e.getMessage}") }
         try Thread.sleep(300) // short flush window for cancelled responses
         catch { case _: InterruptedException => }

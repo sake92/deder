@@ -34,6 +34,7 @@ class DederBspServer(
       JavaBuildServer,
       ScalaBuildServer,
       CancelExtension,
+      BspConnection,
       StrictLogging {
 
   // set by DederBspProxyServer

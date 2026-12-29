@@ -127,11 +127,9 @@ class SourceGeneratorsSuite extends munit.FunSuite {
       val state = ProjectContext.run(ProjectContext(testProjectDir)) {
         DederProjectState(
           coreTasks,
-          runTasks,
           publishTasks,
           scalaJsTasks,
           scalaNativeTasks,
-          graalvmNativeImageTasks,
           tasksRegistry,
           Int.MaxValue,
           0,

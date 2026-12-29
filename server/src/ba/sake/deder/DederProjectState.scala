@@ -6,7 +6,7 @@ import java.time.ZoneId
 import java.util.UUID
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import java.util.concurrent.locks.ReentrantLock
-import java.util.concurrent.{ScheduledFuture, TimeUnit}
+import java.util.concurrent.TimeUnit
 import scala.collection.mutable.ArrayBuffer
 import scala.util.control.NonFatal
 import scala.util.Using
@@ -14,26 +14,23 @@ import com.typesafe.scalalogging.StrictLogging
 import io.opentelemetry.api.trace.StatusCode
 import scala.jdk.CollectionConverters.*
 import ba.sake.deder.config.{ConfigParser, DederProject}
+import ba.sake.deder.bsp.BspConnections
 import ba.sake.deder.cli.TabCompleter
-import ba.sake.deder.deps.{DependencyResolver, DependencyResolverApi}
+import ba.sake.deder.deps.DependencyResolver
 import ba.sake.deder.pluginhost.{
   CoreTasksBridge,
   LoadedPlugin,
   PluginCompiler,
   PluginHostServices,
   PluginLoader,
-  PluginLoaderApi,
   RetiredPlugins,
   ScalaJsTasksBridge,
   ScalaNativeTasksBridge
 }
 import ba.sake.deder.toPrettyString
-import ba.sake.tupson.JsonRW
 import ba.sake.deder.scalajs.ScalaJsTasks
 import ba.sake.deder.scalanative.ScalaNativeTasks
-import ba.sake.deder.graalvm.GraalVmNativeImageTasks
 import ba.sake.deder.publish.PublishTasks
-import ba.sake.deder.testing.TestResultsSummary
 import ox.*
 
 object DederProjectState {
@@ -44,11 +41,9 @@ object DederProjectState {
 
 class DederProjectState(
     coreTasks: CoreTasks,
-    runTasks: RunTasks,
     publishTasks: PublishTasks,
     scalaJsTasks: ScalaJsTasks,
     scalaNativeTasks: ScalaNativeTasks,
-    graalvmNativeImageTasks: GraalVmNativeImageTasks,
     tasksRegistry: TasksRegistry,
     maxInactiveSeconds: Int,
     taskLockTimeoutSeconds: Int,
@@ -76,33 +71,53 @@ class DederProjectState(
   private val lastRequestEndedAt = new java.util.concurrent.atomic.AtomicReference[Instant](Instant.now())
   private val inFlightRequests = new AtomicInteger(0)
 
-  private val watchedTasksLock = new AnyRef
-  private var watchedTasks = Seq.empty[WatchedTaskData]
+  private val watchedTasks = WatchedTasks(
+    new WatchedTasks.Runner {
+      def check[T](watchedTask: WatchedTaskData, moduleId: String, task: Task[T, ?, ?]) =
+        executeTask(
+          moduleId,
+          task,
+          watchedTask.args,
+          ServerNotificationsLogger(_ => ()),
+          watch = true,
+          useLastGood = watchedTask.useLastGood
+        )
+
+      def rerun(watchedTask: WatchedTaskData): Unit =
+        executeCLI(
+          Seq(watchedTask.taskInstance.moduleId),
+          watchedTask.taskInstance.task.name,
+          watchedTask.args,
+          watchedTask.serverNotificationsLogger,
+          watchedTask.useLastGood,
+          startWatch = false,
+          exitOnEnd = false,
+          watch = true
+        )
+    }
+  )
+
   private var loadedPlugins = Seq.empty[LoadedPlugin]
   // plugins replaced by a reload, closed once no request that may still use them is running
   private val retiredPlugins = RetiredPlugins(() => inFlightRequests.get())
   // shared across reloads, so in-flight requests and requests on the reloaded state use the same task locks
   private val taskLocks = TaskLockRegistry()
-  // last plugin warnings sent to BSP clients; only changes are re-sent, so saving deder.pkl doesn't re-popup.
-  // Must be declared before the `reloadProject()` call below (constructor initialization order).
-  private var lastBspPluginWarnings = Seq.empty[String]
-  @volatile private var lastWatchPluginErrors = Seq.empty[String]
-  // the config error the running watches were told about, None when the config is valid
-  @volatile private var lastWatchConfigError = Option.empty[String]
+  private val outputCleaner = OutputCleaner(taskLockTimeoutSeconds)
+  private val cliResultsReporter = CliResultsReporter(internals)
   @volatile private var pluginsLoadedNanos = System.nanoTime()
   // deder.pkl plus local .pkl files it amends/imports (transitively); a change to any of them reloads the project
   @volatile private var _configFiles: Set[os.Path] = Set(configFile)
   // the state of the config files when they were last loaded; guarded by stateLock
   private var loadedConfigStamps = Map.empty[os.Path, ConfigFileStamp]
 
-  // Track active BSP servers for graceful teardown on CLI shutdown
-  private val bspServers = new java.util.concurrent.ConcurrentLinkedQueue[ba.sake.deder.bsp.DederBspServer]()
+  // Must be declared before the `reloadProject()` call below (constructor initialization order).
+  val bspConnections = BspConnections()
 
   // dependencies that don't resolve and config errors, shown to BSP clients as diagnostics in deder.pkl
   // Must be declared before the `reloadProject()` call below (constructor initialization order).
   val buildProblems = new BuildProblems(
     () => Seq(configFile) ++ (_configFiles - configFile).toSeq.sortBy(_.toString),
-    problems => bspServers.iterator().asScala.foreach(_.publishBuildProblems(problems))
+    bspConnections.publishBuildProblems
   )
 
   reloadProject()
@@ -168,10 +183,13 @@ class DederProjectState(
     try
       previousModules match {
         case Some(modules) =>
-          triggerConfigWatchedTasks()
+          watchedTasks.configLoaded(Option.when(pluginLoadWarnings.nonEmpty)(pluginsNotLoadedMessage))
           notifyBspClientsOfConfigChange(modules)
-          notifyBspClientsOfPluginErrors()
-        case None => showConfigErrorInWatches()
+          bspConnections.showPluginWarnings(pluginLoadWarnings)
+        case None =>
+          withStateLock(current.left.toOption).foreach { error =>
+            watchedTasks.configFailed(projectNotAvailableMessage(error))
+          }
       }
     catch {
       case NonFatal(e) => logger.warn(s"Error after project load: ${e.getMessage}", e)
@@ -407,10 +425,7 @@ class DederProjectState(
               affectingSourceFileTasks,
               affectingConfigValueTasks
             )
-            rememberSourcePaths(watchedTask)
-            watchedTasksLock.synchronized {
-              watchedTasks = watchedTasks.appended(watchedTask)
-            }
+            watchedTasks.add(watchedTask)
           }
         }
         val execStartNanos = System.nanoTime()
@@ -425,89 +440,7 @@ class DederProjectState(
           useLastGood = useLastGood
         )
         val totalDuration = Duration.ofNanos(System.nanoTime() - execStartNanos)
-        var summarySuccessful = true
-        // summarize across modules
-        if results.nonEmpty then {
-          val successes = results.collect { case s: TaskExecResult.Success => s }
-          // Root causes of skipped tasks are often not targets themselves (e.g. app.compilerJars when running compile),
-          // so their errors would otherwise never be shown. Report each distinct error once.
-          val reportedTaskIds = results.collect { case f: TaskExecResult.Failure => f.taskInstance.id }.toSet
-          results
-            .collect { case s: TaskExecResult.Skipped => s.because }
-            .distinctBy(_.taskInstance.id)
-            .filterNot(root =>
-              reportedTaskIds.contains(root.taskInstance.id) || root.reportedByTask
-            )
-            .groupBy(_.error)
-            .toSeq
-            .sortBy(_._2.head.taskInstance.id)
-            .foreach { (error, roots) =>
-              val taskIds = roots.map(_.taskInstance.id).sorted.mkString(", ")
-              serverNotificationsLogger.add(
-                ServerNotification.logError(s"$taskIds failed: $error", source = Some("server-cli"))
-              )
-            }
-          val failures = results.collect {
-            case f: TaskExecResult.Failure =>
-              serverNotificationsLogger.add(
-                ServerNotification.logError(s"${f.taskInstance.moduleId}: ${f.error}", source = Some("server-cli"))
-              )
-              ModuleFailure(f.taskInstance.moduleId, f.error, None)
-            case s: TaskExecResult.Skipped =>
-              serverNotificationsLogger.add(
-                ServerNotification.logError(
-                  s"${s.taskInstance.moduleId} skipped — ${s.because.taskInstance.id} " +
-                    (if s.because.cancelled then "was cancelled" else "failed"),
-                  source = Some("server-cli")
-                )
-              )
-              val rootModuleId = s.because.taskInstance.moduleId
-              // an upstream task of the same module failed: the module itself failed, it wasn't skipped because of another
-              val causedBy = Option.when(rootModuleId != s.taskInstance.moduleId)(rootModuleId)
-              ModuleFailure(s.taskInstance.moduleId, s.because.error, causedBy, cancelled = s.because.cancelled)
-            case c: TaskExecResult.Cancelled =>
-              serverNotificationsLogger.add(
-                ServerNotification.logError(s"${c.taskInstance.moduleId}: ${c.message}", source = Some("server-cli"))
-              )
-              ModuleFailure(c.taskInstance.moduleId, c.message, None, cancelled = true)
-          }
-          // generate cross-module summary, also when every module failed (tools parsing e.g. JSON output need one)
-          val task = results.head.taskInstance.task
-          // Upstream modules whose own run of this task was unsuccessful (e.g. compile errors) caused the targets to be
-          // skipped: include their results, so the summary shows them as failed and counts their errors.
-          val targetModuleIds = results.map(_.taskInstance.moduleId).toSet
-          val upstreamUnsuccessful = results
-            .collect { case s: TaskExecResult.Skipped => s.because }
-            .filter(root => root.taskInstance.task.name == task.name && !targetModuleIds.contains(root.taskInstance.moduleId))
-            .distinctBy(_.taskInstance.moduleId)
-            .flatMap(root => root.unsuccessfulValue.map(root.taskInstance.moduleId -> _))
-          val moduleResults =
-            (successes.map(r => r.taskInstance.moduleId -> r.value) ++ upstreamUnsuccessful).sortBy(_._1)
-          // Render cross-module summary in the chosen output format
-          val summaryOpt =
-            try Some(task.summarizeValueUnsafe(moduleResults, failures, totalDuration))
-            catch {
-              case NonFatal(e) => // e.g. a plugin's summarizer that doesn't expect zero successful results
-                logger.warn(s"Failed to summarize results of task '${task.name}'", e)
-                None
-            }
-          summaryOpt.foreach { summary =>
-            summary match {
-              case s: TestResultsSummary => summarySuccessful = s.success // e.g. test selectors matched nothing
-              case _                     => ()
-            }
-            given JsonRW[Any] = task.summarizable.jsonRW.asInstanceOf[JsonRW[Any]]
-            given PlainTextWritable[Any] = task.summarizable.plainTextW.asInstanceOf[PlainTextWritable[Any]]
-            given MermaidWritable[Any] = task.summarizable.mermaidW.asInstanceOf[MermaidWritable[Any]]
-            given DotWritable[Any] = task.summarizable.dotW.asInstanceOf[DotWritable[Any]]
-            val rendered = OutputFormat.render[Any](summary, ctx.outputFormat)
-            serverNotificationsLogger.add(ServerNotification.Output(rendered))
-            val plainText =
-              if ctx.outputFormat == OutputFormat.PlainText then rendered
-              else OutputFormat.render[Any](summary, OutputFormat.PlainText)
-            internals.recordSummary(ctx.requestId, plainText)
-          }
-        }
+        val summarySuccessful = cliResultsReporter.report(results, ctx, totalDuration, serverNotificationsLogger)
         if startWatch then {
           relevantModuleAndTasks.foreach { case (moduleId, taskInstance) =>
             serverNotificationsLogger.add(
@@ -851,151 +784,22 @@ class DederProjectState(
     }
   }
 
-  def cleanModules(moduleSelectors: Seq[String], onOutput: String => Unit): Boolean = {
+  def cleanModules(moduleSelectors: Seq[String], onOutput: String => Unit): Boolean =
+    withStateToClean("modules", onOutput)(outputCleaner.cleanModules(_, moduleSelectors, onOutput))
+
+  def cleanTasks(moduleSelectors: Seq[String], taskPattern: String, onOutput: String => Unit): Boolean =
+    withStateToClean("tasks", onOutput)(outputCleaner.cleanTasks(_, moduleSelectors, taskPattern, onOutput))
+
+  private def withStateToClean(what: String, onOutput: String => Unit)(clean: DederProjectStateData => Boolean): Boolean =
     readCurrentOrLastGood match {
       case Left(err) =>
-        onOutput(s"✗ Cannot clean modules, project state is not available: $err")
-        logger.error(s"Cannot clean modules, project state is not available: ${err}")
+        onOutput(s"✗ Cannot clean $what, project state is not available: $err")
+        logger.error(s"Cannot clean $what, project state is not available: ${err}")
         false
       case Right(state) =>
         warnIfUsingLastGood(onOutput)
-        val allModuleIds = state.tasksResolver.allModules.map(_.id)
-        val resolvedModuleIds =
-          if moduleSelectors.isEmpty then Right(allModuleIds)
-          else WildcardUtils.getMatchesOrRecommendations(allModuleIds, moduleSelectors)
-
-        resolvedModuleIds match {
-          case Left(recommendations) =>
-            val msg =
-              if recommendations.isEmpty then s"✗ No modules found for selectors: ${moduleSelectors.mkString(", ")}"
-              else s"✗ No modules found, did you mean: ${recommendations.mkString(", ")} ?"
-            onOutput(msg)
-            logger.error(msg)
-            false
-          case Right(moduleIds) =>
-            val modulesTaskInstances = moduleIds
-              .flatMap(state.tasksResolver.taskInstancesPerModule.get)
-              .flatten
-              .sortBy(_.id)
-            val acquiredCleanLocks = ArrayBuffer.empty[TaskInstance]
-            try {
-              modulesTaskInstances.foreach { taskInstance =>
-                if taskLockTimeoutEnabled then
-                  val acquired = taskInstance.lock.tryLock(taskLockTimeoutSeconds.toLong, TimeUnit.SECONDS)
-                  if !acquired then
-                    throw TaskLockTimeoutException(
-                      s"Timed out waiting for lock on task '${taskInstance.id}' while cleaning after ${taskLockTimeoutSeconds}s. " +
-                        s"The lock is held by another in-flight request."
-                    )
-                else taskInstance.lock.lock()
-                acquiredCleanLocks += taskInstance
-              }
-
-              var totalSuccesses = 0
-              var totalFailures = 0
-              var totalBytes = 0L
-
-              moduleIds.foreach { moduleId =>
-                val outDir = DederGlobals.projectRootDir / ".deder/out" / moduleId
-                try {
-                  val estSize = DederCleaner.scanSize(outDir)
-                  onOutput(s"Cleaning $moduleId (${DederCleaner.humanReadable(estSize)})...")
-                  val actualSize = DederCleaner.cleanDir(outDir)
-                  totalSuccesses += 1
-                  totalBytes += actualSize
-                } catch {
-                  case NonFatal(e) =>
-                    onOutput(s"  ✗ $moduleId: ${e.getMessage}")
-                    totalFailures += 1
-                }
-              }
-
-              val summary = DederCleaner.summary(totalSuccesses, totalFailures, totalBytes, "module")
-              onOutput(summary)
-              totalFailures == 0
-            } finally {
-              acquiredCleanLocks.reverse.foreach(_.lock.unlock())
-            }
-        }
+        clean(state)
     }
-  }
-
-  def cleanTasks(moduleSelectors: Seq[String], taskPattern: String, onOutput: String => Unit): Boolean = {
-    readCurrentOrLastGood match {
-      case Left(err) =>
-        onOutput(s"✗ Cannot clean tasks, project state is not available: $err")
-        logger.error(s"Cannot clean tasks, project state is not available: ${err}")
-        false
-      case Right(state) =>
-        warnIfUsingLastGood(onOutput)
-        val allModuleIds = state.tasksResolver.allModules.map(_.id)
-        val resolvedModuleIds =
-          if moduleSelectors.isEmpty then Right(allModuleIds)
-          else WildcardUtils.getMatchesOrRecommendations(allModuleIds, moduleSelectors)
-
-        resolvedModuleIds match {
-          case Left(recommendations) =>
-            val msg =
-              if recommendations.isEmpty then s"✗ No modules found for selectors: ${moduleSelectors.mkString(", ")}"
-              else s"✗ No modules found, did you mean: ${recommendations.mkString(", ")} ?"
-            onOutput(msg)
-            logger.error(msg)
-            false
-          case Right(moduleIds) =>
-            state.executionPlanner.getTaskInstancesMatching(moduleIds, taskPattern) match {
-              case Left(recommendations) =>
-                val msg =
-                  if recommendations.isEmpty then s"✗ No '$taskPattern' tasks found"
-                  else s"✗ No '$taskPattern' tasks found, did you mean: ${recommendations.mkString(", ")} ?"
-                onOutput(msg)
-                logger.error(msg)
-                false
-              case Right(taskInstances) =>
-                val sorted = taskInstances.map(_._2).sortBy(_.id)
-                val acquiredCleanTaskLocks = ArrayBuffer.empty[TaskInstance]
-                try {
-                  sorted.foreach { taskInstance =>
-                    if taskLockTimeoutEnabled then
-                      val acquired = taskInstance.lock.tryLock(taskLockTimeoutSeconds.toLong, TimeUnit.SECONDS)
-                      if !acquired then
-                        throw TaskLockTimeoutException(
-                          s"Timed out waiting for lock on task '${taskInstance.id}' while cleaning after ${taskLockTimeoutSeconds}s. " +
-                            s"The lock is held by another in-flight request."
-                        )
-                    else taskInstance.lock.lock()
-                    acquiredCleanTaskLocks += taskInstance
-                  }
-
-                  var totalSuccesses = 0
-                  var totalFailures = 0
-                  var totalBytes = 0L
-
-                  taskInstances.foreach { (moduleId, taskInstance) =>
-                    val taskName = taskInstance.task.name
-                    val outDir = DederGlobals.projectRootDir / ".deder/out" / moduleId / taskName
-                    try {
-                      val estSize = DederCleaner.scanSize(outDir)
-                      onOutput(s"Cleaning task '$taskName' on $moduleId (${DederCleaner.humanReadable(estSize)})...")
-                      val actualSize = DederCleaner.cleanDir(outDir)
-                      totalSuccesses += 1
-                      totalBytes += actualSize
-                    } catch {
-                      case NonFatal(e) =>
-                        onOutput(s"  ✗ $moduleId: ${e.getMessage}")
-                        totalFailures += 1
-                    }
-                  }
-
-                  val summary = DederCleaner.summary(totalSuccesses, totalFailures, totalBytes, "task")
-                  onOutput(summary)
-                  totalFailures == 0
-                } finally {
-                  acquiredCleanTaskLocks.reverse.foreach(_.lock.unlock())
-                }
-            }
-        }
-    }
-  }
 
   private def runInactiveShutdownChecker(): Unit = {
     var running = true
@@ -1045,173 +849,13 @@ class DederProjectState(
     }
   }
 
-  def triggerFileWatchedTasks(changedPaths: Set[os.Path]): Unit = {
-    val snapshot = watchedTasksLock.synchronized { watchedTasks }
-    snapshot.foreach { watchedTask =>
-      val affected = isAffected(watchedTask, sourceTasksOf(watchedTask)) { taskInstance =>
-        val previous = watchedTask.sourcePaths.getOrDefault(taskInstance.id, Set.empty)
-        // a deleted file is only in the previous paths, a new one only in the current ones
-        val paths = previous ++ updateSourcePaths(watchedTask, taskInstance)
-        changedPaths.exists(changedPath => paths.exists(changedPath.startsWith))
-      }
-      if affected then rerunWatchedTask(watchedTask)
-    }
-  }
+  def triggerFileWatchedTasks(changedPaths: Set[os.Path]): Unit =
+    watchedTasks.filesChanged(changedPaths)
 
-  private def sourceTasksOf(watchedTask: WatchedTaskData): Set[TaskInstance] = {
-    // the watched task itself may be a source task!
-    val watchedTaskAsSourceTasks = watchedTask.taskInstance.task match {
-      case _: SourceFilesTask => Set(watchedTask.taskInstance)
-      case _: SourceFileTask  => Set(watchedTask.taskInstance)
-      case _                  => Set.empty
-    }
-    watchedTaskAsSourceTasks ++ watchedTask.affectingSourceFileTasks
-  }
-
-  /** Remembers the current paths of a source task, and returns them. */
-  private def updateSourcePaths(watchedTask: WatchedTaskData, taskInstance: TaskInstance): Set[os.Path] = {
-    val paths = taskInstance.task match {
-      case sourceFilesTask: SourceFilesTask =>
-        executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFilesTask).res.map(_.absPath).toSet
-      case sourceFileTask: SourceFileTask =>
-        Set(executeWatchCheck(watchedTask, taskInstance.moduleId, sourceFileTask).res.absPath)
-      case _ => Set.empty[os.Path]
-    }
-    watchedTask.sourcePaths.put(taskInstance.id, paths)
-    paths
-  }
-
-  /** Remembers the paths a watched task reads, to notice when one of them is deleted. */
-  private def rememberSourcePaths(watchedTask: WatchedTaskData): Unit =
-    sourceTasksOf(watchedTask).foreach { taskInstance =>
-      try updateSourcePaths(watchedTask, taskInstance)
-      catch
-        // the watched task fails too, and shows the error
-        case NonFatal(e) => logger.debug(s"Reading the paths of ${taskInstance.id} failed: ${e.getMessage}")
-    }
-
-  /** Whether one of the tasks that a watched task depends on changed. A failed one counts as changed: the watched task
-    * then runs, fails too and shows the error to the user.
-    */
-  private def isAffected(watchedTask: WatchedTaskData, tasksToCheck: Set[TaskInstance])(
-      changed: TaskInstance => Boolean
-  ): Boolean = {
-    logger.debug(s"Checking if watched task is affected: ${watchedTask.taskInstance} by ${tasksToCheck}")
-    // checks all of them, as a check also remembers the current source paths
-    tasksToCheck.toSeq.map { taskInstance =>
-      try changed(taskInstance)
-      catch
-        case NonFatal(e) =>
-          logger.debug(s"Checking ${taskInstance.id} failed, rerunning ${watchedTask.taskInstance.id}: ${e.getMessage}")
-          true
-    }.contains(true)
-  }
-
-  /** Runs a task only to see if a watched task has to run again. The client gets no notifications of it: the rerun
-    * shows the same ones, and a failed request would end the client's watch.
-    */
-  private def executeWatchCheck[T](
-      watchedTask: WatchedTaskData,
-      moduleId: String,
-      task: Task[T, ?, ?]
-  ): (res: T, changed: Boolean, fromCache: Boolean) =
-    executeTask(
-      moduleId,
-      task,
-      watchedTask.args,
-      ServerNotificationsLogger(_ => ()),
-      watch = true,
-      useLastGood = watchedTask.useLastGood
-    )
-
-  /** Runs a watched task again, in the background. */
-  private def rerunWatchedTask(watchedTask: WatchedTaskData): Unit = {
-    val ctx = watchedTask.ctx.copy(requestId = UUID.randomUUID().toString)
-    Thread
-      .ofVirtual()
-      .start(ProjectContext.runnable {
-        try
-          RequestContext.current.supervisedWhere(ctx) {
-            watchedTask.serverNotificationsLogger.add(
-              ServerNotification.logInfo(
-                s"⌚ Executing ${watchedTask.taskInstance.id} in watch mode...",
-                watchedTask.taskInstance.moduleId
-              )
-            )
-            executeCLI(
-              Seq(watchedTask.taskInstance.moduleId),
-              watchedTask.taskInstance.task.name,
-              watchedTask.args,
-              watchedTask.serverNotificationsLogger,
-              watchedTask.useLastGood,
-              startWatch = false,
-              exitOnEnd = false,
-              watch = true
-            )
-          }
-        catch
-          case NonFatal(e) =>
-            logger.warn(s"Watch rerun for ${watchedTask.taskInstance.id} failed: ${e.getMessage}")
-      })
-  }
-
-  /** The watched tasks don't run while the config has errors, so tell the user why. */
-  private def showConfigErrorInWatches(): Unit =
-    withStateLock(current.left.toOption).filterNot(lastWatchConfigError.contains).foreach { error =>
-      lastWatchConfigError = Some(error)
-      showErrorInWatches(watchedTasksLock.synchronized { watchedTasks }, projectNotAvailableMessage(error))
-    }
-
-  /** Shows an error once per client, it can watch many modules. */
-  private def showErrorInWatches(tasks: Seq[WatchedTaskData], message: String): Unit =
-    tasks.map(_.serverNotificationsLogger).distinct.foreach {
-      _.add(ServerNotification.logError(message, source = Some("server-cli")))
-    }
+  def removeWatchedTasks(clientId: String): Unit =
+    watchedTasks.removeClient(clientId)
 
   private def projectNotAvailableMessage(error: String): String = s"Project state is not available: $error"
-
-  private def triggerConfigWatchedTasks(): Unit = {
-    // the last thing a watch showed is an error, so run its tasks even if their config is the same as before it
-    val hadConfigError = lastWatchConfigError.nonEmpty
-    lastWatchConfigError = None
-    val snapshot = watchedTasksLock.synchronized { watchedTasks }
-    val previousPluginErrors = lastWatchPluginErrors
-    lastWatchPluginErrors = pluginLoadWarnings
-    if lastWatchPluginErrors.isEmpty then
-      rerunConfigWatchedTasks(snapshot, rerunAll = hadConfigError || previousPluginErrors.nonEmpty)
-    else if hadConfigError || lastWatchPluginErrors != previousPluginErrors then
-      showErrorInWatches(snapshot, pluginsNotLoadedMessage)
-  }
-
-  private def rerunConfigWatchedTasks(tasks: Seq[WatchedTaskData], rerunAll: Boolean): Unit =
-    tasks.foreach { watchedTask =>
-      // the watched task itself may be a config value task!
-      val watchedTaskAffected = watchedTask.taskInstance.task match {
-        case _: ConfigValueTask[?] => Set(watchedTask.taskInstance)
-        case _: SourceFilesTask    => Set(watchedTask.taskInstance) // source tasks usually depend on config values
-        case _: SourceFileTask     => Set(watchedTask.taskInstance)
-        case _                     => Set.empty
-      }
-      val taskInstancesToCheck = watchedTaskAffected ++ watchedTask.affectingConfigValueTasks
-      val affected = rerunAll || isAffected(watchedTask, taskInstancesToCheck) { taskInstance =>
-        taskInstance.task match {
-          case configValueTask: ConfigValueTask[?] =>
-            executeWatchCheck(watchedTask, taskInstance.moduleId, configValueTask).changed
-          case _ => true // the watched source task
-        }
-      }
-      if affected then {
-        rememberSourcePaths(watchedTask) // the config can have other input directories now
-        rerunWatchedTask(watchedTask)
-      }
-    }
-
-  def removeWatchedTasks(clientId: String): Unit = {
-    logger.debug(s"Removing watched tasks for client ${clientId}")
-    watchedTasksLock.synchronized {
-      watchedTasks = watchedTasks.filterNot(_.ctx.clientId == clientId)
-    }
-  }
 
   def getTabCompletions(commandLine: String, cursorPos: Int): Seq[String] =
     readCurrentOrLastGood match {
@@ -1227,7 +871,7 @@ class DederProjectState(
 
   def shutdown(): Unit = {
     shutdownStarted = true
-    notifyBspClientsShuttingDown()
+    bspConnections.initiateShutdown()
     loadedPlugins.foreach(_.closeClassLoader())
     retiredPlugins.closeAll()
     onShutdown()
@@ -1241,30 +885,12 @@ class DederProjectState(
     if inFlightRequests.get() > 0 then PurgeCachesResult(0, 0, 0, false)
     else
       val cachesCleared = internals.registry.invalidateAll()
-      val bspEntriesRemoved = bspServers.asScala.map(_.cleanupCompletedInFlight()).sum
+      val bspEntriesRemoved = bspConnections.cleanupCompletedInFlight()
       val historyEntriesRemoved = internals.clearHistory()
       System.gc()
       PurgeCachesResult(cachesCleared, bspEntriesRemoved, historyEntriesRemoved, gcSuggested = true)
   }
 
-  def registerBspServer(server: ba.sake.deder.bsp.DederBspServer): Unit =
-    bspServers.add(server)
-
-  def unregisterBspServer(server: ba.sake.deder.bsp.DederBspServer): Unit =
-    bspServers.remove(server)
-
-  def notifyBspClientsShuttingDown(): Unit = {
-    val snapshot = bspServers.iterator().asScala.toSeq
-    if snapshot.nonEmpty then {
-      logger.info(s"Notifying ${snapshot.size} BSP client(s) of impending shutdown...")
-      snapshot.foreach { bspServer =>
-        try bspServer.initiateShutdown()
-        catch { case NonFatal(e) => logger.warn(s"Error notifying BSP client: ${e.getMessage}") }
-      }
-    }
-  }
-
-  /** Notify connected BSP clients that `deder.pkl` was reloaded; each server diffs old vs new modules. */
   /** One message per configured plugin that failed to load, for the CLI and BSP clients. */
   def pluginLoadWarnings: Seq[String] =
     for plugin <- internals.loadedPlugins; error <- plugin.error.toSeq
@@ -1282,41 +908,11 @@ class DederProjectState(
     if pluginLoadWarnings.nonEmpty && !justLoaded then reloadProject()
   }
 
-  private def notifyBspClientsOfPluginErrors(): Unit = {
-    val warnings = pluginLoadWarnings
-    if warnings != lastBspPluginWarnings then {
-      lastBspPluginWarnings = warnings
-      bspServers.iterator().asScala.foreach(_.showPluginWarnings(warnings))
-    }
-  }
-
   private def notifyBspClientsOfConfigChange(previousModules: Seq[DederProject.DederModule]): Unit = {
     val newModules = readState(useLastGood = true).map(_.projectConfig.modules.asScala.toSeq).getOrElse(Seq.empty)
-    bspServers.iterator().asScala.foreach(_.notifyBuildTargetsChanged(previousModules, newModules))
+    bspConnections.notifyBuildTargetsChanged(previousModules, newModules)
   }
-
 }
-
-case class DederProjectStateData(
-    projectConfig: DederProject,
-    tasksRegistry: TasksRegistry,
-    tasksResolver: TasksResolver,
-    executionPlanner: ExecutionPlanner,
-    dependencyResolver: DependencyResolver
-)
-
-case class WatchedTaskData(
-    ctx: RequestContext,
-    taskInstance: TaskInstance,
-    args: Seq[String],
-    serverNotificationsLogger: ServerNotificationsLogger,
-    useLastGood: Boolean,
-    affectingSourceFileTasks: Set[TaskInstance],
-    affectingConfigValueTasks: Set[TaskInstance],
-    // paths the source tasks returned last time, by task instance id
-    sourcePaths: java.util.concurrent.ConcurrentHashMap[String, Set[os.Path]] =
-      java.util.concurrent.ConcurrentHashMap[String, Set[os.Path]]()
-)
 
 /** The modules or task selected by a CLI request match nothing. */
 private final class InvalidSelectionException(message: String) extends DederException(message)

@@ -3,7 +3,6 @@ package ba.sake.deder
 import java.util.concurrent.ConcurrentLinkedQueue
 import scala.jdk.CollectionConverters.*
 import ba.sake.deder.publish.PublishTasks
-import ba.sake.deder.graalvm.GraalVmNativeImageTasks
 import io.opentelemetry.sdk.OpenTelemetrySdk
 import io.opentelemetry.sdk.metrics.SdkMeterProvider
 
@@ -19,11 +18,9 @@ class CliRequestRecordingSuite extends munit.FunSuite {
     ProjectContext.run(ProjectContext(projectDir)) {
       val state = DederProjectState(
         coreTasks,
-        RunTasks(coreTasks),
         PublishTasks(coreTasks),
         scalajs.ScalaJsTasks(coreTasks),
         scalanative.ScalaNativeTasks(coreTasks),
-        GraalVmNativeImageTasks(coreTasks),
         TasksRegistry(coreTasks.all),
         Int.MaxValue,
         0,
