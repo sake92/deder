@@ -127,6 +127,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     </tbody>
    </table>
    <p>For Java modules, replace <code>scala</code> with <code>java</code> and note that <code>maven</code>/<code>sbt</code> layouts do <strong>not</strong> add <code>src/main/scala</code> as an extra source.</p>
+   <p>Java sources for <a href="https://sake92.github.io/deder/howtos/multi-release-jars.html">multi-release JARs</a> are in <code>src-java&lt;version&gt;</code> in the <code>default</code> layout, and in <code>src/main/java&lt;version&gt;</code> in the others, e.g. <code>src/main/java22</code>. Only the versions listed in <code>multiReleaseSources</code> are compiled.</p>
    <h2 id="flat-style-default">Flat-style (<code>default</code>)<a href="#flat-style-default" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>The default layout uses a flat directory structure — main sources go directly under <code>src/</code> at the module root, and the test module lives in a <code>test/</code> subdirectory.</p>
    <pre><code class="language- hljs language-nix" data-highlighted="yes">my-module<span class="hljs-symbol">/</span>

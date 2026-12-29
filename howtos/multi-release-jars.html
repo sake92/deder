@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Multi-release JARs | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#multi-release-jars">Multi-release JARs</a>
+         <ul>
+          <li><a href="#test-all-versions">Test all versions</a></li>
+          <li><a href="#assembly">Assembly</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="multi-release-jars">Multi-release JARs<a href="#multi-release-jars" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>A <a href="https://openjdk.org/jeps/238">multi-release JAR</a> has some classes more than once, for different Java versions. A library can this way support Java 17, and still use an API that is new in Java 22 when it runs there.</p>
+   <p>Put the sources for newer Java versions in their own directories, and list the versions in <code>multiReleaseSources</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">mylib</span>: <span class="hljs-type"><span class="hljs-type">JavaModule</span> </span>= <span class="hljs-property">new</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"mylib"</span>
+  <span class="hljs-property">javaVersion</span> = <span class="hljs-string">"17"</span>
+  <span class="hljs-property">multiReleaseSources</span> {
+    [<span class="hljs-string">"22"</span>] {} <span class="hljs-comment">// sources in src-java22</span>
+  }
+}
+</code></pre>
+   <pre><code class="language- hljs language-awk" data-highlighted="yes">mylib
+├── src<span class="hljs-regexp">/mylib/</span>Memory.java          <span class="hljs-comment"># Java 17 and newer</span>
+└── src-java22<span class="hljs-regexp">/mylib/</span>Memory.java   <span class="hljs-comment"># replaces it on Java 22 and newer</span>
+</code></pre>
+   <p>The default directory depends on the <a href="https://sake92.github.io/deder/reference/project-layout.html">layout</a>: <code>src-java22</code>, or <code>src/main/java22</code> with <code>layout = "maven"</code> and the <code>sbt</code> ones. A version can also have its own directories and <code>javacOptions</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes">[<span class="hljs-string">"22"</span>] {
+  <span class="hljs-property">sources</span> { <span class="hljs-string">"src/main/java-22"</span> } <span class="hljs-comment">// instead of the default one</span>
+  <span class="hljs-property">javacOptions</span> { <span class="hljs-string">"--add-modules=jdk.incubator.vector"</span> } <span class="hljs-comment">// added to those of the module</span>
+}
+</code></pre>
+   <p>The <code>compile</code> task compiles <code>src-java22</code> too, with <code>--release 22</code>. Its classes go to <code>META-INF/versions/22</code> in the <code>jar</code> and <code>assembly</code>, and its sources to the same place in the sources JAR. They can use the classes from <code>src</code>, and those for older versions in <code>multiReleaseSources</code>.</p>
+   <ul>
+    <li>Set <code>javaVersion</code>: the versions in <code>multiReleaseSources</code> must be newer.</li>
+    <li>The JDK that compiles the module, <code>javaHome</code> or the one that runs the Deder server, must support the newest version.</li>
+    <li>Keep the public API the same in all versions: other modules are compiled against <code>src</code>, and API docs are made from it.</li>
+    <li>Only Java sources are supported, also in Scala modules. Scala.js and Scala Native modules ignore <code>multiReleaseSources</code>.</li>
+    <li>IDEs don't get these directories from Deder, because they would see each class twice.</li>
+   </ul>
+   <h2 id="test-all-versions">Test all versions<a href="#test-all-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The JVM looks for versioned classes only in JARs. So <code>run</code>, <code>test</code> and other tasks that need the runtime classpath use a JAR of such a module instead of its classes directory, and get the classes for the Java version they run on.</p>
+   <p>To test the classes for an older Java version too, run the same tests again and tell the JVM which version to use:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">mylibModules</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">CreateJavaModules</span> {
+  <span class="hljs-property">root</span> = <span class="hljs-string">"mylib"</span>
+  <span class="hljs-property">template</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">JavaModule</span> {
+    <span class="hljs-property">javaVersion</span> = <span class="hljs-string">"17"</span>
+    <span class="hljs-property">multiReleaseSources</span> { [<span class="hljs-string">"22"</span>] {} }
+  }
+}.<span class="hljs-property">get</span>
+
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">mylibJava17Test</span>: <span class="hljs-type"><span class="hljs-type">JavaTestModule</span> </span>= (mylibModules.<span class="hljs-property">test</span>) {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"mylib-java17-test"</span>
+  <span class="hljs-property">jvmOptions</span> { <span class="hljs-string">"-Djdk.util.jar.version=17"</span> }
+}
+
+<span class="hljs-property">modules</span> {
+  ...<span class="hljs-property">mylibModules</span>.<span class="hljs-property">all</span>
+  mylibJava17Test
+}
+</code></pre>
+   <p>This only changes which classes are loaded from JARs. To run the tests on a real Java 17, set <code>javaHome</code> instead.</p>
+   <h2 id="assembly">Assembly<a href="#assembly" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>If a dependency is a multi-release JAR, the <code>assembly</code> is one too, and keeps the versioned classes of the dependency. To turn that off, set <code>Multi-Release</code> to <code>false</code> in the manifest:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">manifest</span> {
+  <span class="hljs-property">mainAttributes</span> { [<span class="hljs-string">"Multi-Release"</span>] = <span class="hljs-string">"false"</span> }
+}
+</code></pre>
+   <p>An assembly with a <code>shadeRulesFile</code> has no manifest, so the JVM doesn't use its versioned classes.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/annotation-processors.html">⬅️ Use annotation processors and ErrorProne</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/clean-output.html">Clean output artifacts ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

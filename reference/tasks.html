@@ -87,7 +87,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
      <tr>
       <td><code>compile</code></td>
       <td>all</td>
-      <td>Compiles Scala/Java sources with Zinc, incrementally. Also writes SemanticDB files when <code>semanticdbEnabled</code> is set. Cached.</td>
+      <td>Compiles Scala/Java sources with Zinc, incrementally. Also writes SemanticDB files when <code>semanticdbEnabled</code> is set, and compiles the <code>multiReleaseSources</code>. Cached.</td>
      </tr>
     </tbody>
    </table>
@@ -112,6 +112,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <td><code>sourceFiles</code></td>
       <td>all</td>
       <td>Returns all <code>.scala</code>/<code>.java</code> source files found under the source roots. Cached.</td>
+     </tr>
+     <tr>
+      <td><code>multiReleaseSources</code></td>
+      <td>all</td>
+      <td>Returns the source directories for newer Java versions, see <a href="https://sake92.github.io/deder/howtos/multi-release-jars.html">multi-release JARs</a>.</td>
      </tr>
      <tr>
       <td><code>resources</code></td>
