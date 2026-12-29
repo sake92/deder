@@ -10,6 +10,15 @@ import ba.sake.deder.*
 import ba.sake.deder.toPrettyString
 import ba.sake.deder.testing.forked.{ForkRunnerHooks, ForkedTestEnvelope}
 
+type SelectedTest = (className: String, fingerprint: Fingerprint, selector: Selector, explicitlySpecified: Boolean)
+
+/** Runs the tests of one framework in its own way, instead of one sbt test interface task per class. */
+trait FrameworkRunner {
+
+  /** False if it can't run these tests: they then run through the sbt test interface. */
+  def run(tests: Seq[SelectedTest], frameworkArgs: Seq[String], handler: DederTestEventHandler): Boolean
+}
+
 class DederTestRunner(
     testParallelism: Int,
     discoveredTests: Seq[DiscoveredFrameworkTests],
@@ -19,7 +28,9 @@ class DederTestRunner(
     forkHooks: Option[ForkRunnerHooks] = None,
     /** Wraps tasks submitted to a non-Ox executor; standalone runners use the identity wrapper. */
     taskContext: Runnable => Runnable = identity,
-    isCancelled: () => Boolean = () => false
+    isCancelled: () => Boolean = () => false,
+    /** By class name of the framework. */
+    frameworkRunners: Map[String, FrameworkRunner] = Map.empty
 ) {
 
   private val _perClassStats = scala.collection.mutable.Map[String, TestClassStats]()
@@ -41,15 +52,13 @@ class DederTestRunner(
           Seq.empty
         } else {
           val testClassNames = t.testClasses.map(_.className)
-          val selectedTestClasses: Seq[
-            (className: String, fingerprint: Fingerprint, selector: Selector, explicitlySpecified: Boolean)
-          ] =
+          val selectedTestClasses =
             filterClasses(t.testClasses, options.testSelectors)
           val framework = frameworkOverrides.getOrElse(
             t.frameworkClassName,
             classLoader.loadClass(t.frameworkClassName).getDeclaredConstructor().newInstance().asInstanceOf[Framework]
           )
-          runFramework(framework, selectedTestClasses, options.frameworkArgs)
+          runFramework(framework, frameworkRunners.get(t.frameworkClassName), selectedTestClasses, options.frameworkArgs)
         }
       }
       DederTestResults.aggregate(allResults)
@@ -60,7 +69,7 @@ class DederTestRunner(
   private def filterClasses(
       testClasses: Seq[DiscoveredFrameworkTest],
       testSelectors: Seq[String]
-  ): Seq[(className: String, fingerprint: Fingerprint, selector: Selector, explicitlySpecified: Boolean)] = {
+  ): Seq[SelectedTest] = {
     val testClassNames = testClasses.map(_.className)
     if testSelectors.isEmpty then
       testClasses.map(tc =>
@@ -116,7 +125,8 @@ class DederTestRunner(
 
   private def runFramework(
       framework: Framework,
-      testClasses: Seq[(className: String, fingerprint: Fingerprint, selector: Selector, explicitlySpecified: Boolean)],
+      customRunner: Option[FrameworkRunner],
+      testClasses: Seq[SelectedTest],
       frameworkArgs: Seq[String]
   ): Seq[DederTestResult] = {
     logger.debug(s"Running tests with ${framework.name()}")
@@ -124,6 +134,30 @@ class DederTestRunner(
       logger.warn(s"No tests found for ${framework.name()}")
       return Seq.empty
     }
+    val handler = DederTestEventHandler(logger, framework.name())
+    if !customRunner.exists(_.run(testClasses, frameworkArgs, handler)) then
+      runWithTestInterface(framework, testClasses, frameworkArgs, handler)
+
+    _perClassStats ++= handler.perClassStats
+
+    val results = handler.results
+    val failedTests = results.filter(r => r.status == DederTestStatus.Failure || r.status == DederTestStatus.Error)
+    if (failedTests.nonEmpty) {
+      logger.info("Failed tests:")
+      failedTests.foreach { t =>
+        val msg = t.failure.flatMap(_.message).getOrElse("No error message")
+        logger.info(s"  ${t.name} - ${msg.take(100)}")
+      }
+    }
+    results
+  }
+
+  private def runWithTestInterface(
+      framework: Framework,
+      testClasses: Seq[SelectedTest],
+      frameworkArgs: Seq[String],
+      handler: DederTestEventHandler
+  ): Unit = {
     val runner = framework.runner(
       frameworkArgs.toArray,
       Array.empty[String], // remoteArgs
@@ -149,7 +183,6 @@ class DederTestRunner(
       )
       runner.tasks(Array(taskDef))
     }
-    val handler = DederTestEventHandler(logger, framework.name())
     try executeTasks(tasks, handler)
     catch {
       case _: CancelledException =>
@@ -157,19 +190,6 @@ class DederTestRunner(
     }
     val summary = runner.done()
     if summary.nonEmpty then logger.info(summary)
-
-    _perClassStats ++= handler.perClassStats
-
-    val results = handler.results
-    val failedTests = results.filter(r => r.status == DederTestStatus.Failure || r.status == DederTestStatus.Error)
-    if (failedTests.nonEmpty) {
-      logger.info("Failed tests:")
-      failedTests.foreach { t =>
-        val msg = t.failure.flatMap(_.message).getOrElse("No error message")
-        logger.info(s"  ${t.name} - ${msg.take(100)}")
-      }
-    }
-    results
   }
 
   private def executeTasks(tasks: Seq[SbtTestTask], handler: DederTestEventHandler): Unit = {
