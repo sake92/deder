@@ -6,11 +6,8 @@
 In priority order:
 
 1. [ ] Rerun only failed tests: `test` always runs everything (Maven has `--resume`)
-2. [ ] All-or-nothing publishing: each module uploads its own Central bundle, so a failure midway can leave a partial release
-3. [ ] Publishing a BOM, for multi-module libraries
-4. [ ] Java modules (JPMS): no module path support found. Wait for demand
-
-Skip: `--fail-on-severity` (`-Werror` covers compiler warnings), lifecycle phases, password encryption tool, shell.
+2. [ ] Publishing a BOM, for multi-module libraries
+3. [ ] Java modules (JPMS): no module path support found. Wait for demand
 
 ## Gaps found by building Hardwood (https://github.com/hardwood-hq/hardwood)
 
@@ -38,3 +35,13 @@ Maven import:
   Now there is only a warning
 
 Possible plugins: import sorting (impsort) and Java API compatibility reports (japicmp).
+
+## WONT DO
+
+Already considered and rejected, don't add these again:
+
+- All-or-nothing publishing (one Central bundle for all modules, waiting for its validation): complicates the executor and
+  slows down `publish` for little benefit. In CI, run `publishLocal` for all modules before `publish`,
+  see `docs/content/howtos/ci-release.md`
+- `--fail-on-severity`: `-Werror` covers compiler warnings
+- Maven lifecycle phases, password encryption tool, shell
