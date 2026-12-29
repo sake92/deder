@@ -33,6 +33,11 @@ case class PomProject(
 ):
   def plugin(artifactId: String): Option[PomPlugin] = plugins.find(_.artifactId == artifactId)
 
+  def baseDir: Option[os.Path] =
+    buildDirectory
+      .map(d => os.Path(d) / os.up)
+      .orElse(sourceDirectory.filter(_.endsWith("src/main/java")).map(d => os.Path(d) / os.up / os.up / os.up))
+
 case class PomDependency(
     groupId: String,
     artifactId: String,

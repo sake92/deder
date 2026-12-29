@@ -13,13 +13,30 @@ object MavenPklRenderer {
       val entries = build.repositories.map(url => s"new MavenRepository { url = ${str(url)} }")
       block("repositories", entries).mkString("\n")
     }
-    val modules = build.modules.map(renderModule)
+    val shared = sharedListings(build)
+    val sharedConsts = shared.map((values, name) =>
+      block(s"local const $name: Listing<String> = new", values.map(str)).mkString("\n")
+    )
+    val modules = build.modules.map(renderModule(_, shared.toMap))
     val modulesBlock =
       block("modules", build.modules.flatMap(m => Seq(s"${m.varName}.main", s"${m.varName}.test"))).mkString("\n")
-    (Seq(header) ++ repos ++ modules ++ Seq(modulesBlock)).mkString("", "\n\n", "\n")
+    (Seq(header) ++ repos ++ sharedConsts ++ modules ++ Seq(modulesBlock)).mkString("", "\n\n", "\n")
   }
 
-  private def renderModule(m: MavenModuleDef): String = {
+  /** Lists of managed versions used by several modules (usually from a common parent POM), with a name for each. */
+  private def sharedListings(build: MavenBuild): Seq[(Seq[String], String)] = {
+    def usedTwice(lists: Seq[Seq[String]]) =
+      lists.filter(_.nonEmpty).distinct.filter(l => lists.count(_ == l) > 1)
+    val lists = usedTwice(build.modules.map(_.bomDeps)).map(_ -> "boms") ++
+      usedTwice(build.modules.map(_.forcedVersions)).map(_ -> "managedVersions")
+    val names = MavenProjectAnalyzer.uniqueVarNames(build.modules.map(_.varName) ++ lists.map(_._2))
+    lists.map(_._1).zip(names.drop(build.modules.size))
+  }
+
+  private def renderModule(m: MavenModuleDef, shared: Map[Seq[String], String]): String = {
+    def sharedListing(name: String, values: Seq[String]): Option[String] =
+      shared.get(values).map(const => s"$name = $const").orElse(listing(name, values))
+
     val (builder, moduleClass) =
       if m.scalaVersion.isDefined then ("CreateScalaModules", "ScalaModule") else ("CreateJavaModules", "JavaModule")
 
@@ -31,6 +48,8 @@ object MavenPklRenderer {
       m.mainClass.map(c => s"mainClass = ${str(c)}"),
       listing("sources", m.extraSources),
       listing("resources", m.extraResources),
+      sharedListing("bomDeps", m.bomDeps),
+      sharedListing("forcedVersions", m.forcedVersions),
       listing("deps", m.deps),
       listing("compileOnlyDeps", m.compileOnlyDeps),
       listing("javacAnnotationProcessorDeps", m.annotationProcessorDeps),

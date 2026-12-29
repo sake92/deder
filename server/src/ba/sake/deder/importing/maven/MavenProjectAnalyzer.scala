@@ -18,6 +18,8 @@ case class MavenModuleDef(
     testJavaVersion: Option[String], // when it differs from javaVersion
     javacOptions: Seq[String],
     scalacOptions: Seq[String],
+    bomDeps: Seq[String],
+    forcedVersions: Seq[String],
     deps: Seq[String],
     compileOnlyDeps: Seq[String],
     annotationProcessorDeps: Seq[String],
@@ -48,17 +50,20 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
   private var depsFiltered = 0
   private var depsSkipped = 0
 
-  def warnings: Seq[String] = warningsBuilder.result()
+  def warnings: Seq[String] = warningsBuilder.result().distinct
   def dependenciesMapped: Int = depsMapped
   def dependenciesFiltered: Int = depsFiltered
   def dependenciesSkipped: Int = depsSkipped
 
   private def warn(msg: String): Unit = warningsBuilder += msg
 
-  def analyze(projects: Seq[PomProject]): MavenBuild = {
+  /** @param readBom
+    *   reads a BOM (`org:name:version`) from a repository, if possible
+    */
+  def analyze(projects: Seq[PomProject], readBom: String => Option[MavenBom] = _ => None): MavenBuild = {
     val modules = projects.filter { p =>
       if p.packaging == "pom" then false
-      else if baseDir(p).forall(!_.startsWith(projectRoot)) then {
+      else if p.baseDir.forall(!_.startsWith(projectRoot)) then {
         warn(s"Skipping '${p.artifactId}': its directory is outside the project root")
         false
       } else true
@@ -68,8 +73,15 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     val reactor: Map[(String, String), String] =
       modules.zip(varNames).map((p, v) => (p.groupId, p.artifactId) -> v).toMap
 
-    val moduleDefs = modules.zip(varNames).zip(ids).map { case ((p, varName), id) =>
-      analyzeModule(p, varName, id, reactor)
+    val bomFinder = new BomFinder(projects)
+    val bomsOf = modules.map(bomFinder.find)
+    val boms = bomsOf.flatten.distinct.flatMap(readBom).map(b => b.coordinate -> b).toMap
+    val managed = modules.zip(bomsOf).map((p, coordinates) => ManagedVersions.of(p, coordinates.flatMap(boms.get)))
+
+    val localIds = projects.map(p => (p.groupId, p.artifactId)).toSet
+    val moduleDefs = modules.zip(managed).zip(varNames).zip(ids).map { case (((p, m), varName), id) =>
+      val forced = forcedLibraries(p, m, modules.zip(managed)).filterNot(localIds.contains)
+      analyzeModule(p, varName, id, reactor, m, forcedVersions(p, m, forced))
     }
     val repositories = projects
       .flatMap(_.repositories)
@@ -79,18 +91,56 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     MavenBuild(moduleDefs, repositories)
   }
 
-  private def baseDir(p: PomProject): Option[os.Path] =
-    p.buildDirectory
-      .map(d => os.Path(d) / os.up)
-      .orElse(p.sourceDirectory.filter(_.endsWith("src/main/java")).map(d => os.Path(d) / os.up / os.up / os.up))
+  /** The libraries whose version the module has to force. In Deder a module also gets the forced versions of the
+    * modules it depends on, so where it uses another version than them, it has to force its own.
+    */
+  private def forcedLibraries(
+      p: PomProject,
+      managed: ManagedVersions,
+      modules: Seq[(PomProject, ManagedVersions)]
+  ): Seq[(String, String)] = {
+    val byId = modules.map((p, m) => (p.groupId, p.artifactId) -> (p, m)).toMap
+    val dependsOn = scala.collection.mutable.LinkedHashSet.empty[(String, String)]
+    def visit(p: PomProject): Unit = p.dependencies.map(d => (d.groupId, d.artifactId)).foreach { id =>
+      byId.get(id).foreach((dep, _) => if dependsOn.add(id) then visit(dep))
+    }
+    visit(p)
+    val overridden = dependsOn.toSeq.map(byId(_)._2).flatMap { m =>
+      m.forced.filter(lib => managed.versions.get(lib).exists(_ != m.versions(lib)))
+    }
+    (managed.forced ++ overridden).distinct
+  }
+
+  private def forcedVersions(p: PomProject, managed: ManagedVersions, libraries: Seq[(String, String)]): Seq[String] = {
+    val scalaVersion = detectScalaVersion(p)
+    val direct = p.dependencies.map(d => (d.groupId, d.artifactId)).toSet
+    libraries.flatMap { (org, name) =>
+      val version = managed.versions((org, name))
+      val entries = p.managedDependencies.filter(d => d.groupId == org && d.artifactId == name)
+      if scalaVersion.isDefined && isScalaLibrary(org, name) then None // from scalaVersion
+      else if version.startsWith("[") || version.startsWith("(") then {
+        warn(s"Skipped the managed version of $org:$name: version ranges like $version can't be forced")
+        None
+      } else {
+        if entries.exists(_.exclusions.nonEmpty) && !direct.contains((org, name)) then
+          warn(
+            s"Only the version of $org:$name is imported from dependencyManagement, without its exclusions: " +
+              "they matter if another library brings it in"
+          )
+        Some(s"${coordinate(org, name, scalaVersion.map(scalaBinaryVersion))}:$version")
+      }
+    }
+  }
 
   private def analyzeModule(
       p: PomProject,
       varName: String,
       id: String,
-      reactor: Map[(String, String), String]
+      reactor: Map[(String, String), String],
+      managed: ManagedVersions,
+      forcedVersions: Seq[String]
   ): MavenModuleDef = {
-    val base = baseDir(p).get
+    val base = p.baseDir.get
     val root = base.relativeTo(projectRoot).toString match {
       case "" => "."
       case r  => r
@@ -99,8 +149,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     val scalaVersion = detectScalaVersion(p)
     val scalaBinary = scalaVersion.map(scalaBinaryVersion)
     val isScalaLib = (d: PomDependency) =>
-      scalaVersion.isDefined && d.groupId == "org.scala-lang" &&
-        (d.artifactId == "scala-library" || d.artifactId.startsWith("scala3-library"))
+      scalaVersion.isDefined && isScalaLibrary(d.groupId, d.artifactId)
 
     val deps = Seq.newBuilder[String]
     val compileOnlyDeps = Seq.newBuilder[String]
@@ -134,7 +183,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
           depsSkipped += 1
           warn(s"${p.artifactId}: skipped POM dependency ${coords(d)}")
         case None =>
-          formatDependency(d, scalaBinary) match {
+          formatDependency(d, scalaBinary, withVersion = !managed.providedByBom(d)) match {
             case None =>
               depsSkipped += 1
               warn(s"${p.artifactId}: skipped dependency ${coords(d)}: no version")
@@ -180,7 +229,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       )
     }
 
-    val configuredProcessors = compilerPlugin.toSeq.flatMap(annotationProcessors(p, _))
+    val configuredProcessors = compilerPlugin.toSeq.flatMap(annotationProcessors(p, _, managed))
     // javac doesn't look for processors on the classpath when annotationProcessorPaths are set
     val (mainProcessors, testProcessors) =
       if configuredProcessors.nonEmpty then (configuredProcessors, Seq.empty)
@@ -196,6 +245,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       testJavaVersion = detectTestJavaVersion(p).filterNot(detectJavaVersion(p).contains),
       javacOptions = compilerPlugin.toSeq.flatMap(javacOptions),
       scalacOptions = scalaPlugin.toSeq.flatMap(pl => pl.configTexts("args", "arg") ++ pl.configTexts("addScalacArgs")),
+      bomDeps = managed.boms.map(_.coordinate),
+      forcedVersions = forcedVersions,
       deps = deps.result().distinct,
       compileOnlyDeps = compileOnlyDeps.result().distinct,
       annotationProcessorDeps = mainProcessors.distinct,
@@ -291,14 +342,14 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
           )
       }
 
-  private def annotationProcessors(p: PomProject, compiler: PomPlugin): Seq[String] =
+  private def annotationProcessors(p: PomProject, compiler: PomPlugin, managed: ManagedVersions): Seq[String] =
     compiler.configElements("annotationProcessorPaths", "path").flatMap { path =>
       val g = PomDom.childText(path, "groupId").getOrElse("")
       val a = PomDom.childText(path, "artifactId").getOrElse("")
-      val v = PomDom
-        .childText(path, "version")
-        .orElse(p.managedDependencies.find(d => d.groupId == g && d.artifactId == a).flatMap(_.version))
-      v match {
+      def managedDep = p.managedDependencies.find(d => d.groupId == g && d.artifactId == a)
+      PomDom.childText(path, "version").orElse(managedDep.flatMap(_.version)) match {
+        case Some(_) if PomDom.childText(path, "version").isEmpty && managedDep.exists(managed.providedByBom) =>
+          Some(s"$g:$a")
         case Some(version) => Some(s"$g:$a:$version")
         case None =>
           warn(s"${p.artifactId}: skipped annotation processor $g:$a: no version")
@@ -447,16 +498,22 @@ object MavenProjectAnalyzer {
   def coords(d: PomDependency): String =
     s"${d.groupId}:${d.artifactId}${d.version.map(":" + _).getOrElse("")}"
 
+  private def isScalaLibrary(org: String, name: String): Boolean =
+    org == "org.scala-lang" && (name == "scala-library" || name.startsWith("scala3-library"))
+
+  /** `org:name`, or `org::name` when the name ends with the module's Scala binary version. */
+  private def coordinate(org: String, name: String, scalaBinary: Option[String]): String =
+    scalaBinary.map(b => s"_$b").filter(name.endsWith) match {
+      case Some(suffix) => s"$org::${name.stripSuffix(suffix)}"
+      case None         => s"$org:$name"
+    }
+
   /** Coursier dependency string, e.g. `org::lib:1.0,classifier=x,exclude=org%other`. A Scala artifact suffixed with
-    * the module's binary version gets `::`.
+    * the module's binary version gets `::`. The version can be left out when a BOM provides it.
     */
-  def formatDependency(d: PomDependency, scalaBinary: Option[String]): Option[String] =
+  def formatDependency(d: PomDependency, scalaBinary: Option[String], withVersion: Boolean = true): Option[String] =
     d.version.map { version =>
-      val crossSuffix = scalaBinary.map(b => s"_$b").filter(d.artifactId.endsWith)
-      val base = crossSuffix match {
-        case Some(suffix) => s"${d.groupId}::${d.artifactId.stripSuffix(suffix)}:$version"
-        case None         => s"${d.groupId}:${d.artifactId}:$version"
-      }
+      val base = coordinate(d.groupId, d.artifactId, scalaBinary) + (if withVersion then s":$version" else "")
       val classifier = d.classifier.orElse(Option.when(d.tpe == "test-jar")("tests"))
       val attrs = classifier.map(c => s",classifier=$c").toSeq ++
         Option.when(!JarTypes.contains(d.tpe))(s",type=${d.tpe}") ++
