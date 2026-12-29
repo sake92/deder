@@ -97,13 +97,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <br>
     The second stage tasks depend on some tasks from first stage, and so on.</p>
    <h2 id="plan-execution">Plan execution<a href="#plan-execution" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>We execute the first stage and collect the tasks results.
+   <p>Stages only show the order of dependencies: <code>deder plan</code> prints them as levels. When executing, a task doesn't wait for a whole stage: it starts <em>as soon as all the tasks it depends on are done</em>, and gets their results.
     <br>
-    Then we <em>feed those results to the next stage</em> and so on, until we reach our given goal task.</p>
-   <blockquote>
-    <p>Notice that each stage can leverage concurrent execution, since the task in one stage are independent.</p>
-   </blockquote>
-   <p>We need to be careful about error handling, we usually want to exit early and print a nice error message.</p>
+    So one slow task only holds back the tasks that need it, everything else runs concurrently.</p>
+   <p>When a task fails, the tasks that depend on it (directly or not) are skipped. All other tasks still run.</p>
    <h2 id="concurrent-execution-and-locking">Concurrent execution and locking<a href="#concurrent-execution-and-locking" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>A "task-instance" is a task on a specific module, e.g. <code>A.compile</code> or <code>B.run</code>.</p>
    <p>Locking is done at task-instance level before starting execution.
