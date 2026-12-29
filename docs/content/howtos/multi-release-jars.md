@@ -46,6 +46,18 @@ They can use the classes from `src`, and those for older versions in `multiRelea
 - Only Java sources are supported, also in Scala modules. Scala.js and Scala Native modules ignore `multiReleaseSources`.
 - IDEs don't get these directories from Deder, because they would see each class twice.
 
+### Incubator modules
+
+Incubator modules of the JDK, like the Vector API, are not loaded by default. Besides `--add-modules` in `javacOptions`,
+the Deder server needs it too, because it loads the compiled classes for incremental compilation.
+Add it to `.deder/server.properties` and restart the server with `deder shutdown`:
+
+```properties
+JAVA_OPTS=--add-modules=jdk.incubator.vector
+```
+
+Modules that run such code need `"--add-modules=jdk.incubator.vector"` in `jvmOptions`.
+
 ## Test all versions
 
 The JVM looks for versioned classes only in JARs. So `run`, `test` and other tasks that need the runtime classpath use a
