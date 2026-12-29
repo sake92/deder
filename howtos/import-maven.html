@@ -154,7 +154,7 @@ deder import --from maven   # explicit
      </tr>
     </tbody>
    </table>
-   <p>Test modules get the sbt test interface that lets Deder run JUnit tests (<code>jupiter-interface</code> for JUnit 5 and 6, <code>junit-interface</code> for JUnit 4), and <code>testParallelism = 1</code> unless Surefire is configured with <code>parallel</code>: Surefire runs test classes one after another, and many Maven test suites rely on it.</p>
+   <p>Test modules get the sbt test interface that lets Deder run JUnit tests (<code>jupiter-interface</code> for JUnit 5 and 6, <code>junit-interface</code> for JUnit 4), also when JUnit comes from another dependency like <code>spring-boot-starter-test</code>. They also get <code>testParallelism = 1</code> unless Surefire is configured with <code>parallel</code>: Surefire runs test classes one after another, and many Maven test suites rely on it.</p>
    <h2 id="managed-versions">Managed versions<a href="#managed-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>dependencyManagement</code> also chooses the versions of transitive dependencies, so the import keeps it:</p>
    <ul>
