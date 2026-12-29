@@ -5,12 +5,10 @@
 
 In priority order:
 
-1. [ ] Maven import: keep managed versions. `dependencyManagement` is ignored, so transitive versions can change silently.
-   Import it as `bomDeps` plus `forcedVersions`
-2. [ ] Rerun only failed tests: `test` always runs everything (Maven has `--resume`)
-3. [ ] All-or-nothing publishing: each module uploads its own Central bundle, so a failure midway can leave a partial release
-4. [ ] Publishing a BOM, for multi-module libraries
-5. [ ] Java modules (JPMS): no module path support found. Wait for demand
+1. [ ] Rerun only failed tests: `test` always runs everything (Maven has `--resume`)
+2. [ ] All-or-nothing publishing: each module uploads its own Central bundle, so a failure midway can leave a partial release
+3. [ ] Publishing a BOM, for multi-module libraries
+4. [ ] Java modules (JPMS): no module path support found. Wait for demand
 
 Skip: `--fail-on-severity` (`-Werror` covers compiler warnings), lifecycle phases, password encryption tool, shell.
 

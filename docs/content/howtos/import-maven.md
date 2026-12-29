@@ -30,6 +30,8 @@ children inherit.
 | `test` dependencies                                                    | `deps` of the test module                                    |
 | `system` dependencies with a JAR inside the module                     | `jars`                                                       |
 | dependencies on other modules of the build (`test-jar` → test module)  | `moduleDeps`                                                 |
+| BOMs imported in `dependencyManagement`, and a parent POM from a repository (e.g. `spring-boot-starter-parent`) | `bomDeps`, see [below](#managed-versions) |
+| other versions in `dependencyManagement`                               | `forcedVersions`                                             |
 | classifiers, types, exclusions                                         | `,classifier=`, `,type=`, `,exclude=` in the dependency      |
 | `Foo_2.13` artifacts in a Scala 2.13 module                            | `org::Foo:version`                                           |
 | `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`), also of the test module |
@@ -45,6 +47,23 @@ children inherit.
 Test modules get the sbt test interface that lets Deder run JUnit tests (`jupiter-interface` for JUnit 5 and 6,
 `junit-interface` for JUnit 4), and `testParallelism = 1` unless Surefire is configured with `parallel`: Surefire runs
 test classes one after another, and many Maven test suites rely on it.
+
+## Managed versions
+
+`dependencyManagement` also chooses the versions of transitive dependencies, so the import keeps it:
+
+- BOMs become [`bomDeps`](/howtos/dependencies.html#how-to-use-a-bom), and dependencies whose version comes from them are
+  written without it. A parent POM from a repository is used as a BOM too, if it manages any versions.
+- Versions that these BOMs don't have, or have differently (e.g. because you override a property like
+  `snakeyaml.version`), become [`forcedVersions`](/howtos/dependencies.html#how-to-force-the-version-of-a-library).
+  So does the version of a dependency that is declared with another version than the managed one.
+- Lists used by several modules are written once, as `boms` and `managedVersions`.
+
+Deder runs `mvn help:effective-pom` once more for each BOM. If it can't read one, it warns and lists its versions in
+`forcedVersions`. Exclusions of managed dependencies apply only to dependencies that a module declares itself.
+
+Versions that nothing manages can still differ from Maven: it takes the one closest to your module in the dependency
+tree, Deder the highest. Compare `deder exec -t depsTree` with `mvn dependency:tree`.
 
 ## What is not mapped
 
