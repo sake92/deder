@@ -991,7 +991,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             case m: ScalaTestModule => resolve(m.testParallelism.toInt)
             case _                  => cpus
           }
-          FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
+          val allResults = FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
             val results = inMemoryTestOrchestrator.run(
               discoveredTests = discoveredTests,
               runtimeClasspath = runClasspath,
@@ -1003,6 +1003,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
             results
           }
+          NoTestsFound.mark(allResults, discoveredTests, ctx.args, DederGlobals.classesDir(ctx.module.id))
         }
       },
       isResultSuccessful = _.success

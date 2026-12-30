@@ -39,8 +39,10 @@ object TestResultsSummary {
 
   given PlainTextWritable[TestResultsSummary] with {
     def write(summary: TestResultsSummary): String = {
+      val noTestsFound = summary.modules.values.exists(_.noTestsFound)
       val statusIcon =
-        if summary.success then "✅ PASSED"
+        if summary.success && summary.testsTotal == 0 && noTestsFound then "⚠️  NO TESTS FOUND"
+        else if summary.success then "✅ PASSED"
         else if summary.failures.exists(_.cancelled) then "🚫 CANCELLED"
         else "🔴 FAILED"
       val suitesStr = renderCounts(passed = summary.suitesPassed, failed = summary.suitesFailed)
@@ -58,7 +60,12 @@ object TestResultsSummary {
         summary.modules.filter { case (_, res) => res.success }.toSeq.sortBy(_._1)
       val successfulModulesSummary =
         if summary.unmatchedSelectors.nonEmpty then s"  🔴 No tests matched selector(s): ${summary.unmatchedSelectors.mkString(", ")}"
-        else successfulModules.map { case (moduleId, _) => s"  ✅ PASSED $moduleId" }.mkString("\n")
+        else successfulModules
+            .map { case (moduleId, res) =>
+              if res.noTestsFound then s"  ⚠️  NO TESTS FOUND $moduleId"
+              else s"  ✅ PASSED $moduleId"
+            }
+            .mkString("\n")
       val failedModules = summary.modules.filter { case (_, res) => !res.success }.toSeq.sortBy(_._1)
       val failedModulesSummary = failedModules
         .map { case (moduleId, res) =>
@@ -95,10 +102,16 @@ object TestResultsSummary {
         }
         .mkString("\n")
 
+      val noTestsFoundHint =
+        if noTestsFound then
+          "  ⚠️  Modules with NO TESTS FOUND have test classes, but none is a test. If that's not expected, check their `deps` and `testFrameworks`."
+        else ""
+
       Seq(
         separator,
         summaryLine,
         successfulModulesSummary,
+        noTestsFoundHint,
         failedModulesSummary,
         failedModuleFailuresSummary,
         skippedModuleFailuresSummary,

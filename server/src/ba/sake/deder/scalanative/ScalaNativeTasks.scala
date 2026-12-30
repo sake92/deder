@@ -10,7 +10,7 @@ import scala.util.Properties
 import scala.jdk.CollectionConverters.*
 import ba.sake.tupson.JsonRW
 import ba.sake.deder.config.DederProject.{DederModule, ModuleType, ScalaNativeModule, ScalaNativeTestModule}
-import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, TestResultsSummary}
+import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, NoTestsFound, TestResultsSummary}
 import ba.sake.deder.*
 import ba.sake.deder.core.*
 import ba.sake.deder.deps.DependencyResolverApi
@@ -189,7 +189,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
           val worker =
             ScalaNativeWorkerLoader.load(nativeModule.scalaNativeVersion, ctx.dependencyResolver, ctx.notifications)
           val runner = new ScalaNativeTestRunner(worker, ctx.notifications, ctx.module.id)
-          FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
+          val allResults = FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
             val results = runner.run(
               discoveredTests = discoveredTests,
               nativeBinaryPath = linkedBinaryPath.absPath,
@@ -199,6 +199,7 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
             JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
             results
           }
+          NoTestsFound.mark(allResults, discoveredTests, ctx.args, DederGlobals.classesDir(ctx.module.id))
         }
       },
       isResultSuccessful = _.success

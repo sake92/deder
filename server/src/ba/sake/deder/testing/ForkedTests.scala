@@ -40,7 +40,7 @@ object ForkedTests {
       }
       val clientEnv = RequestContext.current.get().envVars
       val mergedEnv = clientEnv ++ forkEnv // forkEnv wins on conflict
-      FailedTests.run(args, outDir, notifications, module.id) { testOptions =>
+      val results = FailedTests.run(args, outDir, notifications, module.id) { testOptions =>
         val forkedRun = ForkedTestOrchestrator.run(
           discoveredTests = discoveredTests,
           runtimeClasspath = runClasspath,
@@ -61,5 +61,6 @@ object ForkedTests {
           .foreach(JUnitXmlReportWriter.writeReports(forkedRun.results, _))
         forkedRun.results
       }
+      NoTestsFound.mark(results, discoveredTests, args, DederGlobals.classesDir(module.id))
     }
 }

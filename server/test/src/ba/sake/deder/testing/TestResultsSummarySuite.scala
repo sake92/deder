@@ -169,6 +169,24 @@ class TestResultsSummarySuite extends munit.FunSuite {
     assert(!output.contains("✅ PASSED a-test"), output)
   }
 
+  test("shows modules with test classes but no tests") {
+    def output(results: (String, DederTestResults)*) = {
+      val summary = summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(results, Seq.empty, Duration.ofSeconds(1))
+      assert(summary.success)
+      summon[PlainTextWritable[TestResultsSummary]].write(summary)
+    }
+    val ran = DederTestResults(total = 1, passed = 1, failed = 0, errors = 0, skipped = 0, duration = 5)
+    val noTests = DederTestResults.empty.copy(noTestsFound = true)
+
+    val some = output("a-test" -> ran, "b-test" -> noTests, "c-test" -> DederTestResults.empty)
+    assert(some.contains("✅ PASSED  Suites"), some)
+    assert(some.contains("NO TESTS FOUND b-test"), some)
+    assert(some.contains("✅ PASSED c-test"), some)
+    // nothing ran at all
+    val none = output("b-test" -> noTests)
+    assert(!none.contains("PASSED"), none)
+  }
+
   test("passes when selectors matched tests in at least one module") {
     val ran = DederTestResults(total = 1, passed = 1, failed = 0, errors = 0, skipped = 0, duration = 5)
     val summary = summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(
