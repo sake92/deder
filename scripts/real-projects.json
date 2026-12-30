@@ -25,6 +25,11 @@
       "%IT": "integration tests, which Maven's `test` doesn't run either"
     }
   },
+  "scala-parser-combinators": {
+    "repo": "scala/scala-parser-combinators",
+    "commit": "c76c27e9578f6383d59ff781e43c565b537c4b8c",
+    "minTests": 630
+  },
   "scalachess": {
     "repo": "lichess-org/scalachess",
     "commit": "952c5271103a0fdc26f3e320c3278aa5fea375d2",

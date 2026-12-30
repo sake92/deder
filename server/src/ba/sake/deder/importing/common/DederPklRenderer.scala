@@ -371,6 +371,9 @@ object DederPklRenderer {
 
   /** Items that all Scala versions have, then the rest in a `when`, shared by versions that have the same ones.
     *
+    * Dependencies that a version has before the common ones stay before them: when two JARs have the same class, the
+    * first one is used. E.g. Scala.js has its own `org.junit.Test`, which must come before the one in `junit`.
+    *
     * @param isNew
     *   whether to replace the items of the template it amends, instead of adding to them
     */
@@ -381,14 +384,19 @@ object DederPklRenderer {
       isNew: Boolean
   ): Seq[String] = {
     val common = itemsByVersion.head._2.distinct.filter(i => itemsByVersion.forall(_._2.contains(i)))
-    val ownByVersion = itemsByVersion.map((version, items) => version -> items.distinct.filterNot(common.contains))
-    val whens = ownByVersion.map(_._2).distinct.filter(_.nonEmpty).flatMap { own =>
-      val versions = ownByVersion.collect { case (version, `own`) => version }
-      if isMultiVersion then
-        Seq(s"when (${versionsCondition(versions, itemsByVersion.map(_._1))}) {") ++ own.flatten.map(l => s"  $l") ++ Seq("}")
-      else own.flatten
-    }
-    val body = common.flatten ++ whens
+    def whens(ownByVersion: Seq[(String, Seq[Item])]): Seq[String] =
+      ownByVersion.map(_._2).distinct.filter(_.nonEmpty).flatMap { own =>
+        val versions = ownByVersion.collect { case (version, `own`) => version }
+        if isMultiVersion then
+          Seq(s"when (${versionsCondition(versions, itemsByVersion.map(_._1))}) {") ++ own.flatten.map(l => s"  $l") ++ Seq("}")
+        else own.flatten
+      }
+    val (first, rest) = itemsByVersion.map { (version, items) =>
+      val (before, after) =
+        if name == "deps" && common.nonEmpty then items.distinct.span(i => !common.contains(i)) else (Seq.empty, items.distinct)
+      (version -> before, version -> after.filterNot(common.contains))
+    }.unzip
+    val body = whens(first) ++ common.flatten ++ whens(rest)
     if body.isEmpty then { if isNew then Seq(s"$name = new Listing {}") else Seq.empty }
     else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++ body.map(l => s"  $l") ++ Seq("}")
   }
