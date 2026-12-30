@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>codeps status</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <style>
+    main.container { --pico-spacing: .75rem; }
+    main.container > header { margin-bottom: 1rem; }
+    main.container > article, main.container > .grid { margin-bottom: .75rem; }
+    article { padding: 1rem; }
+    h2 { margin-bottom: .5rem; font-size: 1.25rem; }
+    #scope-tabs { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: .8rem; }
+    #scope-tabs button { width: auto; min-width: 6.5rem; margin: 0; padding: .45rem .9rem; border-radius: 999px; font-weight: 650; box-shadow: none; }
+    #scope-tabs button[aria-selected="true"] { background: var(--pico-primary); border-color: var(--pico-primary); color: var(--pico-primary-inverse); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pico-primary) 20%, transparent); }
+    #scope-tabs button[aria-selected="false"] { background: transparent; border-color: var(--pico-muted-border-color); color: var(--pico-muted-color); }
+    #scope-tabs button:hover[aria-selected="false"] { border-color: var(--pico-primary); color: var(--pico-primary); }
+    #chart { display: block; width: 100%; height: 290px; }
+    #chart .domain, #chart .tick line { stroke: var(--pico-muted-border-color); }
+    #chart .grid line { stroke: var(--pico-muted-border-color); stroke-dasharray: 3 5; }
+    #chart text { fill: var(--pico-muted-color); font-size: 12px; }
+    #chart .trend-line { fill: none; stroke: var(--pico-primary); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+    #chart .trend-point { stroke: var(--pico-background-color); stroke-width: 2; cursor: pointer; }
+    #chart .selected-point { stroke: var(--pico-primary); stroke-width: 4; }
+    #chart .trend-point:focus { outline: 2px solid var(--pico-primary); outline-offset: 2px; }
+    #chart .chart-hit { fill: transparent; cursor: crosshair; }
+    #chart .hover-line { stroke: var(--pico-muted-color); stroke-dasharray: 3 3; pointer-events: none; }
+    #chart .hover-marker { fill: var(--pico-primary); stroke: var(--pico-background-color); stroke-width: 2; pointer-events: none; }
+    .chart-wrap { position: relative; }
+    .chart-tooltip { position: absolute; display: none; z-index: 2; min-width: 180px; max-width: 260px; padding: .6rem .7rem; border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); background: var(--pico-card-background-color); box-shadow: var(--pico-box-shadow); pointer-events: none; font-size: .85rem; }
+    .chart-tooltip strong, .chart-tooltip small { display: block; }
+    .chart-tooltip small { color: var(--pico-muted-color); }
+    .trend-header h2 { margin-bottom: 0; }
+    #history-pages { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: .5rem; }
+    #history-pages[hidden] { display: none; }
+    #history-pages button { width: auto; margin: 0; padding: .35rem .75rem; }
+    .trend-layout { display: grid; grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+    .metric-control { margin-bottom: 1rem; }
+    #metric { min-height: 0; padding: .35rem .6rem; font-size: .9rem; }
+    .score { font-size: 2rem; font-weight: 750; line-height: 1; }
+    .scope-scores { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .7rem; }
+    .scope-score { padding: .3rem .55rem; border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); font-size: .85rem; }
+    .status, .snapshot-meta, #metric-help { color: var(--pico-muted-color); }
+    .section-note { display: block; color: var(--pico-muted-color); }
+    .snapshot-meta { margin-bottom: 0; }
+    .metric-table td { text-align: right; }
+    .penalty { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; gap: .6rem; align-items: center; margin: .55rem 0; }
+    .penalty span, .penalty small { white-space: nowrap; }
+    .penalty small { color: var(--pico-muted-color); text-align: right; }
+    @media (max-width: 700px) { .trend-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header><h1>Codebase status</h1><div id="scope-tabs" role="tablist" aria-label="Analysis scope"></div></header>
+    <article>
+      <h2>Latest snapshot</h2>
+      <div id="latest"></div>
+    </article>
+    <article>
+      <div class="trend-header"><h2>Trend</h2><small class="section-note" id="trend-summary"></small></div>
+      <div class="trend-layout">
+        <aside>
+          <div class="metric-control">
+            <label for="metric">Metric</label>
+            <select id="metric" aria-describedby="metric-help"></select>
+            <small id="metric-help"></small>
+          </div>
+          <p class="snapshot-meta" id="selected-meta">Select a point to inspect that snapshot.</p>
+        </aside>
+        <div class="chart-wrap">
+          <svg id="chart" role="img" aria-label="Health history trend"></svg>
+          <div id="chart-tooltip" class="chart-tooltip" role="tooltip" aria-hidden="true"></div>
+        </div>
+      </div>
+      <nav id="history-pages" aria-label="History pages" hidden>
+        <button id="older-page" class="secondary" type="button">Older</button>
+        <small id="history-page-label" aria-live="polite"></small>
+        <button id="newer-page" class="secondary" type="button">Newer</button>
+      </nav>
+    </article>
+      <article><h2 id="factors-title">Health factors</h2><small class="section-note">Higher is better — each factor is scored from 0 to 10.</small><div id="factors"></div></article>
+    <div class="grid">
+      <article><h2 id="cycles-title">Cycles</h2><table class="metric-table"><tbody id="cycle-metrics"></tbody></table></article>
+      <article><h2 id="architecture-title">Architecture</h2><table class="metric-table"><tbody id="architecture-metrics"></tbody></table></article>
+      <article><h2 id="surface-title">API surface</h2><table class="metric-table"><tbody id="surface-metrics"></tbody></table></article>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script>
+    (() => {
+      const entries = [{"at":"2026-12-25T10:52:52Z","commit":"f0a22c2f6700e245a9ca05b2c254ba90f5bc6871","files":{"cycles":{"count":4,"internalEdges":48,"largestScc":16,"nodes":23},"findings":{"critical":1,"high":43,"low":143,"medium":25},"health":{"factors":{"cycles":5.368098159509202,"exposedSurface":1.7956819378620317,"mutableSurface":9.944373127941805,"propagators":7.116564417177914,"structuralUse":1.2269938650306749},"score":5.47,"status":"needs-attention"},"status":"needs-attention","structure":{"edges":596,"nodes":163},"surface":{"encapsulationRatio":0.8204318062137967,"publicMutableSurface":26.0,"publicSurface":4674.0,"totalDeclaredSurface":5697.0}},"packages":{"cycles":{"count":1,"internalEdges":61,"largestScc":21,"nodes":21},"findings":{"critical":1,"high":8,"low":21,"medium":9},"health":{"factors":{"cycles":1.0,"exposedSurface":1.7956819378620317,"mutableSurface":9.944373127941805,"propagators":6.0,"structuralUse":1.5999999999999996},"score":3.71,"status":"unhealthy"},"status":"unhealthy","structure":{"edges":61,"nodes":25},"surface":{"encapsulationRatio":0.8204318062137967,"publicMutableSurface":26.0,"publicSurface":4674.0,"totalDeclaredSurface":5697.0}},"schemaVersion":6},{"at":"2026-12-26T08:13:25Z","commit":"bb8752293f4f11d6c2f416188e000daf083b407a","files":{"cycles":{"count":5,"internalEdges":50,"largestScc":16,"nodes":25},"findings":{"critical":1,"high":44,"low":146,"medium":25},"health":{"factors":{"cycles":5.308734939759036,"exposedSurface":1.8095566672416759,"mutableSurface":9.945240101095198,"propagators":7.168674698795181,"structuralUse":1.2048192771084345},"score":5.45,"status":"needs-attention"},"status":"needs-attention","structure":{"edges":606,"nodes":166},"surface":{"encapsulationRatio":0.8190443332758324,"publicMutableSurface":26.0,"publicSurface":4748.0,"totalDeclaredSurface":5797.0}},"packages":{"cycles":{"count":1,"internalEdges":62,"largestScc":21,"nodes":21},"findings":{"critical":1,"high":8,"low":21,"medium":9},"health":{"factors":{"cycles":1.0,"exposedSurface":1.8095566672416759,"mutableSurface":9.945240101095198,"propagators":6.0,"structuralUse":1.5999999999999996},"score":3.71,"status":"unhealthy"},"status":"unhealthy","structure":{"edges":62,"nodes":25},"surface":{"encapsulationRatio":0.8190443332758324,"publicMutableSurface":26.0,"publicSurface":4748.0,"totalDeclaredSurface":5797.0}},"schemaVersion":6},{"at":"2026-12-29T12:30:44Z","commit":"6f73f6eab94ec42169d19f1055f00a566ad1de2d","files":{"cycles":{"count":5,"internalEdges":50,"largestScc":16,"nodes":25},"findings":{"critical":1,"high":43,"low":152,"medium":29},"health":{"factors":{"cycles":5.3468208092485545,"exposedSurface":1.8644345970786151,"mutableSurface":9.94553157151503,"propagators":7.109826589595375,"structuralUse":1.2138728323699421},"score":5.47,"status":"needs-attention"},"status":"needs-attention","structure":{"edges":650,"nodes":173},"surface":{"encapsulationRatio":0.8135565402921385,"publicMutableSurface":27.0,"publicSurface":4957.0,"totalDeclaredSurface":6093.0}},"packages":{"cycles":{"count":1,"internalEdges":67,"largestScc":21,"nodes":21},"findings":{"critical":1,"high":8,"low":21,"medium":6},"health":{"factors":{"cycles":1.0,"exposedSurface":1.8644345970786151,"mutableSurface":9.94553157151503,"propagators":7.199999999999999,"structuralUse":1.5999999999999996},"score":3.78,"status":"unhealthy"},"status":"unhealthy","structure":{"edges":67,"nodes":25},"surface":{"encapsulationRatio":0.8135565402921385,"publicMutableSurface":27.0,"publicSurface":4957.0,"totalDeclaredSurface":6093.0}},"schemaVersion":6},{"at":"2026-12-29T14:03:03Z","commit":"9ba07a682ae75357643a2ca7b540add168b89162","files":{"cycles":{"count":0,"internalEdges":0,"largestScc":0,"nodes":0},"findings":{"critical":0,"high":42,"low":166,"medium":37},"health":{"factors":{"cycles":10.0,"exposedSurface":1.8486990041760372,"mutableSurface":9.94679802955665,"propagators":6.842105263157895,"structuralUse":1.2631578947368425},"score":7.32,"status":"healthy"},"status":"healthy","structure":{"edges":732,"nodes":190},"surface":{"encapsulationRatio":0.8151300995823964,"publicMutableSurface":27.0,"publicSurface":5075.0,"totalDeclaredSurface":6226.0}},"packages":{"cycles":{"count":1,"internalEdges":67,"largestScc":20,"nodes":20},"findings":{"critical":1,"high":8,"low":20,"medium":8},"health":{"factors":{"cycles":1.25,"exposedSurface":1.8486990041760372,"mutableSurface":9.94679802955665,"propagators":6.4,"structuralUse":2.0},"score":3.88,"status":"unhealthy"},"status":"unhealthy","structure":{"edges":68,"nodes":25},"surface":{"encapsulationRatio":0.8151300995823964,"publicMutableSurface":27.0,"publicSurface":5075.0,"totalDeclaredSurface":6226.0}},"schemaVersion":6},{"at":"2026-12-30T07:24:13Z","commit":"c7edc79b818b3bab0a14bd15c2b20d5d4cb439e8","files":{"cycles":{"count":0,"internalEdges":0,"largestScc":0,"nodes":0},"findings":{"critical":0,"high":43,"low":168,"medium":37},"health":{"factors":{"cycles":10.0,"exposedSurface":1.8589743589743595,"mutableSurface":9.946850393700787,"propagators":6.875,"structuralUse":1.25},"score":7.33,"status":"healthy"},"status":"healthy","structure":{"edges":737,"nodes":192},"surface":{"encapsulationRatio":0.8141025641025641,"publicMutableSurface":27.0,"publicSurface":5080.0,"totalDeclaredSurface":6240.0}},"packages":{"cycles":{"count":0,"internalEdges":0,"largestScc":0,"nodes":0},"findings":{"critical":0,"high":12,"low":24,"medium":7},"health":{"factors":{"cycles":10.0,"exposedSurface":1.8589743589743595,"mutableSurface":9.946850393700787,"propagators":6.333333333333334,"structuralUse":2.0},"score":7.38,"status":"healthy"},"status":"healthy","structure":{"edges":105,"nodes":30},"surface":{"encapsulationRatio":0.8141025641025641,"publicMutableSurface":27.0,"publicSurface":5080.0,"totalDeclaredSurface":6240.0}},"schemaVersion":6}];
+      let scope = "home";
+      const pageSize = 20;
+      let historyPage = 0;
+      let allSnapshots = [];
+      let snapshots = [];
+      const metricDefs = [
+        { key: "health.score", label: "Health score", description: "The overall score from 1 to 10; higher is better.", value: s => s.health.score, format: value => `${scoreText(value)}/10` },
+        { key: "structure.nodes", label: "Components", description: "Number of components in the analyzed graph.", value: s => s.structure.nodes, format: formatNumber },
+        { key: "structure.edges", label: "Relationships", description: "Number of relationships between components.", value: s => s.structure.edges, format: formatNumber },
+        { key: "cycles.count", label: "Cycles", description: "Number of cyclic strongly connected components.", value: s => s.cycles.count, format: formatNumber },
+        { key: "cycles.nodes", label: "Components in cycles", description: "Number of components that belong to cycles.", value: s => s.cycles.nodes, format: formatNumber },
+        { key: "cycles.largestScc", label: "Largest cyclic SCC", description: "Number of components in the largest cyclic SCC.", value: s => s.cycles.largestScc, format: formatNumber },
+        { key: "surface.publicMutableSurface", label: "Public mutable declarations", description: "Number of public declarations marked mutable.", value: s => s.surface.publicMutableSurface, format: formatNumber },
+        { key: "surface.encapsulationRatio", label: "Public surface ratio", description: "Percentage of declarations that are public.", value: s => s.surface.encapsulationRatio == null ? null : s.surface.encapsulationRatio * 100, format: value => `${formatNumber(value)}%` },
+        { key: "findings.total", label: "Findings", description: "Number of reported findings.", value: s => Object.values(s.findings).reduce((sum, count) => sum + count, 0), format: formatNumber }
+      ];
+      const metricSelect = document.getElementById("metric");
+      const metricHelp = document.getElementById("metric-help");
+      const chart = document.getElementById("chart");
+      const chartWrap = document.querySelector(".chart-wrap");
+      const tooltip = document.getElementById("chart-tooltip");
+      let selected = snapshots.length - 1;
+      const scopeSnapshots = entry => [
+        ["Packages", entry.packages],
+        ...(entry.files ? [["Files", entry.files]] : [])
+      ];
+      const average = values => values.reduce((sum, value) => sum + value, 0) / values.length;
+      const statusForScore = score => score <= 2 ? "critical" : score <= 4 ? "unhealthy" : score <= 6 ? "needs-attention" : score <= 8 ? "healthy" : "excellent";
+      const homeSnapshot = entry => {
+        const views = scopeSnapshots(entry), snapshots = views.map(([, snapshot]) => snapshot);
+        const factor = key => average(snapshots.map(snapshot => snapshot.health.factors[key]));
+        const score = Math.round(average(snapshots.map(snapshot => snapshot.health.score)) * 100) / 100;
+        const publicSurface = snapshots.reduce((sum, snapshot) => sum + snapshot.surface.publicSurface, 0);
+        const totalSurface = snapshots.reduce((sum, snapshot) => sum + snapshot.surface.totalDeclaredSurface, 0);
+        return {
+          at: entry.at, commit: entry.commit,
+          status: statusForScore(score),
+          health: { score, factors: { cycles: factor("cycles"), mutableSurface: factor("mutableSurface"), exposedSurface: factor("exposedSurface"), structuralUse: factor("structuralUse"), propagators: factor("propagators") } },
+          cycles: { count: snapshots.reduce((sum, snapshot) => sum + snapshot.cycles.count, 0), nodes: snapshots.reduce((sum, snapshot) => sum + snapshot.cycles.nodes, 0), largestScc: Math.max(...snapshots.map(snapshot => snapshot.cycles.largestScc)) },
+          structure: { nodes: snapshots.reduce((sum, snapshot) => sum + snapshot.structure.nodes, 0), edges: snapshots.reduce((sum, snapshot) => sum + snapshot.structure.edges, 0) },
+          surface: { publicMutableSurface: snapshots.reduce((sum, snapshot) => sum + snapshot.surface.publicMutableSurface, 0), encapsulationRatio: totalSurface === 0 ? null : publicSurface / totalSurface },
+          findings: snapshots.reduce((totals, snapshot) => Object.fromEntries(Object.keys(totals).map(key => [key, totals[key] + snapshot.findings[key]])), { critical: 0, high: 0, medium: 0, low: 0 }),
+          scopeScores: views.map(([label, snapshot]) => ({ label, score: snapshot.health.score, status: snapshot.status, cycles: snapshot.cycles, surface: snapshot.surface }))
+        };
+      };
+      function selectScope(nextScope) {
+        scope = nextScope;
+        allSnapshots = scope === "home" ? entries.map(homeSnapshot) : entries.flatMap(entry => entry[scope] ? [{ ...entry[scope], at: entry.at, commit: entry.commit }] : []);
+        historyPage = 0;
+        metricSelect.value = "health.score";
+        updateMetricHelp();
+        document.querySelector(".metric-control").hidden = scope === "home";
+        document.querySelectorAll("#scope-tabs button").forEach(button => {
+          const active = button.dataset.scope === scope;
+          button.setAttribute("aria-selected", active);
+          button.classList.toggle("secondary", !active);
+        });
+        showHistoryPage();
+      }
+      function showHistoryPage() {
+        const end = allSnapshots.length - historyPage * pageSize;
+        const start = Math.max(0, end - pageSize);
+        snapshots = allSnapshots.slice(start, end);
+        selected = Math.max(0, snapshots.length - 1);
+        document.getElementById("history-pages").hidden = allSnapshots.length <= pageSize;
+        document.getElementById("older-page").disabled = start === 0;
+        document.getElementById("newer-page").disabled = historyPage === 0;
+        document.getElementById("history-page-label").textContent = allSnapshots.length ? `${start + 1}–${end} of ${allSnapshots.length}` : "";
+        updateDetails(); draw();
+      }
+      document.getElementById("older-page").addEventListener("click", () => { historyPage++; showHistoryPage(); });
+      document.getElementById("newer-page").addEventListener("click", () => { historyPage--; showHistoryPage(); });
+      ["home", "packages", ...(entries.some(entry => entry.files) ? ["files"] : [])].forEach(tabScope => {
+        const button = document.createElement("button");
+        button.type = "button"; button.dataset.scope = tabScope; button.setAttribute("role", "tab");
+        button.textContent = tabScope === "home" ? "Home" : tabScope === "packages" ? "Packages" : "Files";
+        button.addEventListener("click", () => selectScope(tabScope));
+        document.getElementById("scope-tabs").append(button);
+      });
+      metricDefs.forEach(definition => {
+        const option = new Option(definition.label, definition.key);
+        option.title = definition.description;
+        metricSelect.add(option);
+      });
+      metricSelect.value = "health.score";
+      metricSelect.addEventListener("change", () => { updateMetricHelp(); hideTooltip(); draw(); });
+      window.addEventListener("resize", draw);
+
+      function formatNumber(value) { return Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }); }
+      function scoreText(value) { return Number(value).toFixed(2); }
+      function shortCommit(commit) { return /^[0-9a-f]{40,64}(-dirty)?$/i.test(commit) ? commit.slice(0, 7) + (commit.endsWith("-dirty") ? "-dirty" : "") : commit; }
+      function dateText(at) { return new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }); }
+      function statusColor(status) {
+        return status === "excellent" || status === "healthy" ? "var(--pico-ins-color)" : status === "needs-attention" ? "var(--pico-mark-background-color)" : "var(--pico-del-color)";
+      }
+      function selectedMetric() { return metricDefs.find(definition => definition.key === metricSelect.value) || metricDefs[0]; }
+      function updateMetricHelp() { metricHelp.textContent = selectedMetric().description; }
+      function hideTooltip() {
+        tooltip.style.display = "none";
+        tooltip.setAttribute("aria-hidden", "true");
+        d3.select(chart).selectAll(".hover-line, .hover-marker").style("display", "none");
+      }
+      function showTooltip(point, xPosition, yPosition, xScale, yScale) {
+        const definition = selectedMetric();
+        const plotX = xScale(point.index), plotY = yScale(point.value);
+        d3.select(chart).select(".hover-line").style("display", null).attr("x1", plotX).attr("x2", plotX);
+        d3.select(chart).select(".hover-marker").style("display", null).attr("cx", plotX).attr("cy", plotY);
+        tooltip.innerHTML = `<strong>${escapeHtml(definition.label)}: ${escapeHtml(definition.format(point.value))}</strong><small>${escapeHtml(point.snapshot.commit)}</small><small>${escapeHtml(dateText(point.snapshot.at))}</small>`;
+        tooltip.style.display = "block";
+        tooltip.setAttribute("aria-hidden", "false");
+        const bounds = chartWrap.getBoundingClientRect();
+        const left = Math.min(Math.max(8, xPosition - bounds.left + 14), bounds.width - tooltip.offsetWidth - 8);
+        const top = Math.max(8, yPosition - bounds.top - tooltip.offsetHeight - 14);
+        tooltip.style.left = `${left}px`;
+        tooltip.style.top = `${top}px`;
+      }
+      function draw() {
+        hideTooltip();
+        const definition = selectedMetric();
+        const width = Math.max(chart.clientWidth, 520), height = 340;
+        const margin = { top: 20, right: 20, bottom: 48, left: 62 };
+        const innerWidth = width - margin.left - margin.right, innerHeight = height - margin.top - margin.bottom;
+        const svg = d3.select(chart).attr("viewBox", `0 0 ${width} ${height}`);
+        svg.selectAll("*").remove();
+        if (!snapshots.length) { svg.append("text").attr("x", width / 2).attr("y", height / 2).attr("text-anchor", "middle").text("No snapshots recorded."); return; }
+        const points = snapshots.map((snapshot, index) => ({ snapshot, index, value: definition.value(snapshot) }));
+        const valid = points.filter(point => point.value != null && Number.isFinite(point.value));
+        if (!valid.length) { svg.append("text").attr("x", width / 2).attr("y", height / 2).attr("text-anchor", "middle").text("No numeric values recorded for this metric."); return; }
+        const [minValue, maxValue] = d3.extent(valid, point => point.value);
+        const valueRange = maxValue === minValue ? Math.max(1, Math.abs(maxValue) * .1) : maxValue - minValue;
+        const x = d3.scalePoint().domain(points.map(point => point.index)).range([8, innerWidth - 8]);
+        const y = d3.scaleLinear().domain([minValue - valueRange * .12, maxValue + valueRange * .12]).nice().range([innerHeight, 0]);
+        const plot = svg.append("g").attr("transform", `translate(${margin.left},${margin.top})`);
+        const hoverLine = plot.append("line").attr("class", "hover-line").attr("y1", 0).attr("y2", innerHeight).style("display", "none");
+        const hoverMarker = plot.append("circle").attr("class", "hover-marker").attr("r", 6).style("display", "none");
+        const moveTooltip = function(event) {
+          const [pointerX] = d3.pointer(event, this);
+          const index = Math.max(0, Math.min(points.length - 1, Math.round((pointerX - x(0)) / (x.step() || 1))));
+          const point = points[index];
+          if (point.value == null || !Number.isFinite(point.value)) { hideTooltip(); return; }
+          showTooltip(point, event.clientX, event.clientY, x, y);
+        };
+        plot.append("rect").attr("class", "chart-hit").attr("width", innerWidth).attr("height", innerHeight)
+          .on("pointermove", moveTooltip).on("pointerleave", hideTooltip).on("pointerdown", moveTooltip);
+        plot.append("g").attr("class", "grid").call(d3.axisLeft(y).ticks(5).tickSize(-innerWidth).tickFormat(() => ""));
+        const maxTicks = Math.max(2, Math.floor(innerWidth / 125));
+        const tickCount = Math.min(points.length, maxTicks);
+        const tickValues = Array.from({ length: tickCount }, (_, index) => Math.round(index * (points.length - 1) / Math.max(1, tickCount - 1)));
+        plot.append("g").attr("class", "commit-axis").attr("transform", `translate(0,${innerHeight})`).call(d3.axisBottom(x).tickValues(tickValues).tickFormat(index => shortCommit(snapshots[index].commit)));
+        plot.append("g").call(d3.axisLeft(y).ticks(5).tickFormat(definition.format));
+        plot.append("path").datum(points).attr("class", "trend-line").attr("d", d3.line().defined(point => point.value != null && Number.isFinite(point.value)).x(point => x(point.index)).y(point => y(point.value)));
+        plot.selectAll(".trend-point").data(valid).join("circle").attr("class", point => point.index === selected ? "trend-point selected-point" : "trend-point").attr("cx", point => x(point.index)).attr("cy", point => y(point.value)).attr("r", point => point.index === selected ? 7 : 5).attr("fill", point => statusColor(point.snapshot.status)).attr("tabindex", 0).attr("role", "button").attr("aria-label", point => `${point.snapshot.commit}: ${definition.label} ${definition.format(point.value)} at ${dateText(point.snapshot.at)}`).on("pointerenter", (event, point) => showTooltip(point, event.clientX, event.clientY, x, y)).on("pointermove", (event, point) => showTooltip(point, event.clientX, event.clientY, x, y)).on("pointerleave", hideTooltip).on("focus", (event, point) => { const bounds = event.currentTarget.getBoundingClientRect(); showTooltip(point, bounds.x + bounds.width / 2, bounds.y, x, y); }).on("blur", hideTooltip).on("click", (_, point) => { selected = point.index; updateDetails(); draw(); }).on("keydown", (event, point) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selected = point.index; updateDetails(); draw(); } });
+      }
+      function updateDetails() {
+        if (!snapshots.length) { d3.select("#latest").text("No snapshots"); d3.select("#trend-summary").text(""); d3.selectAll("#cycle-metrics, #architecture-metrics, #surface-metrics, #factors").selectAll("*").remove(); return; }
+        const snapshot = snapshots[selected], latest = allSnapshots[allSnapshots.length - 1];
+        const scopeScoreCards = latest.scopeScores ? `<div class="scope-scores">${latest.scopeScores.map(view => `<span class="scope-score">${escapeHtml(view.label)} <strong style="color:${statusColor(view.status)}">${scoreText(view.score)}/10</strong></span>`).join("")}</div>` : "";
+        d3.select("#latest").html(`<div class="score" style="color:${statusColor(latest.status)}">${scoreText(latest.health.score)}/10</div><div class="status">${scope === "home" ? "combined health" : escapeHtml(latest.status)}</div><small title="${escapeHtml(dateText(latest.at))}">${escapeHtml(shortCommit(latest.commit))}</small>${scopeScoreCards}`);
+        d3.select("#trend-summary").text(`${allSnapshots.length} recorded snapshot${allSnapshots.length === 1 ? "" : "s"} · in recording order`);
+        d3.select("#selected-meta").html(`Selected snapshot <strong title="${escapeHtml(dateText(snapshot.at))}">${escapeHtml(shortCommit(snapshot.commit))}</strong> · health <strong>${scoreText(snapshot.health.score)}/10</strong> · <span style="color:${statusColor(snapshot.status)}">${escapeHtml(snapshot.status)}</span>`);
+        const home = scope === "home";
+        document.getElementById("cycles-title").textContent = home ? "Cycle signals" : "Cycles";
+        document.getElementById("architecture-title").textContent = home ? "Scope scores" : "Architecture";
+        document.getElementById("surface-title").textContent = home ? "Mutable surface" : "API surface";
+        document.getElementById("factors-title").textContent = home ? "Combined health factors" : "Health factors";
+        const cycles = home ? snapshot.scopeScores.flatMap(view => [
+          [`${view.label} cycles`, "Cyclic strongly connected components in this view.", formatNumber(view.cycles.count)],
+          [`${view.label} largest cycle`, "Largest cyclic strongly connected component in this view.", formatNumber(view.cycles.largestScc)]
+        ]) : [
+          ["Cycles", "Number of cyclic strongly connected components.", formatNumber(snapshot.cycles.count)],
+          ["Components in cycles", "Number of components that belong to cycles.", formatNumber(snapshot.cycles.nodes)],
+          ["Largest cyclic SCC", "Number of components in the largest cyclic SCC.", formatNumber(snapshot.cycles.largestScc)]
+        ];
+        const architecture = home ? snapshot.scopeScores.map(view => [
+          `${view.label} health`, "The underlying scope score; use its tab to inspect the evidence.", `${scoreText(view.score)}/10`
+        ]) : [
+          ["Components", "Number of components in the analyzed graph.", formatNumber(snapshot.structure.nodes)],
+          ["Relationships", "Number of relationships between components." , formatNumber(snapshot.structure.edges)],
+          ["Findings", "Number of reported findings.", formatNumber(Object.values(snapshot.findings).reduce((sum, count) => sum + count, 0))]
+        ];
+        const surface = home ? snapshot.scopeScores.map(view => [
+          `${view.label} public mutable declarations`, "Public declarations marked mutable in this view.", formatNumber(view.surface.publicMutableSurface)
+        ]) : [
+          ["Public mutable declarations", "Number of public declarations marked mutable.", formatNumber(snapshot.surface.publicMutableSurface)],
+          ["Public surface ratio", "Percentage of declarations that are public.", snapshot.surface.encapsulationRatio == null ? "—" : `${formatNumber(snapshot.surface.encapsulationRatio * 100)}%`]
+        ];
+        const renderRows = rows => rows.map(([label, description, value]) => `<tr><th scope="row"><span data-tooltip="${escapeHtml(description)}" data-placement="right">${label}</span></th><td>${value}</td></tr>`).join("");
+        d3.select("#cycle-metrics").html(renderRows(cycles));
+        d3.select("#architecture-metrics").html(renderRows(architecture));
+        d3.select("#surface-metrics").html(renderRows(surface));
+        const factors = [
+          ["Cycles", "Cycle health from 0 to 10; 10 means no cycle concern.", snapshot.health.factors.cycles],
+          ["Public mutability health", "Mutability health from 0 to 10; 10 means no public mutable declarations.", snapshot.health.factors.mutableSurface],
+          ["API exposure health", "Public-surface health from 0 to 10; 10 means a smaller public share.", snapshot.health.factors.exposedSurface],
+          ["Underused public API", "Structural-use health from 0 to 10; 10 means no underused public API concern.", snapshot.health.factors.structuralUse],
+          ["Change propagators", "Change-propagation health from 0 to 10; 10 means no propagator concern.", snapshot.health.factors.propagators]
+        ];
+        d3.select("#factors").html(factors.map(([name, description, value]) => `<div class="penalty"><span data-tooltip="${escapeHtml(description)}">${name}</span><progress max="10" value="${value}"></progress><small>${formatNumber(value)} / 10</small></div>`).join(""));
+      }
+      function escapeHtml(value) { return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#039;"); }
+      updateMetricHelp(); selectScope("home");
+    })();
+  </script>
+</body>
+</html>
