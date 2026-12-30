@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/real-projects.yaml
+      - scripts/real-projects.json
       - scripts/test-real-project.sh
 
 concurrency:
@@ -22,11 +23,16 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.projects.outputs.names }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup-deder
+      - name: List the projects
+        id: projects
+        run: echo "names=$(jq -c keys scripts/real-projects.json)" >> "$GITHUB_OUTPUT"
       - name: Build JARs
         run: ./scripts/build-jars.sh
       - name: Upload JARs
@@ -48,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        project: [spring-petclinic, commons-lang, ox]
+        project: ${{ fromJSON(needs.build.outputs.projects) }}
     env:
       # Google's mirror first, as in setup-deder: Maven Central rate-limits GitHub runners.
       # No setup-deder here: it restores a coursier cache, and these builds should start with an empty one.
@@ -59,8 +65,7 @@ jobs:
         with:
           distribution: zulu
           java-version: '21'
-      - uses: sbt/setup-sbt@v1
-        if: matrix.project == 'ox'
+      - uses: sbt/setup-sbt@v1 # for the sbt projects
         with:
           sbt-runner-version: 1.12.11
       - uses: actions/download-artifact@v8

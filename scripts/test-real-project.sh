@@ -3,45 +3,25 @@
 # The generated deder.pkl is used unedited: when a project needs an edit, that's an import bug to fix.
 set -euo pipefail
 
-# Expected: at least this many passing tests, because a run that finds no tests passes too.
-# When updating a commit, update the number of tests too.
-project="${1:-}"
-modules=(-m %)
-suites=()
-retry_failed=false
-case "$project" in
-    spring-petclinic)
-        repo=spring-projects/spring-petclinic
-        commit=3be767b4d6ebde5e331302c546d31a3e6884737c
-        min_tests=80
-        # they need Docker
-        suites=('%' '~%.MySqlIntegrationTests' '~%.PostgresIntegrationTests')
-        ;;
-    commons-lang)
-        repo=apache/commons-lang
-        commit=23d95a674c166bd577586fe45af4562ca993bab1
-        min_tests=113000 # a few depend on the OS and the JDK
-        # nested classes that fail on purpose, run by DefaultLocaleExtensionTest: Surefire leaves nested classes out
-        # shellcheck disable=SC2016
-        suites=('%' '~%.DefaultLocaleExtensionTest$SetupFailure' '~%.DefaultLocaleExtensionTest$TestFailure')
-        ;;
-    ox)
-        repo=softwaremill/ox
-        commit=af5f8f7c10660b05da62276dc6a2bee86d7373a4
-        min_tests=1040
-        modules=(-m '%-test%' -m '~%-native-%') # the Native tests don't link yet
-        retry_failed=true # many tests have limits of a few milliseconds
-        # The import uses the tpolecat template, which adds -Werror when CI is set, but Ox's sbt build doesn't.
-        # Remove this when the import is fixed.
-        unset CI
-        ;;
-    *)
-        echo "Usage: $0 spring-petclinic|commons-lang|ox" >&2
-        exit 2
-        ;;
-esac
-
 deder_repo=$(cd "$(dirname "$0")/.." && pwd)
+projects="$deder_repo/scripts/real-projects.json"
+project="${1:-}"
+if ! config=$(jq -e --arg p "$project" '.[$p]' "$projects"); then
+    echo "Usage: $0 <project>, one of: $(jq -r 'keys | join(", ")' "$projects")" >&2
+    exit 2
+fi
+get() { jq -r "$1" <<< "$config"; }
+
+repo=$(get .repo)
+commit=$(get .commit)
+min_tests=$(get .minTests)
+selectors=(-m %)
+while IFS= read -r module; do selectors+=(-m "~$module"); done < <(get '.excludeModules // {} | keys[]')
+selectors+=(--log-level warning)
+suites=(%)
+while IFS= read -r suite; do suites+=("~$suite"); done < <(get '.excludeSuites // {} | keys[]')
+if [[ $(get 'has("unsetCI")') == true ]]; then unset CI; fi
+
 out="$deder_repo/.deder/out"
 client="$out/client/assembly/out.jar"
 
@@ -81,13 +61,13 @@ deder import
 echo "=== Compile"
 deder exec -t compile --log-level warning
 echo "=== Test"
-# ${suites[@]+...}: bash 3.2 on macOS treats an empty array as unset
-if ! deder exec -t test "${modules[@]}" --log-level warning ${suites[@]+"${suites[@]}"} 2>&1 | tee "$work_dir/test.log"; then
-    if [[ "$retry_failed" != "true" ]]; then exit 1; fi
+if ! deder exec -t test "${selectors[@]}" "${suites[@]}" 2>&1 | tee "$work_dir/test.log"; then
+    if [[ $(get 'has("retryFailed")') != true ]]; then exit 1; fi
     echo "=== Retry the failed tests once"
-    deder exec -t test "${modules[@]}" --log-level warning --failed
+    deder exec -t test "${selectors[@]}" --failed
 fi
 
+# A run that finds no tests passes too, so check how many passed
 passed=$(sed -nE 's/.*Suites:.*Tests:.* ([0-9]+) passed.*/\1/p' "$work_dir/test.log" | tail -1)
 if [[ "${passed:-0}" -lt "$min_tests" ]]; then
     echo "Expected at least $min_tests passing tests, but only ${passed:-0} passed" >&2
