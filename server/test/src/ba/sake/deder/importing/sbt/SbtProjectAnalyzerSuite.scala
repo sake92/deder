@@ -589,7 +589,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         val standard = Seq("src/main/scala", "src/main/java", "src/main/resources", "src/test/scala", "src/test/scala-2.13",
             "src/main/scala-2", "src/main/scala-2.13", "src/main/scala-2.13.18", "src/main/scala-2.13+")
         assertEquals(missing(DirLayout.SBT, "2.13.18")((custom ++ standard)*), custom)
-        assertEquals(missing(DirLayout.SBT, "3.3.6")("src/main/scala-3", "src/main/scala-3.3+", "src/main/scala-2.13+"), Seq.empty)
+        assertEquals(missing(DirLayout.SBT, "3.3.6")("src/main/scala-3", "src/main/scala-3.3+", "src/main/scala-2.13+"), Seq("src/main/scala-2.13+"))
         assertEquals(missing(DirLayout.SBT, "2.12.21")("src/main/scala-2.13-", "src/main/scala-2.13+"), Seq("src/main/scala-2.13+"))
 
         val customCross = Seq("shared/src/main/scala-2.x", "custom/shared/src/main/scala", "jvm/src/main/java",

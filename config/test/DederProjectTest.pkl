@@ -133,7 +133,7 @@ facts {
 
   ["sbtVersionPrefixes 3.3.4"] {
     local result = I.sbtVersionPrefixes("3.3.4")
-    result == List("3", "3.3", "3.3.4", "3.3+", "2.13+")
+    result == List("3", "3.3", "3.3.4", "3.3+")
   }
 
   ["sbtVersionPrefixes 2.12.20"] {
@@ -156,13 +156,13 @@ facts {
     && srcs.contains("src/main/scala-2") == true
   }
 
-  ["scalaModules sbt layout 3.3.4 includes 2.13+"] {
+  ["scalaModules sbt layout 3.3.4 has no 2.13+"] {
     local mod = new DederProject.ScalaModule { scalaVersion = "3.3.4"; id = "x" }
     local result = DederProject.scalaModules(mod, mod.asTest(), "mylib", "sbt", null)
     local srcs = result.main.sources.toList()
     srcs.contains("src/main/scala") == true
     && srcs.contains("src/main/scala-3.3+") == true
-    && srcs.contains("src/main/scala-2.13+") == true
+    && srcs.contains("src/main/scala-2.13+") == false
   }
 
   // sbt-cross-full layout
@@ -186,7 +186,7 @@ facts {
     local jvmSrcs = result.jvm.sources.toList()
     jvmSrcs.contains("src/main/scala") == true
     && jvmSrcs.contains(".jvm/src/main/scala") == true
-    && jvmSrcs.contains("src/main/scala-2.13+") == true
+    && jvmSrcs.contains("src/main/scala-3.3+") == true
   }
 
   // sbt-cross-dummy layout

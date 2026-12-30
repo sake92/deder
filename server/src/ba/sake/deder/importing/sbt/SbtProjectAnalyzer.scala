@@ -755,7 +755,7 @@ object SbtProjectAnalyzer {
     val binaryVersion = parts.take(2).mkString(".")
     val isBefore213 = parts.head == "2" && parts.lift(1).flatMap(_.toIntOption).exists(_ < 13)
     parts.indices.map(i => parts.take(i + 1).mkString(".")).toSet ++ Set(s"$binaryVersion+") ++
-      Option.when(parts.head == "3")("2.13+") ++ Option.when(isBefore213)("2.13-")
+      Option.when(isBefore213)("2.13-")
   }
 
   /** The value in deder.pkl, only when it matters: when main or test has both Java and Scala sources. */

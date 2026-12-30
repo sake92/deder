@@ -134,14 +134,18 @@ src/main/scala-3/
 src/main/scala-3.7/
 src/main/scala-3.7.4/
 src/main/scala-3.7+/      # binary version and higher
-src/main/scala-2.13+/     # cross-compilation (always added for Scala 3)
 ```
 
 The SBT style adds extra "binary version" directories:
 
 - `X.Y+` — matches the current binary version and any higher
-- `2.13+` — for Scala 3.x targets, this enables sharing code with `2.13` cross-builds
 - `2.13-` — for Scala 2.12 and older, code for the versions before `2.13`
+
+Scala 3 modules don't have `scala-2.13+`. To share it with Scala 2.13, add it to `sources` in the template:
+
+```pkl
+sources { "src/main/scala-2.13+" }
+```
 
 ## Cross-platform layouts
 
@@ -248,7 +252,7 @@ new CreateScalaModules {
   template = new { ... }
 }
 
-// SBT-style with version-specific dirs and 2.13+ cross-build support
+// SBT-style with version-specific dirs
 new CreateScalaModules {
   root = "myapp"
   layout = "sbt"
