@@ -341,6 +341,8 @@ class SbtImporterSuite extends FunSuite {
     // sbt 2 makes this directory
     os.makeDir(root / ".sbt")
     assertEquals(SbtImporter.unmappedSettingsWarning(root), None)
+    os.write.append(root / "build.sbt", "Test / javaOptions += \"-Dx=1\"\n")
+    assertEquals(SbtImporter.unmappedSettingsWarning(root), None)
     os.write.append(root / "build.sbt", "run / javaOptions ++= Seq(\"-Xmx1g\")\n")
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`javaOptions`")))
     assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("mainClass")))

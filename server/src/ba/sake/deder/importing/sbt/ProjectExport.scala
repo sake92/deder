@@ -45,7 +45,11 @@ case class ProjectExport(
     managedResourceDirs: Seq[String] = Seq.empty,
     testManagedResourceDirs: Seq[String] = Seq.empty,
     managedResources: Seq[String] = Seq.empty,
-    testManagedResources: Seq[String] = Seq.empty
+    testManagedResources: Seq[String] = Seq.empty,
+    // sbt only uses the options if it forks the tests
+    testFork: Boolean = false,
+    testJavaOptions: Seq[String] = Seq.empty,
+    testSkip: Boolean = false
 ) derives JsonRW
 
 case class ScalaJsExport(moduleKind: String) derives JsonRW

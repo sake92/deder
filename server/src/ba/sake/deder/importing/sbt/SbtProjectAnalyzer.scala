@@ -346,9 +346,26 @@ class SbtProjectAnalyzer(
       testScalacOptions = pe.testScalacOptions.map(_.filterNot(SbtProjectAnalyzer.isScalaJsBuildOption)),
       testJavacOptions = pe.testJavacOptions,
       platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
-      compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload)
+      compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
+      testJvmOptions = testJvmOptions(pe),
+      isTestSkipped = pe.testSkip
     )
     (moduleDef, filteredCount)
+  }
+
+  /** sbt ignores `javaOptions` if it doesn't fork the tests. Paths in this checkout would only work on this machine. */
+  private def testJvmOptions(pe: ExportedProjectExportFile): Seq[String] = {
+    val options = if pe.testFork then pe.testJavaOptions else Seq.empty
+    // can be a whole classpath
+    def shortened(option: String) = if option.length > 80 then s"${option.take(80)}..." else option
+    val (local, portable) = options.partition(_.contains(os.pwd.toString))
+    if local.nonEmpty then
+      serverNotificationsLogger.add(
+        ServerNotification.logWarning(
+          s"Left out `Test / javaOptions` of ${pe.id} that have paths of this machine, set them in deder.pkl yourself: ${local.map(shortened).mkString(" ")}"
+        )
+      )
+    portable
   }
 
   private def partitionDeps(pe: ExportedProjectExportFile): (Seq[DepDef], Seq[DepDef], Seq[DepDef], Int) = {

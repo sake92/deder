@@ -49,10 +49,12 @@ object DederPklRenderer {
     "compileOnlyDeps",
     "javacAnnotationProcessorDeps",
     "scalacPluginDeps",
+    "jvmOptions",
     "moduleDeps"
   )
 
-  def render(build: DederBuild): String = {
+  def render(importedBuild: DederBuild): String = {
+    val build = withNeededTests(importedBuild)
     val header = Amends
     val repos = renderRepositories(build.repositories)
     val groupLookup = build.moduleGroups.map(g => g.builderVarName -> g).toMap
@@ -145,8 +147,8 @@ object DederPklRenderer {
   private def renderModulesBlock(groups: Seq[ModuleGroup]): String = {
     val refs = groups.flatMap { g =>
       if g.crossScalaVersions.nonEmpty then Seq(s"...${g.builderVarName}Modules")
-      else if builderFor(g) != Builder.Cross || hasAllPlatforms(g) then Seq(s"...${g.builderVarName}.all")
-      else crossAccessors(g).map(a => s"${g.builderVarName}.$a")
+      else if hasAllModules(g) then Seq(s"...${g.builderVarName}.all")
+      else versionsFor(g).flatMap(accessors(g, _)).map(a => s"${g.builderVarName}.$a")
     }
     s"""modules {\n${refs.map(r => s"  $r").mkString("\n")}\n}"""
   }
@@ -169,11 +171,30 @@ object DederPklRenderer {
     Seq("jvm", "js", "native").filter(present.contains)
   }
 
-  private def hasAllPlatforms(g: ModuleGroup): Boolean = platformsOf(g).size == 3
+  /** Test modules that other modules depend on can't be left out. */
+  private def withNeededTests(build: DederBuild): DederBuild = {
+    val modules = build.moduleGroups.flatMap(_.concreteModules).map(_.module)
+    val needed = modules.flatMap(m => m.moduleDeps ++ m.testModuleDeps).filter(_.isTest).map(_.targetGroup).toSet
+    build.copy(moduleGroups = build.moduleGroups.map { g =>
+      if needed.contains(g.builderVarName) then
+        g.copy(concreteModules = g.concreteModules.map(cm => cm.copy(module = cm.module.copy(isTestSkipped = false))))
+      else g
+    })
+  }
 
-  /** Properties of the Pkl class `CrossModules` that the group has, the rest would be made up modules. */
-  private def crossAccessors(g: ModuleGroup): Seq[String] =
-    platformsOf(g).flatMap(p => Seq(p, s"${p}_test"))
+  /** Properties of the builder's result with the modules that the group has for a Scala version, without skipped tests. */
+  private def accessors(g: ModuleGroup, scalaVersion: String): Seq[String] =
+    platformsOf(g).flatMap { p =>
+      val module = g.concreteModules.find(cm => normalizedPlatform(cm.platform) == p && cm.scalaVersion == scalaVersion)
+      val (main, test) = if builderFor(g) == Builder.Cross then (p, s"${p}_test") else ("main", "test")
+      module.toSeq.flatMap(cm => Seq(main) ++ Option.when(!cm.module.isTestSkipped)(test))
+    }
+
+  /** Whether the group has all modules that its builder makes. */
+  private def hasAllModules(g: ModuleGroup): Boolean = {
+    val modulesCount = if builderFor(g) == Builder.Cross then 6 else 2
+    versionsFor(g).forall(accessors(g, _).size == modulesCount)
+  }
 
   private def hasModule(g: ModuleGroup, platform: String, scalaVersion: String): Boolean =
     g.concreteModules.exists(cm => normalizedPlatform(cm.platform) == platform && cm.scalaVersion == scalaVersion)
@@ -181,7 +202,7 @@ object DederPklRenderer {
   /** Modules of `m`, a platform can be missing for some of the Scala versions. */
   private def crossModulesList(g: ModuleGroup): String = {
     val lists = versionsFor(g).map { v =>
-      v -> crossAccessors(g).filter(a => hasModule(g, a.stripSuffix("_test"), v)).map(a => s"m.$a").mkString("List(", ", ", ")")
+      v -> accessors(g, v).map(a => s"m.$a").mkString("List(", ", ", ")")
     }
     val default = lists.map(_._2).maxBy(_.length)
     lists.filter(_._2 != default).foldRight(default) { case ((v, list), rest) => s"""if (sv == "$v") $list else $rest""" }
@@ -221,9 +242,7 @@ object DederPklRenderer {
         else s"local const $versionsName = ${versionsFor(g).map(v => s""""$v"""").mkString("List(", ", ", ")")}\n\n"
       val body = lines.map(l => s"    $l").mkString("\n")
       val modules =
-        val hasAllModules =
-          hasAllPlatforms(g) && versionsFor(g).forall(v => platformsOf(g).forall(hasModule(g, _, v)))
-        if builder != Builder.Cross || hasAllModules then s"$body\n    }.get.all"
+        if hasAllModules(g) then s"$body\n    }.get.all"
         else s"    let (m =\n$body\n    }.get)\n      ${crossModulesList(g)}"
       s"""${versionsDecl}local const ${name}Modules = $versionsName
          |  .map((sv) ->
@@ -268,6 +287,7 @@ object DederPklRenderer {
         "sources" -> m.testSources.map(quoted),
         "resources" -> m.testResources.map(quoted),
         "deps" -> m.testDeps.map(d => quoted(d.formatted)),
+        "jvmOptions" -> optionItems(m.testJvmOptions),
         "scalacPluginDeps" -> (main("scalacPluginDeps") ++ m.testScalacPluginDeps.map(d => quoted(d.formatted))),
         "moduleDeps" -> moduleDeps(refs, version)
       )
@@ -394,7 +414,8 @@ object DederPklRenderer {
     "deps" -> m.deps.map(d => quoted(d.formatted)),
     "compileOnlyDeps" -> m.compileOnlyDeps.map(d => quoted(d.formatted)),
     "javacAnnotationProcessorDeps" -> m.annotationProcessorDeps.map(d => quoted(d.formatted)),
-    "scalacPluginDeps" -> m.scalacPluginDeps.map(d => quoted(d.formatted))
+    "scalacPluginDeps" -> m.scalacPluginDeps.map(d => quoted(d.formatted)),
+    "jvmOptions" -> Seq.empty
   )
 
   private def presetOf(g: ModuleGroup): Option[Preset] =

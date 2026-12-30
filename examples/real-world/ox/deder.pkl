@@ -314,6 +314,9 @@ local const otel_tracing = new CreateScalaModules {
       "io.opentelemetry:opentelemetry-sdk-testing:1.69.1"
       "io.opentelemetry:opentelemetry-exporter-otlp:1.69.1"
     }
+    jvmOptions {
+      "-Dio.opentelemetry.context.enableStrictContext=true"
+    }
     moduleDeps {
       core.jvm_test
       otel_context.test
