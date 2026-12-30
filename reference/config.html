@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="">
-  <title> Build a Scala Native app in Alpine | Deder Documentation </title>
+  <title> Build file (deder.pkl) | Deder Documentation </title>
   <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
@@ -43,7 +43,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <summary>On this page</summary>
       <nav aria-label="Table of contents">
        <ul>
-        <li><a href="#build-a-scala-native-app-in-alpine">Build a Scala Native app in Alpine</a></li>
+        <li><a href="#build-file-dederpkl">Build file (deder.pkl)</a></li>
        </ul>
       </nav>
      </details>
@@ -51,47 +51,47 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <div></div>
     <div></div>
    </div>
-   <h1 id="build-a-scala-native-app-in-alpine">Build a Scala Native app in Alpine<a href="#build-a-scala-native-app-in-alpine" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
-   <p>Use a multi-stage Docker build when you want Deder to run in Alpine and ship a small image containing only the Scala Native executable.</p>
-   <ol>
-    <li>
-     <p>Install Alpine's clang and GCC packages in the build stage:</p>
-     <pre><code class="language-dockerfile hljs" data-highlighted="yes"><span class="hljs-keyword">FROM</span> eclipse-temurin:<span class="hljs-number">21</span>-jdk-alpine AS build
-<span class="hljs-keyword">RUN</span><span class="language-bash"> apk add --no-cache clang gcc curl</span>
-</code></pre>
-     <p>Temurin provides the JDK 21 required by Deder's server. <code>gcc</code> supplies <code>crtbeginS.o</code>, <code>libgcc</code>, and <code>libgcc_s</code>, which Scala Native's link step requires on Alpine.</p>
-    </li>
-    <li>
-     <p>Run Deder from <code>deder-client.jar</code>:</p>
-     <pre><code class="language-dockerfile hljs" data-highlighted="yes"><span class="hljs-keyword">RUN</span><span class="language-bash"> java -jar /opt/deder/deder-client.jar <span class="hljs-built_in">exec</span> \
-      --log-level warning \
-      --no-color \
-      -t nativeLink \
-      -m app</span>
-</code></pre>
-     <p>The released native Deder client is glibc-linked, so use the JAR client in the Alpine build stage. Deder reads the server version from the Deder config version in <code>PklProject</code>, then downloads the matching server and test-runner artifacts.</p>
-    </li>
-    <li>
-     <p>Copy the linked executable into the runtime stage:</p>
-     <pre><code class="language-dockerfile hljs" data-highlighted="yes"><span class="hljs-keyword">FROM</span> alpine:<span class="hljs-number">3.23</span>
-<span class="hljs-keyword">COPY</span><span class="language-bash"> --from=build /src/.deder/out/app/nativeLink/app /usr/local/bin/app</span>
-<span class="hljs-keyword">ENTRYPOINT</span><span class="language-bash"> [<span class="hljs-string">"app"</span>]</span>
-</code></pre>
-    </li>
-   </ol>
-   <p>The <a href="https://github.com/sake92/deder/blob/main/examples/scalanative/Dockerfile">Scala Native example Dockerfile</a> combines these stages for the <code>cli</code> module:</p>
-   <pre><code class="language-shell hljs" data-highlighted="yes">cd examples/scalanative
-docker build -t deder-scalanative-example .
-docker run --rm deder-scalanative-example
-</code></pre>
-   <p>The example uses the Deder version from its <code>PklProject</code> by default. To override both the client and server versions, set <code>DEDER_VERSION</code>. The Dockerfile then writes that version to <code>.deder/server.properties</code>:</p>
-   <pre><code class="language-shell hljs" data-highlighted="yes">docker build \
-  --build-arg DEDER_VERSION=v0.22.2 \
-  -t deder-scalanative-example .
-</code></pre>
-   <p>The final image in this example is approximately 15 MB. If your application uses additional native libraries, install those libraries in the runtime stage as well.</p>
+   <h1 id="build-file-dederpkl">Build file (deder.pkl)<a href="#build-file-dederpkl" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>The <a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/index.html"><strong>config reference</strong></a> lists everything you can set in <code>deder.pkl</code>, with types and descriptions. It is generated from the schema of the latest Deder release.</p>
+   <p>The most used parts:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Type</th>
+      <th>For</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/index.html">Project</a></td>
+      <td>top-level settings: <code>modules</code>, <code>plugins</code>, <code>repositories</code>, <code>watchIgnore</code>, ...</td>
+     </tr>
+     <tr>
+      <td><a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/JavaModule.html">JavaModule</a>, <a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/ScalaModule.html">ScalaModule</a></td>
+      <td>dependencies, compiler options, publishing, ...</td>
+     </tr>
+     <tr>
+      <td><a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/ScalaJsModule.html">ScalaJsModule</a></td>
+      <td>Scala.js, and its <a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/ScalaJsLinkerConfig.html">linker settings</a></td>
+     </tr>
+     <tr>
+      <td><a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/ScalaNativeModule.html">ScalaNativeModule</a></td>
+      <td>Scala Native: <code>mode</code>, <code>gc</code>, <code>lto</code>, ...</td>
+     </tr>
+     <tr>
+      <td><a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/JavaTestModule.html">JavaTestModule</a>, <a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/ScalaTestModule.html">ScalaTestModule</a></td>
+      <td>test frameworks, parallelism, reports</td>
+     </tr>
+     <tr>
+      <td><a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/CreateJavaModules.html">CreateJavaModules</a>, <a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/CreateScalaModules.html">CreateScalaModules</a>, <a href="https://sake92.github.io/deder/config-docs/ba.sake.deder.config/current/DederProject/CreateCrossModules.html">CreateCrossModules</a></td>
+      <td>helpers that create main and test modules together</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>A module type also has the settings of the types it extends: click <em>show inherited</em> to see them.</p>
+   <p>To see all the values of your build, also the defaults, install the <a href="https://pkl-lang.org/main/current/pkl-cli/index.html">Pkl CLI</a> and run <code>pkl eval deder.pkl</code>.</p>
    <div role="group">
-    <a role="button" href="https://sake92.github.io/deder/howtos/otel.html">⬅️ OTEL tracing/logging/metrics</a> <span></span> <span></span>
+    <a role="button" href="https://sake92.github.io/deder/reference/cheatsheet.html">⬅️ Cheatsheet</a> <span></span> <a role="button" href="https://sake92.github.io/deder/reference/architecture.html">Architecture ➡️</a>
    </div>
   </main>
   <footer class="pico container site-footer">

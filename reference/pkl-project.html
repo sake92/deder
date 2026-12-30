@@ -102,7 +102,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   [<span class="hljs-string">"my-plugin"</span>] = <span class="hljs-keyword">import</span>(<span class="hljs-string">"../my-plugin/pkl/PklProject"</span>)
 }
 </code></pre>
-   <p>See <a href="https://sake92.github.io/deder/howtos/plugins.html">Plugins</a> for writing one.</p>
+   <p>See <a href="https://sake92.github.io/deder/howtos/write-plugin.html">Write a plugin</a>.</p>
    <h2 id="mirrors-and-proxies">Mirrors and proxies<a href="#mirrors-and-proxies" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>pklHttpRewrites</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html">.deder/server.properties</a> rewrites the URLs Pkl downloads packages from, e.g. to a mirror. Deder's config package is fetched from two hosts: the package metadata from <code>sake92.github.io</code> (GitHub Pages) and the package zip from <code>github.com</code> (a GitHub release). A mirror needs both, plus the hosts of the plugin packages you use (e.g. <code>pkg.pkl-lang.org</code>):</p>
    <pre><code class="language-properties hljs" data-highlighted="yes"><span class="hljs-attr">pklHttpRewrites</span>=<span class="hljs-string">https://sake92.github.io/=https://mirror.example.com/pages/,https://github.com/=https://mirror.example.com/github/</span>

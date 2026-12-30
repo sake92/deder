@@ -1,0 +1,22 @@
+{
+  "knownUsages": [
+    {
+      "text": "JavaModule",
+      "href": "JavaModule.html"
+    }
+  ],
+  "knownSubtypes": [
+    {
+      "text": "MavenRepo",
+      "href": "MavenRepo.html"
+    },
+    {
+      "text": "SonatypeCentralRepo",
+      "href": "SonatypeCentralRepo.html"
+    },
+    {
+      "text": "SonatypeSnapshotRepo",
+      "href": "SonatypeSnapshotRepo.html"
+    }
+  ]
+}

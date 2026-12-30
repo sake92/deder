@@ -56,6 +56,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-force-the-version-of-a-library">How to force the version of a library?</a></li>
           <li><a href="#how-to-add-a-local-jar">How to add a local JAR?</a></li>
           <li><a href="#advanced-declarations">Advanced declarations</a></li>
+          <li><a href="#how-to-see-the-dependency-tree">How to see the dependency tree?</a></li>
           <li><a href="#how-to-check-for-dependency-updates">How to check for dependency updates?</a></li>
           <li><a href="#using-dependencies-from-publishlocal">Using dependencies from publishLocal</a></li>
          </ul></li>
@@ -148,7 +149,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </ul>
    <p>BOMs also apply to the transitive dependencies of modules that depend on this one with <code>moduleDeps</code>; a module's own BOMs go first. Dependencies <em>declared</em> without a version need the BOM in their own module, so put <code>bomDeps</code> in your shared template if many modules use it. Test modules made with <code>asTest()</code> keep the BOMs of the main module.</p>
    <p>In a published POM, dependencies have their real versions, and the BOMs are imported in <code>dependencyManagement</code>. See the chosen versions with <code>deder exec -t depsTree -m mymodule</code>.</p>
-   <p>To publish a BOM for your own modules, see <a href="https://sake92.github.io/deder/tutorials/publishing.html#publish-a-bom">Publish a BOM</a>.</p>
+   <p>To publish a BOM for your own modules, see <a href="https://sake92.github.io/deder/howtos/publish-bom.html">Publish a BOM</a>.</p>
    <h2 id="how-to-force-the-version-of-a-library">How to force the version of a library?<a href="#how-to-force-the-version-of-a-library" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Use <code>forcedVersions</code> when a library that you don't depend on directly has the wrong version, e.g. to fix a vulnerability before the library that brings it in is updated:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">deps</span> {
@@ -181,14 +182,41 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h2 id="advanced-declarations">Advanced declarations<a href="#advanced-declarations" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Deder passes dependency strings to Coursier's parser (<code>DependencyParser.parse</code>), so you can use advanced declarations like:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">deps</span> {
-  <span class="hljs-comment">// Exclude a transitive dependency:</span>
+  <span class="hljs-comment">// Exclude transitive dependencies, `%%` for Scala libraries and `%` for Java ones:</span>
   <span class="hljs-string">"org.other:lib:2.0,exclude=org.example%%transitive-dep"</span>
+  <span class="hljs-string">"org.another:lib:3.0,exclude=org.foo%foo-lib,exclude=org.bar%%bar-lib"</span>
 
   <span class="hljs-comment">// Keep only the direct dependency (no transitives):</span>
   <span class="hljs-string">"com.lihaoyi:os-lib_3:0.11.6,intransitive"</span>
 }
 </code></pre>
    <p><code>,url=</code> is not supported, Deder reports an error for it. For a JAR that isn't in any repository, use <a href="#how-to-add-a-local-jar"><code>jars</code></a>.</p>
+   <h2 id="how-to-see-the-dependency-tree">How to see the dependency tree?<a href="#how-to-see-the-dependency-tree" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t depsTree -m mymodule
+</code></pre>
+   <p>It shows all transitive dependencies, with their sizes and version conflicts.</p>
+   <p><strong>Output includes:</strong></p>
+   <ul>
+    <li>Direct JAR size and aggregated transitive size (e.g., <code>2.1MB | 3.3MB</code>)</li>
+    <li>Version conflicts flagged inline and in summary</li>
+    <li>Total dependency tree size</li>
+   </ul>
+   <p><strong>Example tree output:</strong></p>
+   <pre><code class="language- hljs language-pkl" data-highlighted="yes">Dependency Tree <span class="hljs-keyword">for</span> <span class="hljs-property">module</span>: <span class="hljs-type"><span class="hljs-type">core</span></span>
+Total <span class="hljs-property">size</span>: <span class="hljs-type">245<span class="hljs-type">MB</span></span>
+⚠️  <span class="hljs-property">Conflicts</span>: <span class="hljs-type">1</span>
+
+Direct <span class="hljs-property">Dependencies</span>:
+<span class="hljs-type">└── <span class="hljs-type">org</span>.<span class="hljs-type">junit</span>.<span class="hljs-type">jupiter</span>:<span class="hljs-type">junit</span>-<span class="hljs-type">jupiter</span>-<span class="hljs-type">api</span>:5.9.2 (2.1<span class="hljs-type">MB</span> | 3.3<span class="hljs-type">MB</span></span>)
+    ├── org.<span class="hljs-property">opentest4j</span>:<span class="hljs-type"><span class="hljs-type">opentest4j</span>:1.2.1 (95<span class="hljs-type">KB</span> | 95<span class="hljs-type">KB</span></span>)
+    └── org.<span class="hljs-property">junit</span>.<span class="hljs-property">platform</span>:<span class="hljs-type"><span class="hljs-type">junit</span>-<span class="hljs-type">platform</span>-<span class="hljs-type">commons</span>:1.9.2 (1.2<span class="hljs-type">MB</span> | 1.2<span class="hljs-type">MB</span></span>)
+
+⚠️  Version <span class="hljs-property">Conflicts</span>:
+  <span class="hljs-type"><span class="hljs-type">org</span>.<span class="hljs-type">opentest4j</span>:<span class="hljs-type">opentest4j</span>:</span>
+    • <span class="hljs-number">1.2</span>.<span class="hljs-number">0</span>
+    • <span class="hljs-number">1.2</span>.<span class="hljs-number">1</span>
+    ➜ <span class="hljs-property">Resolved</span>: <span class="hljs-type">1.2.1</span>
+</code></pre>
    <h2 id="how-to-check-for-dependency-updates">How to check for dependency updates?<a href="#how-to-check-for-dependency-updates" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t depsUpdates             # all modules
 deder exec -t depsUpdates -m app      # one module

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="Design of the Deder Tooling Protocol, the server API for dashboards, scripts and agents">
+  <meta name="description" content="The Deder Tooling Protocol, the server API for dashboards, scripts and agents">
   <title> Deder Tooling Protocol | Deder Documentation </title>
   <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
@@ -71,9 +71,6 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
            </ul></li>
           <li><a href="#output-retention">Output retention</a></li>
           <li><a href="#clients">Clients</a></li>
-          <li><a href="#coverage-of-the-current-dashboards">Coverage of the current dashboards</a></li>
-          <li><a href="#implementation-notes">Implementation notes</a></li>
-          <li><a href="#later">Later</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -414,79 +411,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     </tbody>
    </table>
    <p>Long-running watch requests keep only their latest entries. For complete traces, use <a href="https://sake92.github.io/deder/howtos/otel.html">OpenTelemetry</a>.</p>
-   <p>TODO: persist each task's log under <code>.deder/out/&lt;module&gt;/&lt;task&gt;/</code>, so the output of past runs survives the in-memory limits and server restarts.</p>
    <h2 id="clients">Clients<a href="#clients" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
     <li><strong><code>deder api</code></strong>: stdio bridge to the socket, for scripts and agents. Example: <code>echo '{"jsonrpc":"2.0","id":1,"method":"requests/list"}' | deder api</code>.</li>
     <li><strong>TUI</strong> (<code>deder tool tui</code>): connects to the socket directly. It no longer needs the web dashboard.</li>
     <li><strong>Web dashboard</strong> (<code>deder tool webui</code>): a tool, not a plugin. It connects to the socket and serves the HTML/HTTP UI to the browser, so the server needs no HTTP stack and opens no port.</li>
-   </ul>
-   <h2 id="coverage-of-the-current-dashboards">Coverage of the current dashboards<a href="#coverage-of-the-current-dashboards" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Everything the web dashboard and the TUI do today maps onto DTP:</p>
-   <table>
-    <thead>
-     <tr>
-      <th>Dashboard feature (current HTTP API)</th>
-      <th>DTP</th>
-     </tr>
-    </thead>
-    <tbody>
-     <tr>
-      <td>Modules table and dependency graph (<code>/api/modules</code>)</td>
-      <td><code>modules/list</code></td>
-     </tr>
-     <tr>
-      <td>Task list (<code>/api/tasks</code>)</td>
-      <td><code>tasks/list</code></td>
-     </tr>
-     <tr>
-      <td>Run a task and show its log (<code>/api/tasks/exec</code>, <code>.../logs</code>)</td>
-      <td><code>tasks/run</code>, <code>requests/get</code>, <code>requests/output</code></td>
-     </tr>
-     <tr>
-      <td>Cancel (<code>/api/cancel</code>, <code>/api/tasks/cancel</code>)</td>
-      <td><code>requests/cancel</code></td>
-     </tr>
-     <tr>
-      <td>Live requests with lock and stage progress (<code>/api/stats/request-statuses</code>)</td>
-      <td><code>requests/list</code></td>
-     </tr>
-     <tr>
-      <td>History with filter, sort and paging (<code>/api/stats/history</code>)</td>
-      <td><code>requests/history</code>, filtered by the client</td>
-     </tr>
-     <tr>
-      <td>Task and module aggregates, module breakdown, error summary</td>
-      <td>computed by the client from <code>requests/history</code>, as today</td>
-     </tr>
-     <tr>
-      <td>Overview and server card (<code>/api/stats/overview</code>, <code>/api/server</code>)</td>
-      <td><code>server/info</code></td>
-     </tr>
-     <tr>
-      <td>Cache stats and purge, plugins</td>
-      <td><code>caches/list</code>, <code>caches/purge</code>, <code>plugins/list</code></td>
-     </tr>
-     <tr>
-      <td>List of runs the dashboard started</td>
-      <td>client-side state</td>
-     </tr>
-    </tbody>
-   </table>
-   <h2 id="implementation-notes">Implementation notes<a href="#implementation-notes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <ul>
-    <li><code>tooling-protocol/openrpc.json</code> defines the protocol. <a href="https://sake92.github.io/openapi4s/howtos/jsonrpc-ekser.html">OpenAPI4s</a> generates the models, the client (<code>ToolingClient</code>, in <code>deder-tooling-client</code>) and the server routes from it; <code>ToolingSchemaSuite</code> checks that the document is consistent and the generated routes are in step with it.</li>
-    <li>A <code>ToolingSocketServer</code> next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches, notifications, cancellation, params decoding, standard errors) is <a href="https://github.com/sake92/ekser">Ekser</a>'s.</li>
-    <li><code>ToolingHandlers</code> maps <code>DederProjectInternals</code>, the task registry and the project state to the generated models. Changing internals must not change them.</li>
-    <li>An output buffer per request, fed from the same notifications the CLI and BSP clients receive, bounded by the retention properties.</li>
-    <li>Requests started over DTP get the caller <code>tooling</code>.</li>
-    <li>Each method gets a unit test for its JSON shape, and an integration test drives the socket the way <code>deder api</code> does.</li>
-   </ul>
-   <h2 id="later">Later<a href="#later" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <ul>
-    <li>Test results per suite and test case (today visible through <code>Log</code> and <code>Output</code> entries).</li>
-    <li>Server push (JSON-RPC notifications) for clients that do not want to poll; additive, as JSON-RPC defines notifications.</li>
-    <li>Persisted task logs (see the TODO above).</li>
    </ul>
   </main>
   <footer class="pico container site-footer">

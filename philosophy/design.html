@@ -51,8 +51,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#plan-graph-and-execution-stages">Plan graph and execution stages</a></li>
           <li><a href="#plan-execution">Plan execution</a></li>
           <li><a href="#concurrent-execution-and-locking">Concurrent execution and locking</a></li>
-          <li><a href="#caching--minimality">Caching / minimality</a></li>
-          <li><a href="#bsp">BSP</a></li>
+          <li><a href="#caching">Caching</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -107,16 +106,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <br>
     All plan subgraph task-instances are locked first, and only then the execution starts.</p>
    <p>The task-instances are <em>sorted by their ids</em>, so that <strong>global ordering</strong> is achieved. This makes sure there are <strong>no deadlocks</strong>.</p>
-   <h2 id="caching--minimality">Caching / minimality<a href="#caching--minimality" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <ul>
-    <li>if inputs hash hasnt changed, dont do it</li>
-    <li>Blake3 algo for file hashing</li>
-    <li>use relative paths as much as possible</li>
-   </ul>
-   <h2 id="bsp">BSP<a href="#bsp" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <ul>
-    <li>one server per BSP client (intellij/metals)</li>
-   </ul>
+   <h2 id="caching">Caching<a href="#caching" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>A task runs again only when its inputs change, see <a href="https://sake92.github.io/deder/reference/caching.html">Task caching</a>.</p>
    <div role="group">
     <span></span> <span></span> <a role="button" href="https://sake92.github.io/deder/philosophy/why-pkl.html">Why Pkl? ➡️</a>
    </div>

@@ -71,14 +71,6 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-comment">// ...</span>
 }
 </code></pre>
-   <p><code>testParallelism</code> is supported on:</p>
-   <ul>
-    <li><code>JavaTestModule</code></li>
-    <li><code>ScalaTestModule</code></li>
-    <li><code>ScalaJsTestModule</code></li>
-    <li><code>ScalaNativeTestModule</code></li>
-   </ul>
-   <p>Both default to <code>0</code>, all CPU cores. The valid range is <code>0</code> to <code>256</code> for <code>testParallelism</code>, and <code>0</code> to <code>64</code> for <code>maxTestForks</code>.</p>
    <h2 id="when-is-it-safe-to-run-in-parallel">When is it safe to run in parallel?<a href="#when-is-it-safe-to-run-in-parallel" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Leave <code>testParallelism</code> above <code>1</code> only if <strong>all</strong> of the following hold for the module:</p>
    <ul>
@@ -95,9 +87,9 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    </ul>
    <h2 id="threads-or-jvms">Threads or JVMs?<a href="#threads-or-jvms" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Threads in one JVM (<code>testParallelism</code>) share its startup cost, and its global state. Separate JVMs (<code>maxTestForks</code>) are isolated from each other, but each one takes time to start and has its own heap. So for tests that change JVM-global state, set <code>testParallelism = 1</code> and keep <code>maxTestForks</code> above <code>1</code>. Tests that share something outside the JVM (ports, databases, files) need both set to <code>1</code>.</p>
-   <p>See <a href="https://sake92.github.io/deder/reference/testing.html#execution-modes">Testing</a> for details, and for <code>maxConcurrentTestForks</code>, the limit for the whole project.</p>
+   <p>See <a href="https://sake92.github.io/deder/reference/testing.html#execution-modes">Testing</a> for the valid values, and for <code>maxConcurrentTestForks</code>, the limit for the whole project.</p>
    <div role="group">
-    <a role="button" href="https://sake92.github.io/deder/howtos/scalac-options.html">⬅️ Recommended scalacOptions</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/tui-dashboard.html">TUI dashboard ➡️</a>
+    <a role="button" href="https://sake92.github.io/deder/howtos/env-vars.html">⬅️ Environment variables and JVM options</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/scalafmt.html">Format Scala code with Scalafmt ➡️</a>
    </div>
   </main>
   <footer class="pico container site-footer">

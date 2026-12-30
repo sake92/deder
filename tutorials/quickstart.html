@@ -73,7 +73,7 @@ deder new my-plugin -t plugin      <span class="hljs-comment"># Deder plugin</sp
 deder new --list                   <span class="hljs-comment"># list the templates</span>
 </code></pre>
    <p>The code goes in package <code>myapp</code> (the name without <code>-</code> and <code>_</code>), or the one you pass with <code>--package com.example.app</code>.</p>
-   <p>To import an existing sbt, <a href="https://sake92.github.io/deder/howtos/import-maven.html">Maven</a> or <a href="https://sake92.github.io/deder/howtos/import-scala-cli.html">Scala CLI</a> project instead, run <code>deder import</code> in it. To start from an sbt (giter8) template, create the project with <code>sbt new &lt;template&gt;</code> and then run <code>deder import</code> in it.</p>
+   <p>To import an existing <a href="https://sake92.github.io/deder/howtos/import-sbt.html">sbt</a>, <a href="https://sake92.github.io/deder/howtos/import-maven.html">Maven</a> or <a href="https://sake92.github.io/deder/howtos/import-scala-cli.html">Scala CLI</a> project instead, run <code>deder import</code> in it. To start from an sbt (giter8) template, create the project with <code>sbt new &lt;template&gt;</code> and then run <code>deder import</code> in it.</p>
    <h2 id="or-write-the-build-file-yourself">Or Write the Build File Yourself<a href="#or-write-the-build-file-yourself" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Create a <code>PklProject</code> file in your project root. It declares the Deder version, as the version of the Deder config Pkl package (see <a href="https://sake92.github.io/deder/reference/pkl-project.html">PklProject</a>):</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"pkl:Project"</span></span>
@@ -111,6 +111,24 @@ my-module/
     └── <span class="hljs-attribute">src</span>/
         └── MainTest<span class="hljs-selector-class">.scala</span>
 </code></pre>
+   <p>with <code>my-module/src/Main.scala</code>:</p>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">package</span> mymodule
+
+<span class="hljs-meta">@main</span> <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">Main</span></span>() =
+  println(greeting(<span class="hljs-string">"world"</span>))
+
+<span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">greeting</span></span>(name: <span class="hljs-type">String</span>) = <span class="hljs-string">s"Hello <span class="hljs-subst">$name</span>!"</span>
+</code></pre>
+   <p>and <code>my-module/test/src/MainTest.scala</code>:</p>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">package</span> mymodule
+
+<span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MainTest</span> <span class="hljs-keyword">extends</span> <span class="hljs-title">munit</span>.<span class="hljs-title">FunSuite</span> </span>{
+  test(<span class="hljs-string">"greeting"</span>) {
+    assertEquals(greeting(<span class="hljs-string">"Deder"</span>), <span class="hljs-string">"Hello Deder!"</span>)
+  }
+}
+</code></pre>
+   <p>The commands below use the module <code>my-module</code>. If you used <code>deder new</code>, run <code>deder modules</code> to see the names of yours.</p>
    <h2 id="run-your-first-task">Run Your First Task<a href="#run-your-first-task" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-bash hljs" data-highlighted="yes"><span class="hljs-comment"># Compile all modules</span>
 deder <span class="hljs-built_in">exec</span> -t compile

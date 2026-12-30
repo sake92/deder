@@ -48,8 +48,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#demos">Demos</a>
            <ul>
             <li><a href="#hello-world">Hello World!</a></li>
+            <li><a href="#watch-mode">Watch mode</a></li>
            </ul></li>
-          <li><a href="#watch-mode">Watch mode</a></li>
           <li><a href="#key-concepts">Key Concepts</a></li>
           <li><a href="#site-map">Site Map</a></li>
           <li><a href="#ide-setup">IDE setup</a></li>
@@ -70,7 +70,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h2 id="demos">Demos<a href="#demos" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <h3 id="hello-world">Hello World!<a href="#hello-world" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <script src="https://asciinema.org/a/1258813.js" id="asciicast-1258813" async="true"></script>
-   <h2 id="watch-mode">Watch mode<a href="#watch-mode" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <h3 id="watch-mode">Watch mode<a href="#watch-mode" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <script src="https://asciinema.org/a/1258808.js" id="asciicast-1258808" async="true"></script>
    <h2 id="key-concepts">Key Concepts<a href="#key-concepts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><strong>Project</strong> is the root directory where your build configuration lives (usually the git repo root).</p>
@@ -93,35 +93,41 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>
      <p><a href="https://sake92.github.io/deder/howtos">How Tos</a> — goal-oriented recipes for specific tasks</p>
      <ul>
+      <li><a href="https://sake92.github.io/deder/howtos/ide.html">Set up your IDE</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/shell-completions.html">Set up shell completions</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/ai-agents.html">Use Deder with AI coding agents</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/import-sbt.html">Import an sbt project</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/import-maven.html">Import a Maven project</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/import-scala-cli.html">Import a Scala CLI project</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/dependencies.html">Adding dependencies</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/annotation-processors.html">Use annotation processors and ErrorProne</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/scalac-options.html">Recommended scalacOptions</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/multi-release-jars.html">Multi-release JARs</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/clean-output.html">Clean output artifacts</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/shell-completions.html">Set up shell completions</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/env-vars.html">Environment variables and JVM options</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/parallel-tests.html">Running tests in parallel</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/scalafmt.html">Format Scala code with Scalafmt</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/scalafix.html">Rewrite Scala code with Scalafix</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/scalac-options.html">Recommended scalacOptions</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/parallel-tests.html">Running tests in parallel</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/tui-dashboard.html">TUI dashboard</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/web-dashboard.html">Web dashboard</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/ai-agents.html">Use Deder with AI coding agents</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/ci.html">Build and test in CI</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/mvn-apps.html">Run applications from Maven repositories</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/publish-git-versions.html">Publish with Git-driven versioning</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/ci-release.html">Release to Maven Central from GitHub Actions</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/doc-site.html">API docs site</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/plugins.html">Plugins</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/ci-release.html">Release to Maven Central from GitHub Actions</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/publish-git-versions.html">Publish with Git-driven versioning</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/publish-maven-repos.html">Publish to Nexus, Artifactory or GitHub Packages</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/publish-bom.html">Publish a BOM</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/plugins.html">Use plugins</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/write-plugin.html">Write a plugin</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/web-dashboard.html">Web dashboard</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/tui-dashboard.html">TUI dashboard</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/profile-builds.html">Profile a build</a></li>
       <li><a href="https://sake92.github.io/deder/howtos/otel.html">OTEL tracing/logging/metrics</a></li>
-      <li><a href="https://sake92.github.io/deder/howtos/alpine-containers.html">Alpine Scala Native image</a></li>
+      <li><a href="https://sake92.github.io/deder/howtos/clean-output.html">Clean output artifacts</a></li>
      </ul>
     </li>
     <li>
      <p><a href="https://sake92.github.io/deder/reference">Reference</a> — complete descriptions of commands, config, and built-in tasks</p>
      <ul>
       <li><a href="https://sake92.github.io/deder/reference/cheatsheet.html">Cheatsheet</a></li>
+      <li><a href="https://sake92.github.io/deder/reference/config.html">Build file (deder.pkl)</a></li>
       <li><a href="https://sake92.github.io/deder/reference/architecture.html">Architecture</a></li>
       <li><a href="https://sake92.github.io/deder/reference/caching.html">Task caching</a></li>
       <li><a href="https://sake92.github.io/deder/reference/files-layout.html">Files layout</a></li>
@@ -144,7 +150,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     </li>
    </ul>
    <h2 id="ide-setup">IDE setup<a href="#ide-setup" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Run <code>deder bsp install</code> and then open with VSCode or IntelliJ (open as a BSP project).</p>
+   <p>Use <a href="https://scalameta.org/metals/">Metals</a>, IntelliJ, or <a href="https://sake92.github.io/basamake/">Basamake</a> if you want something lightweight. See <a href="https://sake92.github.io/deder/howtos/ide.html">Set up your IDE</a>.</p>
    <h2 id="tips--tricks">Tips &amp; Tricks<a href="#tips--tricks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Generate an SVG of the dependency graph for a specific task:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder plan -m common -t compileClasspath -f dot | dot -Tsvg &gt; bla.svg

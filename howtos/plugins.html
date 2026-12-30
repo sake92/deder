@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="">
-  <title> Plugins | Deder Documentation </title>
+  <title> Use plugins | Deder Documentation </title>
   <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
   <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
@@ -43,22 +43,11 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <summary>On this page</summary>
       <nav aria-label="Table of contents">
        <ul>
-        <li><a href="#plugins">Plugins</a>
+        <li><a href="#use-plugins">Use plugins</a>
          <ul>
-          <li><a href="#core-moving-parts">Core moving parts</a></li>
-          <li><a href="#trying-unreleased-plugin-api-snapshots">Trying unreleased plugin API (snapshots)</a></li>
-          <li><a href="#implementing-dederplugin">Implementing DederPlugin</a></li>
-          <li><a href="#building-tasks">Building tasks</a></li>
-          <li><a href="#depending-on-built-in-tasks-from-a-plugin">Depending on built-in tasks from a plugin</a></li>
-          <li><a href="#compatibility">Compatibility</a></li>
-          <li><a href="#typed-plugin-config">Typed plugin config</a>
-           <ul>
-            <li><a href="#1-define-the-pkl-schema-as-a-pkl-package">1. Define the Pkl schema, as a Pkl package</a></li>
-            <li><a href="#2-generate-java-bindings">2. Generate Java bindings</a></li>
-            <li><a href="#3-read-config-in-init-function">3. Read config in init function</a></li>
-            <li><a href="#4-use-typed-config-in-a-dederpkl-consumer-project">4. Use typed config in a deder.pkl (consumer project)</a></li>
-           </ul></li>
-          <li><a href="#local-development-workflow">Local development workflow</a></li>
+          <li><a href="#add-a-plugin">Add a plugin</a></li>
+          <li><a href="#run-its-tasks">Run its tasks</a></li>
+          <li><a href="#if-a-plugin-doesnt-load">If a plugin doesn't load</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -67,291 +56,40 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <div></div>
     <div></div>
    </div>
-   <h1 id="plugins">Plugins<a href="#plugins" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
-   <blockquote>
-    <p><strong>Plugin support is still evolving.</strong> The plugin API is designed for binary compatibility (see <a href="#compatibility">Compatibility</a>), but the configuration schema may still change between releases. Watch release notes for breaking changes.</p>
-   </blockquote>
-   <p>Plugins let you add custom tasks to Deder modules.</p>
-   <p>Each plugin is a JVM library that the server loads at startup via the Java ServiceLoader mechanism.
-    <br>
-    And it reloads them as soon as you change <code>deder.pkl</code> build, no need for restarting the server manually!</p>
-   <p>Check out some official plugins in <a href="https://github.com/sake92/deder-plugins">deder-plugins repo</a>.</p>
-   <p>To start a plugin, run <code>deder new my-plugin -t plugin</code>: it creates a plugin with one task, its Pkl schema and ServiceLoader entry, and a README showing how to use it from another project.</p>
-   <h2 id="core-moving-parts">Core moving parts<a href="#core-moving-parts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <table>
-    <thead>
-     <tr>
-      <th>Component</th>
-      <th>Role</th>
-     </tr>
-    </thead>
-    <tbody>
-     <tr>
-      <td><code>deder-plugin-api</code></td>
-      <td>The API your plugin depends on: the <code>ba.sake.deder.plugin</code> package (<code>DederPlugin</code>, <code>PluginContext</code>, <code>TaskBuilder</code>, <code>TaskContext</code>, <code>CoreTasks</code>, ...). It depends only on <code>deder-config</code>, tupson, os-lib and commons-codec.</td>
-     </tr>
-     <tr>
-      <td><code>DederPlugins.pkl</code></td>
-      <td>The base Pkl schema for plugin configs, in the Deder config <a href="https://sake92.github.io/deder/reference/pkl-project.html">Pkl package</a> (<code>@deder/DederPlugins.pkl</code>). Your plugin's schema extends <code>DederPlugin</code> and is published as a Pkl package too.</td>
-     </tr>
-     <tr>
-      <td>Generated config bindings</td>
-      <td>Java classes generated from your plugin's Pkl schema via <code>pkl-codegen-java</code>. The <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generates them at build time.</td>
-     </tr>
-    </tbody>
-   </table>
-   <h2 id="trying-unreleased-plugin-api-snapshots">Trying unreleased plugin API (snapshots)<a href="#trying-unreleased-plugin-api-snapshots" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Every green build on Deder's <code>main</code> publishes <code>deder-plugin-api</code> (with <code>deder-config</code>) as a <code>-SNAPSHOT</code> to Sonatype Central Snapshots, together with the <a href="https://github.com/sake92/deder/releases/tag/early-access">early-access release</a>. To build a plugin against it, add the snapshots repository to your plugin's <code>deder.pkl</code>:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">repositories</span> {
-  <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepository</span> { <span class="hljs-property">url</span> = <span class="hljs-string">"https://central.sonatype.com/repository/maven-snapshots/"</span> }
-}
-</code></pre>
-   <p>and depend on the snapshot version, e.g. <code>"ba.sake::deder-plugin-api:0.28.1-SNAPSHOT"</code>. For the next patch version after the latest release, check the <a href="https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml">snapshots repository</a>. Run the consumer project on the early-access server, so it matches the API your plugin was built against.</p>
-   <h2 id="implementing-dederplugin">Implementing <code>DederPlugin</code><a href="#implementing-dederplugin" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.plugin.*
-
-<span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MyPluginImpl</span> <span class="hljs-keyword">extends</span> <span class="hljs-title">DederPlugin</span></span>:
-  <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">id</span></span>: <span class="hljs-type">String</span> = <span class="hljs-string">"my-plugin"</span>
-
-  <span class="hljs-comment">// Called on every (re)load. Return what the plugin adds to the build, or Left(error) if it can't be used.</span>
-  <span class="hljs-keyword">override</span> <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">init</span></span>(ctx: <span class="hljs-type">PluginContext</span>): <span class="hljs-type">Either</span>[<span class="hljs-type">String</span>, <span class="hljs-type">PluginSetup</span>] =
-    <span class="hljs-keyword">val</span> myTask = <span class="hljs-type">TaskBuilder</span>[<span class="hljs-type">String</span>](<span class="hljs-string">"myTask"</span>) <span class="hljs-comment">// the result type needs a JsonRW</span>
-      .withDescription(<span class="hljs-string">"Does something"</span>)
-      .build { taskCtx =&gt;
-        taskCtx.log.info(<span class="hljs-string">s"Running for <span class="hljs-subst">${taskCtx.module.id}</span>"</span>)
-        <span class="hljs-string">"done"</span>
-      }
-    <span class="hljs-type">Right</span>(<span class="hljs-type">PluginSetup</span>(<span class="hljs-type">Seq</span>(myTask)))
-</code></pre>
-   <p>Register the implementation via <code>META-INF/services/ba.sake.deder.plugin.DederPlugin</code> (standard ServiceLoader).</p>
-   <p><code>PluginSetup</code> holds everything the plugin contributes; today that is its tasks (<code>PluginSetup.empty</code> for none). To ship a standalone CLI or app with your plugin, users declare it under <code>tools</code> in <code>deder.pkl</code> and run it with <code>deder tool &lt;name&gt;</code>: tools are separate processes and need no plugin API.</p>
-   <p>If your plugin owns resources (thread pools, connections, etc.), override <code>close()</code> to release them when the plugin is being reloaded/unloaded and when server shuts down.</p>
-   <p>If a configured plugin can't be loaded (its dependencies don't resolve, <code>init</code> returns <code>Left</code>, a task name clashes...), <code>deder exec</code> fails with the plugin's error and runs nothing, whichever task or module you select. The next <code>deder exec</code> tries to load it again. Commands like <code>deder plugins</code>, <code>modules</code>, <code>tasks</code>, <code>clean</code> and <code>doctor</code> still work, and so does the IDE, which shows the error. A running <code>--watch</code> shows the error and continues when the plugin loads again.</p>
-   <p><code>PluginContext</code> gives you the plugin config, the built-in tasks you can depend on, the full <code>DederProject</code> and the project root. In a task, <code>TaskContext</code> gives you the module, the results of the task's dependencies, its output directory (<code>out</code>), a logger, and helpers to fetch dependencies or run a process in the client.</p>
-   <h2 id="building-tasks">Building tasks<a href="#building-tasks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Every option of <code>TaskBuilder</code> is a <code>withX</code> method, and you finish with <code>build</code> or <code>buildCached</code>:</p>
-   <table>
-    <thead>
-     <tr>
-      <th>Method</th>
-      <th>Meaning</th>
-     </tr>
-    </thead>
-    <tbody>
-     <tr>
-      <td><code>dependsOn(task)</code></td>
-      <td>Run after <code>task</code> (for the same module) and receive its result in <code>taskCtx.depResults</code>, in <code>dependsOn</code> order.</td>
-     </tr>
-     <tr>
-      <td><code>withDescription</code>, <code>withCategory</code></td>
-      <td>Shown in <code>deder tasks</code>.</td>
-     </tr>
-     <tr>
-      <td><code>withSupportedModuleTypes(Set(...))</code></td>
-      <td>Module types the task exists for; empty (default) means all.</td>
-     </tr>
-     <tr>
-      <td><code>withEnabled(module =&gt; ...)</code></td>
-      <td>Decide per module whether the task exists for it.</td>
-     </tr>
-     <tr>
-      <td><code>withSingleton(true)</code></td>
-      <td>Run for one module per invocation, e.g. a task that starts a server.</td>
-     </tr>
-     <tr>
-      <td><code>withTransitive(true)</code></td>
-      <td>Also run the task, first, for the module's <code>moduleDeps</code>, and receive their results in <code>taskCtx.transitiveResults</code> (grouped by depth, nearest first). This is how a task uses results from other modules. A module dependency without the task is skipped, with its own dependencies.</td>
-     </tr>
-     <tr>
-      <td><code>withCacheVersion(n)</code></td>
-      <td>Bump when a new plugin version makes old cached results unusable (cached tasks only).</td>
-     </tr>
-     <tr>
-      <td><code>build(taskCtx =&gt; ...)</code></td>
-      <td>A task that runs on every invocation.</td>
-     </tr>
-     <tr>
-      <td><code>buildCached(taskCtx =&gt; ...)</code></td>
-      <td>A task that runs again only when dependency results or args change, otherwise its stored result is reused. Needs at least one <code>dependsOn</code>: without one it does not compile.</td>
-     </tr>
-    </tbody>
-   </table>
-   <p>Besides regular tasks, <code>TaskBuilder</code> has four special kinds:</p>
-   <ul>
-    <li><code>TaskBuilder.sourceFiles(name)</code> lists files the plugin reads (e.g. <code>.proto</code> files). It runs on every build and, in watch mode, on every change. It returns a <code>SourceFilesTaskBuilder</code>, which has no <code>dependsOn</code>: such a task cannot wait for other tasks.</li>
-    <li><code>TaskBuilder.configValue[T](name)</code> returns a value from the plugin's config. Deder does not track the config a task reads directly, so make a cached task depend on such a task: it then runs again when the value changes, also in watch mode when <code>deder.pkl</code> changes. The value is printed and stored on disk, so return a hash if it can hold secrets. It returns a <code>ConfigValueTaskBuilder</code>, which has no <code>dependsOn</code>.</li>
-    <li><code>TaskBuilder.sourceGenerator(name)</code> returns a directory of generated sources; the module compiles them.</li>
-    <li><code>TaskBuilder.resourceGenerator(name)</code> returns a directory of generated resources; they are added to the module's resources.</li>
-   </ul>
-   <p>Task results are cached as JSON and hashed to detect changes. By default the JSON is hashed, which for a path is only its name. If your result holds paths, give it a <code>Hashable</code> that hashes their contents, e.g. <code>given Hashable[Report] = Hashable.by(r =&gt; (r.files, r.summary))</code>. For paths in JSON, import <code>ba.sake.deder.plugin.given</code>.</p>
-   <h2 id="depending-on-built-in-tasks-from-a-plugin">Depending on built-in tasks from a plugin<a href="#depending-on-built-in-tasks-from-a-plugin" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Use <code>ctx.coreTasks</code>, <code>ctx.scalaJsTasks</code> and <code>ctx.scalaNativeTasks</code>:</p>
-   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.plugin.*
-<span class="hljs-keyword">import</span> ba.sake.deder.config.<span class="hljs-type">DederProject</span>.<span class="hljs-type">ModuleType</span>
-
-<span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MyPluginImpl</span> <span class="hljs-keyword">extends</span> <span class="hljs-title">DederPlugin</span></span>:
-  <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">id</span></span>: <span class="hljs-type">String</span> = <span class="hljs-string">"my-plugin"</span>
-
-  <span class="hljs-keyword">override</span> <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">init</span></span>(ctx: <span class="hljs-type">PluginContext</span>): <span class="hljs-type">Either</span>[<span class="hljs-type">String</span>, <span class="hljs-type">PluginSetup</span>] =
-    <span class="hljs-keyword">val</span> afterCompile = <span class="hljs-type">TaskBuilder</span>[<span class="hljs-type">String</span>](<span class="hljs-string">"afterCompile"</span>)
-      .dependsOn(ctx.coreTasks.compile)
-      .build { taskCtx =&gt;
-        <span class="hljs-keyword">val</span> <span class="hljs-type">Tuple1</span>(compiled) = taskCtx.depResults
-        <span class="hljs-string">s"compiled into <span class="hljs-subst">${compiled.classesDir}</span>, with <span class="hljs-subst">${compiled.warnings.size}</span> warnings"</span>
-      }
-
-    <span class="hljs-keyword">val</span> afterScalaJsLink = <span class="hljs-type">TaskBuilder</span>[<span class="hljs-type">String</span>](<span class="hljs-string">"afterScalaJsLink"</span>)
-      .withSupportedModuleTypes(<span class="hljs-type">Set</span>(<span class="hljs-type">ModuleType</span>.<span class="hljs-type">SCALA_JS</span>, <span class="hljs-type">ModuleType</span>.<span class="hljs-type">SCALA_JS_TEST</span>))
-      .dependsOn(ctx.scalaJsTasks.fastLinkJs)
-      .build { taskCtx =&gt;
-        <span class="hljs-keyword">val</span> <span class="hljs-type">Tuple1</span>(linked) = taskCtx.depResults
-        <span class="hljs-string">s"linked into <span class="hljs-subst">${linked.outputDir}</span>"</span>
-      }
-
-    <span class="hljs-type">Right</span>(<span class="hljs-type">PluginSetup</span>(<span class="hljs-type">Seq</span>(afterCompile, afterScalaJsLink)))
-</code></pre>
-   <p>To run a test module's tests yourself, e.g. with instrumented classes on the classpath, depend on <code>ctx.coreTasks.testClasses</code> and <code>ctx.coreTasks.runClasspath</code>, then call <code>taskCtx.runTests(TestRequest(tests, classpath).withArgs(taskCtx.args))</code>. It runs the tests in forked JVMs with the module's test settings, like the <code>test</code> task, and returns a <code>TestResults</code>. If you run test frameworks yourself, <code>tests.frameworks</code> has their class names, and the suites of each with the fingerprint it was found by.</p>
-   <p>To compile sources in your task, e.g. instrumented copies of a module's sources, call <code>taskCtx.compile</code>. It uses the same compiler as the <code>compile</code> task and returns the errors and warnings with their positions, instead of failing the task:</p>
-   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">val</span> instrumentedClasses = <span class="hljs-type">TaskBuilder</span>[os.<span class="hljs-type">Path</span>](<span class="hljs-string">"instrumentedClasses"</span>)
-  .dependsOn(ctx.coreTasks.scalaVersion)
-  .dependsOn(ctx.coreTasks.sourceFiles)
-  .dependsOn(ctx.coreTasks.scalacOptions)
-  .dependsOn(ctx.coreTasks.scalacPlugins)
-  .dependsOn(ctx.coreTasks.compileClasspath)
-  .dependsOn(ctx.coreTasks.compile) <span class="hljs-comment">// also compiles the modules this one depends on</span>
-  .build { taskCtx =&gt;
-    <span class="hljs-keyword">val</span> (scalaVersion, sources, options, plugins, classpath, original) = taskCtx.depResults
-    <span class="hljs-keyword">val</span> request = <span class="hljs-type">CompileRequest</span>(
-      scalaVersion,
-      sources = instrument(sources, taskCtx.out / <span class="hljs-string">"sources"</span>), <span class="hljs-comment">// your code: writes changed copies</span>
-      classpath = classpath.filterNot(_ == original.classesDir),
-      classesDir = taskCtx.out / <span class="hljs-string">"classes"</span> <span class="hljs-comment">// must be inside taskCtx.out, emptied on every call</span>
-    ).withScalacOptions(options).withScalacPlugins(plugins)
-    <span class="hljs-keyword">val</span> result = taskCtx.compile(request)
-    result.errors.foreach(e =&gt; taskCtx.log.error(e.toString))
-    <span class="hljs-keyword">if</span> !result.success <span class="hljs-keyword">then</span> <span class="hljs-keyword">throw</span> <span class="hljs-type">RuntimeException</span>(<span class="hljs-string">"The instrumented sources don't compile"</span>)
-    result.classesDir
-  }
-</code></pre>
-   <p>Every call compiles all the sources. Only the options in the request are used. <code>compileClasspath</code> only lists the classpath, including the module's own classes: depend on <code>compile</code> too, so that everything on it is compiled.</p>
-   <p>When you depend on <code>scalaJsTasks</code> or <code>scalaNativeTasks</code>, limit the task to matching module types, otherwise the dependency does not exist for plain JVM modules.</p>
-   <p>The built-in tasks are a deliberately small, curated set, with results in plain types (<code>os.Path</code>, <code>String</code>, ...) and API classes (<code>CompileResult</code>, <code>JsLinkOutput</code>, <code>NativeLinkOutput</code>, <code>Dependency</code>, ...). Deder's internal tasks are not part of the plugin API. If you need a built-in task that is not exposed, open an issue.</p>
-   <h2 id="compatibility">Compatibility<a href="#compatibility" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p><code>deder-plugin-api</code> is designed so that a plugin compiled against one version keeps working with newer Deder servers:</p>
-   <ul>
-    <li>data types are final classes without public constructors or <code>copy</code>, and builders use <code>withX</code> methods, so fields and options can be added</li>
-    <li>traits that Deder implements (<code>PluginContext</code>, <code>TaskContext</code>, <code>CoreTasks</code>, <code>Logger</code>, ...) may get new methods: do not implement them in plugins, except as test doubles</li>
-    <li><code>DederPlugin</code>, which plugins implement, only gets new methods with a default implementation</li>
-    <li>everything under <code>ba.sake.deder.plugin.internal</code> is internal and may change in any release</li>
-   </ul>
-   <p>A plugin runs in its own classloader. It shares only these with the server: <code>deder-plugin-api</code>, <code>deder-config</code>, the Scala standard library, tupson (with jsoniter-scala core, which its derived codecs use), os-lib (with geny) and Pkl. Those always come at the server's versions. Every other dependency of the plugin comes from the plugin's own JARs, at the version the plugin asked for, even when the server bundles another version of it (e.g. scala-xml or scala-parser-combinators), and the server's other libraries and internals are not visible to it. When <code>deder.pkl</code> changes, plugins are loaded again; the previous ones are closed once the requests that started before the change have finished.</p>
-   <p>Because the Scala standard library is shared, build your plugin with a Scala version no newer than the server's (currently the 3.9 LTS line). Scala 3 is only backward compatible: a plugin compiled with a newer Scala can call library methods the server's older Scala library does not have, which fails with <code>NoSuchMethodError</code> when the plugin runs.</p>
-   <h2 id="typed-plugin-config">Typed plugin config<a href="#typed-plugin-config" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <h3 id="1-define-the-pkl-schema-as-a-pkl-package">1. Define the Pkl schema, as a Pkl package<a href="#1-define-the-pkl-schema-as-a-pkl-package" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <p>The schema lives in its own directory (e.g. <code>pkl/</code>), with a <code>PklProject</code> that publishes it as a <a href="https://sake92.github.io/deder/reference/pkl-project.html">Pkl package</a> built on the Deder config package:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// pkl/PklProject</span>
-<span class="hljs-meta">amends <span class="hljs-string">"pkl:Project"</span></span>
-
-<span class="hljs-property">package</span> {
-  <span class="hljs-property">name</span> = <span class="hljs-string">"my-plugin"</span>
-  <span class="hljs-property">baseUri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/example/my-deder-plugin/<span class="hljs-subst">\(name)</span>"</span>
-  <span class="hljs-property">version</span> = <span class="hljs-string">"1.0.0"</span>
-  <span class="hljs-property">packageZipUrl</span> = <span class="hljs-string">"https://github.com/example/my-deder-plugin/releases/download/<span class="hljs-subst">\(name)</span>@<span class="hljs-subst">\(version)</span>/<span class="hljs-subst">\(name)</span>@<span class="hljs-subst">\(version)</span>.zip"</span>
-}
-
-<span class="hljs-property">dependencies</span> {
-  <span class="hljs-comment">// the oldest Deder version the plugin supports: projects on a newer one use theirs</span>
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
-}
-</code></pre>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// pkl/MyPluginModule.pkl</span>
-<span class="hljs-meta">module com.example.MyPluginModule</span>
-
-<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@deder/DederPlugins.pkl"</span> <span class="hljs-keyword">as</span> P</span>
-
-<span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MyPlugin</span> <span class="hljs-title">extends</span> <span class="hljs-title">P</span>.<span class="hljs-title">DederPlugin</span> </span>{
-  <span class="hljs-property">id</span> = <span class="hljs-string">"my-plugin"</span>
-  <span class="hljs-property">deps</span> { <span class="hljs-string">"com.example::my-deder-plugin:1.0.0"</span> }
-  <span class="hljs-property">config</span>: <span class="hljs-type"><span class="hljs-type">MyPluginConfig</span> </span>= <span class="hljs-property">new</span> {}
-}
-
-<span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MyPluginConfig</span> </span>{
-  <span class="hljs-property">greeting</span>: <span class="hljs-type"><span class="hljs-type">String</span> </span>= <span class="hljs-string">"Hello"</span>
-}
-
-<span class="hljs-comment">// used for parsing on the plugin side</span>
-<span class="hljs-property">config</span>: <span class="hljs-type"><span class="hljs-type">MyPluginConfig</span> </span>= <span class="hljs-property">new</span> {}
-</code></pre>
-   <p><code>pkl project package pkl</code> builds the package. The simplest place to publish it is a GitHub release, like Deder and Pkl's own packages: upload the built files to a release tagged <code>&lt;name&gt;@&lt;version&gt;</code> (e.g. <code>my-plugin@1.0.0</code>). <code>pkg.pkl-lang.org/github.com/&lt;owner&gt;/&lt;repo&gt;/&lt;name&gt;@&lt;version&gt;</code> redirects to it, but only for <code>X.Y.Z</code> versions, not pre-releases like <code>1.0.0-rc.1</code>. Any HTTPS host works too: the metadata must be at <code>https://&lt;baseUri without package://&gt;@&lt;version&gt;</code> and the zip at <code>packageZipUrl</code>. Deder itself serves the metadata from GitHub Pages and the zip from a GitHub release. A published version must never change, because projects pin its checksum. The plugin JAR doesn't need the schema: Deder evaluates the user's <code>deder.pkl</code> and maps your plugin's config onto the generated classes.</p>
-   <h3 id="2-generate-java-bindings">2. Generate Java bindings<a href="#2-generate-java-bindings" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <p>Let the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generate the Java config classes at build time, at your plugin project's root. Add it to the root <code>PklProject</code>:</p>
+   <h1 id="use-plugins">Use plugins<a href="#use-plugins" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>Plugins add tasks to your modules. You add a plugin to your build, Deder loads it, and you run its tasks like any other.</p>
+   <p>See the <a href="https://sake92.github.io/deder-plugins/">official plugins</a>, or <a href="https://sake92.github.io/deder/howtos/write-plugin.html">write your own</a>.</p>
+   <h2 id="add-a-plugin">Add a plugin<a href="#add-a-plugin" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>For example, <a href="https://sake92.github.io/deder-plugins/plugins/build-info.html">Build Info</a> generates a <code>BuildInfo</code> object. Add its package to <code>PklProject</code> (see <a href="https://sake92.github.io/deder/reference/pkl-project.html#plugins">Pkl packages</a>):</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
   [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
-  [<span class="hljs-string">"pkl"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/pkl@0.9.0"</span> }
+  [<span class="hljs-string">"build-info"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/build-info@0.9.0"</span> }
 }
 </code></pre>
-   <p>and to <code>deder.pkl</code>:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@pkl/PklPlugin.pkl"</span> <span class="hljs-keyword">as</span> PklP</span>
+   <p>and configure it in <code>deder.pkl</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@build-info/BuildInfoPlugin.pkl"</span> <span class="hljs-keyword">as</span> BI</span>
 
 <span class="hljs-property">plugins</span> {
-  <span class="hljs-keyword">new</span> PklP.<span class="hljs-property">PklPlugin</span> {
+  <span class="hljs-keyword">new</span> BI.<span class="hljs-property">BuildInfoPlugin</span> {
     <span class="hljs-property">config</span> {
-      <span class="hljs-property">defaults</span> {
-        <span class="hljs-property">enabled</span> = <span class="hljs-literal">true</span>
-        <span class="hljs-property">javaCodegen</span> {
-          <span class="hljs-property">sourceModules</span> { <span class="hljs-string">"pkl/MyPluginModule.pkl"</span> }
-        }
+      <span class="hljs-property">modules</span> {
+        [<span class="hljs-string">"my-module"</span>] { <span class="hljs-property">enabled</span> = <span class="hljs-literal">true</span> }
       }
     }
   }
 }
 </code></pre>
-   <p>The classes are regenerated whenever the schema changes, so there is nothing to regenerate by hand or commit. Commit <code>pkl/PklProject.deps.json</code> (create it with <code>pkl project resolve pkl</code>): the generator needs it to resolve <code>@deder/DederPlugins.pkl</code>. See the <a href="https://github.com/sake92/deder-plugins">deder-plugins repo</a> for complete plugins.</p>
-   <h3 id="3-read-config-in-init-function">3. Read config in <code>init</code> function<a href="#3-read-config-in-init-function" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.plugin.*
-
-<span class="hljs-class"><span class="hljs-keyword">class</span> <span class="hljs-title">MyPluginImpl</span> <span class="hljs-keyword">extends</span> <span class="hljs-title">DederPlugin</span></span>:
-  <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">id</span></span>: <span class="hljs-type">String</span> = <span class="hljs-string">"my-plugin"</span>
-
-  <span class="hljs-keyword">override</span> <span class="hljs-function"><span class="hljs-keyword">def</span> <span class="hljs-title">init</span></span>(ctx: <span class="hljs-type">PluginContext</span>): <span class="hljs-type">Either</span>[<span class="hljs-type">String</span>, <span class="hljs-type">PluginSetup</span>] =
-    <span class="hljs-keyword">val</span> pluginModule = ctx.evaluateConfig(classOf[<span class="hljs-type">MyPluginModule</span>])
-    <span class="hljs-keyword">val</span> greeting = pluginModule.config.greeting
-
-    <span class="hljs-keyword">val</span> myTask = <span class="hljs-type">TaskBuilder</span>[<span class="hljs-type">String</span>](<span class="hljs-string">"myTask"</span>)
-      .build { taskCtx =&gt;
-        taskCtx.log.info(greeting)
-        greeting
-      }
-    <span class="hljs-type">Right</span>(<span class="hljs-type">PluginSetup</span>(<span class="hljs-type">Seq</span>(myTask)))
+   <p>Deder reloads plugins when you change <code>deder.pkl</code>, no need to restart the server.</p>
+   <h2 id="run-its-tasks">Run its tasks<a href="#run-its-tasks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-shell hljs" data-highlighted="yes">deder plugins                                  # configured plugins and their load status
+deder tasks                                    # includes the plugin's tasks
+deder exec -t buildInfoGenerate -m my-module
 </code></pre>
-   <p>In tests, <code>PluginConfigEvaluator.evaluate(os.pwd / "pkl/MyPluginModule.pkl", "config { greeting = \"Hi\" }", classOf[MyPluginModule])</code> evaluates config text the same way, without a server, inside the schema's Pkl project.</p>
-   <h3 id="4-use-typed-config-in-a-dederpkl-consumer-project">4. Use typed config in a <code>deder.pkl</code> (consumer project)<a href="#4-use-typed-config-in-a-dederpkl-consumer-project" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
-   <p>Add your plugin's package to the project's <code>PklProject</code>:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
-  [<span class="hljs-string">"my-plugin"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://pkg.pkl-lang.org/github.com/example/my-deder-plugin/my-plugin@1.0.0"</span> }
-}
-</code></pre>
-   <p>then import it by name and instantiate the typed plugin class directly:</p>
-   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"@deder/DederProject.pkl"</span></span>
-
-<span class="hljs-meta"><span class="hljs-keyword">import</span> <span class="hljs-string">"@my-plugin/MyPluginModule.pkl"</span> <span class="hljs-keyword">as</span> MPM</span>
-
-<span class="hljs-property">plugins</span> {
-  <span class="hljs-keyword">new</span> MPM.<span class="hljs-property">MyPlugin</span> {
-    <span class="hljs-property">config</span> = <span class="hljs-property">new</span> {
-      <span class="hljs-property">greeting</span> = <span class="hljs-string">"Hello from typed config!"</span>
-    }
-  }
-}
-</code></pre>
-   <h2 id="local-development-workflow">Local development workflow<a href="#local-development-workflow" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <ol>
-    <li><strong>Build your plugin</strong> and publish it to your local Maven repository (<code>deder exec -t publishLocal</code>). With the <a href="#2-generate-java-bindings">Pkl plugin</a>, schema changes are picked up by the build.</li>
-    <li><strong>Point your test project</strong> at the local version via <code>deps</code> in <code>MyPluginModule.pkl</code>, and at the local schema with a local dependency in its <code>PklProject</code>: <code>["my-plugin"] = import("../my-deder-plugin/pkl/PklProject")</code>.</li>
-   </ol>
+   <p>Some tasks also run as part of the build: <code>buildInfoGenerate</code> generates sources, so <code>compile</code> runs it.</p>
+   <h2 id="if-a-plugin-doesnt-load">If a plugin doesn't load<a href="#if-a-plugin-doesnt-load" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>If a configured plugin can't be loaded (its dependencies don't resolve, its config is invalid, a task name clashes...), <code>deder exec</code> fails with the plugin's error and runs nothing, whichever task or module you select. The next <code>deder exec</code> tries to load it again. Commands like <code>deder plugins</code>, <code>modules</code>, <code>tasks</code>, <code>clean</code> and <code>doctor</code> still work, and so does the IDE, which shows the error. A running <code>--watch</code> shows the error and continues when the plugin loads again.</p>
    <div role="group">
-    <a role="button" href="https://sake92.github.io/deder/howtos/doc-site.html">⬅️ API docs site</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/profile-builds.html">Profile a build ➡️</a>
+    <a role="button" href="https://sake92.github.io/deder/howtos/publish-bom.html">⬅️ Publish a BOM</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/write-plugin.html">Write a plugin ➡️</a>
    </div>
   </main>
   <footer class="pico container site-footer">

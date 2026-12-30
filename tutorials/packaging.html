@@ -47,6 +47,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
          <ul>
           <li><a href="#packaging-a-jar">Packaging a JAR</a></li>
           <li><a href="#packaging-an-assembly-jar-uber-jar">Packaging an assembly JAR (uber JAR)</a></li>
+          <li><a href="#packaging-a-native-executable">Packaging a native executable</a></li>
          </ul></li>
        </ul>
       </nav>
@@ -122,6 +123,27 @@ java -jar .deder/out/myapp/assembly/out.jar
     <li>add your module classes to final JAR</li>
     <li>add a <code>META-INF/MANIFEST.MF</code> file with <code>Main-Class</code> entry, so you don't have to specify the main class on CLI</li>
    </ul>
+   <p>To run it in Docker, copy that one file into an image with a JRE:</p>
+   <pre><code class="language-dockerfile hljs" data-highlighted="yes"><span class="hljs-keyword">FROM</span> eclipse-temurin:<span class="hljs-number">21</span>-jre
+<span class="hljs-keyword">COPY</span><span class="language-bash"> .deder/out/myapp/assembly/out.jar /app.jar</span>
+<span class="hljs-keyword">ENTRYPOINT</span><span class="language-bash"> [<span class="hljs-string">"java"</span>, <span class="hljs-string">"-jar"</span>, <span class="hljs-string">"/app.jar"</span>]</span>
+</code></pre>
+   <h2 id="packaging-a-native-executable">Packaging a native executable<a href="#packaging-a-native-executable" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><a href="https://www.graalvm.org/">GraalVM</a> compiles your app to an executable that starts fast and doesn't need Java. Add a <code>graalvm</code> block to the module:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">template</span> = <span class="hljs-property">new</span> {
+  <span class="hljs-comment">// ...</span>
+  <span class="hljs-property">graalvm</span> {}
+}
+</code></pre>
+   <p>then point <code>GRAALVM_HOME</code> to your GraalVM, and restart the server so that it sees it:</p>
+   <pre><code class="language-shell hljs" data-highlighted="yes">export GRAALVM_HOME=/path/to/graalvm
+deder shutdown
+deder exec -t graalvmNativeImage -m myapp
+
+.deder/out/myapp/graalvmNativeImage/native-executable
+<span class="hljs-meta prompt_"># </span><span class="language-bash">Hello world!</span>
+</code></pre>
+   <p>It can take a minute or more. The executable works only on the OS and architecture you build it on. See the <a href="https://sake92.github.io/deder/reference/tasks.html#graalvm">GraalVM tasks</a> for the options, and for libraries that use reflection.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/tutorials/quickstart.html">⬅️ Quickstart</a> <span></span> <a role="button" href="https://sake92.github.io/deder/tutorials/publishing.html">Publishing ➡️</a>
    </div>

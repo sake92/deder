@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="en-US">
+  <head>
+    <meta charset="UTF-8">
+    <title>DederProject (ba.sake.deder.config:0.28.0) • Pkldoc</title>
+    <script src="../../../scripts/pkldoc.js" defer="defer"></script>
+    <script type="module">
+      import perPackageData from "../../../data/ba.sake.deder.config/_/DederProject/index.json" with { type: "json" }
+      import perPackageVersionData from "../../../data/ba.sake.deder.config/0.28.0/DederProject/index.json" with { type: "json" }
+
+      runtimeData.knownVersions(perPackageData.knownVersions, "0.28.0");
+      runtimeData.knownUsagesOrSubtypes("known-subtypes", perPackageVersionData.knownSubtypes);
+      runtimeData.knownUsagesOrSubtypes("known-usages", perPackageVersionData.knownUsages);
+            </script>
+    <script src="../../../scripts/scroll-into-view.min.js" defer="defer"></script>
+    <link href="../../../styles/pkldoc.css" media="screen" type="text/css" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="../../../images/favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="../../../images/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="../../../images/favicon-32x32.png">
+    <link rel="icon" type="image/png" sizes="16x16" href="../../../images/favicon-16x16.png">
+  </head>
+  <body onload="onLoad()">
+    <header>
+      <div id="search"><label for="search-input"><i id="search-icon" class="material-icons">search</i></label><input id="search-input" type="search" placeholder="Click or press 'S' to search this package" autocomplete="off" data-package-name="ba.sake.deder.config" data-package-version="0.28.0" data-package-url-prefix="../" data-module-name="ba.sake.deder.config.DederProject" data-root-url-prefix="../../../"></div>
+    </header>
+    <main><a class="declaration-parent-link" href="../index.html">ba.sake.deder.config</a>
+      <h1 id="declaration-title">ba.sake.deder.config.DederProject<span id="declaration-version">0.28.0</span></h1>
+      <ul class="member-group-links">
+        <li><a href="#_properties">Properties</a></li>
+        <li><a href="#_methods">Methods</a></li>
+        <li><a href="#_classes">Classes</a></li>
+        <li><a href="#_type-aliases">Type Aliases</a></li>
+      </ul>
+      <div id="_overview" class="anchor"> </div>
+      <div id="_declaration" class="member">
+        <div class="member-signature">module <span class="name-decl">ba.sake.deder.config.DederProject</span></div>
+        <dl class="member-info">
+          <dt class="">Module URI:</dt>
+          <dd><span class="import-uri">package://sake92.github.io/deder/pkl/config@0.28.0#/DederProject.pkl</span><i class="copy-uri-button material-icons">content_copy</i></dd>
+          <dt class="runtime-data hidden">Known subtypes in package:</dt>
+          <dd id="known-subtypes" class="runtime-data hidden"></dd>
+          <dt class="runtime-data hidden">Known usages in package:</dt>
+          <dd id="known-usages" class="runtime-data hidden"></dd>
+          <dt class="runtime-data hidden">All versions:</dt>
+          <dd id="known-versions" class="runtime-data hidden"></dd>
+        </dl>
+      </div>
+      <div class="member-group">
+        <div id="_properties" class="anchor"> </div>
+        <h2 class="member-group-title">Properties<span class="toggle-inherited-members">(<span class="toggle-inherited-members-link button-link">show inherited</span>)</span></h2>
+        <ul>
+          <li>
+            <div id="output" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed with-expandable-docs"><i class="material-icons expandable-docs-icon">expand_more</i><a class="member-selflink material-icons" href="#output">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">hidden </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">output</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/ModuleOutput.html" class="name-ref">ModuleOutput</a><span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L105-L138">Source</a></div>
+                <div class="doc-comment"><p>The output of this module.</p></div>
+                <div class="doc-comment expandable hidden collapsed"><p>Defaults to all module properties rendered as either Pcf or the format specified on the
+command line.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="modules" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#modules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">modules</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="DederModule.html" class="name-ref">DederModule</a>&gt;(modulesValidation)</div>
+                <div class="doc-comment"><p>list of modules in the project. Each module corresponds to a subproject with its own source directories, dependencies, and tasks.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="modulesValidation" class="anchor"> </div>
+            <div class="member hidden-member"><a class="member-selflink material-icons" href="#modulesValidation">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">hidden </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">modulesValidation</span>: unknown</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="plugins" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#plugins">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">plugins</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="../DederPlugins/DederPlugin.html" class="name-ref">DederPlugin</a>&gt;(pluginsValidation)</div>
+                <div class="doc-comment"><p>Build tool plugins applied to this project.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="pluginsValidation" class="anchor"> </div>
+            <div class="member hidden-member"><a class="member-selflink material-icons" href="#pluginsValidation">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">hidden </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">pluginsValidation</span>: unknown</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="repositories" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#repositories">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">repositories</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="MavenRepository.html" class="name-ref">MavenRepository</a>&gt;</div>
+                <div class="doc-comment"><p>Additional Maven repositories for dependency resolution.
+Tried in declared order, before default repositories.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="includeDefaultRepos" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#includeDefaultRepos">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">includeDefaultRepos</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Boolean.html" class="name-ref">Boolean</a></div>
+                <div class="doc-comment"><p>Include Maven Central, the local Maven repository (~/.m2/repository), and the Ivy2 local cache. Set to false for
+air-gapped / internal-only resolution (e.g. via a corporate Nexus).
+If false, <code>repositories</code> must be non-empty.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="watchIgnore" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#watchIgnore">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">watchIgnore</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;</div>
+                <div class="doc-comment"><p>Custom watch-ignore patterns in gitignore syntax.
+Matched paths will NOT trigger rebuilds in watch mode.
+Supports: <code>*</code>, <code>**</code>, <code>?</code>, trailing <code>/</code> for directories, <code>!</code> negation.
+Merged with <code>.gitignore</code> patterns — last match wins across both lists.
+Patterns are relative to the project root.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="bspEnabled" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#bspEnabled">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">bspEnabled</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Boolean.html" class="name-ref">Boolean</a></div>
+                <div class="doc-comment"><p>Enable BSP (Build Server Protocol). Disabled in CI by default.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="maxActiveCompilers" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#maxActiveCompilers">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">maxActiveCompilers</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Int.html" class="name-ref">Int</a>(isBetween(0, 256))</div>
+                <div class="doc-comment"><p>Maximum number of concurrent Zinc compilations server-wide.
+0 = detect automatically (number of available CPU cores).</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="maxConcurrentTestForks" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#maxConcurrentTestForks">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">maxConcurrentTestForks</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Int.html" class="name-ref">Int</a>(isBetween(0, 64))</div>
+                <div class="doc-comment"><p>Maximum number of forked test JVMs alive server-wide at any one time.
+0 = detect automatically (number of available CPU cores).
+Per-module <code>maxTestForks</code> is capped by this value.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="tools" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#tools">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">tools</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Mapping.html" class="name-ref">Mapping</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <a href="ServerTool.html" class="name-ref">ServerTool</a>&gt;</div>
+                <div class="doc-comment"><p>Server-wide tools that can be launched via <code>deder tool &lt;name&gt; [args...]</code>.
+Tools run as long-lived subprocesses, independent of any module.
+Deder has built-in <code>tui</code> (terminal dashboard) and <code>webui</code> (web dashboard, <code>deder tool webui -- --port 8080</code>) tools,
+which ship in the server and read it over the Deder Tooling Protocol. A tool defined here with the same name
+replaces the built-in one.</p></div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <div class="member-group">
+        <div id="_methods" class="anchor"> </div>
+        <h2 class="member-group-title">Methods<span class="toggle-inherited-members">(<span class="toggle-inherited-members-link button-link">show inherited</span>)</span></h2>
+        <ul>
+          <li>
+            <div id="getClass()" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#getClass()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">getClass</span>(): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Class.html" class="name-ref">Class</a>&lt;this&gt;<span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L51-L51">Source</a></div>
+                <div class="doc-comment"><p>Returns the class of <code>this</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="toString()" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed with-expandable-docs"><i class="material-icons expandable-docs-icon">expand_more</i><a class="member-selflink material-icons" href="#toString()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">toString</span>(): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a><span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L56-L56">Source</a></div>
+                <div class="doc-comment"><p>Returns a string representation of <code>this</code>.</p></div>
+                <div class="doc-comment expandable hidden collapsed"><p>This method is used to convert the values of string interpolation expressions to strings.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ifNonNull()" class="anchor"> </div>
+            <div id="ifNonNull().Result" class="anchor-param1"> </div>
+            <div id="ifNonNull().transform" class="anchor-param2"> </div>
+            <div class="member inherited expandable hidden collapsed with-expandable-docs"><i class="material-icons expandable-docs-icon">expand_more</i><a class="member-selflink material-icons" href="#ifNonNull()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">ifNonNull</span>&lt;<a class="param1">Result</a>&gt;(<span class="param2">transform</span>: (this) -&gt; <a href="index.html#ifNonNull().Result" class="name-ref">Result</a>): <a href="index.html#ifNonNull().Result" class="name-ref">Result</a>?<span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L62-L62">Source</a></div>
+                <div class="doc-comment"><p>Returns <code>this |&gt; transform</code> if <code>this</code> is non-null, and <code>null</code> otherwise.</p></div>
+                <div class="doc-comment expandable hidden collapsed"><p>This method is the complement of the <code>??</code> operator and the equivalent of an <code>Option</code> type's
+<code>map</code> and <code>flatMap</code> methods.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="hasProperty()" class="anchor"> </div>
+            <div id="hasProperty().name" class="anchor-param1"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#hasProperty()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">hasProperty</span>(<span class="param1">name</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Boolean.html" class="name-ref">Boolean</a><span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L2020-L2020">Source</a></div>
+                <div class="doc-comment"><p>Tells if this object has a property with the given <code>name</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="getProperty()" class="anchor"> </div>
+            <div id="getProperty().name" class="anchor-param1"> </div>
+            <div class="member inherited expandable hidden collapsed with-expandable-docs"><i class="material-icons expandable-docs-icon">expand_more</i><a class="member-selflink material-icons" href="#getProperty()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">getProperty</span>(<span class="param1">name</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): unknown<span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L2025-L2025">Source</a></div>
+                <div class="doc-comment"><p>Returns the value of the property with the given <code>name</code>.</p></div>
+                <div class="doc-comment expandable hidden collapsed"><p>Throws if a property with this name does not exist.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="getPropertyOrNull()" class="anchor"> </div>
+            <div id="getPropertyOrNull().name" class="anchor-param1"> </div>
+            <div class="member inherited expandable hidden collapsed with-expandable-docs"><i class="material-icons expandable-docs-icon">expand_more</i><a class="member-selflink material-icons" href="#getPropertyOrNull()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">getPropertyOrNull</span>(<span class="param1">name</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): unknown?<span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L2030-L2030">Source</a></div>
+                <div class="doc-comment"><p>Returns the value of the property with the given <code>name</code>.</p></div>
+                <div class="doc-comment expandable hidden collapsed"><p>Returns <code>null</code> if a property with this name does not exist.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="toDynamic()" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#toDynamic()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">toDynamic</span>(): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Dynamic.html" class="name-ref">Dynamic</a><span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L2033-L2033">Source</a></div>
+                <div class="doc-comment"><p>Converts this object to a <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Dynamic.html"><code>Dynamic</code></a> object.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="toMap()" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#toMap()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">toMap</span>(): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Map.html" class="name-ref">Map</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, unknown&gt;<span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L2036-L2036">Source</a></div>
+                <div class="doc-comment"><p>Converts this object to a <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Map.html"><code>Map</code></a>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="relativePathTo()" class="anchor"> </div>
+            <div id="relativePathTo().other" class="anchor-param1"> </div>
+            <div class="member inherited expandable hidden collapsed with-expandable-docs"><i class="material-icons expandable-docs-icon">expand_more</i><a class="member-selflink material-icons" href="#relativePathTo()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">relativePathTo</span>(<span class="param1">other</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Module.html" class="name-ref">Module</a>): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/List.html" class="name-ref">List</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;<span class="context"> (<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/" class="name-ref">pkl.base</a>)</span><a class="member-source-link" href="https://github.com/apple/pkl/blob/0.33.2/stdlib/stdlib/base.pkl#L99-L99">Source</a></div>
+                <div class="doc-comment"><p>Returns the relative, descendent directory path between this module and <code>other</code>.</p></div>
+                <div class="doc-comment expandable hidden collapsed"><p>Throws if no such path exists.</p>
+<p>For example, if module <code>mod1</code> has path <code>/dir1/mod1.pkl</code>, and module <code>mod2</code> has path
+<code>/dir1/dir2/dir3/mod2.pkl</code>, then <code>mod1.relativePathTo(mod2)</code> will return
+<code>List(&quot;dir2&quot;, &quot;dir3&quot;)</code>.</p>
+<p>A common use case is to compute the directory path between a template located at the root of a
+hierarchy (say <code>rootModule.pkl</code>) and the currently evaluated module (accessible via the
+<code>module</code> keyword):</p>
+<pre><code>import &quot;rootModule.pkl&quot; // self-import
+path = rootModule.relativePathTo(module)
+</code></pre></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="moduleById()" class="anchor"> </div>
+            <div id="moduleById().listing" class="anchor-param1"> </div>
+            <div id="moduleById().id" class="anchor-param2"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#moduleById()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">moduleById</span>(<span class="param1">listing</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/List.html" class="name-ref">List</a>&lt;<a href="DederModule.html" class="name-ref">DederModule</a>&gt;, <span class="param2">id</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): <a href="DederModule.html" class="name-ref">DederModule</a></div>
+                <div class="doc-comment"><p>Find modules in a listing whose <code>id</code> matches exactly.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="validScalaVersion()" class="anchor"> </div>
+            <div id="validScalaVersion().value" class="anchor-param1"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#validScalaVersion()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">validScalaVersion</span>(<span class="param1">value</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Boolean.html" class="name-ref">Boolean</a></div>
+                <div class="doc-comment"><p>Validates that a scalaVersion is in <code>major.minor.patch</code> format, e.g. &quot;3.7.4&quot; or &quot;2.13.18+3&quot;.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="resolveLayout()" class="anchor"> </div>
+            <div id="resolveLayout().layout" class="anchor-param1"> </div>
+            <div id="resolveLayout().lang" class="anchor-param2"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#resolveLayout()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">resolveLayout</span>(<span class="param1">layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param2">lang</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): <span class="name-ref">LayoutConfig</span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="javaModules()" class="anchor"> </div>
+            <div id="javaModules()._template" class="anchor-param1"> </div>
+            <div id="javaModules()._testTemplate" class="anchor-param2"> </div>
+            <div id="javaModules()._root" class="anchor-param3"> </div>
+            <div id="javaModules()._layout" class="anchor-param4"> </div>
+            <div id="javaModules()._id" class="anchor-param5"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#javaModules()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">javaModules</span>(<span class="param1">_template</span>: <a href="JavaModule.html" class="name-ref">JavaModule</a>, <span class="param2">_testTemplate</span>: <a href="JavaTestModule.html" class="name-ref">JavaTestModule</a>, <span class="param3">_root</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <span class="param4">_layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param5">_id</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?): <a href="JavaModules.html" class="name-ref">JavaModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="scalaModules()" class="anchor"> </div>
+            <div id="scalaModules()._template" class="anchor-param1"> </div>
+            <div id="scalaModules()._testTemplate" class="anchor-param2"> </div>
+            <div id="scalaModules()._root" class="anchor-param3"> </div>
+            <div id="scalaModules()._layout" class="anchor-param4"> </div>
+            <div id="scalaModules()._id" class="anchor-param5"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#scalaModules()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">scalaModules</span>(<span class="param1">_template</span>: <a href="ScalaModule.html" class="name-ref">ScalaModule</a>, <span class="param2">_testTemplate</span>: <a href="ScalaTestModule.html" class="name-ref">ScalaTestModule</a>, <span class="param3">_root</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <span class="param4">_layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param5">_id</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?): <a href="ScalaModules.html" class="name-ref">ScalaModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="scalaModulesWithTestId()" class="anchor"> </div>
+            <div id="scalaModulesWithTestId()._template" class="anchor-param1"> </div>
+            <div id="scalaModulesWithTestId()._testTemplate" class="anchor-param2"> </div>
+            <div id="scalaModulesWithTestId()._root" class="anchor-param3"> </div>
+            <div id="scalaModulesWithTestId()._layout" class="anchor-param4"> </div>
+            <div id="scalaModulesWithTestId()._id" class="anchor-param5"> </div>
+            <div id="scalaModulesWithTestId()._testId" class="anchor-param6"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#scalaModulesWithTestId()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">scalaModulesWithTestId</span>(<span class="param1">_template</span>: <a href="ScalaModule.html" class="name-ref">ScalaModule</a>, <span class="param2">_testTemplate</span>: <a href="ScalaTestModule.html" class="name-ref">ScalaTestModule</a>, <span class="param3">_root</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <span class="param4">_layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param5">_id</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?, <span class="param6">_testId</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?): <a href="ScalaModules.html" class="name-ref">ScalaModules</a></div>
+                <div class="doc-comment"><p>Internal-by-convention helper for importer-rendered JVM cross-version ids.
+Prefer <code>scalaModules(...)</code> unless you explicitly need a custom test module id.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="scalaJsModules()" class="anchor"> </div>
+            <div id="scalaJsModules()._template" class="anchor-param1"> </div>
+            <div id="scalaJsModules()._testTemplate" class="anchor-param2"> </div>
+            <div id="scalaJsModules()._root" class="anchor-param3"> </div>
+            <div id="scalaJsModules()._layout" class="anchor-param4"> </div>
+            <div id="scalaJsModules()._id" class="anchor-param5"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#scalaJsModules()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">scalaJsModules</span>(<span class="param1">_template</span>: <a href="ScalaJsModule.html" class="name-ref">ScalaJsModule</a>, <span class="param2">_testTemplate</span>: <a href="ScalaJsTestModule.html" class="name-ref">ScalaJsTestModule</a>, <span class="param3">_root</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <span class="param4">_layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param5">_id</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?): <a href="ScalaJsModules.html" class="name-ref">ScalaJsModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="scalaNativeModules()" class="anchor"> </div>
+            <div id="scalaNativeModules()._template" class="anchor-param1"> </div>
+            <div id="scalaNativeModules()._testTemplate" class="anchor-param2"> </div>
+            <div id="scalaNativeModules()._root" class="anchor-param3"> </div>
+            <div id="scalaNativeModules()._layout" class="anchor-param4"> </div>
+            <div id="scalaNativeModules()._id" class="anchor-param5"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#scalaNativeModules()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">scalaNativeModules</span>(<span class="param1">_template</span>: <a href="ScalaNativeModule.html" class="name-ref">ScalaNativeModule</a>, <span class="param2">_testTemplate</span>: <a href="ScalaNativeTestModule.html" class="name-ref">ScalaNativeTestModule</a>, <span class="param3">_root</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <span class="param4">_layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param5">_id</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?): <a href="ScalaNativeModules.html" class="name-ref">ScalaNativeModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="crossModules()" class="anchor"> </div>
+            <div id="crossModules()._template" class="anchor-param1"> </div>
+            <div id="crossModules()._testTemplate" class="anchor-param2"> </div>
+            <div id="crossModules()._jsTemplate" class="anchor-param3"> </div>
+            <div id="crossModules()._jsTestTemplate" class="anchor-param4"> </div>
+            <div id="crossModules()._nativeTemplate" class="anchor-param5"> </div>
+            <div id="crossModules()._nativeTestTemplate" class="anchor-param6"> </div>
+            <div id="crossModules()._root" class="anchor-param7"> </div>
+            <div id="crossModules()._layout" class="anchor-param8"> </div>
+            <div id="crossModules()._id" class="anchor-param9"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#crossModules()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">crossModules</span>(<span class="param1">_template</span>: <a href="ScalaModule.html" class="name-ref">ScalaModule</a>, <span class="param2">_testTemplate</span>: <a href="ScalaTestModule.html" class="name-ref">ScalaTestModule</a>, <span class="param3">_jsTemplate</span>: <a href="ScalaJsModule.html" class="name-ref">ScalaJsModule</a>, <span class="param4">_jsTestTemplate</span>: <a href="ScalaJsTestModule.html" class="name-ref">ScalaJsTestModule</a>, <span class="param5">_nativeTemplate</span>: <a href="ScalaNativeModule.html" class="name-ref">ScalaNativeModule</a>, <span class="param6">_nativeTestTemplate</span>: <a href="ScalaNativeTestModule.html" class="name-ref">ScalaNativeTestModule</a>, <span class="param7">_root</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <span class="param8">_layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param9">_id</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?): <a href="CrossModules.html" class="name-ref">CrossModules</a></div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <div class="member-group">
+        <div id="_classes" class="anchor"> </div>
+        <h2 class="member-group-title">Classes</h2>
+        <ul>
+          <li>
+            <div id="PublishRepo" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#PublishRepo">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">abstract class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="PublishRepo.html" class="name-decl">PublishRepo</a></div>
+                <div class="doc-comment"><p>Base class for publish repository configuration.
+Credentials for the repository are looked up by <code>id</code> in <code>~/.deder/credentials.pkl</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="SonatypeCentralRepo" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#SonatypeCentralRepo">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="SonatypeCentralRepo.html" class="name-decl">SonatypeCentralRepo</a> extends <a href="PublishRepo.html" class="name-ref">PublishRepo</a></div>
+                <div class="doc-comment"><p>Publish to Sonatype Central (https://central.sonatype.com). Use for release versions.
+Requires <code>SonatypeCentralCredentials</code> (username, password, pgpSecret, pgpPassphrase) in <code>~/.deder/credentials.pkl</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="SonatypeSnapshotRepo" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#SonatypeSnapshotRepo">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="SonatypeSnapshotRepo.html" class="name-decl">SonatypeSnapshotRepo</a> extends <a href="PublishRepo.html" class="name-ref">PublishRepo</a></div>
+                <div class="doc-comment"><p>Publish to Sonatype Central Snapshots (https://central.sonatype.com/repository/maven-snapshots).
+Use for SNAPSHOT versions. Requires <code>SonatypeSnapshotCredentials</code> (username, password) in <code>~/.deder/credentials.pkl</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="MavenRepo" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#MavenRepo">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="MavenRepo.html" class="name-decl">MavenRepo</a> extends <a href="PublishRepo.html" class="name-ref">PublishRepo</a></div>
+                <div class="doc-comment"><p>Publish to any Maven-compatible repository (e.g. Nexus, Artifactory, GitHub Packages).
+Uploads checksums and <code>maven-metadata.xml</code> like <code>mvn deploy</code>, artifacts are not PGP signed.
+Requires <code>BasicAuthCredentials</code> (username, password) in <code>~/.deder/credentials.pkl</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="MavenRepository" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#MavenRepository">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="MavenRepository.html" class="name-decl">MavenRepository</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="DederModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#DederModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">abstract class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="DederModule.html" class="name-decl">DederModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="PomLicense" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#PomLicense">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="PomLicense.html" class="name-decl">PomLicense</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="PomDeveloper" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#PomDeveloper">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="PomDeveloper.html" class="name-decl">PomDeveloper</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="PomScm" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#PomScm">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="PomScm.html" class="name-decl">PomScm</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="PomSettings" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#PomSettings">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="PomSettings.html" class="name-decl">PomSettings</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ManifestSettings" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ManifestSettings">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ManifestSettings.html" class="name-decl">ManifestSettings</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="GraalVmSettings" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#GraalVmSettings">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="GraalVmSettings.html" class="name-decl">GraalVmSettings</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="JUnitXmlReportSettings" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#JUnitXmlReportSettings">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="JUnitXmlReportSettings.html" class="name-decl">JUnitXmlReportSettings</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="MvnApp" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#MvnApp">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">open class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="MvnApp.html" class="name-decl">MvnApp</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ServerTool" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ServerTool">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">open class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ServerTool.html" class="name-decl">ServerTool</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="JavaModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#JavaModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">open class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="JavaModule.html" class="name-decl">JavaModule</a> extends <a href="DederModule.html" class="name-ref">DederModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="JavaTestModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#JavaTestModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="JavaTestModule.html" class="name-decl">JavaTestModule</a> extends <a href="JavaModule.html" class="name-ref">JavaModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">open class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaModule.html" class="name-decl">ScalaModule</a> extends <a href="JavaModule.html" class="name-ref">JavaModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaTestModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaTestModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaTestModule.html" class="name-decl">ScalaTestModule</a> extends <a href="ScalaModule.html" class="name-ref">ScalaModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaJsLinkerConfig" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaJsLinkerConfig">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaJsLinkerConfig.html" class="name-decl">ScalaJsLinkerConfig</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaJsModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaJsModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">open class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaJsModule.html" class="name-decl">ScalaJsModule</a> extends <a href="ScalaModule.html" class="name-ref">ScalaModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaJsTestModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaJsTestModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaJsTestModule.html" class="name-decl">ScalaJsTestModule</a> extends <a href="ScalaJsModule.html" class="name-ref">ScalaJsModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaNativeModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaNativeModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">open class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaNativeModule.html" class="name-decl">ScalaNativeModule</a> extends <a href="ScalaModule.html" class="name-ref">ScalaModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaNativeTestModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaNativeTestModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaNativeTestModule.html" class="name-decl">ScalaNativeTestModule</a> extends <a href="ScalaNativeModule.html" class="name-ref">ScalaNativeModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="JavaModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#JavaModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="JavaModules.html" class="name-decl">JavaModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="CreateJavaModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#CreateJavaModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="CreateJavaModules.html" class="name-decl">CreateJavaModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaModules.html" class="name-decl">ScalaModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="CreateScalaModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#CreateScalaModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="CreateScalaModules.html" class="name-decl">CreateScalaModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaJsModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaJsModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaJsModules.html" class="name-decl">ScalaJsModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="CreateScalaJsModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#CreateScalaJsModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="CreateScalaJsModules.html" class="name-decl">CreateScalaJsModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaNativeModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ScalaNativeModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ScalaNativeModules.html" class="name-decl">ScalaNativeModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="CreateScalaNativeModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#CreateScalaNativeModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="CreateScalaNativeModules.html" class="name-decl">CreateScalaNativeModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="CrossModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#CrossModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="CrossModules.html" class="name-decl">CrossModules</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="CreateCrossModules" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#CreateCrossModules">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="CreateCrossModules.html" class="name-decl">CreateCrossModules</a></div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+      <div class="member-group">
+        <div id="_type-aliases" class="anchor"> </div>
+        <h2 class="member-group-title">Type Aliases</h2>
+        <ul>
+          <li>
+            <div id="ModuleType" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ModuleType">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ModuleType" class="name-decl">ModuleType</a> = &quot;java&quot;|&quot;java-test&quot;|&quot;scala&quot;|&quot;scala-test&quot;|&quot;scala-js&quot;|&quot;scala-js-test&quot;|&quot;scala-native&quot;|&quot;scala-native-test&quot;</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="CompileOrder" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#CompileOrder">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#CompileOrder" class="name-decl">CompileOrder</a> = &quot;java-then-scala&quot;|&quot;scala-then-java&quot;|&quot;mixed&quot;</div>
+                <div class="doc-comment"><p>Zinc compile order: controls the order in which Java and Scala sources are compiled.
+<code>java-then-scala</code> (default): compile all Java first, then Scala. Standard for most projects.
+<code>scala-then-java</code>: compile Scala first, then Java. Use when Java sources depend on Scala.
+<code>mixed</code>: compile Java and Scala together in a single pass. Required when there are circular
+dependencies between Java and Scala sources in the same module.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="DirLayout" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#DirLayout">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#DirLayout" class="name-decl">DirLayout</a> = &quot;default&quot;|&quot;maven&quot;|&quot;sbt&quot;|&quot;sbt-cross-full&quot;|&quot;sbt-cross-pure&quot;|&quot;sbt-cross-dummy&quot;</div>
+                <div class="doc-comment"><p>Controls source/resource directory layout convention.
+<code>default</code> — Deder's own convention: sources and resources at module root level.
+<code>maven</code> — Maven/SBT/Gradle convention: sources under <code>src/main/&lt;lang&gt;/</code> and <code>src/test/&lt;lang&gt;/</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaBinaryVersion" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ScalaBinaryVersion">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ScalaBinaryVersion" class="name-decl">ScalaBinaryVersion</a> = &quot;2.12&quot;|&quot;2.13&quot;|&quot;3&quot;</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaJsModuleKind" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ScalaJsModuleKind">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ScalaJsModuleKind" class="name-decl">ScalaJsModuleKind</a> = &quot;no-module&quot;|&quot;es-module&quot;|&quot;commonjs-module&quot;</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaJsModuleSplitStyle" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ScalaJsModuleSplitStyle">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ScalaJsModuleSplitStyle" class="name-decl">ScalaJsModuleSplitStyle</a> = &quot;fewest-modules&quot;|&quot;smallest-modules&quot;|&quot;small-modules-for&quot;</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaJsESVersion" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ScalaJsESVersion">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ScalaJsESVersion" class="name-decl">ScalaJsESVersion</a> = &quot;es2015&quot;|&quot;es2016&quot;|&quot;es2017&quot;|&quot;es2018&quot;|&quot;es2019&quot;|&quot;es2020&quot;|&quot;es2021&quot;|&quot;es2022&quot;|&quot;es2023&quot;|&quot;es2024&quot;|&quot;es2025&quot;|&quot;es2026&quot;</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaNativeGC" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ScalaNativeGC">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ScalaNativeGC" class="name-decl">ScalaNativeGC</a> = &quot;none&quot;|&quot;boehm&quot;|&quot;immix&quot;|&quot;commix&quot;</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaNativeMode" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ScalaNativeMode">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ScalaNativeMode" class="name-decl">ScalaNativeMode</a> = &quot;debug&quot;|&quot;release-fast&quot;|&quot;release-full&quot;|&quot;release-size&quot;</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="ScalaNativeLTO" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#ScalaNativeLTO">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#ScalaNativeLTO" class="name-decl">ScalaNativeLTO</a> = &quot;none&quot;|&quot;thin&quot;|&quot;full&quot;</div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </main>
+  </body>
+</html>

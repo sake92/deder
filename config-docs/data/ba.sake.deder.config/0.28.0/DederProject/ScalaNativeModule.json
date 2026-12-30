@@ -1,0 +1,42 @@
+{
+  "knownUsages": [
+    {
+      "text": "CreateCrossModules",
+      "href": "CreateCrossModules.html"
+    },
+    {
+      "text": "CreateScalaNativeModules",
+      "href": "CreateScalaNativeModules.html"
+    },
+    {
+      "text": "CrossModules",
+      "href": "CrossModules.html"
+    },
+    {
+      "text": "DederProject",
+      "href": "index.html"
+    },
+    {
+      "text": "DederTpolecat",
+      "href": "../DederTpolecat/index.html"
+    },
+    {
+      "text": "DederTypelevel",
+      "href": "../DederTypelevel/index.html"
+    },
+    {
+      "text": "ScalaModule",
+      "href": "ScalaModule.html"
+    },
+    {
+      "text": "ScalaNativeModules",
+      "href": "ScalaNativeModules.html"
+    }
+  ],
+  "knownSubtypes": [
+    {
+      "text": "ScalaNativeTestModule",
+      "href": "ScalaNativeTestModule.html"
+    }
+  ]
+}

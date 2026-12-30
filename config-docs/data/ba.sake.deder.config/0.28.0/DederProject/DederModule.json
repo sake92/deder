@@ -1,0 +1,62 @@
+{
+  "knownUsages": [
+    {
+      "text": "CrossModules",
+      "href": "CrossModules.html"
+    },
+    {
+      "text": "DederProject",
+      "href": "index.html"
+    },
+    {
+      "text": "JavaModules",
+      "href": "JavaModules.html"
+    },
+    {
+      "text": "ScalaJsModules",
+      "href": "ScalaJsModules.html"
+    },
+    {
+      "text": "ScalaModules",
+      "href": "ScalaModules.html"
+    },
+    {
+      "text": "ScalaNativeModules",
+      "href": "ScalaNativeModules.html"
+    }
+  ],
+  "knownSubtypes": [
+    {
+      "text": "JavaModule",
+      "href": "JavaModule.html"
+    },
+    {
+      "text": "JavaTestModule",
+      "href": "JavaTestModule.html"
+    },
+    {
+      "text": "ScalaJsModule",
+      "href": "ScalaJsModule.html"
+    },
+    {
+      "text": "ScalaJsTestModule",
+      "href": "ScalaJsTestModule.html"
+    },
+    {
+      "text": "ScalaModule",
+      "href": "ScalaModule.html"
+    },
+    {
+      "text": "ScalaNativeModule",
+      "href": "ScalaNativeModule.html"
+    },
+    {
+      "text": "ScalaNativeTestModule",
+      "href": "ScalaNativeTestModule.html"
+    },
+    {
+      "text": "ScalaTestModule",
+      "href": "ScalaTestModule.html"
+    }
+  ]
+}

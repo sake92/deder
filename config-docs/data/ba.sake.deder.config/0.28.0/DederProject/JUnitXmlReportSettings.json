@@ -1,0 +1,20 @@
+{
+  "knownUsages": [
+    {
+      "text": "JavaTestModule",
+      "href": "JavaTestModule.html"
+    },
+    {
+      "text": "ScalaJsTestModule",
+      "href": "ScalaJsTestModule.html"
+    },
+    {
+      "text": "ScalaNativeTestModule",
+      "href": "ScalaNativeTestModule.html"
+    },
+    {
+      "text": "ScalaTestModule",
+      "href": "ScalaTestModule.html"
+    }
+  ]
+}
