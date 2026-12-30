@@ -19,7 +19,8 @@ class ScalaNativeTasks(coreTasks: CoreTasks) {
 
   private val gcTask = configValue[String]("gc")(_.gc.toString)
   private val modeTask = configValue[String]("mode")(_.mode.toString)
-  private val multithreadingTask = configValue[Boolean]("multithreading")(_.multithreading)
+  private val multithreadingTask =
+    configValue[Option[Boolean]]("multithreading")(m => Option(m.multithreading).map(_.booleanValue))
   private val ltoTask = configValue[String]("lto")(_.lto.toString)
   private val embedResourcesTask = configValue[Boolean]("embedResources")(_.embedResources)
   private val linkStubsTask = configValue[Boolean]("linkStubs")(_.linkStubs)

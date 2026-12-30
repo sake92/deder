@@ -30,6 +30,31 @@ class ScalaNativeIntegrationSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("multithreading is detected, unless it is set") {
+    withTestProject("sample-projects/scalanative") { projectPath =>
+      os.write.over(
+        projectPath / "cli/src/ScalaNativeMain.scala",
+        """@main def threads() = {
+          |  val thread = new Thread(() => println("Hello from a thread!"))
+          |  thread.start()
+          |  thread.join()
+          |}
+          |""".stripMargin
+      )
+      executeDederCommand(projectPath, "exec", "-m", "cli", "-t", "nativeLink")
+      val res = os.proc("./.deder/out/cli/nativeLink/cli").call(cwd = projectPath)
+      assert(clue(res.out.text()).contains("Hello from a thread!"))
+
+      val config = projectPath / "deder.pkl"
+      val version = "scalaNativeVersion = \"0.5.10\""
+      assert(os.read(config).contains(version))
+      os.write.over(config, os.read(config).replace(version, s"$version\n    multithreading = false"))
+      val failed = executeDederCommand(projectPath, "exec", "-m", "cli", "-t", "nativeLink")
+      assertEquals(failed.exitCode, 1)
+      assert(clue(failed.err.text() + failed.out.text()).contains("disabled multithreading support"))
+    }
+  }
+
   test("deder should test scalanative project") {
     withTestProject("sample-projects/scalanative") { projectPath =>
       val res = executeDederCommand(projectPath, "exec", "-t", "test")

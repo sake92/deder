@@ -620,7 +620,7 @@ object SbtProjectAnalyzer {
       moduleKind.get(js.moduleKind).map(kind => PlatformProperty("moduleKind", s"\"$kind\"", "\"no-module\""))
     }
     val native = pe.scalaNative.toSeq.flatMap { native =>
-      native.multithreading.map(enabled => PlatformProperty("multithreading", enabled.toString, "false")).toSeq ++
+      native.multithreading.map(enabled => PlatformProperty("multithreading", enabled.toString, "null")).toSeq ++
         oneOf("gc", native.gc, "immix", "none", "boehm", "commix") ++
         oneOf("mode", native.mode, "debug", "release-fast", "release-full", "release-size") ++
         oneOf("lto", native.lto, "none", "thin", "full")

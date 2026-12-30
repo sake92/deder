@@ -4,6 +4,7 @@ import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 import java.util.Optional
 import scala.jdk.CollectionConverters.*
+import scala.jdk.OptionConverters.*
 import ba.sake.deder.scalanative.workerapi.{NativeLinkRequest, ScalaNativeWorker}
 
 private[scalanative] class ScalaNativeLinker(
@@ -105,7 +106,7 @@ private[scalanative] class ScalaNativeLinker(
       mainClass: Option[String],
       gc: String,
       mode: String,
-      multithreading: Boolean,
+      multithreading: Option[Boolean],
       lto: String,
       embedResources: Boolean,
       linkStubs: Boolean,
@@ -130,7 +131,7 @@ private[scalanative] class ScalaNativeLinker(
       Optional.ofNullable(mainClass.orNull),
       gc,
       mode,
-      multithreading,
+      multithreading.map(Boolean.box).toJava,
       lto,
       embedResources,
       linkStubs,

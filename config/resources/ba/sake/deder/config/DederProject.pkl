@@ -570,7 +570,8 @@ open class ScalaNativeModule extends ScalaModule {
   /// Build mode / optimization level. Use `debug` for development and `release-fast` or `release-full` for production.
   mode: ScalaNativeMode = "debug"
   /// Enable multithreading support. Requires a multithreading-capable GC (`immix` or `commix`).
-  multithreading: Boolean = false
+  /// By default (`null`) the linker enables it if the program uses threads.
+  multithreading: Boolean? = null
   /// Link-Time Optimization level. `thin` is a good balance for release builds.
   lto: ScalaNativeLTO = "none"
   /// Embed classpath resources into the native binary.

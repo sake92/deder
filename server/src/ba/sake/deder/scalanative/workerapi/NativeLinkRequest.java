@@ -12,7 +12,7 @@ public record NativeLinkRequest(
         Optional<String> mainClass,
         String gc,
         String mode,
-        boolean multithreading,
+        Optional<Boolean> multithreading,
         String lto,
         boolean embedResources,
         boolean linkStubs,

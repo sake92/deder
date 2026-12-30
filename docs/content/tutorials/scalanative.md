@@ -40,6 +40,11 @@ Set `scalaNativeVersion` to the version your project needs, any Scala Native `0.
 Deder always links with the module's exact version, because the linker must match the module's `nativelib`.
 A few settings (`nativeCOptions`, `nativeCppOptions`) need Scala Native 0.5.9 or newer, Deder reports a clear error if you use them with an older version.
 
+## Threads
+
+If your program uses threads, the linker turns on multithreading, the same as in sbt.
+Set `multithreading = true` or `false` in the module to decide yourself. With `false`, code that uses threads doesn't link.
+
 ## Alpine
 
 To build in Alpine, install `clang` and `gcc` (`apk add clang gcc`), see the [example Dockerfile](https://github.com/sake92/deder/blob/main/examples/scalanative/Dockerfile).
