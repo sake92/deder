@@ -1047,6 +1047,60 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(m2.pomSettings.scm.url, "https://github.com/eg")
   }
 
+  test("modules share the settings they start with, and keep their own ones and the order") {
+    def deps(names: String*) = names.map(n => dep(s"org.example::$n:1.0.0", "org.example", n))
+    val options = Seq("-deprecation", "-feature", "-unchecked", "-Werror")
+    def group(name: String, module: ModuleDef) = singleModuleBuild(name, module).moduleGroups.head.copy(root = name)
+    def module(scalaVersion: String, names: String*) = emptyModule(
+      scalaVersion,
+      scalacOptions = options,
+      deps = deps(names*),
+      testDeps = deps("t1", "t2", "t3", "t4") ++ deps(names.map(n => s"$n-test")*)
+    )
+    val build = DederBuild(
+      Seq(
+        group("one", module("3.3.5", "a", "b", "c")),
+        group("two", module("3.3.5", "a", "b", "c", "d")),
+        // has the same dependencies, but in another order
+        group("three", module("3.3.5", "c", "a", "b")),
+        group("none", module("3.3.5")),
+        group("other", module("2.13.18", "a", "b", "c"))
+      ),
+      Seq.empty
+    )
+    val mods = renderedModules(build)
+    def depsOf(id: String) = findModule(id, mods).asInstanceOf[JavaModule].deps.asScala.toSeq.map(_.split(":")(2))
+    assertEquals(depsOf("one"), Seq("a", "b", "c"))
+    assertEquals(depsOf("two"), Seq("a", "b", "c", "d"))
+    assertEquals(depsOf("three"), Seq("c", "a", "b"))
+    assertEquals(depsOf("none"), Seq.empty)
+    assertEquals(depsOf("two-test"), Seq("t1", "t2", "t3", "t4", "a-test", "b-test", "c-test", "d-test"))
+    for m <- mods do assertEquals(scalaMod(m).scalacOptions.asScala.toSeq, options, m.id)
+    assertEquals(scalaMod(findModule("other", mods)).scalaVersion, "2.13.18")
+
+    val text = DederPklRenderer.render(build)
+    assertEquals(text.linesIterator.count(_.contains("\"-Werror\"")), 2) // in the shared template and in `other`
+    assertEquals(text.linesIterator.count(_.contains("org.example::t1:1.0.0")), 1)
+    // not for a few lines
+    assert(!DederPklRenderer.render(build.copy(moduleGroups = build.moduleGroups.takeRight(2))).contains("commonTemplate"))
+  }
+
+  test("modules with shared basePomSettings keep their own description") {
+    def group(name: String) = singleModuleBuild(
+      name,
+      emptyModule(publish =
+        Some(PublishInfo("org.example", name, "1.0.0", Some(s"The $name"), Some("https://example.org"), Seq.empty, Seq.empty, None))
+      )
+    ).moduleGroups.head.copy(root = name)
+    val build = DederBuild(Seq(group("one"), group("two")), Seq.empty)
+    val mods = renderedModules(build)
+    for name <- Seq("one", "two") do {
+      val pom = findModule(name, mods).asInstanceOf[JavaModule].pomSettings
+      assertEquals((pom.artifactId, pom.version, pom.description, pom.url), (name, "1.0.0", s"The $name", "https://example.org"))
+    }
+    assertEquals(DederPklRenderer.render(build).linesIterator.count(_.contains("version = \"1.0.0\"")), 1)
+  }
+
   test("differing publish infos produce distinct pomSettings") {
     val publish1 = PublishInfo("com.example", "mod1", "1.0.0", None, None, Seq.empty, Seq.empty, None)
     val publish2 = PublishInfo("com.other", "mod2", "2.0.0", None, None, Seq.empty, Seq.empty, None)

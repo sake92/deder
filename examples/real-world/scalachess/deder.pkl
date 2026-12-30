@@ -2,7 +2,7 @@ amends "@deder/DederProject.pkl"
 
 local const basePomSettings = new PomSettings {
   groupId = "com.github.lichess-org.scalachess"
-  description = "scalachess"
+  version = "18.1.1"
   licenses {
     new PomLicense { name = "MIT"; url = "https://opensource.org/licenses/MIT" }
   }
@@ -12,26 +12,29 @@ repositories {
   new MavenRepository { url = "https://jitpack.io" }
 }
 
+local const commonTemplate = new ScalaModule {
+  scalaVersion = "3.10.1"
+  semanticdbEnabled = true
+  scalacOptions {
+    "-encoding"
+    "utf-8"
+    "-rewrite"
+    "-feature"
+    "-language:postfixOps"
+    "-release:21"
+    "-Wunused:all"
+    "-Werror"
+    "-deprecation"
+    "-Wconf:msg=method ArrowAssoc in object Predef is deprecated:silent"
+    "-Wconf:msg=class ArrowAssoc is deprecated:silent"
+  }
+}
+
 local const scalachess = new CreateScalaModules {
   root = "core"
   id = "scalachess"
   layout = "sbt"
-  template = new ScalaModule {
-    scalaVersion = "3.10.1"
-    semanticdbEnabled = true
-    scalacOptions {
-      "-encoding"
-      "utf-8"
-      "-rewrite"
-      "-feature"
-      "-language:postfixOps"
-      "-release:21"
-      "-Wunused:all"
-      "-Werror"
-      "-deprecation"
-      "-Wconf:msg=method ArrowAssoc in object Predef is deprecated:silent"
-      "-Wconf:msg=class ArrowAssoc is deprecated:silent"
-    }
+  template = (commonTemplate) {
     deps {
       "com.github.lichess-org.scalalib::scalalib-core:11.13.0"
       "com.github.lichess-org.scalalib::scalalib-model:11.13.0"
@@ -43,7 +46,7 @@ local const scalachess = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "scalachess"
-      version = "18.1.1"
+      description = "scalachess"
     }
   }
   testTemplate = (template.asTest()) {
@@ -57,28 +60,13 @@ local const scalachess_rating = new CreateScalaModules {
   root = "rating"
   id = "scalachess_rating"
   layout = "sbt"
-  template = new ScalaModule {
-    scalaVersion = "3.10.1"
-    semanticdbEnabled = true
-    scalacOptions {
-      "-encoding"
-      "utf-8"
-      "-rewrite"
-      "-feature"
-      "-language:postfixOps"
-      "-release:21"
-      "-Wunused:all"
-      "-Werror"
-      "-deprecation"
-      "-Wconf:msg=method ArrowAssoc in object Predef is deprecated:silent"
-      "-Wconf:msg=class ArrowAssoc is deprecated:silent"
-    }
+  template = (commonTemplate) {
     moduleDeps {
       scalachess.main
     }
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-rating"
-      version = "18.1.1"
+      description = "scalachess-rating"
     }
   }
   testTemplate = (template.asTest()) {
@@ -92,22 +80,7 @@ local const scalachess_play_json = new CreateScalaModules {
   root = "playJson"
   id = "scalachess_play_json"
   layout = "sbt"
-  template = new ScalaModule {
-    scalaVersion = "3.10.1"
-    semanticdbEnabled = true
-    scalacOptions {
-      "-encoding"
-      "utf-8"
-      "-rewrite"
-      "-feature"
-      "-language:postfixOps"
-      "-release:21"
-      "-Wunused:all"
-      "-Werror"
-      "-deprecation"
-      "-Wconf:msg=method ArrowAssoc in object Predef is deprecated:silent"
-      "-Wconf:msg=class ArrowAssoc is deprecated:silent"
-    }
+  template = (commonTemplate) {
     deps {
       "org.playframework::play-json:3.0.6"
       "com.github.lichess-org.scalalib::scalalib-play-json:11.13.0"
@@ -117,7 +90,7 @@ local const scalachess_play_json = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-play-json"
-      version = "18.1.1"
+      description = "scalachess-play-json"
     }
   }
   testTemplate = (template.asTest()) {
@@ -131,29 +104,14 @@ local const scalachess_tiebreak = new CreateScalaModules {
   root = "tiebreak"
   id = "scalachess_tiebreak"
   layout = "sbt"
-  template = new ScalaModule {
-    scalaVersion = "3.10.1"
-    semanticdbEnabled = true
-    scalacOptions {
-      "-encoding"
-      "utf-8"
-      "-rewrite"
-      "-feature"
-      "-language:postfixOps"
-      "-release:21"
-      "-Wunused:all"
-      "-Werror"
-      "-deprecation"
-      "-Wconf:msg=method ArrowAssoc in object Predef is deprecated:silent"
-      "-Wconf:msg=class ArrowAssoc is deprecated:silent"
-    }
+  template = (commonTemplate) {
     moduleDeps {
       scalachess.main
       scalachess_rating.main
     }
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-tiebreak"
-      version = "18.1.1"
+      description = "scalachess-tiebreak"
     }
   }
   testTemplate = (template.asTest()) {
@@ -167,22 +125,7 @@ local const scalachess_test_kit = new CreateScalaModules {
   root = "test-kit"
   id = "scalachess_test_kit"
   layout = "sbt"
-  template = new ScalaModule {
-    scalaVersion = "3.10.1"
-    semanticdbEnabled = true
-    scalacOptions {
-      "-encoding"
-      "utf-8"
-      "-rewrite"
-      "-feature"
-      "-language:postfixOps"
-      "-release:21"
-      "-Wunused:all"
-      "-Werror"
-      "-deprecation"
-      "-Wconf:msg=method ArrowAssoc in object Predef is deprecated:silent"
-      "-Wconf:msg=class ArrowAssoc is deprecated:silent"
-    }
+  template = (commonTemplate) {
     deps {
       "org.scalacheck::scalacheck:1.20.0"
       "org.typelevel::literally:1.2.0"
@@ -194,7 +137,7 @@ local const scalachess_test_kit = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-test-kit"
-      version = "18.1.1"
+      description = "scalachess-test-kit"
     }
   }
   testTemplate = (template.asTest()) {
@@ -219,10 +162,8 @@ local const bench = new CreateScalaModules {
   root = "bench"
   id = "bench"
   layout = "sbt"
-  template = new ScalaModule {
-    scalaVersion = "3.10.1"
-    semanticdbEnabled = true
-    scalacOptions {
+  template = (commonTemplate) {
+    scalacOptions = new Listing {
       "-encoding"
       "utf-8"
       "-rewrite"
@@ -246,7 +187,7 @@ local const bench = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "bench"
-      version = "18.1.1"
+      description = "bench"
     }
   }
   testTemplate = (template.asTest()) {

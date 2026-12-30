@@ -4,8 +4,8 @@ import "@deder/DederTpolecat.pkl"
 
 local const basePomSettings = new PomSettings {
   groupId = "com.softwaremill.ox"
-  description = "core"
   url = "http://softwaremill.com/open-source"
+  version = "0.0.0+1-af5f8f7c-SNAPSHOT"
   developers {
     new PomDeveloper { id = "softwaremill"; name = "SoftwareMill"; email = "info@softwaremill.com" }
   }
@@ -14,18 +14,21 @@ local const basePomSettings = new PomSettings {
   }
 }
 
+local const commonTemplate = (DederTpolecat.tpolecatScala3Dev) {
+  scalaVersion = "3.9.0"
+  scalacOptions {
+    "-Ycheck-all-patmat"
+    "-Wunused:patvars"
+    "-java-output-version"
+    "21"
+  }
+}
+
 local const core = new CreateCrossModules {
   root = "core"
   id = "core"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     sources {
       "src/main/scalajvm"
     }
@@ -34,7 +37,7 @@ local const core = new CreateCrossModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "core"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "core"
     }
   }
   testTemplate = (template.asTest()) {
@@ -77,20 +80,13 @@ local const examples = new CreateCrossModules {
   root = "examples"
   id = "examples"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     moduleDeps {
       core.jvm
     }
     pomSettings = (basePomSettings) {
       artifactId = "examples"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "examples"
     }
   }
   testTemplate = (template.asTest()) {
@@ -121,14 +117,7 @@ local const otel_context = new CreateScalaModules {
   root = "otel-context"
   id = "otel_context"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     deps {
       "io.opentelemetry:opentelemetry-api:1.69.1"
     }
@@ -137,7 +126,7 @@ local const otel_context = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "otel-context"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "otel-context"
     }
   }
   testTemplate = (template.asTest()) {
@@ -158,14 +147,7 @@ local const kafka = new CreateScalaModules {
   root = "kafka"
   id = "kafka"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     deps {
       "org.apache.kafka:kafka-clients:4.4.0"
       "org.slf4j:slf4j-api:2.0.20"
@@ -175,7 +157,7 @@ local const kafka = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "kafka"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "kafka"
     }
   }
   testTemplate = (template.asTest()) {
@@ -197,14 +179,7 @@ local const flow_reactive_streams = new CreateScalaModules {
   root = "flow-reactive-streams"
   id = "flow_reactive_streams"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     deps {
       "org.reactivestreams:reactive-streams:1.0.4"
     }
@@ -213,7 +188,7 @@ local const flow_reactive_streams = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "flow-reactive-streams"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "flow-reactive-streams"
     }
   }
   testTemplate = (template.asTest()) {
@@ -231,14 +206,7 @@ local const cron = new CreateScalaModules {
   root = "cron"
   id = "cron"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     deps {
       "com.github.alonsodomin.cron4s::cron4s-core:0.8.3"
     }
@@ -247,7 +215,7 @@ local const cron = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "cron"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "cron"
     }
   }
   testTemplate = (template.asTest()) {
@@ -268,14 +236,7 @@ local const flow_json = new CreateScalaModules {
   root = "flow-json"
   id = "flow_json"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     deps {
       "com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core:2.45.0"
     }
@@ -284,7 +245,7 @@ local const flow_json = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "flow-json"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "flow-json"
     }
   }
   testTemplate = (template.asTest()) {
@@ -303,14 +264,7 @@ local const mdc_logback = new CreateScalaModules {
   root = "mdc-logback"
   id = "mdc_logback"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     deps {
       "ch.qos.logback:logback-classic:1.6.10"
     }
@@ -319,7 +273,7 @@ local const mdc_logback = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "mdc-logback"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "mdc-logback"
     }
   }
   testTemplate = (template.asTest()) {
@@ -337,14 +291,7 @@ local const otel_tracing = new CreateScalaModules {
   root = "otel-tracing"
   id = "otel_tracing"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     deps {
       "io.opentelemetry:opentelemetry-api:1.69.1"
     }
@@ -354,7 +301,7 @@ local const otel_tracing = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "otel-tracing"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "otel-tracing"
     }
   }
   testTemplate = (template.asTest()) {
@@ -378,14 +325,7 @@ local const doc = new CreateScalaModules {
   root = "generated-doc"
   id = "doc"
   layout = "sbt"
-  template = (DederTpolecat.tpolecatScala3Dev) {
-    scalaVersion = "3.9.0"
-    scalacOptions {
-      "-Ycheck-all-patmat"
-      "-Wunused:patvars"
-      "-java-output-version"
-      "21"
-    }
+  template = (commonTemplate) {
     resources {
       "resources_generated/main"
     }
@@ -405,7 +345,7 @@ local const doc = new CreateScalaModules {
     }
     pomSettings = (basePomSettings) {
       artifactId = "ox-doc"
-      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+      description = "doc"
     }
   }
   testTemplate = (template.asTest()) {
