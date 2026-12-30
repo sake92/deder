@@ -171,6 +171,7 @@ deder import --from maven   # explicit
     <li>resource filtering and resource <code>includes</code>/<code>excludes</code>; a module root used as a resource directory is left out</li>
     <li>profiles other than the ones active when the import runs</li>
     <li>TestNG tests: Deder doesn't run them</li>
+    <li>static nested JUnit 5 classes: Maven skips them by default, Deder <a href="https://sake92.github.io/deder/reference/testing.html#nested-junit-classes">runs them</a></li>
    </ul>
    <p>Then build and test:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder exec -t compile

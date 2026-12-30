@@ -47,6 +47,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
          <ul>
           <li><a href="#tasks">Tasks</a></li>
           <li><a href="#selecting-tests">Selecting tests</a></li>
+          <li><a href="#modules-without-tests">Modules without tests</a></li>
+          <li><a href="#nested-junit-classes">Nested JUnit classes</a></li>
           <li><a href="#rerunning-failed-tests">Rerunning failed tests</a></li>
           <li><a href="#framework-arguments">Framework arguments</a></li>
           <li><a href="#junit-xml-reports">JUnit XML reports</a></li>
@@ -103,6 +105,13 @@ deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">tes
 deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> example.%               <span class="hljs-comment"># suites matching a prefix</span>
 </code></pre>
    <p>A selector usually matches suites in only some of the test modules, which is fine. But if a selector matches no test in <strong>any</strong> module, the run fails with <code>No tests matched selector(s): ...</code>, so a mistyped suite name in CI doesn't pass silently with 0 tests.</p>
+   <h2 id="modules-without-tests">Modules without tests<a href="#modules-without-tests" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>When you run all tests and a module has classes, but none of them is a test, the summary shows <code>NO TESTS FOUND</code> for it, instead of <code>PASSED</code>. Usually its test framework is missing in <code>deps</code>, or in <code>testFrameworks</code> if Deder doesn't know the framework. The run still succeeds, because some test modules only have helpers for others.</p>
+   <h2 id="nested-junit-classes">Nested JUnit classes<a href="#nested-junit-classes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li><strong>JUnit 4</strong>: nested classes run only when their outer class runs them, e.g. with <code>@RunWith(Enclosed.class)</code>. This is the same as in sbt and Maven.</li>
+    <li><strong>JUnit 5</strong>: <code>@Nested</code> classes run as a part of their outer class. Static nested classes with tests run on their own, like in sbt. Maven skips them by default. To skip one, exclude it: <code>deder exec -t test % '~example.MyTest$Fixture'</code>.</li>
+   </ul>
    <h2 id="rerunning-failed-tests">Rerunning failed tests<a href="#rerunning-failed-tests" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-sh hljs language-bash" data-highlighted="yes">deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> --failed                  <span class="hljs-comment"># only the tests that failed before, in all modules</span>
 deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">test</span> --failed -m app-test      <span class="hljs-comment"># in one module</span>
