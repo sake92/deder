@@ -33,7 +33,10 @@ case class ProjectExport(
     managedSourceDirs: Seq[String] = Seq.empty,
     testManagedSourceDirs: Seq[String] = Seq.empty,
     managedSources: Seq[String] = Seq.empty,
-    testManagedSources: Seq[String] = Seq.empty
+    testManagedSources: Seq[String] = Seq.empty,
+    semanticdbEnabled: Boolean = false,
+    testScalacOptions: Option[Seq[String]] = None,
+    testJavacOptions: Option[Seq[String]] = None
 ) derives JsonRW
 
 enum ExportedPlatform:

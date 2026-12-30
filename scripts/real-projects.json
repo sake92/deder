@@ -25,6 +25,14 @@
       "%IT": "integration tests, which Maven's `test` doesn't run either"
     }
   },
+  "scalachess": {
+    "repo": "lichess-org/scalachess",
+    "commit": "952c5271103a0fdc26f3e320c3278aa5fea375d2",
+    "minTests": 1150,
+    "excludeSuites": {
+      "chess.HordeInsufficientMaterialTest": "reads a file relative to the project root, but Deder runs tests in the module's directory"
+    }
+  },
   "ox": {
     "repo": "softwaremill/ox",
     "commit": "af5f8f7c10660b05da62276dc6a2bee86d7373a4",
