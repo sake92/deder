@@ -353,9 +353,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     for
       plugin <- p.plugin("maven-compiler-plugin").toSeq
       execution <- plugin.additionalExecutions("compile")
-      if !execution.phase.contains("none")
+      if !execution.phase.contains("none") && execution.isMultiRelease
       config <- execution.configuration
-      if PomDom.childText(config, "multiReleaseOutput").contains("true")
       release <- PomDom.childText(config, "release")
       if release.toIntOption.exists(_ >= 9)
       // the execution as the only one, to read it like the main configuration
@@ -365,13 +364,24 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
         base,
         buildDir,
         standard = Set.empty
-      )
+      ).flatMap(withoutModuleInfo(p, base, _))
       if sources.nonEmpty
     yield execution.id -> MavenMultiReleaseSources(
       release,
       sources,
       javacOptions(executionPlugin).diff(mainJavacOptions) // the effective POM merges in the plugin's configuration
     )
+
+  /** Deder can't compile the `module-info.java` of a multi-release JAR: it needs the module path, and the main classes.
+    * A source directory that has one is replaced by its subdirectories.
+    */
+  private def withoutModuleInfo(p: PomProject, base: os.Path, sourceDir: String): Seq[String] = {
+    val dir = base / os.RelPath(sourceDir)
+    if os.exists(dir / "module-info.java") then
+      warn(s"${p.artifactId}: left out $sourceDir/module-info.java: Deder doesn't support Java modules")
+      os.list(dir).filter(os.isDir(_)).map(d => s"$sourceDir/${d.last}")
+    else Seq(sourceDir)
+  }
 
   /** Deder compiles all sources in the source directories. */
   private def warnSourceFilters(p: PomProject, compiler: PomPlugin): Unit =

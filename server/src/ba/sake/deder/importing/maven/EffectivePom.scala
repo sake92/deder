@@ -54,7 +54,11 @@ case class PomDeveloper(id: Option[String], name: Option[String], email: Option[
 case class PomScm(url: Option[String], connection: Option[String], developerConnection: Option[String])
 case class PomRepository(id: String, url: String)
 
-case class PomExecution(id: String, phase: Option[String], goals: Seq[String], configuration: Option[Xpp3Dom])
+case class PomExecution(id: String, phase: Option[String], goals: Seq[String], configuration: Option[Xpp3Dom]):
+
+  /** Whether it compiles classes for a newer Java version, into `META-INF/versions`. */
+  def isMultiRelease: Boolean =
+    configuration.exists(c => PomDom.childText(c, "multiReleaseOutput").contains("true"))
 
 case class PomPlugin(
     groupId: String,
@@ -66,10 +70,12 @@ case class PomPlugin(
   /** The plugin-level configuration first, then those of its executions. */
   def configurations: Seq[Xpp3Dom] = configuration.toSeq ++ executions.flatMap(_.configuration)
 
-  /** Executions of `goal` that run in addition to the one Maven always has, `default-<goal>`. */
+  /** Executions of `goal` that run in addition to the one Maven always has, `default-<goal>`. When that one is disabled,
+    * the others replace it, except those for a multi-release JAR.
+    */
   def additionalExecutions(goal: String): Seq[PomExecution] = {
     val (default, others) = executions.filter(_.goals.contains(goal)).partition(_.id == s"default-$goal")
-    if default.exists(!_.phase.contains("none")) then others else Seq.empty
+    if default.exists(!_.phase.contains("none")) then others else others.filter(_.isMultiRelease)
   }
 
   def withoutAdditionalExecutions(goals: String*): PomPlugin = {

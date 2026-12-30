@@ -359,6 +359,42 @@ class MavenImporterSuite extends FunSuite {
     )
   }
 
+  test("multiReleaseSources are found when default-compile is disabled") {
+    val dir = os.temp.dir()
+    try {
+      os.write(dir / "src/main/java11/module-info.java", "module lib {}", createFolders = true)
+      os.write(dir / "src/main/java11/demo/A.java", "package demo; class A {}", createFolders = true)
+      def execution(id: String, configuration: String) =
+        s"""<execution><id>$id</id><phase>compile</phase><goals><goal>compile</goal></goals>
+           |<configuration>$configuration</configuration></execution>""".stripMargin
+      val xml = withPlugins(
+        project("lib", "", ""),
+        s"""<plugin><artifactId>maven-compiler-plugin</artifactId><executions>
+           |  ${execution(
+            "java11",
+            s"""<release>11</release><multiReleaseOutput>true</multiReleaseOutput>
+               |<compileSourceRoots><compileSourceRoot>$root/src/main/java11</compileSourceRoot></compileSourceRoots>
+               |<compilerArgs><arg>-Xextra</arg></compilerArgs>""".stripMargin
+          )}
+           |  <execution><id>default-compile</id><phase>none</phase><goals><goal>compile</goal></goals></execution>
+           |  ${execution("java8", "<release>8</release><compilerArgs><arg>-Xlint</arg></compilerArgs>")}
+           |</executions></plugin>""".stripMargin
+      ).replace(root.toString, dir.toString)
+      val analyzer = new MavenProjectAnalyzer(dir)
+      val m = analyzer.analyze(EffectivePom.parse(projects(xml))).modules.head
+      assertEquals(m.javaVersion, Some("8"))
+      assertEquals(m.javacOptions, Seq("-Xlint"))
+      assertEquals(
+        m.multiReleaseSources,
+        Seq(MavenMultiReleaseSources("11", Seq("src/main/java11/demo"), Seq("-Xextra")))
+      )
+      assertEquals(
+        analyzer.warnings,
+        Seq("lib: left out src/main/java11/module-info.java: Deder doesn't support Java modules")
+      )
+    } finally os.remove.all(dir)
+  }
+
   test("compiler executions with multiReleaseOutput become multiReleaseSources") {
     def execution(id: String, configuration: String) =
       s"<execution><id>$id</id><goals><goal>compile</goal></goals><configuration>$configuration</configuration></execution>"
