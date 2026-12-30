@@ -4,6 +4,7 @@
 # excludeSuites:  test suites to leave out, and why
 # excludeModules: modules whose tests to leave out, and why
 # retryFailed:    why to run the failed tests again
+# linuxNames:     what the build chooses by operating system, and its name on Linux, which the stored build has
 # tweaks:         edits after the import, for what it can't do (yet). Each has a `file` and `why`, and either
 #                 `replace` and `with`, or `append`. The run fails when the text to replace isn't there exactly once,
 #                 so that tweaks which aren't needed anymore are removed.
@@ -55,6 +56,8 @@ lila:
   repo: lichess-org/lila
   commit: afb84c4aa5a4133f671e19d6849b166e9284bd32
   minTests: 600
+  linuxNames:
+    netty-transport-native-kqueue: netty-transport-native-epoll
 
 gitbucket:
   repo: gitbucket/gitbucket

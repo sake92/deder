@@ -63,14 +63,16 @@ deder import
 
 # the build as it was imported, before the tweaks
 stored_build="$deder_repo/examples/real-world/$project/deder.pkl"
+jq -nrj --argjson names "$(get '.linuxNames // {}')" --rawfile build deder.pkl '
+  reduce ($names | to_entries[]) as $n ($build; split($n.key) | join($n.value))' > "$work_dir/imported.pkl"
 if [[ "$update_build" == true ]]; then
     mkdir -p "$(dirname "$stored_build")"
-    cp deder.pkl "$stored_build"
+    cp "$work_dir/imported.pkl" "$stored_build"
     echo "=== Stored the imported build in $stored_build"
     exit 0
 fi
 build_changed=false
-if ! diff -u "$stored_build" deder.pkl > "$work_dir/build.diff"; then build_changed=true; fi
+if ! diff -u "$stored_build" "$work_dir/imported.pkl" > "$work_dir/build.diff"; then build_changed=true; fi
 
 tweaks_count=$(get '.tweaks // [] | length')
 for ((i = 0; i < tweaks_count; i++)); do
