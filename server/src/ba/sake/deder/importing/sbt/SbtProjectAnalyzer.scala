@@ -11,8 +11,15 @@ class SbtProjectAnalyzer(
   import SbtProjectAnalyzer._
 
   def analyze(
-      exportedSbtModules: IndexedSeq[ExportedProjectExportFile]
+      allExportedModules: IndexedSeq[ExportedProjectExportFile]
   ): DederBuild = {
+    val (sbtPlugins, exportedSbtModules) = allExportedModules.partition(_.isSbtPlugin)
+    if sbtPlugins.nonEmpty then {
+      val ids = sbtPlugins.map(_.id).distinct.sorted.mkString(", ")
+      serverNotificationsLogger.add(
+        ServerNotification.logWarning(s"Left out sbt plugins, only sbt can build them: $ids")
+      )
+    }
     var filteredDepCount = 0
 
     serverNotificationsLogger.add(ServerNotification.logInfo(s"Discovered ${exportedSbtModules.length} modules"))
@@ -89,7 +96,7 @@ class SbtProjectAnalyzer(
       val exports = gi.concreteExports.map(_.exportedModule)
       SbtProjectAnalyzer.sourceBase(gi.layout, os.Path(exports.head.base)) -> exports
     })
-    _generatedSourceCopies = generatedSources.copies
+    _generatedFileCopies = generatedSources.copies
 
     val moduleGroups = sortedGroups.map { gi =>
       val concreteModules = gi.concreteExports.map { concreteExport =>
@@ -133,12 +140,12 @@ class SbtProjectAnalyzer(
 
   def summary(): ImportSummary = _cachedSummary
 
-  /** Generated sources to copy, from -> to. */
-  def generatedSourceCopies(): Map[os.Path, os.Path] = _generatedSourceCopies
+  /** Generated sources and resources to copy, target -> source. */
+  def generatedFileCopies(): Map[os.Path, os.Path] = _generatedFileCopies
 
   // ---- private state ----
 
-  private var _generatedSourceCopies: Map[os.Path, os.Path] = Map.empty
+  private var _generatedFileCopies: Map[os.Path, os.Path] = Map.empty
 
   private var _cachedSummary: ImportSummary = ImportSummary(0, 0, 0, 0, 0, Seq.empty)
 
@@ -306,16 +313,15 @@ class SbtProjectAnalyzer(
 
     // only existing ones: sbt lists many directories that could exist, for each platform and Scala version
     def nonStandardDirs(dirs: Seq[String]) =
-      (SbtProjectAnalyzer.filterStandardSbtDirs(dirs, layout) ++
-        SbtProjectAnalyzer.dirsMissingInCrossLayout(dirs, layout)).filter(d => os.exists(sourceRelBase / os.SubPath(d)))
-    def generatedDir(isTest: Boolean) = SbtProjectAnalyzer.relativizeTo(
+      SbtProjectAnalyzer.dirsMissingInLayout(dirs, layout, pe.scalaVersion).filter(d => os.exists(sourceRelBase / os.SubPath(d)))
+    def generatedDir(isTest: Boolean, isResource: Boolean = false) = SbtProjectAnalyzer.relativizeTo(
       sourceRelBase,
-      generatedSourceDirs.get(GeneratedSources.Key(pe.id, pe.scalaVersion, isTest)).map(_.toString).toSeq
+      generatedSourceDirs.get(GeneratedSources.Key(pe.id, pe.scalaVersion, isTest, isResource)).map(_.toString).toSeq
     )
     val finalSourceDirs = nonStandardDirs(relSourceDirs) ++ generatedDir(isTest = false)
     val finalTestSourceDirs = nonStandardDirs(relTestSourceDirs) ++ generatedDir(isTest = true)
-    val finalResourceDirs = nonStandardDirs(relResourceDirs)
-    val finalTestResourceDirs = nonStandardDirs(relTestResourceDirs)
+    val finalResourceDirs = nonStandardDirs(relResourceDirs) ++ generatedDir(isTest = false, isResource = true)
+    val finalTestResourceDirs = nonStandardDirs(relTestResourceDirs) ++ generatedDir(isTest = true, isResource = true)
 
     val moduleDef = ModuleDef(
       scalaVersion = pe.scalaVersion,
@@ -339,7 +345,8 @@ class SbtProjectAnalyzer(
       semanticdbEnabled = pe.semanticdbEnabled,
       testScalacOptions = pe.testScalacOptions.map(_.filterNot(SbtProjectAnalyzer.isScalaJsBuildOption)),
       testJavacOptions = pe.testJavacOptions,
-      platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload)
+      platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
+      compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload)
     )
     (moduleDef, filteredCount)
   }
@@ -716,31 +723,48 @@ object SbtProjectAnalyzer {
       } catch case _: IllegalArgumentException => None
     }
 
-  private val SbtLayoutDirPattern = """^src/(main|test)/(scala|java|resources)(-[0-9].*)?$""".r
+  // what the layouts in DederInternals.pkl have, with the suffix of the version-specific directories
+  private val SbtLayoutDirPattern = """^src/(?:main|test)/(?:scala(?:-(.+))?|java|resources)$""".r
 
-  private val SbtStandardDirPattern =
-    """^(shared/)?((jvm|js|native|\.jvm|\.js|\.native)/)?src/(main|test)/(scala|java|resources)(-[0-9].*)?$""".r
-
-  def filterStandardSbtDirs(dirs: Seq[String], layout: DederProject.DirLayout): Seq[String] =
-    if (!layout.toString.toLowerCase.startsWith("sbt")) dirs
-    else {
-      val standardDirs = if layout == DederProject.DirLayout.SBT then SbtLayoutDirPattern else SbtStandardDirPattern
-      dirs.filterNot(d => standardDirs.findFirstIn(d).isDefined)
-    }
-
-  // what the cross layouts in DederInternals.pkl add: the shared dirs, and only `src/main/scala` of a platform
+  // the shared dirs, and only `src/main/scala` of a platform
   private val CrossLayoutDirPattern = (
-    """^((shared/)?src/(main|test)/(scala(-[0-9].*)?|resources)|src/(main|test)/java""" +
-      """|\.?(jvm|js|native)/src/(main|test)/scala)$"""
+    """^(?:(?:shared/)?src/(?:main|test)/(?:scala(?:-(.+))?|resources)|src/(?:main|test)/java""" +
+      """|\.?(?:jvm|js|native)/src/(?:main|test)/scala)$"""
   ).r
 
-  /** Standard sbt directories that the cross layouts leave out, e.g. `jvm/src/main/java` or `jvm/src/main/resources`. */
-  def dirsMissingInCrossLayout(dirs: Seq[String], layout: DederProject.DirLayout): Seq[String] =
-    if !layout.toString.toLowerCase.startsWith("sbt") || layout == DederProject.DirLayout.SBT then Seq.empty
-    else
-      dirs.filter { d =>
-        SbtStandardDirPattern.findFirstIn(d).isDefined && CrossLayoutDirPattern.findFirstIn(d).isEmpty
+  /** Directories that the layout doesn't have for this Scala version, e.g. `src/main/scala-2.x` or `jvm/src/main/java`. */
+  def dirsMissingInLayout(dirs: Seq[String], layout: DederProject.DirLayout, scalaVersion: String): Seq[String] =
+    if !layout.toString.toLowerCase.startsWith("sbt") then dirs
+    else {
+      val pattern = if layout == DederProject.DirLayout.SBT then SbtLayoutDirPattern else CrossLayoutDirPattern
+      val versionSuffixes = layoutVersionSuffixes(scalaVersion)
+      dirs.filterNot {
+        case pattern(versionSuffix) => versionSuffix == null || versionSuffixes.contains(versionSuffix)
+        case _                      => false
       }
+    }
+
+  /** The same as `sbtVersionPrefixes` in DederInternals.pkl. */
+  private def layoutVersionSuffixes(scalaVersion: String): Set[String] = {
+    val parts = scalaVersion.takeWhile(_ != '+').split("\\.").toSeq
+    val binaryVersion = parts.take(2).mkString(".")
+    val isBefore213 = parts.head == "2" && parts.lift(1).flatMap(_.toIntOption).exists(_ < 13)
+    parts.indices.map(i => parts.take(i + 1).mkString(".")).toSet ++ Set(s"$binaryVersion+") ++
+      Option.when(parts.head == "3")("2.13+") ++ Option.when(isBefore213)("2.13-")
+  }
+
+  /** The value in deder.pkl, only when it matters: when main or test has both Java and Scala sources. */
+  private[sbt] def compileOrder(pe: ProjectExport): Option[String] = {
+    def hasBoth(dirs: Seq[String], managed: Seq[String]) = {
+      val files = dirs.map(os.Path(_)).filter(os.isDir(_)).iterator.flatMap(os.walk(_)).map(_.ext) ++
+        managed.iterator.map(os.Path(_).ext)
+      val extensions = files.filter(Set("java", "scala").contains).toSet
+      extensions.size == 2
+    }
+    Map("Mixed" -> "mixed", "ScalaThenJava" -> "scala-then-java")
+      .get(pe.compileOrder)
+      .filter(_ => hasBoth(pe.sourceDirs, pe.managedSources) || hasBoth(pe.testSourceDirs, pe.testManagedSources))
+  }
 
   def shouldRelativizeToCrossRoot(layout: DederProject.DirLayout, moduleBaseLastSegment: String): Boolean = {
     val isSbtCrossLayout = layout == DederProject.DirLayout.SBT_CROSS_FULL ||
