@@ -100,8 +100,8 @@ gh workflow run ci.yaml --ref my-branch -f windows-only=true -f windows-suite=%.
 
 ## Plugin development
 
-For a public overview of what plugins are and how to write one, see the
-[Plugins how-to](https://sake92.github.io/deder/howtos/plugins.html).
+For how to write a plugin, see
+[Write a plugin](https://sake92.github.io/deder/howtos/write-plugin.html).
 
 This section covers contributor-level concerns: what to do when the plugin API or the
 shared Pkl schema changes.
