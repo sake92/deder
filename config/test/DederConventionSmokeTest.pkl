@@ -85,6 +85,13 @@ facts {
     v212.scalaVersion == "2.12.0"
   }
 
+  ["DederTpolecat devForVersion has no fatal warnings"] {
+    for (sv in List("3.7.4", "2.13.18", "2.12.20")) {
+      Tpolecat.devForVersion(sv).scalacOptions.toList().contains("-feature")
+      !Tpolecat.devForVersion(sv).scalacOptions.toList().any((o) -> o == "-Werror" || o == "-Xfatal-warnings")
+    }
+  }
+
   ["DederTpolecat testForVersion"] {
     local test = Tpolecat.testForVersion("3.7.4")
     local test212 = Tpolecat.testForVersion("2.12.20")

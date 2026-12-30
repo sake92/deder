@@ -20,7 +20,6 @@ while IFS= read -r module; do selectors+=(-m "~$module"); done < <(get '.exclude
 selectors+=(--log-level warning)
 suites=(%)
 while IFS= read -r suite; do suites+=("~$suite"); done < <(get '.excludeSuites // {} | keys[]')
-if [[ $(get 'has("unsetCI")') == true ]]; then unset CI; fi
 
 out="$deder_repo/.deder/out"
 client="$out/client/assembly/out.jar"

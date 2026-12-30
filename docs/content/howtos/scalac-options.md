@@ -56,6 +56,8 @@ Always set `scalaVersion` on a template: its default is only a placeholder.
 For cross-built modules, `forVersion(scalaVersion)`, `testForVersion(...)`, `jsForVersion(...)` and the other
 `...ForVersion` functions pick the template for a Scala version.
 `deder import` uses these templates when it imports an sbt build that uses sbt-tpolecat or sbt-typelevel.
+For sbt-tpolecat it uses the ones without fatal warnings in CI (`tpolecatScala3Dev`, `devForVersion(scalaVersion)`), and
+adds the option for fatal warnings if the sbt build has it: sbt-tpolecat doesn't look at `CI`.
 
 ## Notes
 

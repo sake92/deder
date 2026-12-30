@@ -411,7 +411,11 @@ object DederPklRenderer {
 
   // ---- convention presets ----
 
-  /** The templates in DederTypelevel.pkl or DederTpolecat.pkl. */
+  /** The templates in DederTypelevel.pkl or DederTpolecat.pkl.
+    *
+    * sbt-typelevel makes warnings fatal in CI, as its templates do. sbt-tpolecat doesn't look at `CI`, so its templates
+    * are the ones without fatal warnings: if the sbt build has them, they are in its own options.
+    */
   private class Preset(isTypelevel: Boolean) {
 
     /** @param scalaVersion
@@ -420,10 +424,10 @@ object DederPklRenderer {
     def template(scalaVersion: Option[String]): String = {
       val module = if isTypelevel then "DederTypelevel" else "DederTpolecat"
       scalaVersion match {
-        case None => s"$module.forVersion(sv)"
+        case None => s"$module.${if isTypelevel then "forVersion" else "devForVersion"}(sv)"
         case Some(v) =>
           val versionKey = if v.startsWith("3") then "3" else v.split("\\.").take(2).mkString
-          s"$module.${if isTypelevel then "typelevel" else "tpolecat"}Scala$versionKey"
+          if isTypelevel then s"$module.typelevelScala$versionKey" else s"$module.tpolecatScala${versionKey}Dev"
       }
     }
 
