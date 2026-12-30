@@ -1,0 +1,108 @@
+# Open source projects that ./scripts/test-real-project.sh imports, compiles and tests, also weekly in CI.
+#
+# minTests:       how many tests must pass at least, update it together with `commit`
+# excludeSuites:  test suites to leave out, and why
+# excludeModules: modules whose tests to leave out, and why
+# retryFailed:    why to run the failed tests again
+# tweaks:         edits after the import, for what it can't do (yet). Each has a `file` and `why`, and either
+#                 `replace` and `with`, or `append`. The run fails when the text to replace isn't there exactly once,
+#                 so that tweaks which aren't needed anymore are removed.
+
+spring-petclinic:
+  repo: spring-projects/spring-petclinic
+  commit: 3be767b4d6ebde5e331302c546d31a3e6884737c
+  minTests: 80
+  excludeSuites:
+    "%.MySqlIntegrationTests": needs Docker
+    "%.PostgresIntegrationTests": needs Docker
+
+commons-lang:
+  repo: apache/commons-lang
+  commit: 23d95a674c166bd577586fe45af4562ca993bab1
+  minTests: 113000
+  excludeSuites:
+    "%.DefaultLocaleExtensionTest$SetupFailure": fails on purpose, only DefaultLocaleExtensionTest should run it
+    "%.DefaultLocaleExtensionTest$TestFailure": fails on purpose, only DefaultLocaleExtensionTest should run it
+
+jsoup:
+  repo: jhy/jsoup
+  commit: d90d57521d931db7bf7ee464a4c0a1a9293db088
+  minTests: 2640
+  excludeSuites:
+    "%IT": integration tests, which Maven's `test` doesn't run either
+
+scala-parser-combinators:
+  repo: scala/scala-parser-combinators
+  commit: c76c27e9578f6383d59ff781e43c565b537c4b8c
+  minTests: 630
+
+scalachess:
+  repo: lichess-org/scalachess
+  commit: 952c5271103a0fdc26f3e320c3278aa5fea375d2
+  minTests: 1150
+  excludeSuites:
+    chess.HordeInsufficientMaterialTest: reads a file relative to the project root, but Deder runs tests in the module's directory
+
+ox:
+  repo: softwaremill/ox
+  commit: af5f8f7c10660b05da62276dc6a2bee86d7373a4
+  minTests: 2000
+  excludeSuites:
+    ox.scheduling.ImmediateRepeatTest: allows 20 ms, too little for a cold JVM on a CI runner
+  retryFailed: many tests have limits of a few milliseconds
+
+lila:
+  repo: lichess-org/lila
+  commit: afb84c4aa5a4133f671e19d6849b166e9284bd32
+  minTests: 600
+
+gitbucket:
+  repo: gitbucket/gitbucket
+  commit: 3413a51a9f64649aebc2e06a26bd1e8ed7dc7e9f
+  minTests: 280
+  tweaks:
+    - why: its Scala 3 version doesn't compile in sbt either
+      file: deder.pkl
+      replace: List("2.13.18", "3.9.0")
+      with: List("2.13.18")
+    - why: the import can't read `Test / javaOptions`, and without it the tests write to ~/.gitbucket
+      file: deder.pkl
+      replace: |
+        testTemplate = (template.asTest()) {
+      with: |
+        testTemplate = (template.asTest()) {
+        jvmOptions { "-Dgitbucket.home=target/gitbucket_home_for_test" }
+        maxTestForks = 1
+        testParallelism = 1
+  excludeSuites:
+    # sbt packages the web app into target/webapp before the tests
+    "gitbucket.core.api.ApiIntegrationTest": needs the packaged web app
+    "gitbucket.core.api.ApiPermissionSpec": needs the packaged web app
+    "gitbucket.core.controller.%": needs the packaged web app
+    "gitbucket.core.servlet.%": needs the packaged web app
+    gitbucket.core.GitBucketCoreModuleSpec: needs Docker
+
+dropwizard:
+  repo: dropwizard/dropwizard
+  commit: d26ab5cbbb346bf599977187ea2931e994ab1c0b
+  minTests: 2250
+  tweaks:
+    - why: Error Prone needs them, Maven has them in .mvn/jvm.config
+      file: .deder/server.properties
+      append: >-
+        JAVA_OPTS=
+        --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
+        --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED
+        --add-exports jdk.compiler/com.sun.tools.javac.main=ALL-UNNAMED
+        --add-exports jdk.compiler/com.sun.tools.javac.model=ALL-UNNAMED
+        --add-exports jdk.compiler/com.sun.tools.javac.parser=ALL-UNNAMED
+        --add-exports jdk.compiler/com.sun.tools.javac.processing=ALL-UNNAMED
+        --add-exports jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED
+        --add-exports jdk.compiler/com.sun.tools.javac.util=ALL-UNNAMED
+        --add-opens jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
+        --add-opens jdk.compiler/com.sun.tools.javac.comp=ALL-UNNAMED
+  excludeSuites:
+    io.dropwizard.configuration.EnvironmentVariableSubstitutorTest: needs environmentVariables of maven-surefire-plugin
+    io.dropwizard.logging.json.LayoutIntegrationTests: fails only in Deder, reads the console output
+    io.dropwizard.migrations.DbDumpCommandTest: fails only in Deder, reason unknown
+    io.dropwizard.migrations.DbStatusCommandTest: fails only in Deder, reason unknown
