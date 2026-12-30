@@ -1,12 +1,12 @@
 package ba.sake.deder.importing.sbt
 
-/** Sources that sbt's `sourceGenerators` made. Deder can't run the generators, so the files are copied next to the other
-  * sources of the module.
+/** Files that sbt's `sourceGenerators` and `resourceGenerators` made. Deder can't run the generators, so the files are
+  * copied next to the other sources of the module.
   *
   * @param dirs
-  *   source directories to add to each project
+  *   source and resource directories to add to each project
   * @param copies
-  *   which files to copy where
+  *   files to copy, target -> source
   */
 case class GeneratedSources(
     dirs: Map[GeneratedSources.Key, os.Path],
@@ -15,9 +15,9 @@ case class GeneratedSources(
 
 object GeneratedSources {
 
-  case class Key(projectId: String, scalaVersion: String, isTest: Boolean)
+  case class Key(projectId: String, scalaVersion: String, isTest: Boolean, isResource: Boolean = false)
 
-  private case class Generated(key: Key, platform: String, files: Map[os.SubPath, os.Path], contents: Map[os.SubPath, String])
+  private case class Generated(key: Key, platform: String, files: Map[os.SubPath, os.Path], contents: Map[os.SubPath, Seq[Byte]])
 
   /** @param groups
     *   exports that are in the same Deder module group, by its directory
@@ -26,36 +26,43 @@ object GeneratedSources {
     val planned = for {
       (root, exports) <- groups
       isTest <- Seq(false, true)
-      generated = exports.map(pe => generatedBy(pe, isTest)).filter(_.files.nonEmpty)
+      isResource <- Seq(false, true)
+      generated = exports.map(pe => generatedBy(pe, isTest, isResource)).filter(_.files.nonEmpty)
       (g, dirName) <- withDirNames(generated)
     } yield {
-      val dir = root / "src_generated" / (if isTest then "test" else "main") / dirName
+      val dir = root / (if isResource then "resources_generated" else "src_generated") / (if isTest then "test" else "main") / dirName
       (g.key -> dir, g.files.toSeq.map((relPath, file) => (dir / relPath) -> file))
     }
     GeneratedSources(
       dirs = planned.map(_._1).toMap,
-      // by target, the same file can be generated for more platforms
-      copies = planned.flatMap(_._2).toMap.map((target, source) => source -> target)
+      // the same file can be generated for more platforms
+      copies = planned.flatMap(_._2).toMap
     )
   }
 
-  private def generatedBy(pe: ExportedProjectExportFile, isTest: Boolean): Generated = {
-    val dirs = (if isTest then pe.testManagedSourceDirs else pe.managedSourceDirs).map(os.Path(_))
-    val files = (if isTest then pe.testManagedSources else pe.managedSources)
+  private def generatedBy(pe: ExportedProjectExportFile, isTest: Boolean, isResource: Boolean): Generated = {
+    val (exportedDirs, exportedFiles) = (isResource, isTest) match {
+      case (false, false) => (pe.managedSourceDirs, pe.managedSources)
+      case (false, true)  => (pe.testManagedSourceDirs, pe.testManagedSources)
+      case (true, false)  => (pe.managedResourceDirs, pe.managedResources)
+      case (true, true)   => (pe.testManagedResourceDirs, pe.testManagedResources)
+    }
+    val dirs = exportedDirs.map(os.Path(_))
+    val files = exportedFiles
       .map(os.Path(_))
-      .filter(f => Set("scala", "java").contains(f.ext) && os.isFile(f))
+      .filter(f => (isResource || Set("scala", "java").contains(f.ext)) && os.isFile(f))
       .map { file =>
         val relPath = dirs.filter(file.startsWith).map(file.subRelativeTo).minByOption(_.segments.length)
         relPath.getOrElse(os.sub / file.last) -> file
       }
       .toMap
     Generated(
-      Key(pe.id, pe.scalaVersion, isTest),
+      Key(pe.id, pe.scalaVersion, isTest, isResource),
       if !pe.isFromMatrix then os.Path(pe.base).last.stripPrefix(".")
       else if SbtPlatforms.isScalaJs(pe) then "js"
       else if SbtPlatforms.isScalaNative(pe) then "native" else "jvm",
       files,
-      files.map((relPath, file) => relPath -> os.read(file))
+      files.map((relPath, file) => relPath -> os.read.bytes(file).toSeq)
     )
   }
 

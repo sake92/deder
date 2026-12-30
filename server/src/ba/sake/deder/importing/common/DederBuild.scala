@@ -99,7 +99,9 @@ case class ModuleDef(
     testScalacOptions: Option[Seq[String]] = None,
     testJavacOptions: Option[Seq[String]] = None,
     // of the Scala.js or Scala Native module
-    platformProperties: Seq[PlatformProperty] = Seq.empty
+    platformProperties: Seq[PlatformProperty] = Seq.empty,
+    // None for Deder's default
+    compileOrder: Option[String] = None
 )
 
 /** A property with a rendered Pkl value, and its default in Deder. */

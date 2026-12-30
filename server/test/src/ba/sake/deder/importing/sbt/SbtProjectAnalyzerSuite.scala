@@ -1,7 +1,7 @@
 package ba.sake.deder.importing.sbt
 
 import munit.FunSuite
-import ba.sake.deder.core.ServerNotificationsLogger
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.importing.common.*
 
 class SbtProjectAnalyzerSuite extends FunSuite {
@@ -579,67 +579,67 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(result, Seq.empty)
     }
 
-    test("filterStandardSbtDirs removes standard sbt directories for sbt layout") {
-        val input = Seq(
-            "src/main/scala",
-            "src/main/java",
-            "src/main/resources",
-            "src/main/scala-2.13",
-            "src/main/scala-3",
-            "src/main/scala-2.13+",
-            "src/test/scala",
-            "src/test/scala-2.13",
-            "custom/path/to/src",
-            "generated/src/main/scala",
-        )
-        val result = SbtProjectAnalyzer.filterStandardSbtDirs(input,
-            ba.sake.deder.config.DederProject.DirLayout.SBT)
-        assertEquals(result, Seq("custom/path/to/src", "generated/src/main/scala"))
-    }
-
-    test("filterStandardSbtDirs removes cross-platform dirs for sbt-cross-full layout") {
-        val input = Seq(
-            "shared/src/main/scala",
-            "jvm/src/main/scala",
-            "js/src/main/scala",
-            ".jvm/src/main/scala",
-            ".js/src/main/scala",
-            "shared/src/main/scala-2.13",
-            "jvm/src/main/scala-3",
-            "custom/shared/src/main/scala",
-        )
-        val result = SbtProjectAnalyzer.filterStandardSbtDirs(input,
-            ba.sake.deder.config.DederProject.DirLayout.SBT_CROSS_FULL)
-        assertEquals(result, Seq("custom/shared/src/main/scala"))
-    }
-
-    test("dirsMissingInCrossLayout finds the platform dirs that the layout leaves out") {
-        val missing = Seq(
-            "jvm/src/main/java",
-            "jvm/src/main/resources",
-            "jvm/src/main/scala-2.13",
-            ".js/src/test/scala-3",
-            "shared/src/main/java",
-        )
-        val covered = Seq(
-            "shared/src/main/scala",
-            "shared/src/main/scala-2.13+",
-            "shared/src/main/resources",
-            "src/main/scala-3",
-            "src/main/java",
-            "jvm/src/main/scala",
-            ".jvm/src/test/scala",
-        )
+    test("dirsMissingInLayout leaves out only what the layout has for the Scala version") {
         import ba.sake.deder.config.DederProject.DirLayout
-        assertEquals(SbtProjectAnalyzer.dirsMissingInCrossLayout(missing ++ covered, DirLayout.SBT_CROSS_FULL), missing)
-        assertEquals(SbtProjectAnalyzer.dirsMissingInCrossLayout(missing ++ covered, DirLayout.SBT), Seq.empty)
+        def missing(layout: DirLayout, scalaVersion: String)(dirs: String*) =
+            SbtProjectAnalyzer.dirsMissingInLayout(dirs, layout, scalaVersion)
+
+        val custom = Seq("src/main/scala-2.x", "src/main/scala-3-2.13+", "src/main/scala-2.12-2.13", "src/main/java-17",
+            "custom/path/to/src", "generated/src/main/scala")
+        val standard = Seq("src/main/scala", "src/main/java", "src/main/resources", "src/test/scala", "src/test/scala-2.13",
+            "src/main/scala-2", "src/main/scala-2.13", "src/main/scala-2.13.18", "src/main/scala-2.13+")
+        assertEquals(missing(DirLayout.SBT, "2.13.18")((custom ++ standard)*), custom)
+        assertEquals(missing(DirLayout.SBT, "3.3.6")("src/main/scala-3", "src/main/scala-3.3+", "src/main/scala-2.13+"), Seq.empty)
+        assertEquals(missing(DirLayout.SBT, "2.12.21")("src/main/scala-2.13-", "src/main/scala-2.13+"), Seq("src/main/scala-2.13+"))
+
+        val customCross = Seq("shared/src/main/scala-2.x", "custom/shared/src/main/scala", "jvm/src/main/java",
+            "jvm/src/main/resources", "jvm/src/main/scala-2.13", ".js/src/test/scala-2", "shared/src/main/java")
+        val standardCross = Seq("shared/src/main/scala", "shared/src/main/scala-2.13+", "shared/src/main/resources",
+            "src/main/scala-2", "src/main/java", "jvm/src/main/scala", ".jvm/src/test/scala")
+        assertEquals(missing(DirLayout.SBT_CROSS_FULL, "2.13.18")((customCross ++ standardCross)*), customCross)
+
+        assertEquals(missing(DirLayout.DEFAULT, "2.13.18")(standard*), standard)
     }
 
-    test("filterStandardSbtDirs does not filter anything for non-sbt layout") {
-        val input = Seq("src/main/scala", "src/main/java", "src/main/scala-2.13")
-        val result = SbtProjectAnalyzer.filterStandardSbtDirs(input,
-            ba.sake.deder.config.DederProject.DirLayout.DEFAULT)
-        assertEquals(result, input)
+    test("compileOrder is set only in modules with both Java and Scala sources") {
+        val root = os.temp.dir()
+        def order(name: String, compileOrder: String, files: String*) = {
+            files.foreach(f => os.write.over(root / name / os.SubPath(f), "", createFolders = true))
+            def dirs(scope: String) = Seq("scala", "java").map(d => (root / name / "src" / scope / d).toString)
+            val pe = baseModule(name, (root / name).toString, name, sourceDirs = dirs("main"), testSourceDirs = dirs("test"))
+            SbtProjectAnalyzer.compileOrder(pe.payload.copy(compileOrder = compileOrder))
+        }
+        assertEquals(order("scala", "Mixed", "src/main/scala/A.scala", "src/test/java/B.java"), None)
+        assertEquals(order("both", "Mixed", "src/main/scala/A.scala", "src/main/java/B.java"), Some("mixed"))
+        assertEquals(order("both", "ScalaThenJava"), Some("scala-then-java"))
+        assertEquals(order("both", "JavaThenScala"), None)
+        assertEquals(order("tests", "Mixed", "src/test/scala/A.scala", "src/test/java/B.java"), Some("mixed"))
+    }
+
+    test("sbt plugins are left out with a warning") {
+        val warnings = Seq.newBuilder[String]
+        val logger = ServerNotificationsLogger {
+            case l: ServerNotification.Log if l.level == ServerNotification.LogLevel.WARNING => warnings += l.message
+            case _ => ()
+        }
+        val plugin = baseModule("plugin", (os.pwd / "plugin").toString, "plugin", "2.12.21")
+        val build = SbtProjectAnalyzer(logger).analyze(IndexedSeq(
+            baseModule("core", (os.pwd / "core").toString, "core"),
+            plugin.copy(payload = plugin.payload.copy(isSbtPlugin = true))))
+        assertEquals(build.moduleGroups.map(_.builderVarName), Seq("core"))
+        assertEquals(warnings.result(), Seq("Left out sbt plugins, only sbt can build them: plugin"))
+    }
+
+    test("generated resources of any type are copied to their own directory") {
+        val root = os.temp.dir()
+        val managed = root / "target/resource_managed/main"
+        os.write(managed / "i18n/en.ser", Array[Byte](-1, 0, 1), createFolders = true)
+        val pe = baseModule("core", root.toString, "core")
+        val plan = GeneratedSources.plan(Seq(root -> Seq(pe.copy(payload = pe.payload.copy(
+            managedResourceDirs = Seq(managed.toString), managedResources = Seq((managed / "i18n/en.ser").toString))))))
+        val dir = root / "resources_generated/main"
+        assertEquals(plan.dirs, Map(GeneratedSources.Key("core", "3.3.5", isTest = false, isResource = true) -> dir))
+        assertEquals(plan.copies, Map(dir / "i18n/en.ser" -> managed / "i18n/en.ser"))
     }
 
     private def dep(org: String, name: String, configurations: Option[String], excludes: Seq[DependencyExcludeExport] = Seq.empty) =
@@ -730,7 +730,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(dirs(perVersion), Seq(
             ("corejs", "2.13.18", "scala-2.13"), ("corejvm", "2.13.18", "scala-2.13"), ("corejvm", "3.3.6", "scala-3")))
         // the shared file is copied once
-        assertEquals(perVersion.copies.values.toSeq.map(_.relativeTo(root / "core").toString).sorted, Seq(
+        assertEquals(perVersion.copies.keys.toSeq.map(_.relativeTo(root / "core").toString).sorted, Seq(
             "src_generated/main/scala-2.13/x/Gen.scala", "src_generated/main/scala-3/x/Gen.scala"))
 
         os.remove.all(root / "core")

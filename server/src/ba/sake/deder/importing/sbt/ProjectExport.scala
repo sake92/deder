@@ -38,7 +38,14 @@ case class ProjectExport(
     testScalacOptions: Option[Seq[String]] = None,
     testJavacOptions: Option[Seq[String]] = None,
     scalaJs: Option[ScalaJsExport] = None,
-    scalaNative: Option[ScalaNativeExport] = None
+    scalaNative: Option[ScalaNativeExport] = None,
+    compileOrder: String = "JavaThenScala", // or Mixed, ScalaThenJava
+    isSbtPlugin: Boolean = false,
+    // made by resourceGenerators
+    managedResourceDirs: Seq[String] = Seq.empty,
+    testManagedResourceDirs: Seq[String] = Seq.empty,
+    managedResources: Seq[String] = Seq.empty,
+    testManagedResources: Seq[String] = Seq.empty
 ) derives JsonRW
 
 case class ScalaJsExport(moduleKind: String) derives JsonRW

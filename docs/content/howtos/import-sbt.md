@@ -38,6 +38,7 @@ deder exec -t test
 | `dependsOn` | `moduleDeps` |
 | `scalacOptions`, `javacOptions` | the same names, for main and test modules |
 | `semanticdbEnabled := true` | `semanticdbEnabled` |
+| `compileOrder` | `compileOrder`, in modules with both Java and Scala sources |
 | `scalaJSLinkerConfig` | `moduleKind` |
 | `nativeConfig` | `multithreading`, `gc`, `mode`, `lto` |
 | sbt-tpolecat, sbt-typelevel | the [module templates](/howtos/scalac-options.html) with their options |
@@ -49,9 +50,10 @@ deder exec -t test
 - **`mainClass` and `javaOptions`** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.
 - **Other Scala.js and Scala Native options**, e.g. `withESFeatures` or `withLinkingOptions`: set them in the module's template.
   The import warns about those of `nativeConfig`.
-- **Generated sources** are copied to `src_generated` directories, and won't change when their generator does.
-  To generate them in Deder, use the [Sourcegen plugin](https://sake92.github.io/deder-plugins/plugins/sourcegen.html).
+- **Generated sources and resources** are copied to `src_generated` and `resources_generated` directories, and won't change
+  when their generator does. To generate sources in Deder, use the [Sourcegen plugin](https://sake92.github.io/deder-plugins/plugins/sourcegen.html).
 - **sbt plugins and custom tasks**: look for a [Deder plugin](/howtos/plugins.html).
+- **Projects that are sbt plugins** (`sbtPlugin := true`) are left out, with a warning: only sbt can build them.
 - **Publishing**: set `publish = true` on the modules you publish. To take the version from Git tags, like sbt-ci-release,
   remove `version` from `pomSettings`, see [Release to Maven Central](/howtos/ci-release.html).
 - **Flaky tests**: Deder runs test classes in parallel by default, see [Running tests in parallel](/howtos/parallel-tests.html).

@@ -320,6 +320,11 @@ object DederPklRenderer {
       case _            => Seq.empty
     }
     val semanticdbLine = Option.when(mainModules.values.exists(_.semanticdbEnabled))("semanticdbEnabled = true")
+    val compileOrderLine = Option
+      .when(mainModules.values.exists(_.compileOrder.nonEmpty)) {
+        perVersion("compileOrder", versions.map(v => v -> s"\"${mainModules(v).compileOrder.getOrElse("java-then-scala")}\""))
+      }
+      .flatten
     val (mainType, mainConversion, platformLines) = builder match {
       case Builder.Js     => ("ScalaJsModule", ".asJs()", platformProperties("js"))
       case Builder.Native => ("ScalaNativeModule", ".asNative()", platformProperties("native"))
@@ -330,7 +335,7 @@ object DederPklRenderer {
       case None    => s"new $mainType"
     }
     val mainTemplate = Seq(s"template = $mainBase {") ++
-      (Seq(scalaVersionLine) ++ platformLines ++ semanticdbLine ++
+      (Seq(scalaVersionLine) ++ platformLines ++ semanticdbLine ++ compileOrderLine ++
         listingNames.flatMap { name =>
           val items = versions.map(v => v -> main(v)(name))
           val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))
