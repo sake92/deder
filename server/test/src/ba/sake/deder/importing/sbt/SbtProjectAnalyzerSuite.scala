@@ -260,6 +260,29 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         )
     }
 
+    test("inter-project deps go from and to the configurations in their mapping") {
+        def moduleDeps(configuration: String) = {
+            val lib = baseModule("lib", (os.pwd / "lib").toString, "lib")
+            val app = baseModule(
+                "app",
+                (os.pwd / "app").toString,
+                "app",
+                interProjectDeps = Seq(InterProjectDependencyExport("lib", configuration)),
+            )
+            val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(app, lib))
+            val module = build.moduleGroups.find(_.builderVarName == "app").get.concreteModules.head.module
+            def names(refs: Seq[ModuleDepRef]) = refs.map(ref => if ref.isTest then "lib.test" else "lib.main")
+            (names(module.moduleDeps), names(module.testModuleDeps))
+        }
+        assertEquals(moduleDeps("default"), (Seq("lib.main"), Seq.empty))
+        assertEquals(moduleDeps("compile->test"), (Seq("lib.test"), Seq.empty))
+        assertEquals(moduleDeps("compile->compile,test"), (Seq("lib.main", "lib.test"), Seq.empty))
+        assertEquals(moduleDeps("compile->compile;test->test"), (Seq("lib.main"), Seq("lib.test")))
+        assertEquals(moduleDeps("test"), (Seq.empty, Seq("lib.main")))
+        assertEquals(moduleDeps("test->compile"), (Seq.empty, Seq("lib.main")))
+        assertEquals(moduleDeps("compile;test->test"), (Seq("lib.main"), Seq("lib.test")))
+    }
+
     test("cross-platform deps keep platform-specific targets") {
         val root = os.pwd / "tmp" / "sbt-project-analyzer-suite" / "cross-platform-deps"
         val rootStr = root.toString

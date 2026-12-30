@@ -268,16 +268,13 @@ class SbtProjectAnalyzer(
         val message = s"${pe.id} depends on $project, which has no version for Scala $dependerScalaVersion. Left it out."
         serverNotificationsLogger.add(ServerNotification.logWarning(message))
       }
-    val moduleDeps = pe.interProjectDependencies
-      .filter(ipde => ipde.configuration == "default" || ipde.configuration.contains("compile"))
-      .flatMap(ipde => resolveInterProjectRef(ipde.project, dependerScalaVersion, idMap, refsByProject))
-      .map(ref => refToModuleDepRef(ref, isTest = false))
-      .distinct
-    val testModuleDeps = pe.interProjectDependencies
-      .filter(ipde => ipde.configuration.contains("test"))
-      .flatMap(ipde => resolveInterProjectRef(ipde.project, dependerScalaVersion, idMap, refsByProject))
-      .map(ref => refToModuleDepRef(ref, isTest = true))
-      .distinct
+    def moduleDepsOf(from: String) = (for
+      ipde <- pe.interProjectDependencies
+      to <- SbtProjectAnalyzer.targetConfigurations(ipde.configuration, from)
+      ref <- resolveInterProjectRef(ipde.project, dependerScalaVersion, idMap, refsByProject)
+    yield refToModuleDepRef(ref, isTest = to == "test")).distinct
+    val moduleDeps = moduleDepsOf("compile")
+    val testModuleDeps = moduleDepsOf("test")
 
     // Publish info
     val publish = if (pe.organization.nonEmpty || pe.version.nonEmpty) {
@@ -419,7 +416,7 @@ class SbtProjectAnalyzer(
       val deps = gi.concreteExports
         .flatMap { concreteExport =>
           concreteExport.exportedModule.interProjectDependencies
-            .filter(ipde => ipde.configuration == "default" || ipde.configuration.contains("compile"))
+            .filter(ipde => SbtProjectAnalyzer.targetConfigurations(ipde.configuration, "compile").nonEmpty)
             .flatMap(ipde =>
               resolveInterProjectRef(ipde.project, concreteExport.scalaVersion, idMap, refsByProject)
             )
@@ -626,6 +623,22 @@ object SbtProjectAnalyzer {
 
   private def isTestPluginDependency(dep: DependencyExport): Boolean =
     dep.configurations.exists(c => c.contains("test") && c.contains("plugin"))
+
+  /** What `from` uses of the other project in a `dependsOn`, e.g. `compile` and `test` for `compile` in
+    * `compile->compile,test;test->test`. Without an arrow, it's the main code of the other project.
+    */
+  def targetConfigurations(mapping: String, from: String): Seq[String] =
+    mapping
+      .split(";")
+      .toSeq
+      .map(_.split("->").map(_.split(",").map(_.trim.toLowerCase).toSeq))
+      .collect {
+        case Array(froms)      => froms -> Seq("compile")
+        case Array(froms, tos) => froms -> tos
+      }
+      .collect { case (froms, tos) if froms.contains(from) || (from == "compile" && froms.contains("default")) => tos }
+      .flatten
+      .distinct
 
   /** Whether the dependency is in the `Provided` configuration, e.g. `provided` or `provided->default;test`. */
   def isProvidedDependency(dep: DependencyExport): Boolean =
