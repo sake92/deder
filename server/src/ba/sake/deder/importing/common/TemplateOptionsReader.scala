@@ -25,12 +25,12 @@ object TemplateOptionsReader {
     s"""amends "modulepath:/ba/sake/deder/config/DederTypelevel.pkl" """
   )
 
-  /** Returns the default tpolecat scalacOptions for the given Scala version. */
+  /** Returns the tpolecat scalacOptions for the given Scala version, without fatal warnings. */
   def tpolecatScalacOptions(scalaVersion: String): Seq[String] =
     scalaVersion match {
-      case v if v.startsWith("2.12") => tpolecat.tpolecatScala212.scalacOptions.asScala.toSeq
-      case v if v.startsWith("2.13") => tpolecat.tpolecatScala213.scalacOptions.asScala.toSeq
-      case _                         => tpolecat.tpolecatScala3.scalacOptions.asScala.toSeq
+      case v if v.startsWith("2.12") => tpolecat.tpolecatScala212Dev.scalacOptions.asScala.toSeq
+      case v if v.startsWith("2.13") => tpolecat.tpolecatScala213Dev.scalacOptions.asScala.toSeq
+      case _                         => tpolecat.tpolecatScala3Dev.scalacOptions.asScala.toSeq
     }
 
   /** Returns the default typelevel scalacOptions for the given Scala version. */

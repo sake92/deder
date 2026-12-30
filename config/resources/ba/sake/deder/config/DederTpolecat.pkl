@@ -281,6 +281,15 @@ function forVersion(sv: String): P.ScalaModule =
   else
     tpolecatScala212
 
+/// Same as `forVersion`, but without fatal warnings, also when $CI is set.
+function devForVersion(sv: String): P.ScalaModule =
+  if (sv.startsWith("3"))
+    tpolecatScala3Dev
+  else if (sv.startsWith("2.13"))
+    tpolecatScala213Dev
+  else
+    tpolecatScala212Dev
+
 /// Returns the auto-select test template for a given Scala version string.
 function testForVersion(sv: String): P.ScalaTestModule =
   (if (sv.startsWith("3"))

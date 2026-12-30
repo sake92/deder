@@ -27,7 +27,6 @@
     "excludeSuites": {
       "ox.scheduling.ImmediateRepeatTest": "allows 20 ms, too little for a cold JVM on a CI runner"
     },
-    "retryFailed": "many tests have limits of a few milliseconds",
-    "unsetCI": "the import's tpolecat template adds -Werror when CI is set, Ox's sbt build doesn't"
+    "retryFailed": "many tests have limits of a few milliseconds"
   }
 }

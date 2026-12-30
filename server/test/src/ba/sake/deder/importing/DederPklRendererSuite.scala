@@ -613,11 +613,31 @@ class DederPklRendererSuite extends FunSuite {
     val result = DederPklRenderer.render(build)
     // header check is a string assertion (format-sensitive)
     assert(result.contains("""import "@deder/DederTpolecat.pkl""""))
-    assert(result.contains("DederTpolecat.forVersion(sv)"))
+    assert(result.contains("DederTpolecat.devForVersion(sv)"))
     val mods = renderedModules(build)
     val libMod = scalaMod(findBy("lib-jvm-2.13.18", mods))
     // -deprecation is not in tpolecat template → rendered as user addition
     assert(libMod.scalacOptions.asScala.toSeq.contains("-deprecation"))
+  }
+
+  // the templates without `Dev` add fatal warnings when CI is set, but sbt-tpolecat doesn't look at it
+  test("tpolecat: warnings are fatal only if they are in the sbt build") {
+    for (version, fatalOption) <- Seq("3.7.4" -> "-Werror", "2.13.18" -> "-Werror", "2.12.21" -> "-Xfatal-warnings")
+    do {
+      def rendered(scalacOptions: Seq[String]) = {
+        val mod = emptyModule(scalaVersion = version, scalacOptions = scalacOptions)
+        val build = DederBuild(
+          Seq(ModuleGroup("lib", ".", DederProject.DirLayout.SBT, Seq.empty,
+            mod, None, None, false, false, usesTpolecat = true, usesTypelevel = false)),
+          Seq.empty
+        )
+        val versionKey = if version.startsWith("3") then "3" else version.split("\\.").take(2).mkString
+        assert(DederPklRenderer.render(build).contains(s"(DederTpolecat.tpolecatScala${versionKey}Dev)"))
+        scalaMod(findModule("lib", renderedModules(build))).scalacOptions.asScala.toSeq
+      }
+      assert(!rendered(Seq("-deprecation")).contains(fatalOption))
+      assertEquals(rendered(Seq("-deprecation", fatalOption)).count(_ == fatalOption), 1)
+    }
   }
 
   test("typelevel detected: scalacOptions use typelevel template") {
