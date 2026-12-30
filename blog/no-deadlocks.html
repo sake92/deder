@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Sorted locks, a short proof, and what happens when you shuffle them">
+  <title> How Deder runs concurrent commands without deadlocks | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a> <a href="https://sake92.github.io/deder/blog">Blog</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#how-deder-runs-concurrent-commands-without-deadlocks">How Deder runs concurrent commands without deadlocks</a>
+         <ul>
+          <li><a href="#one-lock-per-task">One lock per task</a></li>
+          <li><a href="#how-it-could-go-wrong">How it could go wrong</a></li>
+          <li><a href="#the-proof">The proof</a></li>
+          <li><a href="#but-does-it-really-happen">But does it really happen?</a>
+           <ul>
+            <li><a href="#the-jvm-didnt-see-it">The JVM didn't see it</a></li>
+            <li><a href="#that-line-isnt-as-essential-as-we-thought">That line isn't as essential as we thought</a></li>
+           </ul></li>
+          <li><a href="#sorting-is-not-the-whole-story">Sorting is not the whole story</a></li>
+          <li><a href="#what-it-costs">What it costs</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="how-deder-runs-concurrent-commands-without-deadlocks">How Deder runs concurrent commands without deadlocks<a href="#how-deder-runs-concurrent-commands-without-deadlocks" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>You can run several Deder commands in the same project at the same time: <code>test --watch</code> in one terminal, <code>run</code> in another, while your IDE compiles in the background. They all go to one server, and many of them need the same tasks.</p>
+   <p>Two commands must not run <code>common.compile</code> at the same time, because both would write to the same directory. So there are locks. And where there are locks, there can be deadlocks.</p>
+   <p>Deder avoids them with one line of code:</p>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">val</span> allTaskInstances = plannedTasks.sortBy(_.id) <span class="hljs-comment">// essential!!</span>
+</code></pre>
+   <p>This post explains why that is enough, and what happens without it.</p>
+   <h2 id="one-lock-per-task">One lock per task<a href="#one-lock-per-task" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Every task of every module has its own lock: <code>common.compile</code>, <code>backend.compile</code>, <code>backend.test</code> and so on.</p>
+   <p>Before a command runs anything, Deder makes its <em>plan</em>: the task you asked for, and everything it depends on. Then it:</p>
+   <ol>
+    <li>takes the locks of all the tasks in the plan</li>
+    <li>runs the tasks, as concurrently as possible</li>
+    <li>releases the locks</li>
+   </ol>
+   <p>Commands that share no tasks don't wait for each other at all.</p>
+   <h2 id="how-it-could-go-wrong">How it could go wrong<a href="#how-it-could-go-wrong" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Say that two commands both need <code>common.compile</code> and <code>backend.compile</code>:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Command 1</th>
+      <th>Command 2</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>locks <code>common.compile</code></td>
+      <td>locks <code>backend.compile</code></td>
+     </tr>
+     <tr>
+      <td>waits for <code>backend.compile</code></td>
+      <td>waits for <code>common.compile</code></td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Each one waits for the other, forever.</p>
+   <p>In 1971 <a href="https://doi.org/10.1145/356586.356588">Coffman, Elphick and Shoshani</a> described four conditions that must <em>all</em> be true for a deadlock to happen:</p>
+   <ol>
+    <li><strong>Mutual exclusion</strong>: only one can hold a lock at a time</li>
+    <li><strong>Hold and wait</strong>: you can hold one lock while waiting for another</li>
+    <li><strong>No preemption</strong>: nobody can take a lock away from you</li>
+    <li><strong>Circular wait</strong>: there is a circle, where everybody waits for the next one</li>
+   </ol>
+   <p>Break any of them, and there are no deadlocks. The first three are hard to give up here, but the last one is easy: everybody takes the locks <strong>in the same order</strong>. It is also the classic solution to the <a href="https://en.wikipedia.org/wiki/Dining_philosophers_problem">dining philosophers problem</a>.</p>
+   <p>Deder sorts them by task id, alphabetically. The order doesn't have to mean anything, it only has to be the same for everybody.</p>
+   <h2 id="the-proof">The proof<a href="#the-proof" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Suppose there is a deadlock: a circle of commands, where each one waits for a lock held by the next one.</p>
+   <p>Locks are taken in ascending order, so the lock that a command <em>waits for</em> comes after all the locks it already <em>holds</em>.
+    <br>
+    Follow the circle: command 1 waits for a lock that command 2 holds. Command 2 waits for a later one, which command 3 holds. Command 3 waits for an even later one...</p>
+   <p>With every step the lock comes later in the alphabet. But it's a circle, so we end up at the lock where we started, and it would have to come after itself. That's impossible, so there is no such circle. ∎</p>
+   <h2 id="but-does-it-really-happen">But does it really happen?<a href="#but-does-it-really-happen" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>A proof is nice, but would anybody notice if we deleted that <code>sortBy</code>? We wrote a stress test: 2,000 requests from 16 threads, each for a random task on a random set of modules. Then we broke the order on purpose:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Order of locks</th>
+      <th>Requests finished</th>
+      <th></th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>sorted by id</td>
+      <td>2,000 of 2,000</td>
+      <td>in under 2 seconds</td>
+     </tr>
+     <tr>
+      <td>shuffled</td>
+      <td>0, 4 and 1 of 2,000, in three runs</td>
+      <td>stuck until the test gave up</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>It doesn't take bad luck. With shuffled locks, everything stops almost immediately.</p>
+   <p>Deder keeps track of which request holds which lock, so we could print the circle from the last run:</p>
+   <pre><code class="language- hljs language-llvm" data-highlighted="yes">f<span class="hljs-number">91</span>f waits for <span class="hljs-keyword">common</span>.task<span class="hljs-number">1</span><span class="hljs-punctuation">,</span>  held by <span class="hljs-number">124</span><span class="hljs-keyword">c</span>
+<span class="hljs-number">124</span><span class="hljs-keyword">c</span> waits for backend.task<span class="hljs-number">1</span><span class="hljs-punctuation">,</span> held by <span class="hljs-number">0</span><span class="hljs-keyword">c</span><span class="hljs-number">5</span><span class="hljs-keyword">c</span>
+<span class="hljs-number">0</span><span class="hljs-keyword">c</span><span class="hljs-number">5</span><span class="hljs-keyword">c</span> waits for uber.task<span class="hljs-number">2</span><span class="hljs-punctuation">,</span>    held by f<span class="hljs-number">91</span>f
+</code></pre>
+   <p>The test is now part of Deder's test suite.</p>
+   <h3 id="the-jvm-didnt-see-it">The JVM didn't see it<a href="#the-jvm-didnt-see-it" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>The JVM can detect deadlocks by itself, with <code>jstack</code> or <code>ThreadMXBean.findDeadlockedThreads()</code>. While all 16 requests were stuck, it reported <strong>zero</strong> deadlocked threads.</p>
+   <p>The reason is that Deder runs requests on virtual threads, and these tools only look at platform threads (we used JDK 21). So if you use virtual threads and your app hangs, "no deadlock found" doesn't mean that there is none.</p>
+   <h3 id="that-line-isnt-as-essential-as-we-thought">That line isn't as essential as we thought<a href="#that-line-isnt-as-essential-as-we-thought" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>We also tried a third order: no sorting, just the order of the execution plan. We expected another deadlock, but all 2,000 requests finished.</p>
+   <p>The plan is ordered by <em>stages</em>. A task's stage depends only on the tasks below it, and a plan always has all of them. So a task is in the same stage in every plan, and tasks in a stage are sorted by id. The plan order was a global order all along!</p>
+   <p>We are keeping the <code>sortBy</code> anyway. It's correct for a reason you can see in one line, and not because of a detail of the planner that somebody could change.</p>
+   <h2 id="sorting-is-not-the-whole-story">Sorting is not the whole story<a href="#sorting-is-not-the-whole-story" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>The proof works only if <em>all</em> locks follow the rules:</p>
+   <ul>
+    <li><strong>All locks are taken before the first task runs.</strong> If a running task could start another command, that command would take locks out of order. So plugins can't do that. They have to declare what they depend on, and it becomes a part of the plan.</li>
+    <li><strong>Limits come after locks.</strong> Deder also limits how many compilers and test JVMs run at once. A task waits for these only when its command already has all of its locks, and it never asks for another task lock while it uses one.</li>
+    <li><strong><code>deder clean</code> uses the same order.</strong> It deletes files that other commands could be using, so it takes the same locks.</li>
+    <li><strong>Reloading the build keeps the locks.</strong> When <code>deder.pkl</code> changes, all the tasks are created again. They used to get new locks too, so a new command could run a task that an old one was still running.</li>
+   </ul>
+   <p>And we did get this wrong once. The server could <a href="https://github.com/sake92/deder/pull/156">hang when <code>deder.pkl</code> changed during <code>--watch</code></a>. The task locks were fine, but there is one more lock, for the state of the project, and the reload was still holding it while it reran the watched tasks, which need that state too. Now it releases that lock first.</p>
+   <h2 id="what-it-costs">What it costs<a href="#what-it-costs" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>It's simple, but not free. A command holds all of its locks until it's done, including those of tasks that finished long ago. So if two commands share a task, the second one waits for the whole first command, not only for that task.</p>
+   <p>You could release locks earlier, or let several commands read the same result. More would run at the same time, but it would be much harder to be sure that it's correct. We prefer the version whose proof fits in three paragraphs.</p>
+   <p>If a command waits for too long, Deder prints which task it is waiting for, and gives up after 10 minutes (<a href="https://sake92.github.io/deder/reference/server-properties.html"><code>taskLockTimeoutSeconds</code></a>). You can also cancel it while it waits.</p>
+   <div role="group">
+    <span></span> <span></span> <a role="button" href="https://sake92.github.io/deder/blog/never-hash-your-own-outputs.html">Never hash your own outputs ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

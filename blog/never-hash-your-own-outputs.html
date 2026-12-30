@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="A caching bug that no cycle detection can find">
+  <title> Never hash your own outputs | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a> <a href="https://sake92.github.io/deder/blog">Blog</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#never-hash-your-own-outputs">Never hash your own outputs</a>
+         <ul>
+          <li><a href="#how-caching-works">How caching works</a></li>
+          <li><a href="#what-went-wrong">What went wrong</a></li>
+          <li><a href="#why-nothing-caught-it">Why nothing caught it</a></li>
+          <li><a href="#the-fix">The fix</a></li>
+          <li><a href="#your-neighbors-shouldnt-hash-it-either">Your neighbors shouldn't hash it either</a></li>
+          <li><a href="#the-same-mistake-with-a-jdk">The same mistake, with a JDK</a></li>
+          <li><a href="#what-we-learned">What we learned</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="never-hash-your-own-outputs">Never hash your own outputs<a href="#never-hash-your-own-outputs" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>For a while, Deder's <code>compile</code> task was cached, but it never used the cache.
+    <br>
+    Nothing changed, you ran it again, and it compiled again. Every time.</p>
+   <p>The build was correct, all tests passed, and there was no error. It was only slow.</p>
+   <h2 id="how-caching-works">How caching works<a href="#how-caching-works" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Like in many build tools, a cached task in Deder has a key: a hash of everything it depends on. If the key is the same as the last time, the task is skipped, and its old result is used.</p>
+   <p>When a task depends on a directory, the hash covers <em>all the files in it</em>. This is what you want for sources:</p>
+   <pre><code class="language- hljs language-gauss" data-highlighted="yes">sources ──► <span class="hljs-keyword">compile</span> ──► jar
+</code></pre>
+   <p>Change a source file, its hash changes, and <code>compile</code> runs again.</p>
+   <h2 id="what-went-wrong">What went wrong<a href="#what-went-wrong" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><code>compile</code> needs a classpath, so it depended on the task that makes it. Looks reasonable.</p>
+   <p>But a module's classpath also has <em>the module's own classes</em> directory. Scala code can use Java classes made by annotation processors during the same compilation, so the compiler has to see them.</p>
+   <p>And who writes to that directory? <code>compile</code> does.</p>
+   <pre><code class="language- hljs language-oxygene" data-highlighted="yes">compile ── depends <span class="hljs-keyword">on</span> ──► classpath ── <span class="hljs-keyword">has</span> ──► classes/
+   │                                              ▲
+   └────────────────── writes <span class="hljs-keyword">to</span> ─────────────────┘
+</code></pre>
+   <p>So every run did this:</p>
+   <ol>
+    <li>hash <code>classes/</code>, as a part of the key</li>
+    <li>the key is different than the last time, so compile</li>
+    <li>write to <code>classes/</code>, which changes the key for the next run</li>
+   </ol>
+   <p>There were two more of these: the directories for SemanticDB files and for generated Java sources.</p>
+   <p>On a project with about 14,000 class files, each build also had to read and hash all of them, only to find out that it can't use the cache.</p>
+   <h2 id="why-nothing-caught-it">Why nothing caught it<a href="#why-nothing-caught-it" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder checks that tasks don't depend on each other in a circle. But there was no circle in the task graph: <code>compile</code> depends on <code>classpath</code>, and <code>classpath</code> doesn't depend on <code>compile</code>.</p>
+   <p>The circle goes through the <strong>file system</strong>, and the task graph knows nothing about that.</p>
+   <p>You might also expect it to settle down after a run or two: same sources, same classes, same hash. But compiler output isn't always the same byte for byte, even when the sources are. So it didn't have to stop.</p>
+   <h2 id="the-fix">The fix<a href="#the-fix" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><code>compile</code> <a href="https://github.com/sake92/deder/pull/84">doesn't depend on its output directories anymore</a>. It still needs to know where they are, but the <em>path</em> is always the same, so it can be computed when the task runs:</p>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-comment">// before: the hash of all the files in it is a part of the key</span>
+.dependsOn(compileClasspathTask)
+
+<span class="hljs-comment">// after: it's just a path</span>
+<span class="hljs-keyword">val</span> classesDir = ctx.out / os.up / <span class="hljs-string">"classes"</span>
+</code></pre>
+   <p>An output directory is a place, not an input.</p>
+   <h2 id="your-neighbors-shouldnt-hash-it-either">Your neighbors shouldn't hash it either<a href="#your-neighbors-shouldnt-hash-it-either" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>That fixed <code>compile</code>, but the tasks <em>after</em> it still had to know if the classes changed. So after each compilation, Deder hashed the whole <code>classes/</code> directory for them.</p>
+   <p>But we already know what the classes were made from: the key of <code>compile</code> covers the sources, the options, the compiler and the dependencies. The same inputs give equivalent classes, even if some bytes are different.
+    <br>
+    So now the key <em>is</em> the version of the output, and nobody reads the class files.</p>
+   <p>On a real backend project, compiling after a change in one file went <strong>from 18.8 to 5.3 seconds</strong>. Most of the time was spent on hashing, not on compiling.</p>
+   <p>This has a price. If you only change a comment, the key changes, although the classes are probably the same. The tasks after <code>compile</code> then run again. For us that's a good trade: hashing was slow on <em>every</em> change.</p>
+   <h2 id="the-same-mistake-with-a-jdk">The same mistake, with a JDK<a href="#the-same-mistake-with-a-jdk" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Half a year later we found a relative of this bug. You can set <code>javaHome</code> in Deder, and that is a directory too. So with <code>javaHome</code> set, <a href="https://github.com/sake92/deder/pull/148">every build hashed the whole JDK</a>.</p>
+   <p>Every JDK has a small <code>release</code> file, with its vendor and version. Now we hash only that.</p>
+   <h2 id="what-we-learned">What we learned<a href="#what-we-learned" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ol>
+    <li><strong>A cache key is made only of inputs.</strong> If a task writes to it, it's not an input.</li>
+    <li><strong>Need an output directory? Compute its path</strong>, don't depend on its contents.</li>
+    <li><strong>Identify an output by what it was made from</strong>, instead of reading it again.</li>
+    <li><strong>Test that the cache is used.</strong> This is the easiest one to forget. A cache that never works still gives correct results, so normal tests pass. Ours now compiles twice, and fails if the second run isn't from the cache.</li>
+   </ol>
+   <p>This isn't only about build tools. You can do the same with a CI cache whose key covers a directory that the job writes to, or with a Docker image that copies its own build output.</p>
+   <p>Not sure if you have this problem? Run your build twice without changing anything. If the second run does any work, find out why.</p>
+   <p>See <a href="https://sake92.github.io/deder/reference/caching.html">Task caching</a> for how it works in Deder today.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/blog/no-deadlocks.html">⬅️ How Deder runs concurrent commands without deadlocks</a> <span></span> <span></span>
+   </div>
+  </main>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>
