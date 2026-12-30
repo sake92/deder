@@ -1,24 +1,40 @@
 name: Refresh Context7 Docs
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - context7.json
-      - docs/content/**
-      - examples/**
+  # Once a day instead of on every push: Context7 allows only 10 refreshes per day.
+  schedule:
+    - cron: "47 3 * * *"
+  # A manual run always refreshes.
   workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
+  actions: read
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      # Compares with the last successful run, so changes from a failed run are picked up the next day.
+      - name: Check if the docs changed
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last_sha=$(gh run list --workflow context7-refresh.yml --branch main --status success --limit 1 --json headSha --jq '.[].headSha')
+          if [[ "$GITHUB_EVENT_NAME" == "schedule" ]] && git diff --quiet "$last_sha" HEAD -- context7.json docs/content examples; then
+            echo "No relevant changes since $last_sha, skipping the refresh."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
       # Configure CONTEXT7_API_KEY in repository Settings > Secrets and variables > Actions.
       - name: Trigger Context7 refresh
+        if: steps.changes.outputs.changed == 'true'
         env:
           CONTEXT7_API_KEY: ${{ secrets.CONTEXT7_API_KEY }}
           LIBRARY_NAME: /${{ github.repository }}
