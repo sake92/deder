@@ -1,0 +1,68 @@
+amends "@deder/DederProject.pkl"
+
+local const springPetclinic = new CreateJavaModules {
+  root = "."
+  id = "spring-petclinic"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-parameters"
+    }
+    bomDeps {
+      "org.springframework.boot:spring-boot-starter-parent:4.2.0"
+    }
+    deps {
+      "org.springframework.boot:spring-boot-starter-actuator"
+      "org.springframework.boot:spring-boot-starter-cache"
+      "org.springframework.boot:spring-boot-starter-data-jpa"
+      "org.springframework.boot:spring-boot-starter-thymeleaf"
+      "org.springframework.boot:spring-boot-starter-validation"
+      "org.springframework.boot:spring-boot-starter-webmvc"
+      "jakarta.xml.bind:jakarta.xml.bind-api"
+      "com.h2database:h2"
+      "com.github.ben-manes.caffeine:caffeine"
+      "com.mysql:mysql-connector-j,exclude=com.google.protobuf%protobuf-java"
+      "org.postgresql:postgresql"
+      "org.webjars:webjars-locator-lite"
+      "org.webjars.npm:bootstrap:5.3.9"
+      "org.webjars.npm:font-awesome:4.7.0"
+      "org.springframework.boot:spring-boot-devtools"
+    }
+    publish = true
+    pomSettings {
+      groupId = "org.springframework.samples"
+      artifactId = "spring-petclinic"
+      version = "4.0.0-SNAPSHOT"
+      description = "Parent pom providing dependency and plugin management for applications built with Maven"
+      url = "https://spring.io/projects/spring-boot/spring-petclinic"
+      licenses {
+        new PomLicense { name = "Apache License, Version 2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0" }
+      }
+      developers {
+        new PomDeveloper { id = "Spring"; name = "Spring"; email = "ask@spring.io" }
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Djunit.platform.listeners.uid.tracking.enabled=true"
+      "-Djunit.platform.listeners.uid.tracking.output.dir=target/maven-surefire-plugin-test-ids"
+    }
+    deps {
+      "org.springframework.boot:spring-boot-starter-data-jpa-test"
+      "org.springframework.boot:spring-boot-starter-webmvc-test"
+      "org.springframework.boot:spring-boot-testcontainers"
+      "org.springframework.boot:spring-boot-docker-compose"
+      "org.testcontainers:testcontainers-junit-jupiter"
+      "org.testcontainers:testcontainers-mysql"
+      "com.github.sbt.junit:jupiter-interface:0.20.0"
+    }
+  }
+}.get
+
+modules {
+  springPetclinic.main
+  springPetclinic.test
+}

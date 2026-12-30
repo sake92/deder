@@ -1,0 +1,2314 @@
+amends "@deder/DederProject.pkl"
+
+local const basePomSettings = new PomSettings {
+  groupId = "org.lichess"
+  version = "4.0"
+}
+
+repositories {
+  new MavenRepository { url = "https://jitpack.io" }
+  new MavenRepository { url = "https://raw.githubusercontent.com/lichess-org/lila-maven/master" }
+  new MavenRepository { url = "https://oss.sonatype.org/content/repositories/snapshots" }
+  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots" }
+}
+
+local const commonTemplate = new ScalaModule {
+  scalaVersion = "3.10.1"
+  semanticdbEnabled = true
+  scalacOptions {
+    "-unchecked"
+    "-deprecation"
+    "-indent"
+    "-feature"
+    "-language:postfixOps"
+    "-language:implicitConversions"
+    "-release:21"
+    "-Wimplausible-patterns"
+    "-Wunused:all"
+    "-Wunused:imports"
+    "-Wconf:msg=method ArrowAssoc in object Predef is deprecated:silent"
+    "-Wconf:msg=class ArrowAssoc is deprecated:silent"
+  }
+  javacOptions {
+    "--release"
+    "21"
+  }
+  sources {
+    "src/main"
+  }
+  deps {
+    "org.apache.pekko::pekko-actor:1.7.1"
+    "org.apache.pekko::pekko-stream:1.7.1"
+    "org.apache.pekko::pekko-slf4j:1.7.1"
+    "org.apache.pekko::pekko-actor-typed:1.7.1"
+    "org.playframework::play-ahc-ws-standalone:3.0.14"
+    "org.playframework::play-ws-standalone-json:3.0.14"
+    "com.softwaremill.common::tagging:2.3.5"
+    "com.github.lichess-org.scalalib::scalalib-core:11.13.2"
+    "com.github.lichess-org.scalalib::scalalib-model:11.13.2"
+    "com.github.lichess-org.scalalib::scalalib-play-json:11.13.2"
+    "com.github.lichess-org.scalalib::scalalib-lila:11.13.2"
+    "com.github.lichess-org.scalachess::scalachess:18.1.1"
+    "com.github.lichess-org.scalachess::scalachess-play-json:18.1.1"
+    "com.github.lichess-org.scalachess::scalachess-rating:18.1.1"
+    "com.github.lichess-org.scalachess::scalachess-tiebreak:18.1.1"
+    "org.playframework::play-json:3.0.6"
+    "com.github.lichess-org.liplay::play-logback:3.2.0"
+    "com.github.lichess-org:compression:4.0.0"
+    "com.roundeights::hasher:1.3.1"
+    "org.reactivemongo::reactivemongo:1.1.0-pekko.noshaded.RC22"
+    "com.maxmind.geoip2:geoip2:4.0.1"
+    "com.lihaoyi::scalatags:0.13.1"
+    "io.kamon::kamon-core:2.8.1"
+    "io.kamon::kamon-influxdb:2.8.1"
+    "io.kamon::kamon-system-metrics:2.8.1"
+    "com.github.blemale::scaffeine:5.3.0"
+    "com.github.ben-manes.caffeine:caffeine:3.3.1"
+    "io.lettuce:lettuce-core:7.9.0.RELEASE"
+    "org.uaparser::uap-scala:0.21.0"
+    "io.netty:netty-transport-native-epoll:4.2.22.Final"
+    "org.typelevel::cats-mtl:1.7.0"
+    "org.typelevel::cats-core:2.13.0"
+    "org.typelevel::alleycats-core:2.13.0"
+    "com.github.lichess-org.liplay::play:3.2.0"
+    "org.typelevel::kittens:3.5.0"
+  }
+  compileOnlyDeps {
+    "com.softwaremill.macwire::macros:2.6.7"
+    "com.softwaremill.macwire::util:2.6.7"
+  }
+}
+
+local const commonTestDeps: Listing<String> = new {
+  "com.github.lichess-org.scalachess::scalachess-test-kit:18.1.1"
+  "org.scalameta::munit:1.3.7"
+  "com.softwaremill.macwire::macros:2.6.7"
+  "com.softwaremill.macwire::util:2.6.7"
+}
+
+local const coreI18n = new CreateScalaModules {
+  root = "modules/coreI18n"
+  id = "coreI18n"
+  layout = "sbt"
+  template = (commonTemplate) {
+    pomSettings = (basePomSettings) {
+      artifactId = "corei18n"
+      description = "coreI18n"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const core = new CreateScalaModules {
+  root = "modules/core"
+  id = "core"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "io.mola.galimatias:galimatias:0.2.2-NF"
+      "org.reactivemongo::reactivemongo-actors-pekko:1.1.0-RC22"
+      "org.reactivemongo::reactivemongo-pekkostream:1.1.0-RC22"
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "core"
+      description = "core"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const mon = new CreateScalaModules {
+  root = "modules/mon"
+  id = "mon"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      core.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "mon"
+      description = "mon"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const tree = new CreateScalaModules {
+  root = "modules/tree"
+  id = "tree"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      core.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "tree"
+      description = "tree"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const markdown = new CreateScalaModules {
+  root = "modules/markdown"
+  id = "markdown"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.vladsch.flexmark:flexmark:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-tables:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-anchorlink:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-autolink:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-gfm-strikethrough:0.64.8"
+      "com.vladsch.flexmark:flexmark-html2md-converter:0.64.8"
+    }
+    moduleDeps {
+      core.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "markdown"
+      description = "markdown"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const common = new CreateScalaModules {
+  root = "modules/common"
+  id = "common"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "org.apache.commons:commons-text:1.15.0"
+    }
+    moduleDeps {
+      core.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "common"
+      description = "common"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const ui = new CreateScalaModules {
+  root = "modules/ui"
+  id = "ui"
+  layout = "sbt"
+  template = (commonTemplate) {
+    sources {
+      "src_generated/main"
+    }
+    moduleDeps {
+      core.main
+      coreI18n.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "ui"
+      description = "ui"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const i18n = new CreateScalaModules {
+  root = "modules/i18n"
+  id = "i18n"
+  layout = "sbt"
+  template = (commonTemplate) {
+    resources {
+      "resources_generated/main"
+    }
+    moduleDeps {
+      common.main
+      coreI18n.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "i18n"
+      description = "i18n"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    resources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const db = new CreateScalaModules {
+  root = "modules/db"
+  id = "db"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      common.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "db"
+      description = "db"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const irc = new CreateScalaModules {
+  root = "modules/irc"
+  id = "irc"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      common.main
+      mon.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "irc"
+      description = "irc"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const room = new CreateScalaModules {
+  root = "modules/room"
+  id = "room"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      common.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "room"
+      description = "room"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const learn = new CreateScalaModules {
+  root = "modules/learn"
+  id = "learn"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      db.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "learn"
+      description = "learn"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const push = new CreateScalaModules {
+  root = "modules/push"
+  id = "push"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.google.auth:google-auth-library-oauth2-http:1.61.0"
+    }
+    moduleDeps {
+      db.main
+      mon.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "push"
+      description = "push"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const rating = new CreateScalaModules {
+  root = "modules/rating"
+  id = "rating"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "org.apache.commons:commons-math3:3.6.1"
+    }
+    moduleDeps {
+      db.main
+      ui.main
+      mon.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "rating"
+      description = "rating"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      common.test
+    }
+  }
+}.get
+
+local const coordinate = new CreateScalaModules {
+  root = "modules/coordinate"
+  id = "coordinate"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      db.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "coordinate"
+      description = "coordinate"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const shutup = new CreateScalaModules {
+  root = "modules/shutup"
+  id = "shutup"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      db.main
+      mon.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "shutup"
+      description = "shutup"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const bookmark = new CreateScalaModules {
+  root = "modules/bookmark"
+  id = "bookmark"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      db.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "bookmark"
+      description = "bookmark"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const memo = new CreateScalaModules {
+  root = "modules/memo"
+  id = "memo"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.github.lenguyenthanh:scala-probabilistic-data-structures:0.0.2"
+    }
+    moduleDeps {
+      db.main
+      mon.main
+      markdown.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "memo"
+      description = "memo"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const gathering = new CreateScalaModules {
+  root = "modules/gathering"
+  id = "gathering"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      rating.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "gathering"
+      description = "gathering"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const pool = new CreateScalaModules {
+  root = "modules/pool"
+  id = "pool"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      rating.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "pool"
+      description = "pool"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const notify = new CreateScalaModules {
+  root = "modules/notify"
+  id = "notify"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "notify"
+      description = "notify"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const socket = new CreateScalaModules {
+  root = "modules/socket"
+  id = "socket"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "socket"
+      description = "socket"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const analyse = new CreateScalaModules {
+  root = "modules/analyse"
+  id = "analyse"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      tree.main
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "analyse"
+      description = "analyse"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      coreI18n.test
+    }
+  }
+}.get
+
+local const event = new CreateScalaModules {
+  root = "modules/event"
+  id = "event"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "event"
+      description = "event"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const streamer = new CreateScalaModules {
+  root = "modules/streamer"
+  id = "streamer"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      ui.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "streamer"
+      description = "streamer"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const fide = new CreateScalaModules {
+  root = "modules/fide"
+  id = "fide"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "fide"
+      description = "fide"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const appeal = new CreateScalaModules {
+  root = "modules/appeal"
+  id = "appeal"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "appeal"
+      description = "appeal"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const coach = new CreateScalaModules {
+  root = "modules/coach"
+  id = "coach"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      rating.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "coach"
+      description = "coach"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const pref = new CreateScalaModules {
+  root = "modules/pref"
+  id = "pref"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "pref"
+      description = "pref"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const msg = new CreateScalaModules {
+  root = "modules/msg"
+  id = "msg"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      coreI18n.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "msg"
+      description = "msg"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const game = new CreateScalaModules {
+  root = "modules/game"
+  id = "game"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      tree.main
+      rating.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "game"
+      description = "game"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      "com.github.lichess-org.scalachess::scalachess-test-kit:18.1.1"
+      "org.scalameta::munit:1.3.7"
+      "org.scalacheck::scalacheck:1.20.0"
+      "org.scalameta::munit-scalacheck:1.3.1"
+      "com.softwaremill.macwire::macros:2.6.7"
+      "com.softwaremill.macwire::util:2.6.7"
+    }
+  }
+}.get
+
+local const plan = new CreateScalaModules {
+  root = "modules/plan"
+  id = "plan"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "plan"
+      description = "plan"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const history = new CreateScalaModules {
+  root = "modules/history"
+  id = "history"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      rating.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "history"
+      description = "history"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const mailer = new CreateScalaModules {
+  root = "modules/mailer"
+  id = "mailer"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "org.playframework::play-mailer:10.1.0"
+    }
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "mailer"
+      description = "mailer"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const relation = new CreateScalaModules {
+  root = "modules/relation"
+  id = "relation"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "relation"
+      description = "relation"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const puzzle = new CreateScalaModules {
+  root = "modules/puzzle"
+  id = "puzzle"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      tree.main
+      memo.main
+      rating.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "puzzle"
+      description = "puzzle"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const web = new CreateScalaModules {
+  root = "modules/web"
+  id = "web"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.github.lichess-org.liplay::play-server:3.2.0"
+      "com.github.lichess-org.liplay::play-netty-server:3.2.0"
+      "io.kamon::kamon-prometheus:2.8.1"
+    }
+    moduleDeps {
+      ui.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "web"
+      description = "web"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const chat = new CreateScalaModules {
+  root = "modules/chat"
+  id = "chat"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "chat"
+      description = "chat"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const evalCache = new CreateScalaModules {
+  root = "modules/evalCache"
+  id = "evalCache"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      tree.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "evalcache"
+      description = "evalCache"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const opening = new CreateScalaModules {
+  root = "modules/opening"
+  id = "opening"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "opening"
+      description = "opening"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const video = new CreateScalaModules {
+  root = "modules/video"
+  id = "video"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "video"
+      description = "video"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const forum = new CreateScalaModules {
+  root = "modules/forum"
+  id = "forum"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "forum"
+      description = "forum"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const feed = new CreateScalaModules {
+  root = "modules/feed"
+  id = "feed"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "feed"
+      description = "feed"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const team = new CreateScalaModules {
+  root = "modules/team"
+  id = "team"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      room.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "team"
+      description = "team"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const lobby = new CreateScalaModules {
+  root = "modules/lobby"
+  id = "lobby"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      rating.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "lobby"
+      description = "lobby"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const timeline = new CreateScalaModules {
+  root = "modules/timeline"
+  id = "timeline"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "timeline"
+      description = "timeline"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const playban = new CreateScalaModules {
+  root = "modules/playban"
+  id = "playban"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "playban"
+      description = "playban"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const report = new CreateScalaModules {
+  root = "modules/report"
+  id = "report"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      ui.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "report"
+      description = "report"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const cms = new CreateScalaModules {
+  root = "modules/cms"
+  id = "cms"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "cms"
+      description = "cms"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const title = new CreateScalaModules {
+  root = "modules/title"
+  id = "title"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "title"
+      description = "title"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const jsBot = new CreateScalaModules {
+  root = "modules/jsBot"
+  id = "jsBot"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "jsbot"
+      description = "jsBot"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const user = new CreateScalaModules {
+  root = "modules/user"
+  id = "user"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      rating.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "user"
+      description = "user"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const study = new CreateScalaModules {
+  root = "modules/study"
+  id = "study"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      tree.main
+      memo.main
+      room.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "study"
+      description = "study"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      "com.github.lichess-org.scalachess::scalachess-test-kit:18.1.1"
+      "org.scalameta::munit:1.3.7"
+      "org.scalacheck::scalacheck:1.20.0"
+      "org.scalameta::munit-scalacheck:1.3.1"
+      "com.softwaremill.macwire::macros:2.6.7"
+      "com.softwaremill.macwire::util:2.6.7"
+    }
+    moduleDeps {
+      common.test
+    }
+  }
+}.get
+
+local const perfStat = new CreateScalaModules {
+  root = "modules/perfStat"
+  id = "perfStat"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      rating.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "perfstat"
+      description = "perfStat"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const oauth = new CreateScalaModules {
+  root = "modules/oauth"
+  id = "oauth"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      memo.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "oauth"
+      description = "oauth"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const search = new CreateScalaModules {
+  root = "modules/search"
+  id = "search"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.github.lichess-org.lila-search::client:3.6.2"
+    }
+    moduleDeps {
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "search"
+      description = "search"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const simul = new CreateScalaModules {
+  root = "modules/simul"
+  id = "simul"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      gathering.main
+      room.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "simul"
+      description = "simul"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const tournament = new CreateScalaModules {
+  root = "modules/tournament"
+  id = "tournament"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      gathering.main
+      room.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "tournament"
+      description = "tournament"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      coreI18n.test
+    }
+  }
+}.get
+
+local const swiss = new CreateScalaModules {
+  root = "modules/swiss"
+  id = "swiss"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      gathering.main
+      room.main
+      memo.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "swiss"
+      description = "swiss"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const fishnet = new CreateScalaModules {
+  root = "modules/fishnet"
+  id = "fishnet"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      analyse.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "fishnet"
+      description = "fishnet"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const insight = new CreateScalaModules {
+  root = "modules/insight"
+  id = "insight"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      analyse.main
+      game.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "insight"
+      description = "insight"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const explorer = new CreateScalaModules {
+  root = "modules/explorer"
+  id = "explorer"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      game.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "explorer"
+      description = "explorer"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const tv = new CreateScalaModules {
+  root = "modules/tv"
+  id = "tv"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      game.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "tv"
+      description = "tv"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const evaluation = new CreateScalaModules {
+  root = "modules/evaluation"
+  id = "evaluation"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      analyse.main
+      game.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "evaluation"
+      description = "evaluation"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const storm = new CreateScalaModules {
+  root = "modules/storm"
+  id = "storm"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      puzzle.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "storm"
+      description = "storm"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const activity = new CreateScalaModules {
+  root = "modules/activity"
+  id = "activity"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      puzzle.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "activity"
+      description = "activity"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const bot = new CreateScalaModules {
+  root = "modules/bot"
+  id = "bot"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      chat.main
+      game.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "bot"
+      description = "bot"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const setup = new CreateScalaModules {
+  root = "modules/setup"
+  id = "setup"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      lobby.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "setup"
+      description = "setup"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const irwin = new CreateScalaModules {
+  root = "modules/irwin"
+  id = "irwin"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      analyse.main
+      game.main
+      report.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "irwin"
+      description = "irwin"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const clas = new CreateScalaModules {
+  root = "modules/clas"
+  id = "clas"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.github.lenguyenthanh:scala-probabilistic-data-structures:0.0.2"
+    }
+    moduleDeps {
+      user.main
+      puzzle.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "clas"
+      description = "clas"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const round = new CreateScalaModules {
+  root = "modules/round"
+  id = "round"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      room.main
+      game.main
+      user.main
+      playban.main
+      pref.main
+      chat.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "round"
+      description = "round"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const recap = new CreateScalaModules {
+  root = "modules/recap"
+  id = "recap"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      user.main
+      game.main
+      puzzle.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "recap"
+      description = "recap"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const relay = new CreateScalaModules {
+  root = "modules/relay"
+  id = "relay"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      study.main
+      game.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "relay"
+      description = "relay"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      coreI18n.test
+    }
+  }
+}.get
+
+local const practice = new CreateScalaModules {
+  root = "modules/practice"
+  id = "practice"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      study.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "practice"
+      description = "practice"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const challenge = new CreateScalaModules {
+  root = "modules/challenge"
+  id = "challenge"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      game.main
+      room.main
+      oauth.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "challenge"
+      description = "challenge"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const security = new CreateScalaModules {
+  root = "modules/security"
+  id = "security"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      oauth.main
+      user.main
+      mailer.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "security"
+      description = "security"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const ublog = new CreateScalaModules {
+  root = "modules/ublog"
+  id = "ublog"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.github.lenguyenthanh:scala-probabilistic-data-structures:0.0.2"
+    }
+    moduleDeps {
+      search.main
+      report.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "ublog"
+      description = "ublog"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const gameSearch = new CreateScalaModules {
+  root = "modules/gameSearch"
+  id = "gameSearch"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      search.main
+      ui.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "gamesearch"
+      description = "gameSearch"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const forumSearch = new CreateScalaModules {
+  root = "modules/forumSearch"
+  id = "forumSearch"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      search.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "forumsearch"
+      description = "forumSearch"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const studySearch = new CreateScalaModules {
+  root = "modules/studySearch"
+  id = "studySearch"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      study.main
+      search.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "studysearch"
+      description = "studySearch"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const teamSearch = new CreateScalaModules {
+  root = "modules/teamSearch"
+  id = "teamSearch"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      search.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "teamsearch"
+      description = "teamSearch"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const tutor = new CreateScalaModules {
+  root = "modules/tutor"
+  id = "tutor"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      insight.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "tutor"
+      description = "tutor"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const mod = new CreateScalaModules {
+  root = "modules/mod"
+  id = "mod"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      evaluation.main
+      report.main
+      chat.main
+      user.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "mod"
+      description = "mod"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const racer = new CreateScalaModules {
+  root = "modules/racer"
+  id = "racer"
+  layout = "sbt"
+  template = (commonTemplate) {
+    moduleDeps {
+      storm.main
+      room.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "racer"
+      description = "racer"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const api = new CreateScalaModules {
+  root = "modules/api"
+  id = "api"
+  layout = "sbt"
+  template = (commonTemplate) {
+    deps {
+      "com.vladsch.flexmark:flexmark:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-tables:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-anchorlink:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-autolink:0.64.8"
+      "com.vladsch.flexmark:flexmark-ext-gfm-strikethrough:0.64.8"
+      "com.vladsch.flexmark:flexmark-html2md-converter:0.64.8"
+    }
+    moduleDeps {
+      core.main
+      coreI18n.main
+      common.main
+      ui.main
+      mon.main
+      tree.main
+      markdown.main
+      db.main
+      room.main
+      memo.main
+      rating.main
+      game.main
+      gathering.main
+      study.main
+      user.main
+      puzzle.main
+      analyse.main
+      report.main
+      pref.main
+      chat.main
+      playban.main
+      lobby.main
+      mailer.main
+      oauth.main
+      search.main
+      insight.main
+      evaluation.main
+      storm.main
+      relay.main
+      tutor.main
+      security.main
+      tournament.main
+      plan.main
+      round.main
+      swiss.main
+      fishnet.main
+      mod.main
+      challenge.main
+      web.main
+      team.main
+      forum.main
+      streamer.main
+      simul.main
+      activity.main
+      msg.main
+      ublog.main
+      notify.main
+      clas.main
+      perfStat.main
+      opening.main
+      timeline.main
+      setup.main
+      video.main
+      fide.main
+      title.main
+      push.main
+      pool.main
+      relation.main
+      tv.main
+      coordinate.main
+      feed.main
+      history.main
+      recap.main
+      shutup.main
+      appeal.main
+      irc.main
+      explorer.main
+      learn.main
+      event.main
+      coach.main
+      practice.main
+      evalCache.main
+      irwin.main
+      bot.main
+      racer.main
+      cms.main
+      i18n.main
+      jsBot.main
+      socket.main
+      bookmark.main
+      studySearch.main
+      gameSearch.main
+      forumSearch.main
+      teamSearch.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "api"
+      description = "api"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {
+      "src/test"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const lila = new CreateScalaModules {
+  root = "."
+  id = "lila"
+  layout = "sbt"
+  template = (commonTemplate) {
+    sources = new Listing {
+      "app"
+      "src_generated/main"
+    }
+    resources {
+      "conf"
+    }
+    deps = new Listing {
+      "org.apache.pekko::pekko-actor:1.7.1"
+      "org.apache.pekko::pekko-stream:1.7.1"
+      "org.apache.pekko::pekko-slf4j:1.7.1"
+      "org.apache.pekko::pekko-actor-typed:1.7.1"
+      "org.playframework::play-ahc-ws-standalone:3.0.14"
+      "org.playframework::play-ws-standalone-json:3.0.14"
+      "com.softwaremill.common::tagging:2.3.5"
+      "com.github.lichess-org.scalalib::scalalib-core:11.13.2"
+      "com.github.lichess-org.scalalib::scalalib-model:11.13.2"
+      "com.github.lichess-org.scalalib::scalalib-play-json:11.13.2"
+      "com.github.lichess-org.scalalib::scalalib-lila:11.13.2"
+      "com.github.lichess-org.scalachess::scalachess:18.1.1"
+      "com.github.lichess-org.scalachess::scalachess-play-json:18.1.1"
+      "com.github.lichess-org.scalachess::scalachess-rating:18.1.1"
+      "com.github.lichess-org.scalachess::scalachess-tiebreak:18.1.1"
+      "org.playframework::play-json:3.0.6"
+      "com.github.lichess-org.liplay::play-logback:3.2.0"
+      "com.github.lichess-org:compression:4.0.0"
+      "com.roundeights::hasher:1.3.1"
+      "org.reactivemongo::reactivemongo:1.1.0-pekko.noshaded.RC22"
+      "com.maxmind.geoip2:geoip2:4.0.1"
+      "com.lihaoyi::scalatags:0.13.1"
+      "io.kamon::kamon-core:2.8.1"
+      "io.kamon::kamon-influxdb:2.8.1"
+      "io.kamon::kamon-system-metrics:2.8.1"
+      "com.github.blemale::scaffeine:5.3.0"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "io.lettuce:lettuce-core:7.9.0.RELEASE"
+      "org.uaparser::uap-scala:0.21.0"
+      "io.netty:netty-transport-native-epoll:4.2.22.Final"
+      "org.typelevel::cats-mtl:1.7.0"
+    }
+    moduleDeps {
+      api.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "lila"
+      description = "lila"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+    resources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+modules {
+  ...coreI18n.all
+  ...core.all
+  ...mon.all
+  ...tree.all
+  ...markdown.all
+  ...common.all
+  ...ui.all
+  ...i18n.all
+  ...db.all
+  ...irc.all
+  ...room.all
+  ...learn.all
+  ...push.all
+  ...rating.all
+  ...coordinate.all
+  ...shutup.all
+  ...bookmark.all
+  ...memo.all
+  ...gathering.all
+  ...pool.all
+  ...notify.all
+  ...socket.all
+  ...analyse.all
+  ...event.all
+  ...streamer.all
+  ...fide.all
+  ...appeal.all
+  ...coach.all
+  ...pref.all
+  ...msg.all
+  ...game.all
+  ...plan.all
+  ...history.all
+  ...mailer.all
+  ...relation.all
+  ...puzzle.all
+  ...web.all
+  ...chat.all
+  ...evalCache.all
+  ...opening.all
+  ...video.all
+  ...forum.all
+  ...feed.all
+  ...team.all
+  ...lobby.all
+  ...timeline.all
+  ...playban.all
+  ...report.all
+  ...cms.all
+  ...title.all
+  ...jsBot.all
+  ...user.all
+  ...study.all
+  ...perfStat.all
+  ...oauth.all
+  ...search.all
+  ...simul.all
+  ...tournament.all
+  ...swiss.all
+  ...fishnet.all
+  ...insight.all
+  ...explorer.all
+  ...tv.all
+  ...evaluation.all
+  ...storm.all
+  ...activity.all
+  ...bot.all
+  ...setup.all
+  ...irwin.all
+  ...clas.all
+  ...round.all
+  ...recap.all
+  ...relay.all
+  ...practice.all
+  ...challenge.all
+  ...security.all
+  ...ublog.all
+  ...gameSearch.all
+  ...forumSearch.all
+  ...studySearch.all
+  ...teamSearch.all
+  ...tutor.all
+  ...mod.all
+  ...racer.all
+  ...api.all
+  ...lila.all
+}

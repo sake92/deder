@@ -665,6 +665,22 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(plan.copies, Map(dir / "i18n/en.ser" -> managed / "i18n/en.ser"))
     }
 
+    test("generated properties that differ only in their timestamp are the same") {
+        def mainDirs(properties: String*) = {
+            val root = os.temp.dir()
+            val exports = properties.zipWithIndex.map { (content, i) =>
+                val managed = root / s"p$i" / "target/resource_managed/main"
+                os.write(managed / "app.properties", content, createFolders = true)
+                val pe = baseModule(s"p$i", (root / s"p$i").toString, "app")
+                pe.copy(payload = pe.payload.copy(managedResourceDirs = Seq(managed.toString),
+                    managedResources = Seq((managed / "app.properties").toString)))
+            }
+            GeneratedSources.plan(Seq(GeneratedSources.Group("app", root, exports))).dirs.values.toSet.size
+        }
+        assertEquals(mainDirs("#Wed Dec 30 17:49:02 CET 2026\nversion=1\n", "#Wed Dec 30 17:49:03 CET 2026\nversion=1\n"), 1)
+        assertEquals(mainDirs("#Wed Dec 30 17:49:02 CET 2026\nversion=1\n", "#Wed Dec 30 17:49:02 CET 2026\nversion=2\n"), 2)
+    }
+
     private def dep(org: String, name: String, configurations: Option[String], excludes: Seq[DependencyExcludeExport] = Seq.empty) =
         DependencyExport(org, name, "1.0", Map.empty, configurations, excludes, crossVersion = "none")
 

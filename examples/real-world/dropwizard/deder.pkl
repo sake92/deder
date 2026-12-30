@@ -1,0 +1,3221 @@
+amends "@deder/DederProject.pkl"
+
+repositories {
+  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots/" }
+}
+
+local const boms: Listing<String> = new {
+  "com.fasterxml.jackson:jackson-bom:2.23.0"
+  "org.jdbi:jdbi3-bom:3.55.0"
+  "org.eclipse.jetty:jetty-bom:12.1.16"
+  "org.eclipse.jetty.ee10:jetty-ee10-bom:12.1.16"
+  "org.glassfish.jersey:jersey-bom:3.1.12"
+  "io.dropwizard.metrics:metrics-bom:4.2.40"
+  "org.slf4j:slf4j-bom:2.0.20"
+  "org.junit:junit-bom:5.14.5"
+  "org.mockito:mockito-bom:5.25.0"
+}
+
+local const managedVersions: Listing<String> = new {
+  "org.apache.commons:commons-text:1.15.0"
+  "org.apache.commons:commons-lang3:3.22.0"
+  "com.google.guava:guava:33.8.0-jre"
+  "com.google.guava:guava-testlib:33.8.0-jre"
+  "com.github.ben-manes.caffeine:caffeine:3.3.1"
+  "com.google.errorprone:error_prone_annotations:2.42.0"
+  "org.jspecify:jspecify:1.0.1"
+  "net.sourceforge.argparse4j:argparse4j:0.9.0"
+  "org.conscrypt:conscrypt-openjdk-uber:2.10.0"
+  "org.hibernate.validator:hibernate-validator:8.0.5.Final"
+  "org.glassfish.expressly:expressly:5.0.0"
+  "jakarta.el:jakarta.el-api:5.0.1"
+  "jakarta.activation:jakarta.activation-api:2.1.4"
+  "jakarta.annotation:jakarta.annotation-api:2.1.1"
+  "jakarta.inject:jakarta.inject-api:2.0.1.MR"
+  "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
+  "jakarta.servlet:jakarta.servlet-api:6.0.0"
+  "jakarta.validation:jakarta.validation-api:3.0.2"
+  "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+  "jakarta.persistence:jakarta.persistence-api:3.1.0"
+  "org.apache.httpcomponents.client5:httpclient5:5.6.5"
+  "org.apache.httpcomponents.core5:httpcore5:5.5"
+  "commons-codec:commons-codec:1.23.0"
+  "org.apache.commons:commons-collections4:4.6.0"
+  "org.apache.tomcat:tomcat-jdbc:11.0.30"
+  "com.h2database:h2:2.5.252"
+  "org.jboss.logging:jboss-logging:3.6.3.Final"
+  "org.hibernate.orm:hibernate-core:6.6.59.Final"
+  "org.javassist:javassist:3.33.0-GA"
+  "com.fasterxml:classmate:1.8.0"
+  "net.bytebuddy:byte-buddy:1.18.17-jdk5"
+  "org.liquibase:liquibase-core:4.33.0"
+  "com.mattbertolini:liquibase-slf4j:5.1.0"
+  "com.github.spullara.mustache.java:compiler:0.9.14"
+  "org.freemarker:freemarker:2.3.35"
+  "org.eclipse.jetty.toolchain.setuid:jetty-setuid-jna:2.0.3"
+  "org.glassfish.hk2:hk2-api:3.0.6"
+  "org.glassfish.hk2:hk2-locator:3.0.6"
+  "org.glassfish.hk2:hk2-utils:3.0.6"
+  "org.glassfish.hk2.external:aopalliance-repackaged:3.0.6"
+  "ch.qos.logback:logback-core:1.6.8"
+  "ch.qos.logback:logback-classic:1.6.8"
+  "ch.qos.logback.access:logback-access-common:2.0.16"
+  "io.dropwizard.logback:logback-throttling-appender:1.6.0"
+  "org.assertj:assertj-core:3.27.7"
+  "org.bouncycastle:bcprov-jdk18on:1.87"
+  "org.awaitility:awaitility:4.4.0"
+}
+
+local const dropwizardUtil = new CreateJavaModules {
+  root = "dropwizard-util"
+  id = "dropwizard-util"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "org.jspecify:jspecify:1.0.1"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-util"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-util"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-util"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-util"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-util"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardJackson = new CreateJavaModules {
+  root = "dropwizard-jackson"
+  id = "dropwizard-jackson"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+      "-parameters"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "com.google.guava:guava:33.8.0-jre"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "com.fasterxml.jackson.core:jackson-core"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.fasterxml.jackson.datatype:jackson-datatype-guava"
+      "com.fasterxml.jackson.datatype:jackson-datatype-jsr310"
+      "com.fasterxml.jackson.datatype:jackson-datatype-jdk8"
+      "com.fasterxml.jackson.module:jackson-module-parameter-names"
+      "com.fasterxml.jackson.module:jackson-module-blackbird"
+      "org.slf4j:slf4j-api"
+      "org.jspecify:jspecify:1.0.1"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardUtil.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-jackson"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jackson"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jackson"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jackson"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jackson"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardValidation = new CreateJavaModules {
+  root = "dropwizard-validation"
+  id = "dropwizard-validation"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml:classmate:1.8.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.hibernate.validator:hibernate-validator:8.0.5.Final"
+      "com.google.guava:guava:33.8.0-jre"
+      "org.slf4j:slf4j-api"
+      "org.jspecify:jspecify:1.0.1"
+      "org.glassfish.expressly:expressly:5.0.0"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardUtil.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-validation"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-validation"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-validation"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-validation"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-validation"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "ch.qos.logback:logback-core:1.6.8"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardConfiguration = new CreateJavaModules {
+  root = "dropwizard-configuration"
+  id = "dropwizard-configuration"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-core"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.fasterxml.jackson.dataformat:jackson-dataformat-yaml"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.apache.commons:commons-text:1.15.0"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-configuration"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-configuration"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-configuration"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-configuration"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-configuration"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+    }
+  }
+}.get
+
+local const dropwizardLogging = new CreateJavaModules {
+  root = "dropwizard-logging"
+  id = "dropwizard-logging"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-logback"
+      "org.slf4j:slf4j-api"
+      "org.slf4j:jul-to-slf4j"
+      "ch.qos.logback:logback-core:1.6.8"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-core"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "org.jspecify:jspecify:1.0.1"
+      "com.google.errorprone:error_prone_annotations:2.42.0"
+      "io.dropwizard.logback:logback-throttling-appender:1.6.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.slf4j:log4j-over-slf4j"
+      "org.slf4j:jcl-over-slf4j"
+      "org.eclipse.jetty:jetty-util"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardUtil.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-logging"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-logging"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-logging"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-logging"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-logging"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.apache.commons:commons-text:1.15.0"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+    }
+  }
+}.get
+
+local const dropwizardLifecycle = new CreateJavaModules {
+  root = "dropwizard-lifecycle"
+  id = "dropwizard-lifecycle"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.slf4j:slf4j-api"
+      "org.eclipse.jetty:jetty-server"
+      "org.eclipse.jetty:jetty-util"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "io.dropwizard.metrics:metrics-core"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardUtil.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-lifecycle"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-lifecycle"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-lifecycle"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-lifecycle"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-lifecycle"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardMetrics = new CreateJavaModules {
+  root = "dropwizard-metrics"
+  id = "dropwizard-metrics"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.slf4j:slf4j-api"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardLifecycle.main
+      dropwizardJackson.main
+      dropwizardUtil.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-metrics"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardLogging.main
+      dropwizardConfiguration.main
+    }
+  }
+}.get
+
+local const dropwizardJersey = new CreateJavaModules {
+  root = "dropwizard-jersey"
+  id = "dropwizard-jersey"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.glassfish.jersey.core:jersey-server"
+      "org.glassfish.jersey.ext:jersey-metainf-services"
+      "org.glassfish.jersey.inject:jersey-hk2"
+      "org.javassist:javassist:3.33.0-GA"
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-jersey3"
+      "org.jspecify:jspecify:1.0.1"
+      "com.google.guava:guava:33.8.0-jre"
+      "com.fasterxml:classmate:1.8.0"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-core"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider"
+      "jakarta.annotation:jakarta.annotation-api:2.1.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.glassfish.hk2:hk2-api:3.0.6"
+      "jakarta.inject:jakarta.inject-api:2.0.1.MR"
+      "org.glassfish.jersey.containers:jersey-container-servlet"
+      "org.glassfish.jersey.containers:jersey-container-servlet-core"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.glassfish.jersey.core:jersey-client"
+      "org.hibernate.validator:hibernate-validator:8.0.5.Final"
+      "org.slf4j:slf4j-api"
+      "org.eclipse.jetty:jetty-io"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardUtil.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-jersey"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jersey"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jersey"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jersey"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jersey"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.glassfish.jersey.test-framework:jersey-test-framework-core"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-grizzly2"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-jetty"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardLogging.main
+    }
+  }
+}.get
+
+local const dropwizardServlets = new CreateJavaModules {
+  root = "dropwizard-servlets"
+  id = "dropwizard-servlets"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.slf4j:slf4j-api"
+      "io.dropwizard.metrics:metrics-annotation"
+      "io.dropwizard.metrics:metrics-core"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "org.eclipse.jetty:jetty-http"
+      "org.eclipse.jetty:jetty-io"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardUtil.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-servlets"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-servlets"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-servlets"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-servlets"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-servlets"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    resources {
+      "src/test/more-resources"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.mockito:mockito-subclass"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+      "org.eclipse.jetty:jetty-util"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardJetty = new CreateJavaModules {
+  root = "dropwizard-jetty"
+  id = "dropwizard-jetty"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-jetty12"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-core"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.eclipse.jetty:jetty-io"
+      "org.eclipse.jetty:jetty-security"
+      "org.eclipse.jetty:jetty-server"
+      "org.eclipse.jetty:jetty-util"
+      "org.slf4j:slf4j-api"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+      "org.eclipse.jetty:jetty-http"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardUtil.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-jetty"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jetty"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jetty"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jetty"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jetty"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.mockito:mockito-junit-jupiter"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlets"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+      dropwizardLogging.main
+    }
+  }
+}.get
+
+local const dropwizardHealth = new CreateJavaModules {
+  root = "dropwizard-health"
+  id = "dropwizard-health"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "io.dropwizard.metrics:metrics-core"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.slf4j:slf4j-api"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.glassfish.jersey.core:jersey-client"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "org.eclipse.jetty:jetty-http"
+      "org.eclipse.jetty:jetty-util"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardLifecycle.main
+      dropwizardJackson.main
+      dropwizardUtil.main
+      dropwizardJetty.main
+      dropwizardJersey.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-health"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-health"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-health"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-health"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-health"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.mockito:mockito-junit-jupiter"
+      "ch.qos.logback:logback-core:1.6.8"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+    }
+  }
+}.get
+
+local const dropwizardRequestLogging = new CreateJavaModules {
+  root = "dropwizard-request-logging"
+  id = "dropwizard-request-logging"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "ch.qos.logback:logback-classic:1.6.8"
+      "ch.qos.logback:logback-core:1.6.8"
+      "ch.qos.logback.access:logback-access-common:2.0.16"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "org.eclipse.jetty:jetty-http"
+      "org.eclipse.jetty:jetty-server"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+      "org.eclipse.jetty:jetty-security"
+      "org.eclipse.jetty:jetty-session"
+      "org.eclipse.jetty:jetty-util"
+      "org.slf4j:slf4j-api"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardLogging.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-request-logging"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-request-logging"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-request-logging"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-request-logging"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-request-logging"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+    }
+  }
+}.get
+
+local const dropwizardCore = new CreateJavaModules {
+  root = "dropwizard-core"
+  id = "dropwizard-core"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-annotation"
+      "io.dropwizard.metrics:metrics-jetty12"
+      "io.dropwizard.metrics:metrics-jetty12-ee10"
+      "io.dropwizard.metrics:metrics-jvm"
+      "io.dropwizard.metrics:metrics-jmx"
+      "io.dropwizard.metrics:metrics-jakarta-servlets"
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "net.sourceforge.argparse4j:argparse4j:0.9.0"
+      "org.eclipse.jetty:jetty-security"
+      "org.eclipse.jetty:jetty-server"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+      "org.eclipse.jetty:jetty-util"
+      "org.eclipse.jetty.toolchain.setuid:jetty-setuid-jna:2.0.3"
+      "jakarta.inject:jakarta.inject-api:2.0.1.MR"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.glassfish.jersey.ext:jersey-bean-validation"
+      "org.slf4j:slf4j-api"
+      "org.hibernate.validator:hibernate-validator:8.0.5.Final"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardUtil.main
+      dropwizardJackson.main
+      dropwizardValidation.main
+      dropwizardConfiguration.main
+      dropwizardLogging.main
+      dropwizardMetrics.main
+      dropwizardJersey.main
+      dropwizardServlets.main
+      dropwizardJetty.main
+      dropwizardLifecycle.main
+      dropwizardHealth.main
+      dropwizardRequestLogging.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-core"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-core"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-core"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-core"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-core"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-inmemory"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardTesting = new CreateJavaModules {
+  root = "dropwizard-testing"
+  id = "dropwizard-testing"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-annotation"
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.fasterxml.jackson.datatype:jackson-datatype-guava"
+      "com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider"
+      "org.jspecify:jspecify:1.0.1"
+      "org.slf4j:slf4j-api"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "net.sourceforge.argparse4j:argparse4j:0.9.0"
+      "com.google.guava:guava:33.8.0-jre"
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.platform:junit-platform-commons"
+      "org.eclipse.jetty:jetty-server"
+      "org.glassfish.jersey.containers:jersey-container-servlet-core"
+      "org.glassfish.jersey.connectors:jersey-apache5-connector"
+      "org.apache.httpcomponents.client5:httpclient5:5.6.5"
+      "org.glassfish.jersey.core:jersey-client"
+      "org.glassfish.jersey.core:jersey-server"
+      "org.eclipse.jetty:jetty-io"
+      "org.glassfish.jersey.test-framework:jersey-test-framework-core"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-inmemory"
+      "jakarta.activation:jakarta.activation-api:2.1.4"
+      "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
+    }
+    compileOnlyDeps {
+      "jakarta.persistence:jakarta.persistence-api:3.1.0"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.hibernate.orm:hibernate-core:6.6.59.Final"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+      dropwizardCore.main
+      dropwizardJackson.main
+      dropwizardJersey.main
+      dropwizardJetty.main
+      dropwizardLifecycle.main
+      dropwizardLogging.main
+      dropwizardUtil.main
+      dropwizardServlets.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-testing"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-testing"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-testing"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-testing"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-testing"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "jakarta.persistence:jakarta.persistence-api:3.1.0"
+      "org.junit.platform:junit-platform-testkit"
+      "org.junit.platform:junit-platform-engine"
+      "org.mockito:mockito-core"
+      "org.mockito:mockito-junit-jupiter"
+      "org.assertj:assertj-core:3.27.7"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-grizzly2"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-jetty"
+      "org.hibernate.orm:hibernate-core:6.6.59.Final"
+      "com.h2database:h2:2.5.252"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardClient = new CreateJavaModules {
+  root = "dropwizard-client"
+  id = "dropwizard-client"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.glassfish.jersey.core:jersey-client"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.apache.httpcomponents.client5:httpclient5:5.6.5"
+      "org.apache.httpcomponents.core5:httpcore5:5.5"
+      "io.dropwizard.metrics:metrics-httpclient5"
+      "org.slf4j:slf4j-api"
+    }
+    compileOnlyDeps {
+      "org.eclipse.jetty:jetty-util"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+      dropwizardCore.main
+      dropwizardJackson.main
+      dropwizardJersey.main
+      dropwizardLifecycle.main
+      dropwizardUtil.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-client"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-client"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-client"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-client"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-client"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.eclipse.jetty:jetty-util"
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.glassfish.jersey.ext.rx:jersey-rx-client-rxjava2"
+      "org.bouncycastle:bcprov-jdk18on:1.87"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardTesting.main
+    }
+  }
+}.get
+
+local const dropwizardDb = new CreateJavaModules {
+  root = "dropwizard-db"
+  id = "dropwizard-db"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.apache.tomcat:tomcat-jdbc:11.0.30"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardLifecycle.main
+      dropwizardUtil.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-db"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-db"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-db"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-db"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-db"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.h2database:h2:2.5.252"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardJersey.main
+      dropwizardConfiguration.main
+    }
+  }
+}.get
+
+local const dropwizardJdbi3 = new CreateJavaModules {
+  root = "dropwizard-jdbi3"
+  id = "dropwizard-jdbi3"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-annotation"
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.jdbi:jdbi3-core"
+      "org.jdbi:jdbi3-sqlobject"
+      "org.jdbi:jdbi3-guava"
+      "io.dropwizard.metrics:metrics-jdbi3"
+      "org.slf4j:slf4j-api"
+      "org.jspecify:jspecify:1.0.1"
+    }
+    compileOnlyDeps {
+      "org.eclipse.jetty:jetty-util"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardDb.main
+      dropwizardJersey.main
+      dropwizardLifecycle.main
+      dropwizardLogging.main
+      dropwizardUtil.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-jdbi3"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jdbi3"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jdbi3"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jdbi3"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-jdbi3"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.eclipse.jetty:jetty-util"
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.h2database:h2:2.5.252"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardMigrations = new CreateJavaModules {
+  root = "dropwizard-migrations"
+  id = "dropwizard-migrations"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    mainClass = "org.h2.tools.RunScript"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "org.jspecify:jspecify:1.0.1"
+      "org.liquibase:liquibase-core:4.33.0,exclude=javax.xml.bind%jaxb-api,exclude=org.apache.commons%commons-collections4"
+      "com.mattbertolini:liquibase-slf4j:5.1.0"
+      "net.sourceforge.argparse4j:argparse4j:0.9.0"
+      "org.apache.commons:commons-collections4:4.6.0"
+      "org.slf4j:slf4j-api"
+      "org.apache.tomcat:tomcat-jdbc:11.0.30"
+      "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardDb.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-migrations"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-migrations"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-migrations"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-migrations"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-migrations"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.jdbi:jdbi3-core"
+      "org.mockito:mockito-core"
+      "com.h2database:h2:2.5.252"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardHibernate = new CreateJavaModules {
+  root = "dropwizard-hibernate"
+  id = "dropwizard-hibernate"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.fasterxml.jackson.datatype:jackson-datatype-hibernate6,exclude=jakarta.transaction%jakarta.transaction-api"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "jakarta.persistence:jakarta.persistence-api:3.1.0"
+      "org.glassfish.jersey.core:jersey-server"
+      "org.glassfish.jersey.core:jersey-client"
+      "net.bytebuddy:byte-buddy:1.18.17-jdk5"
+      "org.hibernate.orm:hibernate-core:6.6.59.Final"
+      "jakarta.activation:jakarta.activation-api:2.1.4"
+      "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
+      "org.slf4j:slf4j-api"
+      "org.apache.tomcat:tomcat-jdbc:11.0.30"
+    }
+    compileOnlyDeps {
+      "org.glassfish.jersey.core:jersey-common"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+      dropwizardCore.main
+      dropwizardDb.main
+      dropwizardJackson.main
+      dropwizardJersey.main
+      dropwizardLifecycle.main
+      dropwizardLogging.main
+      dropwizardUtil.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-hibernate"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-hibernate"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-hibernate"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-hibernate"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-hibernate"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.glassfish.jersey.core:jersey-common"
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.h2database:h2:2.5.252"
+      "org.glassfish.jersey.test-framework:jersey-test-framework-core"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-inmemory"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardTesting.main
+    }
+  }
+}.get
+
+local const dropwizardAuth = new CreateJavaModules {
+  root = "dropwizard-auth"
+  id = "dropwizard-auth"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-caffeine"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.annotation:jakarta.annotation-api:2.1.1"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "jakarta.inject:jakarta.inject-api:2.0.1.MR"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.glassfish.jersey.core:jersey-server"
+      "org.glassfish.jersey.containers:jersey-container-servlet-core"
+      "org.slf4j:slf4j-api"
+      "org.eclipse.jetty:jetty-security"
+      "org.eclipse.jetty:jetty-server"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJersey.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-auth"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-auth"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-auth"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-auth"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-auth"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.glassfish.jersey.test-framework:jersey-test-framework-core"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-grizzly2"
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.mockito:mockito-junit-jupiter"
+      "com.google.guava:guava-testlib:33.8.0-jre"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardLogging.main
+    }
+  }
+}.get
+
+local const dropwizardForms = new CreateJavaModules {
+  root = "dropwizard-forms"
+  id = "dropwizard-forms"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.glassfish.jersey.media:jersey-media-multipart"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardJersey.main
+      dropwizardLogging.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-forms"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-forms"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-forms"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-forms"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-forms"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardViews = new CreateJavaModules {
+  root = "dropwizard-views"
+  id = "dropwizard-views"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.glassfish.jersey.core:jersey-server"
+      "org.slf4j:slf4j-api"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardJersey.main
+      dropwizardUtil.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-views"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardViewsFreemarker = new CreateJavaModules {
+  root = "dropwizard-views-freemarker"
+  id = "dropwizard-views-freemarker"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.glassfish.jersey.core:jersey-server"
+      "org.freemarker:freemarker:2.3.35"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "org.jspecify:jspecify:1.0.1"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardJersey.main
+      dropwizardLogging.main
+      dropwizardViews.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-views-freemarker"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-freemarker"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-freemarker"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-freemarker"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-freemarker"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.glassfish.jersey.test-framework:jersey-test-framework-core"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-inmemory"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardViewsMustache = new CreateJavaModules {
+  root = "dropwizard-views-mustache"
+  id = "dropwizard-views-mustache"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.glassfish.jersey.core:jersey-server"
+      "com.github.spullara.mustache.java:compiler:0.9.14"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "org.jspecify:jspecify:1.0.1"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJersey.main
+      dropwizardLogging.main
+      dropwizardViews.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-views-mustache"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-mustache"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-mustache"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-mustache"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-views-mustache"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.glassfish.jersey.test-framework:jersey-test-framework-core"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-inmemory"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardMetricsGraphite = new CreateJavaModules {
+  root = "dropwizard-metrics-graphite"
+  id = "dropwizard-metrics-graphite"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-graphite"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardMetrics.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-metrics-graphite"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics-graphite"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics-graphite"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics-graphite"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-metrics-graphite"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+    }
+  }
+}.get
+
+local const dropwizardAssets = new CreateJavaModules {
+  root = "dropwizard-assets"
+  id = "dropwizard-assets"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "org.slf4j:slf4j-api"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardJetty.main
+      dropwizardServlets.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-assets"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-assets"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-assets"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-assets"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-assets"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const dropwizardHttp2 = new CreateJavaModules {
+  root = "dropwizard-http2"
+  id = "dropwizard-http2"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-jetty12"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.eclipse.jetty:jetty-alpn-server"
+      "org.eclipse.jetty:jetty-io"
+      "org.eclipse.jetty:jetty-server"
+      "org.eclipse.jetty:jetty-http"
+      "org.eclipse.jetty:jetty-util"
+      "org.eclipse.jetty.http2:jetty-http2-server"
+      "org.eclipse.jetty:jetty-alpn-java-server"
+      "org.eclipse.jetty:jetty-alpn-java-client"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJetty.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-http2"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-http2"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-http2"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-http2"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-http2"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.conscrypt:conscrypt-openjdk-uber:2.10.0"
+      "org.eclipse.jetty.http2:jetty-http2-client"
+      "org.eclipse.jetty:jetty-client"
+      "org.eclipse.jetty.http2:jetty-http2-client-transport"
+      "org.eclipse.jetty:jetty-alpn-conscrypt-server"
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+      dropwizardTesting.main
+      dropwizardJersey.main
+      dropwizardCore.main
+      dropwizardLogging.main
+    }
+  }
+}.get
+
+local const dropwizardJsonLogging = new CreateJavaModules {
+  root = "dropwizard-json-logging"
+  id = "dropwizard-json-logging"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-core"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "ch.qos.logback:logback-core:1.6.8"
+      "ch.qos.logback.access:logback-access-common:2.0.16"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "org.jspecify:jspecify:1.0.1"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "org.slf4j:slf4j-api"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardJackson.main
+      dropwizardLogging.main
+      dropwizardValidation.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-json-logging"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-json-logging"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-json-logging"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-json-logging"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-json-logging"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core"
+      "org.awaitility:awaitility:4.4.0"
+      "org.eclipse.jetty:jetty-session"
+      "org.eclipse.jetty:jetty-http"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+      "org.eclipse.jetty:jetty-server"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+      dropwizardRequestLogging.main
+    }
+  }
+}.get
+
+local const dropwizardUnixSocket = new CreateJavaModules {
+  root = "dropwizard-unix-socket"
+  id = "dropwizard-unix-socket"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.eclipse.jetty:jetty-unixdomain-server"
+      "org.eclipse.jetty:jetty-server"
+      "org.eclipse.jetty:jetty-io"
+      "org.eclipse.jetty:jetty-util"
+      "io.dropwizard.metrics:metrics-core"
+      "io.dropwizard.metrics:metrics-jetty12"
+      "org.jspecify:jspecify:1.0.1"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "org.slf4j:slf4j-api"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardUtil.main
+      dropwizardJetty.main
+    }
+    publish = true
+    pomSettings {
+      groupId = "io.dropwizard"
+      artifactId = "dropwizard-unix-socket"
+      version = "5.0.4-SNAPSHOT"
+      description = "Dropwizard is a Java framework for developing ops-friendly, high-performance, RESTful web applications."
+      url = "http://www.dropwizard.io/5.0.4-SNAPSHOT/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-unix-socket"
+      licenses {
+        new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
+      }
+      developers {
+        new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
+        new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
+        new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+        new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+        new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
+        new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+        new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
+        new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
+        new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+        new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+        new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+        new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
+        new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+      }
+      scm {
+        url = "https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-unix-socket"
+        connection = "scm:git:https://github.com/dropwizard/dropwizard/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-unix-socket"
+        developerConnection = "scm:git:git@github.com:dropwizard/dropwizard.git/dropwizard-bom/dropwizard-dependencies/dropwizard-parent/dropwizard-unix-socket"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.eclipse.jetty:jetty-client"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardTesting.main
+      dropwizardCore.main
+      dropwizardJersey.main
+    }
+  }
+}.get
+
+local const dropwizardExample = new CreateJavaModules {
+  root = "dropwizard-example"
+  id = "dropwizard-example"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    mainClass = "com.example.helloworld.HelloWorldApplication"
+    bomDeps {
+      "com.fasterxml.jackson:jackson-bom:2.23.0"
+      "org.jdbi:jdbi3-bom:3.55.0"
+      "org.eclipse.jetty:jetty-bom:12.1.16"
+      "org.eclipse.jetty.ee10:jetty-ee10-bom:12.1.16"
+      "org.glassfish.jersey:jersey-bom:3.1.12"
+      "io.dropwizard.metrics:metrics-bom:4.2.40"
+      "org.slf4j:slf4j-bom:2.0.20"
+      "org.junit:junit-bom:5.14.5"
+      "org.mockito:mockito-bom:5.25.0"
+      "org.testcontainers:testcontainers-bom:2.0.5"
+    }
+    forcedVersions {
+      "net.java.dev.jna:jna:5.19.1"
+      "org.apache.commons:commons-text:1.15.0"
+      "org.apache.commons:commons-lang3:3.22.0"
+      "com.google.guava:guava:33.8.0-jre"
+      "com.google.guava:guava-testlib:33.8.0-jre"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "com.google.errorprone:error_prone_annotations:2.42.0"
+      "org.jspecify:jspecify:1.0.1"
+      "net.sourceforge.argparse4j:argparse4j:0.9.0"
+      "org.conscrypt:conscrypt-openjdk-uber:2.10.0"
+      "org.hibernate.validator:hibernate-validator:8.0.5.Final"
+      "org.glassfish.expressly:expressly:5.0.0"
+      "jakarta.el:jakarta.el-api:5.0.1"
+      "jakarta.activation:jakarta.activation-api:2.1.4"
+      "jakarta.annotation:jakarta.annotation-api:2.1.1"
+      "jakarta.inject:jakarta.inject-api:2.0.1.MR"
+      "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "jakarta.persistence:jakarta.persistence-api:3.1.0"
+      "org.apache.httpcomponents.client5:httpclient5:5.6.5"
+      "org.apache.httpcomponents.core5:httpcore5:5.5"
+      "commons-codec:commons-codec:1.23.0"
+      "org.apache.commons:commons-collections4:4.6.0"
+      "org.apache.tomcat:tomcat-jdbc:11.0.30"
+      "com.h2database:h2:2.5.252"
+      "org.jboss.logging:jboss-logging:3.6.3.Final"
+      "org.hibernate.orm:hibernate-core:6.6.59.Final"
+      "org.javassist:javassist:3.33.0-GA"
+      "com.fasterxml:classmate:1.8.0"
+      "net.bytebuddy:byte-buddy:1.18.17-jdk5"
+      "org.liquibase:liquibase-core:4.33.0"
+      "com.mattbertolini:liquibase-slf4j:5.1.0"
+      "com.github.spullara.mustache.java:compiler:0.9.14"
+      "org.freemarker:freemarker:2.3.35"
+      "org.eclipse.jetty.toolchain.setuid:jetty-setuid-jna:2.0.3"
+      "org.glassfish.hk2:hk2-api:3.0.6"
+      "org.glassfish.hk2:hk2-locator:3.0.6"
+      "org.glassfish.hk2:hk2-utils:3.0.6"
+      "org.glassfish.hk2.external:aopalliance-repackaged:3.0.6"
+      "ch.qos.logback:logback-core:1.6.8"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "ch.qos.logback.access:logback-access-common:2.0.16"
+      "io.dropwizard.logback:logback-throttling-appender:1.6.0"
+      "org.assertj:assertj-core:3.27.7"
+      "org.bouncycastle:bcprov-jdk18on:1.87"
+      "org.awaitility:awaitility:4.4.0"
+    }
+    deps {
+      "com.h2database:h2:2.5.252"
+      "com.password4j:password4j:1.8.4"
+    }
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardAuth.main
+      dropwizardAssets.main
+      dropwizardHttp2.main
+      dropwizardHibernate.main
+      dropwizardMigrations.main
+      dropwizardViewsFreemarker.main
+      dropwizardViewsMustache.main
+      dropwizardMetricsGraphite.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.testcontainers:testcontainers-junit-jupiter"
+      "org.testcontainers:testcontainers-mysql"
+      "com.mysql:mysql-connector-j:26.10.0"
+      "org.mockito:mockito-core"
+      "org.assertj:assertj-core:3.27.7"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-inmemory"
+      "org.glassfish.jersey.test-framework.providers:jersey-test-framework-provider-grizzly2"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardTesting.main
+    }
+  }
+}.get
+
+local const examplesCore = new CreateJavaModules {
+  root = "docs/source/examples/core"
+  id = "examples-core"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    bomDeps {
+      "org.junit:junit-bom:5.6.2"
+      "com.fasterxml.jackson:jackson-bom:2.23.0"
+      "org.jdbi:jdbi3-bom:3.55.0"
+      "org.eclipse.jetty:jetty-bom:12.1.16"
+      "org.eclipse.jetty.ee10:jetty-ee10-bom:12.1.16"
+      "org.glassfish.jersey:jersey-bom:3.1.12"
+      "io.dropwizard.metrics:metrics-bom:4.2.40"
+      "org.slf4j:slf4j-bom:2.0.20"
+      "org.junit:junit-bom:5.14.5"
+      "org.mockito:mockito-bom:5.25.0"
+    }
+    forcedVersions = managedVersions
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardAssets.main
+      dropwizardHttp2.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.mockito:mockito-core"
+      "org.mockito:mockito-junit-jupiter"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardTesting.main
+    }
+  }
+}.get
+
+local const exampleConscrypt = new CreateJavaModules {
+  root = "docs/source/examples/conscrypt"
+  id = "example-conscrypt"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    bomDeps = boms
+    forcedVersions {
+      "org.apache.commons:commons-text:1.15.0"
+      "org.apache.commons:commons-lang3:3.22.0"
+      "com.google.guava:guava:33.8.0-jre"
+      "com.google.guava:guava-testlib:33.8.0-jre"
+      "com.github.ben-manes.caffeine:caffeine:3.3.1"
+      "com.google.errorprone:error_prone_annotations:2.42.0"
+      "org.jspecify:jspecify:1.0.1"
+      "net.sourceforge.argparse4j:argparse4j:0.9.0"
+      "org.conscrypt:conscrypt-openjdk-uber:2.4.0"
+      "org.hibernate.validator:hibernate-validator:8.0.5.Final"
+      "org.glassfish.expressly:expressly:5.0.0"
+      "jakarta.el:jakarta.el-api:5.0.1"
+      "jakarta.activation:jakarta.activation-api:2.1.4"
+      "jakarta.annotation:jakarta.annotation-api:2.1.1"
+      "jakarta.inject:jakarta.inject-api:2.0.1.MR"
+      "jakarta.xml.bind:jakarta.xml.bind-api:4.0.6"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "jakarta.persistence:jakarta.persistence-api:3.1.0"
+      "org.apache.httpcomponents.client5:httpclient5:5.6.5"
+      "org.apache.httpcomponents.core5:httpcore5:5.5"
+      "commons-codec:commons-codec:1.23.0"
+      "org.apache.commons:commons-collections4:4.6.0"
+      "org.apache.tomcat:tomcat-jdbc:11.0.30"
+      "com.h2database:h2:2.5.252"
+      "org.jboss.logging:jboss-logging:3.6.3.Final"
+      "org.hibernate.orm:hibernate-core:6.6.59.Final"
+      "org.javassist:javassist:3.33.0-GA"
+      "com.fasterxml:classmate:1.8.0"
+      "net.bytebuddy:byte-buddy:1.18.17-jdk5"
+      "org.liquibase:liquibase-core:4.33.0"
+      "com.mattbertolini:liquibase-slf4j:5.1.0"
+      "com.github.spullara.mustache.java:compiler:0.9.14"
+      "org.freemarker:freemarker:2.3.35"
+      "org.eclipse.jetty.toolchain.setuid:jetty-setuid-jna:2.0.3"
+      "org.glassfish.hk2:hk2-api:3.0.6"
+      "org.glassfish.hk2:hk2-locator:3.0.6"
+      "org.glassfish.hk2:hk2-utils:3.0.6"
+      "org.glassfish.hk2.external:aopalliance-repackaged:3.0.6"
+      "ch.qos.logback:logback-core:1.6.8"
+      "ch.qos.logback:logback-classic:1.6.8"
+      "ch.qos.logback.access:logback-access-common:2.0.16"
+      "io.dropwizard.logback:logback-throttling-appender:1.6.0"
+      "org.assertj:assertj-core:3.27.7"
+      "org.bouncycastle:bcprov-jdk18on:1.87"
+      "org.awaitility:awaitility:4.4.0"
+    }
+    deps {
+      "org.conscrypt:conscrypt-openjdk-uber:2.4.0"
+      "org.eclipse.jetty:jetty-alpn-conscrypt-server"
+    }
+    moduleDeps {
+      dropwizardCore.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+    }
+  }
+}.get
+
+local const exampleGettingStarted = new CreateJavaModules {
+  root = "docs/source/examples/getting-started"
+  id = "example-getting-started"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    mainClass = "com.example.helloworld.HelloWorldApplication"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    moduleDeps {
+      dropwizardCore.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+    }
+  }
+}.get
+
+local const examplesViews = new CreateJavaModules {
+  root = "docs/source/examples/views"
+  id = "examples-views"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    moduleDeps {
+      dropwizardCore.main
+      dropwizardViews.main
+      dropwizardViewsFreemarker.main
+      dropwizardViewsMustache.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+    }
+  }
+}.get
+
+local const docs = new CreateJavaModules {
+  root = "docs"
+  id = "docs"
+  layout = "maven"
+  template = new JavaModule {
+  }
+}.get
+
+local const dropwizardE2e = new CreateJavaModules {
+  root = "dropwizard-e2e"
+  id = "dropwizard-e2e"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "io.dropwizard.metrics:metrics-healthchecks"
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "com.fasterxml.jackson.core:jackson-databind"
+      "com.fasterxml.jackson.jakarta.rs:jackson-jakarta-rs-json-provider"
+      "com.github.spullara.mustache.java:compiler:0.9.14"
+      "jakarta.servlet:jakarta.servlet-api:6.0.0"
+      "jakarta.annotation:jakarta.annotation-api:2.1.1"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.eclipse.jetty:jetty-server"
+      "org.eclipse.jetty:jetty-io"
+      "org.eclipse.jetty.ee10:jetty-ee10-servlet"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.glassfish.jersey.core:jersey-client"
+      "org.glassfish.jersey.media:jersey-media-multipart"
+      "org.slf4j:slf4j-api"
+      "ch.qos.logback:logback-core:1.6.8"
+      "ch.qos.logback.access:logback-access-common:2.0.16"
+      "org.glassfish.jersey.core:jersey-server"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+    }
+    moduleDeps {
+      dropwizardConfiguration.main
+      dropwizardCore.main
+      dropwizardForms.main
+      dropwizardHealth.main
+      dropwizardJackson.main
+      dropwizardJersey.main
+      dropwizardJetty.main
+      dropwizardRequestLogging.main
+      dropwizardUtil.main
+      dropwizardValidation.main
+      dropwizardViews.main
+      dropwizardViewsMustache.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.assertj:assertj-core:3.27.7"
+      "org.awaitility:awaitility:4.4.0"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      dropwizardAuth.main
+      dropwizardTesting.main
+      dropwizardClient.main
+    }
+  }
+}.get
+
+local const dropwizardBenchmarks = new CreateJavaModules {
+  root = "dropwizard-benchmarks"
+  id = "dropwizard-benchmarks"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "17"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -XepDisableWarningsInGeneratedCode -Xep:EqualsGetClass:OFF -Xep:NullAway:ERROR -XepOpt:NullAway:AnnotatedPackages=io.dropwizard -XepOpt:NullAway:ExcludedFieldAnnotations=org.mockito.Mock -XepOpt:NullAway:UnannotatedSubPackages=io.dropwizard.benchmarks"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.openjdk.jmh:jmh-core:1.37"
+      "org.openjdk.jmh:jmh-generator-annprocess:1.37"
+      "jakarta.validation:jakarta.validation-api:3.0.2"
+      "jakarta.ws.rs:jakarta.ws.rs-api:3.1.0"
+      "org.glassfish.jersey.core:jersey-common"
+      "org.glassfish.jersey.core:jersey-server"
+      "org.glassfish.jersey.test-framework:jersey-test-framework-core"
+    }
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.42.0"
+      "com.uber.nullaway:nullaway:0.14.4"
+      "jp.skypencil.errorprone.slf4j:errorprone-slf4j:0.1.29"
+      "org.openjdk.jmh:jmh-generator-annprocess:1.37"
+    }
+    moduleDeps {
+      dropwizardJersey.main
+      dropwizardLogging.main
+      dropwizardUtil.main
+      dropwizardValidation.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-Duser.language=en"
+      "-Duser.region=US"
+      "-Duser.timezone=UTC"
+      "--add-opens"
+      "java.base/java.net=ALL-UNNAMED"
+    }
+  }
+}.get
+
+modules {
+  dropwizardUtil.main
+  dropwizardUtil.test
+  dropwizardJackson.main
+  dropwizardJackson.test
+  dropwizardValidation.main
+  dropwizardValidation.test
+  dropwizardConfiguration.main
+  dropwizardConfiguration.test
+  dropwizardLogging.main
+  dropwizardLogging.test
+  dropwizardLifecycle.main
+  dropwizardLifecycle.test
+  dropwizardMetrics.main
+  dropwizardMetrics.test
+  dropwizardJersey.main
+  dropwizardJersey.test
+  dropwizardServlets.main
+  dropwizardServlets.test
+  dropwizardJetty.main
+  dropwizardJetty.test
+  dropwizardHealth.main
+  dropwizardHealth.test
+  dropwizardRequestLogging.main
+  dropwizardRequestLogging.test
+  dropwizardCore.main
+  dropwizardCore.test
+  dropwizardTesting.main
+  dropwizardTesting.test
+  dropwizardClient.main
+  dropwizardClient.test
+  dropwizardDb.main
+  dropwizardDb.test
+  dropwizardJdbi3.main
+  dropwizardJdbi3.test
+  dropwizardMigrations.main
+  dropwizardMigrations.test
+  dropwizardHibernate.main
+  dropwizardHibernate.test
+  dropwizardAuth.main
+  dropwizardAuth.test
+  dropwizardForms.main
+  dropwizardForms.test
+  dropwizardViews.main
+  dropwizardViews.test
+  dropwizardViewsFreemarker.main
+  dropwizardViewsFreemarker.test
+  dropwizardViewsMustache.main
+  dropwizardViewsMustache.test
+  dropwizardMetricsGraphite.main
+  dropwizardMetricsGraphite.test
+  dropwizardAssets.main
+  dropwizardAssets.test
+  dropwizardHttp2.main
+  dropwizardHttp2.test
+  dropwizardJsonLogging.main
+  dropwizardJsonLogging.test
+  dropwizardUnixSocket.main
+  dropwizardUnixSocket.test
+  dropwizardExample.main
+  dropwizardExample.test
+  examplesCore.main
+  examplesCore.test
+  exampleConscrypt.main
+  exampleConscrypt.test
+  exampleGettingStarted.main
+  exampleGettingStarted.test
+  examplesViews.main
+  examplesViews.test
+  docs.main
+  docs.test
+  dropwizardE2e.main
+  dropwizardE2e.test
+  dropwizardBenchmarks.main
+  dropwizardBenchmarks.test
+}

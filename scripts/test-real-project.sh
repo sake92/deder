@@ -6,9 +6,11 @@ set -euo pipefail
 deder_repo=$(cd "$(dirname "$0")/.." && pwd)
 # Ruby is on macOS and on GitHub runners, and it can read YAML
 projects=$(ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]))' "$deder_repo/scripts/real-projects.yaml")
+update_build=false
+if [[ "${1:-}" == --update-build ]]; then update_build=true; shift; fi
 project="${1:-}"
 if ! config=$(jq -e --arg p "$project" '.[$p]' <<< "$projects"); then
-    echo "Usage: $0 <project>, one of: $(jq -r 'keys | join(", ")' <<< "$projects")" >&2
+    echo "Usage: $0 [--update-build] <project>, one of: $(jq -r 'keys | join(", ")' <<< "$projects")" >&2
     exit 2
 fi
 get() { jq -r "$1" <<< "$config"; }
@@ -59,6 +61,19 @@ trap 'deder shutdown > /dev/null 2>&1 || true' EXIT
 echo "=== Import"
 deder import
 
+# the build as it was imported, before the tweaks
+stored_build="$deder_repo/examples/real-world/$project/deder.pkl"
+jq -nrj --argjson names "$(get '.linuxNames // {}')" --rawfile build deder.pkl '
+  reduce ($names | to_entries[]) as $n ($build; split($n.key) | join($n.value))' > "$work_dir/imported.pkl"
+if [[ "$update_build" == true ]]; then
+    mkdir -p "$(dirname "$stored_build")"
+    cp "$work_dir/imported.pkl" "$stored_build"
+    echo "=== Stored the imported build in $stored_build"
+    exit 0
+fi
+build_changed=false
+if ! diff -u "$stored_build" "$work_dir/imported.pkl" > "$work_dir/build.diff"; then build_changed=true; fi
+
 tweaks_count=$(get '.tweaks // [] | length')
 for ((i = 0; i < tweaks_count; i++)); do
     tweak=$(get ".tweaks[$i]")
@@ -92,3 +107,9 @@ if [[ "${passed:-0}" -lt "$min_tests" ]]; then
     exit 1
 fi
 echo "=== $project: $passed tests passed (expected at least $min_tests)"
+
+if [[ "$build_changed" == true ]]; then
+    head -200 "$work_dir/build.diff"
+    echo "The import makes a different build than the stored one. If that's intended, run: $0 --update-build $project" >&2
+    exit 1
+fi
