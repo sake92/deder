@@ -44,7 +44,7 @@ class CompilationSummarySuite extends munit.FunSuite {
 
   test("successful summary has no failed count") {
     val out = render(Seq("ok" -> CompileResult(DederPath(os.SubPath("c")), 0, 0, 1)), Seq.empty)
-    assert(out.contains("✅ COMPILED  1 module  │  Errors: 0  │  Warnings: 0"), out)
+    assert(out.contains("✅ COMPILED  1 module  │  Errors: 0  │  Warnings: 0  │  1.00s"), out)
   }
 
   test("a cancelled compile is reported as cancelled, with its dependents skipped") {

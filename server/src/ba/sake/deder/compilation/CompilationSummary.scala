@@ -1,6 +1,8 @@
 package ba.sake.deder.compilation
 
+import java.time.Duration
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.toPrettyString
 import ba.sake.deder.tasks.TaskExecResult
 import ba.sake.deder.core.{CompileResult, ModuleFailure, PlainTextWritable, Summarizable}
 
@@ -51,7 +53,8 @@ object CompilationSummary {
       val failedStr = if failedModules.nonEmpty then s"Failed: ${failedModules.size}  │  " else ""
       val errorsStr = s"Errors: ${summary.totalErrors}"
       val warningsStr = s"Warnings: ${summary.totalWarnings}"
-      val summaryLine = s"$statusIcon  $moduleStr  │  $failedStr$errorsStr  │  $warningsStr"
+      val timeStr = Duration.ofMillis(summary.totalDurationMillis).toPrettyString
+      val summaryLine = s"$statusIcon  $moduleStr  │  $failedStr$errorsStr  │  $warningsStr  │  $timeStr"
       val separator = "═" * summaryLine.length
 
       val successfulSection = successfulModules.map { case (moduleId, info) =>

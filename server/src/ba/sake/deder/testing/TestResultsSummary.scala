@@ -21,7 +21,9 @@ case class TestResultsSummary(
     testsErrors: Int,
     testsSkipped: Int,
     testsPassed: Int,
+    /** Sum of all suites, which can run in parallel. */
     duration: Long,
+    /** How long the whole request took. */
     totalDurationMillis: Long,
     modules: Map[String, DederTestResults],
     rerunPlans: Seq[TestRerunPlan] = Seq.empty,
@@ -52,7 +54,7 @@ object TestResultsSummary {
         errors = summary.testsErrors,
         skipped = summary.testsSkipped
       )
-      val timeStr = Duration.ofMillis(summary.duration).toPrettyString
+      val timeStr = Duration.ofMillis(summary.totalDurationMillis).toPrettyString
       val summaryLine = s"$statusIcon  Suites: $suitesStr  │  Tests: $testsStr  │  $timeStr"
       val separator = "═" * summaryLine.length
       // render successful modules first, then failed
