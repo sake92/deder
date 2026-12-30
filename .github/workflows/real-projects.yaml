@@ -1,0 +1,86 @@
+name: Real projects
+
+# Imports real open source projects at fixed commits, and compiles and tests them with this commit's Deder.
+# Not part of CI: it depends on more downloads, and some of the projects' own tests are sensitive to timing.
+
+on:
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/real-projects.yaml
+      - scripts/real-projects.json
+      - scripts/test-real-project.sh
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.projects.outputs.names }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-deder
+      - name: List the projects
+        id: projects
+        run: echo "names=$(jq -c keys scripts/real-projects.json)" >> "$GITHUB_OUTPUT"
+      - name: Build JARs
+        run: ./scripts/build-jars.sh
+      - name: Upload JARs
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-projects-jars
+          include-hidden-files: true
+          retention-days: 3
+          path: |
+            .deder/out/client/assembly/out.jar
+            .deder/out/server/assembly/out.jar
+            .deder/out/test-runner/assembly/out.jar
+
+  test:
+    name: ${{ matrix.project }}
+    needs: [build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.build.outputs.projects) }}
+    env:
+      # Google's mirror first, as in setup-deder: Maven Central rate-limits GitHub runners.
+      # No setup-deder here: it restores a coursier cache, and these builds should start with an empty one.
+      COURSIER_REPOSITORIES: ivy2Local|https://maven-central.storage-download.googleapis.com/maven2|central
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '21'
+      - uses: sbt/setup-sbt@v1 # for the sbt projects
+        with:
+          sbt-runner-version: 1.12.11
+      - uses: actions/download-artifact@v8
+        with:
+          name: real-projects-jars
+          path: .deder/out
+      - name: Import, compile and test
+        run: ./scripts/test-real-project.sh ${{ matrix.project }}
+      - name: Upload logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-projects-logs-${{ matrix.project }}
+          include-hidden-files: true
+          path: |
+            /tmp/deder-real-*/test.log
+            /tmp/deder-real-*/${{ matrix.project }}/deder.pkl
+            /tmp/deder-real-*/${{ matrix.project }}/.deder/logs/

@@ -1,0 +1,33 @@
+{
+  "spring-petclinic": {
+    "repo": "spring-projects/spring-petclinic",
+    "commit": "3be767b4d6ebde5e331302c546d31a3e6884737c",
+    "minTests": 80,
+    "excludeSuites": {
+      "%.MySqlIntegrationTests": "needs Docker",
+      "%.PostgresIntegrationTests": "needs Docker"
+    }
+  },
+  "commons-lang": {
+    "repo": "apache/commons-lang",
+    "commit": "23d95a674c166bd577586fe45af4562ca993bab1",
+    "minTests": 113000,
+    "excludeSuites": {
+      "%.DefaultLocaleExtensionTest$SetupFailure": "fails on purpose, only DefaultLocaleExtensionTest should run it",
+      "%.DefaultLocaleExtensionTest$TestFailure": "fails on purpose, only DefaultLocaleExtensionTest should run it"
+    }
+  },
+  "ox": {
+    "repo": "softwaremill/ox",
+    "commit": "af5f8f7c10660b05da62276dc6a2bee86d7373a4",
+    "minTests": 1040,
+    "excludeModules": {
+      "%-native-%": "the Native tests don't link yet"
+    },
+    "excludeSuites": {
+      "ox.scheduling.ImmediateRepeatTest": "allows 20 ms, too little for a cold JVM on a CI runner"
+    },
+    "retryFailed": "many tests have limits of a few milliseconds",
+    "unsetCI": "the import's tpolecat template adds -Werror when CI is set, Ox's sbt build doesn't"
+  }
+}
