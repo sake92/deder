@@ -471,9 +471,6 @@ object DederPklRenderer {
     }
   }
 
-  // for fewer lines than this, a shared template isn't worth it
-  private val MinSavedLines = 6
-
   /** Settings that many groups repeat, for groups with one Scala version. */
   private def sharedSettings(groups: Seq[ModuleGroup]): SharedSettings = {
     val candidates = groups.filter(_.crossScalaVersions.isEmpty)
@@ -492,10 +489,10 @@ object DederPklRenderer {
           )
         }
         val shared = listingNames.flatMap { name =>
-          val (prefix, savedLines) = commonPrefix(listingsByGroup.map(_.getOrElse(name, Seq.empty)))
+          val (prefix, savedLines) = SharedListings.commonPrefix(listingsByGroup.map(_.getOrElse(name, Seq.empty)))(_.size)
           Option.when(prefix.nonEmpty)((name, prefix, savedLines))
         }
-        Option.when(shared.map(_._3).sum >= MinSavedLines)(
+        Option.when(shared.map(_._3).sum >= SharedListings.MinSavedLines)(
           (base, scalaVersion, gs, shared.map((name, prefix, _) => name -> prefix).toMap)
         )
       }
@@ -510,24 +507,9 @@ object DederPklRenderer {
           gs.map(_.builderVarName).toSet
         )
       }
-    val (testDeps, savedLines) = commonPrefix(candidates.map(mainModule(_).testDeps.map(d => quoted(d.formatted)).distinct))
-    SharedSettings(templates, names("commonTestDeps").next(), if savedLines >= MinSavedLines then testDeps else Seq.empty)
+    val (testDeps, savedLines) = SharedListings.commonPrefix(candidates.map(mainModule(_).testDeps.map(d => quoted(d.formatted)).distinct))(_.size)
+    SharedSettings(templates, names("commonTestDeps").next(), if savedLines >= SharedListings.MinSavedLines then testDeps else Seq.empty)
   }
-
-  /** The items that listings start with which saves the most lines, and how many it saves.
-    *
-    * Only the first items can be shared: a listing that amends another one adds its items after them, and their order
-    * can matter, e.g. on the classpath. Listings that start with something else are written in full.
-    */
-  private def commonPrefix(listings: Seq[Seq[Item]]): (Seq[Item], Int) =
-    listings.flatMap(_.inits.filter(_.nonEmpty)).distinct
-      .map { prefix =>
-        val users = listings.count(_.startsWith(prefix))
-        prefix -> (prefix.flatten.size * (users - 1) - (listings.size - users))
-      }
-      .filter(_._2 > 0)
-      .maxByOption(_._2)
-      .getOrElse(Seq.empty -> 0)
 
   /** Items that all Scala versions have, then the rest in a `when`, shared by versions that have the same ones.
     *

@@ -200,6 +200,85 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(analyzer.dependenciesMapped, 5)
   }
 
+  test("settings that modules have in common are written once") {
+    def dependency(name: String, scope: String = "compile") =
+      s"<dependency><groupId>org.example</groupId><artifactId>$name</artifactId><version>1</version><scope>$scope</scope></dependency>"
+    def module(name: String, firstOption: String, deps: String*) = withPlugins(
+      project(
+        name,
+        name,
+        s"""<description>Demo</description>
+           |<licenses><license><name>MIT</name><url>https://opensource.org/licenses/MIT</url></license></licenses>
+           |<developers><developer><id>jd</id><name>John Doe</name><email>jd@example.com</email></developer></developers>
+           |<properties><maven.compiler.release>17</maven.compiler.release></properties>
+           |<dependencies>${deps.map(dependency(_)).mkString}
+           |${Seq("t1", "t2", "t3", s"$name-testkit").map(dependency(_, "test")).mkString}</dependencies>""".stripMargin
+      ),
+      s"""<plugin>
+         |  <artifactId>maven-compiler-plugin</artifactId>
+         |  <configuration><compilerArgs>
+         |    <arg>$firstOption</arg><arg>-Xlint:all</arg><arg>-Werror</arg><arg>-g</arg>
+         |  </compilerArgs></configuration>
+         |</plugin>
+         |<plugin>
+         |  <artifactId>maven-surefire-plugin</artifactId>
+         |  <configuration><argLine>-Da=1 -Db=2 -Dc=3</argLine></configuration>
+         |</plugin>""".stripMargin
+    )
+    val (build, _) = analyze(
+      projects(
+        module("one", "-parameters", "x"),
+        module("two", "-parameters", "x", "y"),
+        module("three", "-parameters", "z"),
+        module("other", "-nowarn", "x")
+      )
+    )
+    val pkl = MavenPklRenderer.render(build)
+    val shared =
+      """local const testJvmOptions: Listing<String> = new {
+        |  "-Da=1"
+        |  "-Db=2"
+        |  "-Dc=3"
+        |}
+        |
+        |local const basePomSettings = new PomSettings {
+        |  groupId = "com.example"
+        |  version = "1.0.0"
+        |  description = "Demo"
+        |  licenses {
+        |    new PomLicense { name = "MIT"; url = "https://opensource.org/licenses/MIT" }
+        |  }
+        |  developers {
+        |    new PomDeveloper { id = "jd"; name = "John Doe"; email = "jd@example.com" }
+        |  }
+        |}
+        |
+        |local const commonTemplate = new JavaModule {
+        |  javaVersion = "17"
+        |  javacOptions {
+        |    "-parameters"
+        |    "-Xlint:all"
+        |    "-Werror"
+        |    "-g"
+        |  }
+        |""".stripMargin
+    assert(pkl.contains(shared), pkl)
+    // options in another order aren't a part of the shared ones
+    val other =
+      """  template = (commonTemplate) {
+        |    javacOptions = new Listing {
+        |      "-nowarn"
+        |      "-Xlint:all"
+        |      "-Werror"
+        |      "-g"
+        |    }
+        |""".stripMargin
+    assert(pkl.contains(other), pkl)
+    assert(pkl.contains("jvmOptions = testJvmOptions"), pkl)
+    assert(pkl.contains("...commonTestDeps"), pkl)
+    assert(pkl.contains("pomSettings = (basePomSettings) {\n      artifactId = \"two\"\n    }"), pkl)
+  }
+
   test("maps a Scala module: scala-library is implied, _2.13 artifacts get ::, extra sources") {
     val xml = withPlugins(
       project(
