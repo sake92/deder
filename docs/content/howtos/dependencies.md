@@ -146,7 +146,7 @@ Test modules made with `asTest()` keep the BOMs of the main module.
 In a published POM, dependencies have their real versions, and the BOMs are imported in `dependencyManagement`.
 See the chosen versions with `deder exec -t depsTree -m mymodule`.
 
-To publish a BOM for your own modules, see [Publish a BOM](/tutorials/publishing.html#publish-a-bom).
+To publish a BOM for your own modules, see [Publish a BOM](/howtos/publish-bom.html).
 
 ## How to force the version of a library?
 
@@ -198,8 +198,9 @@ Deder passes dependency strings to Coursier's parser (`DependencyParser.parse`),
 
 ```pkl
 deps {
-  // Exclude a transitive dependency:
+  // Exclude transitive dependencies, `%%` for Scala libraries and `%` for Java ones:
   "org.other:lib:2.0,exclude=org.example%%transitive-dep"
+  "org.another:lib:3.0,exclude=org.foo%foo-lib,exclude=org.bar%%bar-lib"
 
   // Keep only the direct dependency (no transitives):
   "com.lihaoyi:os-lib_3:0.11.6,intransitive"
@@ -207,6 +208,38 @@ deps {
 ```
 
 `,url=` is not supported, Deder reports an error for it. For a JAR that isn't in any repository, use [`jars`](#how-to-add-a-local-jar).
+
+## How to see the dependency tree?
+
+```shell
+deder exec -t depsTree -m mymodule
+```
+
+It shows all transitive dependencies, with their sizes and version conflicts.
+
+**Output includes:**
+- Direct JAR size and aggregated transitive size (e.g., `2.1MB | 3.3MB`)
+- Version conflicts flagged inline and in summary
+- Total dependency tree size
+
+**Example tree output:**
+
+```
+Dependency Tree for module: core
+Total size: 245MB
+⚠️  Conflicts: 1
+
+Direct Dependencies:
+└── org.junit.jupiter:junit-jupiter-api:5.9.2 (2.1MB | 3.3MB)
+    ├── org.opentest4j:opentest4j:1.2.1 (95KB | 95KB)
+    └── org.junit.platform:junit-platform-commons:1.9.2 (1.2MB | 1.2MB)
+
+⚠️  Version Conflicts:
+  org.opentest4j:opentest4j:
+    • 1.2.0
+    • 1.2.1
+    ➜ Resolved: 1.2.1
+```
 
 ## How to check for dependency updates?
 

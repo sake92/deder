@@ -13,7 +13,7 @@ title: Deder Architecture
     - BSP client via BSP protocol
     - tools (dashboards, scripts, agents) via the [Tooling Protocol](/reference/tooling-protocol.html)
 
-![](/images/deder_architecture.svg)
+![Clients connect to the Deder server over the CLI, BSP and Tooling Protocol sockets](/images/deder_architecture.svg)
 
 ## BSP server diagnostics
 

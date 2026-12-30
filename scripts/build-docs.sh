@@ -40,4 +40,30 @@ for tag in $(git tag --sort=-creatordate | grep '^v'); do
   fi
 done
 
+# The config reference: Pkldoc of the last release's schemas, linked from docs/content/reference/config.md.
+# From the files, not from the published package: its metadata is only online once this site is deployed.
+# DederInternals.pkl is left out, users don't need it.
+if command -v pkldoc >/dev/null; then
+  version=$(git tag --sort=-creatordate | awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found { print substr($0, 2); found = 1 }')
+  # pkldoc looks for doc-package-info.pkl in the directory of the schemas
+  schemas=$(mktemp -d)
+  cp docs/static/config/v$version/Deder*.pkl "$schemas"
+  cat > "$schemas/doc-package-info.pkl" <<EOF
+/// Everything you can set in \`deder.pkl\`, the Deder build file. Start with the \`DederProject\` module.
+amends "pkl:DocPackageInfo"
+
+name = "ba.sake.deder.config"
+version = "$version"
+importUri = "package://sake92.github.io/deder/pkl/config@$version#/"
+authors {}
+sourceCode = "https://github.com/sake92/deder/tree/v$version/$CONFIG_DIR/"
+issueTracker = "https://github.com/sake92/deder/issues"
+EOF
+  rm -rf docs/static/config-docs
+  pkldoc --no-project --no-symlinks -o docs/static/config-docs \
+    "$schemas"/doc-package-info.pkl "$schemas"/Deder{Project,Plugins,Credentials,Tpolecat,Typelevel}.pkl > /dev/null
+else
+  echo "WARNING: pkldoc is not installed, the config reference is missing from the docs"
+fi
+
 flatmark build -i docs

@@ -139,5 +139,5 @@ If you extended the key before but still get the error, `PGP_SECRET` is an old e
 ## Snapshots
 
 To also publish `-SNAPSHOT` versions from `main`, see
-[Publish with Git-driven versioning](/howtos/publish-git-versions.html#workflows).
+[Publish with Git-driven versioning](/howtos/publish-git-versions.html#workflow).
 Snapshots go to Sonatype's snapshot repository, which you enable for your namespace on central.sonatype.com.

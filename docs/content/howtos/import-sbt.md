@@ -1,0 +1,52 @@
+---
+layout: howto.html
+title: Import an sbt project
+---
+
+# Import an sbt project
+
+Run `deder import` in the project root, next to `build.sbt`:
+
+```shell
+deder import              # autodetects build.sbt
+deder import --from sbt   # explicit
+```
+
+It works with sbt 1 and 2. Deder runs `sbt`, so it must be installed and able to load the build. It adds a plugin in
+`project/exportBuildStructure.sbt` while it runs, and removes it afterwards. If the build doesn't set its sbt version, the import
+writes one to `project/build.properties`.
+
+The import writes `deder.pkl` and `PklProject`, and backs up an existing `deder.pkl` to `deder.pkl.bak1`, `.bak2`, ...
+
+Then build and test:
+
+```shell
+deder modules
+deder exec -t test
+```
+
+## What is mapped
+
+| sbt | `deder.pkl` |
+|---|---|
+| project | a main and a test module, with the `sbt` [layout](/reference/project-layout.html) |
+| root project that only aggregates others | left out |
+| `crossScalaVersions`, `projectMatrix` | modules for each Scala version |
+| `crossProject` (JVM, Scala.js, Scala Native) | modules for each platform, with a cross-platform layout |
+| `libraryDependencies` | `deps`; `Provided` ones go to `compileOnlyDeps`, `Test` ones to the test module |
+| compiler plugins | `scalacPluginDeps` |
+| `dependsOn` | `moduleDeps` |
+| `scalacOptions`, `javacOptions` | the same names |
+| sbt-tpolecat, sbt-typelevel | the [module templates](/howtos/scalac-options.html) with their options |
+| `resolvers` | `repositories` |
+| `organization`, `version`, `licenses`, `developers`, `scmInfo`, ... | `pomSettings` |
+
+## What to do yourself
+
+- **`mainClass` and `javaOptions`** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.
+- **Generated sources** are copied to `src_generated` directories, and won't change when their generator does.
+  To generate them in Deder, use the [Sourcegen plugin](https://sake92.github.io/deder-plugins/plugins/sourcegen.html).
+- **sbt plugins and custom tasks**: look for a [Deder plugin](/howtos/plugins.html).
+- **Publishing**: set `publish = true` on the modules you publish. To take the version from Git tags, like sbt-ci-release,
+  remove `version` from `pomSettings`, see [Release to Maven Central](/howtos/ci-release.html).
+- **Flaky tests**: Deder runs test classes in parallel by default, see [Running tests in parallel](/howtos/parallel-tests.html).

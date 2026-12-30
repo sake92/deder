@@ -53,6 +53,9 @@ jobs:
             FLATMARK_VERSION=0.4.0
             curl -fL https://github.com/sake92/flatmark/releases/download/v${FLATMARK_VERSION}/flatmark_${FLATMARK_VERSION}_amd64.deb -o flatmark.deb
             sudo dpkg -i flatmark.deb
+            PKLDOC_VERSION=0.33.2
+            sudo curl -fL https://repo1.maven.org/maven2/org/pkl-lang/pkldoc-linux-amd64/${PKLDOC_VERSION}/pkldoc-linux-amd64-${PKLDOC_VERSION}.bin -o /usr/local/bin/pkldoc
+            sudo chmod +x /usr/local/bin/pkldoc
             ./scripts/build-docs.sh
       - name: Deploy
         uses: JamesIves/github-pages-deploy-action@v4

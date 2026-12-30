@@ -23,15 +23,6 @@ testTemplate = (template.asTest()) {
 }
 ```
 
-`testParallelism` is supported on:
-
-- `JavaTestModule`
-- `ScalaTestModule`
-- `ScalaJsTestModule`
-- `ScalaNativeTestModule`
-
-Both default to `0`, all CPU cores. The valid range is `0` to `256` for `testParallelism`, and `0` to `64` for `maxTestForks`.
-
 ## When is it safe to run in parallel?
 
 Leave `testParallelism` above `1` only if **all** of the following hold for the module:
@@ -55,4 +46,4 @@ Separate JVMs (`maxTestForks`) are isolated from each other, but each one takes 
 So for tests that change JVM-global state, set `testParallelism = 1` and keep `maxTestForks` above `1`.
 Tests that share something outside the JVM (ports, databases, files) need both set to `1`.
 
-See [Testing](/reference/testing.html#execution-modes) for details, and for `maxConcurrentTestForks`, the limit for the whole project.
+See [Testing](/reference/testing.html#execution-modes) for the valid values, and for `maxConcurrentTestForks`, the limit for the whole project.

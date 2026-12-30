@@ -18,7 +18,7 @@ It uses [Pkl](https://pkl-lang.org/) for configuration, providing type safety, I
 ### Hello World!
 <script src="https://asciinema.org/a/1258813.js" id="asciicast-1258813" async="true"></script>
 
-## Watch mode
+### Watch mode
 <script src="https://asciinema.org/a/1258808.js" id="asciicast-1258808" async="true"></script>
 
 
@@ -50,7 +50,8 @@ They also form a directed acyclic graph (DAG).
 
 ## IDE setup
 
-Run `deder bsp install` and then open with VSCode or IntelliJ (open as a BSP project).
+Use [Metals](https://scalameta.org/metals/), IntelliJ, or [Basamake](https://sake92.github.io/basamake/) if you want something lightweight.
+See [Set up your IDE](/howtos/ide.html).
 
 
 ## Tips & Tricks

@@ -95,7 +95,7 @@ If `outputDir` is not set, Deder writes reports under the task output directory:
 
 Examples:
 
-- JVM forked tests: `.deder/out/<module-id>/test/reports/junit/`
+- JVM forked tests: `.deder/out/<module-id>/test/run-<id>/reports/junit/`, a new directory for each run
 - JVM in-memory tests: `.deder/out/<module-id>/testInMemory/reports/junit/`
 - Scala.js / Scala Native tests: `.deder/out/<module-id>/test/reports/junit/`
 
@@ -110,6 +110,7 @@ This matches what CI systems typically expect, so you can upload reports with a 
 ## Execution modes
 
 Deder supports three independent parallelism knobs that compose together (forked `test` task only).
+To choose the values for your tests, see [Running tests in parallel](/howtos/parallel-tests.html).
 
 ### Serial execution
 
@@ -131,8 +132,6 @@ testTemplate = (template.asTest()) {
   testParallelism = 8   // up to 8 test classes at once in the same JVM
 }
 ```
-
-Safe to increase only when all tests in the module avoid JVM-global mutable state (static fields, `System.setProperty`, security providers, default locale/timezone, shared ports, shared temp files).
 
 Valid range: `0`–`256`, `0` (default) = all CPU cores.
 
@@ -193,72 +192,7 @@ Relative paths in `jvmOptions` (e.g. `-javaagent:lib/agent.jar`) start from the 
 
 ---
 
-## Stdout capture
-
-### In-process tests (`testInMemory`)
-
-The `testInMemory` task runs tests directly inside the server JVM using `InMemoryTestOrchestrator`. Deder installs a `TeePrintStream` over `System.out` and `System.err` before any test code runs. Output is line-buffered (max 8 KB per flush). When a test suite is active, output is routed to server notifications tagged with the module ID so it appears in the client in real time.
-
-### Forked tests (`test`)
-
-Each forked JVM installs `SuiteOutputCapture` as a replacement `PrintStream` on `System.out` at startup. All output goes through this stream.
-
-The capture layer groups output by suite using a `ThreadLocal` buffer:
-
-- When a suite starts, a per-suite buffer is opened on that thread.
-- Any `println` on that thread is written into the buffer rather than directly to stdout.
-- When the suite finishes, the buffered text is flushed as a single `SuiteCompleted` envelope.
-- Output that arrives outside any open suite window (JVM startup messages, framework initialisation) is collected in a separate unattributed buffer and emitted line-by-line as `UnattributedOutput` envelopes.
-
-The orchestrator reads the forked JVM's stdout line-by-line and parses each line that starts with the sentinel prefix `@@DEDER-FORK@@ ` as a JSON envelope. All other lines (including stderr from a separate stream) are forwarded directly to server notifications.
-
-#### Envelope types
-
-| Envelope | When emitted | Key fields |
-|---|---|---|
-| `ForkStarted` | JVM has initialised | `forkId` |
-| `SuiteStarted` | Suite execution begins | `suiteName`, `threadId` |
-| `SuiteCompleted` | Suite execution ends | `suiteName`, `threadId`, `capturedOutput` |
-| `UnattributedOutput` | Output outside a suite window | `text` |
-| `ForkCompleted` | All suites finished | `forkId`, test totals |
-
-The orchestrator also reads a results JSON file written by the fork to disk on exit; the stdout protocol is for live streaming only.
-
----
-
 ## Test history
 
-Deder records per-class timing and status after every test run to enable accurate LPT distribution in subsequent runs.
-
-### Location
-
-```
-.deder/out/<module-id>/test-history.json
-```
-
-### Format
-
-```json
-{
-  "stats": {
-    "com.example.FastTest": {
-      "durationMs": 150,
-      "lastStatus": "passed",
-      "lastRunEpochMs": 1713607200000
-    },
-    "com.example.SlowTest": {
-      "durationMs": 5000,
-      "lastStatus": "failed",
-      "lastRunEpochMs": 1713607200000
-    }
-  }
-}
-```
-
-Each key is the fully qualified class name. `durationMs` is the wall-clock time for all tests in that class combined.
-
-### Merge behaviour
-
-After each run, results from all forks are merged into the existing history file. Classes that were not executed in the current run retain their previous stats unchanged. Writes are atomic (temp file + rename).
-
-History is advisory: load and save failures are silently ignored. Deleting the file is safe — Deder falls back to assigning the median duration of known classes to unknown ones, then distributes them last.
+Deder records how long each test class took in `.deder/out/<module-id>/test/test-history.json`, to spread the classes evenly
+across the forks. You can delete it anytime.

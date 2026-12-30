@@ -87,7 +87,7 @@ dependencies {
 }
 ```
 
-See [Plugins](/howtos/plugins.html) for writing one.
+See [Write a plugin](/howtos/write-plugin.html).
 
 ## Mirrors and proxies
 

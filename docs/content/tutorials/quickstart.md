@@ -28,7 +28,7 @@ deder new --list                   # list the templates
 
 The code goes in package `myapp` (the name without `-` and `_`), or the one you pass with `--package com.example.app`.
 
-To import an existing sbt, [Maven](/howtos/import-maven.html) or [Scala CLI](/howtos/import-scala-cli.html) project instead, run `deder import` in it. To start from an sbt (giter8) template,
+To import an existing [sbt](/howtos/import-sbt.html), [Maven](/howtos/import-maven.html) or [Scala CLI](/howtos/import-scala-cli.html) project instead, run `deder import` in it. To start from an sbt (giter8) template,
 create the project with `sbt new <template>` and then run `deder import` in it.
 
 ## Or Write the Build File Yourself
@@ -78,6 +78,31 @@ my-module/
     └── src/
         └── MainTest.scala
 ```
+
+with `my-module/src/Main.scala`:
+
+```scala
+package mymodule
+
+@main def Main() =
+  println(greeting("world"))
+
+def greeting(name: String) = s"Hello $name!"
+```
+
+and `my-module/test/src/MainTest.scala`:
+
+```scala
+package mymodule
+
+class MainTest extends munit.FunSuite {
+  test("greeting") {
+    assertEquals(greeting("Deder"), "Hello Deder!")
+  }
+}
+```
+
+The commands below use the module `my-module`. If you used `deder new`, run `deder modules` to see the names of yours.
 
 ## Run Your First Task
 

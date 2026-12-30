@@ -1,6 +1,6 @@
 ---
 title: Deder Tooling Protocol
-description: Design of the Deder Tooling Protocol, the server API for dashboards, scripts and agents
+description: The Deder Tooling Protocol, the server API for dashboards, scripts and agents
 ---
 
 # {{ page.title }}
@@ -343,9 +343,6 @@ Both limits are [server properties](/reference/server-properties.html):
 Long-running watch requests keep only their latest entries. For complete traces, use
 [OpenTelemetry](/howtos/otel.html).
 
-TODO: persist each task's log under `.deder/out/<module>/<task>/`, so the output of past runs survives the in-memory
-limits and server restarts.
-
 ## Clients
 
 - **`deder api`**: stdio bridge to the socket, for scripts and agents. Example:
@@ -353,41 +350,3 @@ limits and server restarts.
 - **TUI** (`deder tool tui`): connects to the socket directly. It no longer needs the web dashboard.
 - **Web dashboard** (`deder tool webui`): a tool, not a plugin. It connects to the socket and serves the HTML/HTTP UI to
   the browser, so the server needs no HTTP stack and opens no port.
-
-## Coverage of the current dashboards
-
-Everything the web dashboard and the TUI do today maps onto DTP:
-
-| Dashboard feature (current HTTP API) | DTP |
-|---|---|
-| Modules table and dependency graph (`/api/modules`) | `modules/list` |
-| Task list (`/api/tasks`) | `tasks/list` |
-| Run a task and show its log (`/api/tasks/exec`, `.../logs`) | `tasks/run`, `requests/get`, `requests/output` |
-| Cancel (`/api/cancel`, `/api/tasks/cancel`) | `requests/cancel` |
-| Live requests with lock and stage progress (`/api/stats/request-statuses`) | `requests/list` |
-| History with filter, sort and paging (`/api/stats/history`) | `requests/history`, filtered by the client |
-| Task and module aggregates, module breakdown, error summary | computed by the client from `requests/history`, as today |
-| Overview and server card (`/api/stats/overview`, `/api/server`) | `server/info` |
-| Cache stats and purge, plugins | `caches/list`, `caches/purge`, `plugins/list` |
-| List of runs the dashboard started | client-side state |
-
-## Implementation notes
-
-- `tooling-protocol/openrpc.json` defines the protocol. [OpenAPI4s](https://sake92.github.io/openapi4s/howtos/jsonrpc-ekser.html)
-  generates the models, the client (`ToolingClient`, in `deder-tooling-client`) and the server routes from it;
-  `ToolingSchemaSuite` checks that the document is consistent and the generated routes are in step with it.
-- A `ToolingSocketServer` next to the CLI and BSP servers, with its own socket. JSON-RPC (framing, ids, batches,
-  notifications, cancellation, params decoding, standard errors) is [Ekser](https://github.com/sake92/ekser)'s.
-- `ToolingHandlers` maps `DederProjectInternals`, the task registry and the project state to the generated models.
-  Changing internals must not change them.
-- An output buffer per request, fed from the same notifications the CLI and BSP clients receive, bounded by the
-  retention properties.
-- Requests started over DTP get the caller `tooling`.
-- Each method gets a unit test for its JSON shape, and an integration test drives the socket the way `deder api` does.
-
-## Later
-
-- Test results per suite and test case (today visible through `Log` and `Output` entries).
-- Server push (JSON-RPC notifications) for clients that do not want to poll; additive, as JSON-RPC defines
-  notifications.
-- Persisted task logs (see the TODO above).
