@@ -40,16 +40,16 @@ Additionally, we must not execute the same task more than once, *minimality*.
 How can we build this subgraph?
 We start from `A.run`, and work our way backwards, collecting all depending tasks *recursively*.
 
-Then we go the other way, starting from the tasks with no dependencies, and build "stages" of tasks.  
-At the end we will get a `List[List[Task]]`, where the outer `List` is a list of "stages".  
-The first stage contains a list of tasks which have *no dependencies*.  
-The second stage tasks depend on some tasks from first stage, and so on.
+Then we go the other way, starting from the tasks with no dependencies, and sort them into "stages":
+- the first stage has the tasks with *no dependencies*
+- every other task goes one stage after the *last* of the tasks it depends on
+
+Stages are only a way to order and show the plan (`deder plan` prints them), they are not executed one by one.
 
 
 ## Plan execution
 
-Stages only show the order of dependencies: `deder plan` prints them as levels. When executing, a task doesn't wait for a whole stage:
-it starts *as soon as all the tasks it depends on are done*, and gets their results.  
+A task starts *as soon as all the tasks it depends on are done*, and gets their results.  
 So one slow task only holds back the tasks that need it, everything else runs concurrently.
 
 When a task fails, the tasks that depend on it (directly or not) are skipped. All other tasks still run.
