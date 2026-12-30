@@ -65,8 +65,16 @@ object GeneratedSources {
       else if SbtPlatforms.isScalaJs(pe) then "js"
       else if SbtPlatforms.isScalaNative(pe) then "native" else "jvm",
       files,
-      files.map((relPath, file) => relPath -> os.read.bytes(file).toSeq)
+      files.map((relPath, file) => relPath -> comparableContent(file))
     )
+  }
+
+  /** `java.util.Properties` writes the current time in a comment, so the same properties can be in different files. */
+  private def comparableContent(file: os.Path): Seq[Byte] = {
+    val bytes = os.read.bytes(file)
+    if file.ext == "properties" then
+      String(bytes, "ISO-8859-1").linesIterator.filterNot(_.startsWith("#")).mkString("\n").getBytes("ISO-8859-1").toSeq
+    else bytes.toSeq
   }
 
   /** `twirl` for `twirl/main`. It's kept because compiler options can have it, e.g. `-Wconf:src=twirl/.*:s`. */

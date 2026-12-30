@@ -36,13 +36,13 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
         }
         resources {
           when (sv == "2.12.21") {
-            "resources_generated/main/jvm-scala-2.12"
+            "resources_generated/main/scala-2.12"
           }
           when (sv == "2.13.18") {
-            "resources_generated/main/jvm-scala-2.13"
+            "resources_generated/main/scala-2.13"
           }
           when (sv == "3.3.9") {
-            "resources_generated/main/jvm-scala-3"
+            "resources_generated/main/scala-3"
           }
         }
         pomSettings {
@@ -97,17 +97,6 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
             "-Wunused:all"
           }
         }
-        resources = new Listing {
-          when (sv == "2.12.21") {
-            "resources_generated/main/js-scala-2.12"
-          }
-          when (sv == "2.13.18") {
-            "resources_generated/main/js-scala-2.13"
-          }
-          when (sv == "3.3.9") {
-            "resources_generated/main/js-scala-3"
-          }
-        }
       }
       jsTestTemplate = (jsTemplate.asTest()) {
         scalacOptions = new Listing {
@@ -155,17 +144,6 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
           }
           when (sv == "3.3.9") {
             "-Wunused:all"
-          }
-        }
-        resources = new Listing {
-          when (sv == "2.12.21") {
-            "resources_generated/main/native-scala-2.12"
-          }
-          when (sv == "2.13.18") {
-            "resources_generated/main/native-scala-2.13"
-          }
-          when (sv == "3.3.9") {
-            "resources_generated/main/native-scala-3"
           }
         }
       }
