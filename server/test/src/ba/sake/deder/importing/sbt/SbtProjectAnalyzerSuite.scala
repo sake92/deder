@@ -630,13 +630,36 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(warnings.result(), Seq("Left out sbt plugins, only sbt can build them: plugin"))
     }
 
+    test("generated sources of groups in the same directory are separate, and keep the name of their generator") {
+        val root = os.temp.dir()
+        def group(name: String, dir: String) = {
+            val managed = root / "target" / name / os.SubPath(dir)
+            os.write(managed / "Gen.scala", name, createFolders = true)
+            val pe = baseModule(name, root.toString, name)
+            GeneratedSources.Group(name, root, Seq(pe.copy(payload = pe.payload.copy(
+                managedSourceDirs = Seq(managed.toString), managedSources = Seq((managed / "Gen.scala").toString)))))
+        }
+        def targets(groups: GeneratedSources.Group*) =
+            GeneratedSources.plan(groups).copies.keys.toSeq.map(_.relativeTo(root).toString).sorted
+        assertEquals(targets(group("a", "src_managed/main"), group("b", "src_managed/main")),
+            Seq("src_generated/a/main/Gen.scala", "src_generated/b/main/Gen.scala"))
+        assertEquals(targets(group("a", "twirl/main")), Seq("src_generated/main/twirl/Gen.scala"))
+    }
+
+    test("optional and provided inter-project deps are compile ones") {
+        def targets(mapping: String) = SbtProjectAnalyzer.targetConfigurations(mapping, "compile")
+        assertEquals(targets("optional->compile"), Seq("compile"))
+        assertEquals(targets("provided"), Seq("compile"))
+        assertEquals(targets("test->compile"), Seq.empty)
+    }
+
     test("generated resources of any type are copied to their own directory") {
         val root = os.temp.dir()
         val managed = root / "target/resource_managed/main"
         os.write(managed / "i18n/en.ser", Array[Byte](-1, 0, 1), createFolders = true)
         val pe = baseModule("core", root.toString, "core")
-        val plan = GeneratedSources.plan(Seq(root -> Seq(pe.copy(payload = pe.payload.copy(
-            managedResourceDirs = Seq(managed.toString), managedResources = Seq((managed / "i18n/en.ser").toString))))))
+        val plan = GeneratedSources.plan(Seq(GeneratedSources.Group("core", root, Seq(pe.copy(payload = pe.payload.copy(
+            managedResourceDirs = Seq(managed.toString), managedResources = Seq((managed / "i18n/en.ser").toString)))))))
         val dir = root / "resources_generated/main"
         assertEquals(plan.dirs, Map(GeneratedSources.Key("core", "3.3.5", isTest = false, isResource = true) -> dir))
         assertEquals(plan.copies, Map(dir / "i18n/en.ser" -> managed / "i18n/en.ser"))
@@ -722,7 +745,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
             pe.copy(payload = pe.payload.copy(
                 managedSourceDirs = Seq(managed.toString), managedSources = Seq((managed / "x/Gen.scala").toString)))
         }
-        def plan(projects: ExportedProjectExportFile*) = GeneratedSources.plan(Seq((root / "core") -> projects))
+        def plan(projects: ExportedProjectExportFile*) = GeneratedSources.plan(Seq(GeneratedSources.Group("core", root / "core", projects)))
         def dirs(plan: GeneratedSources) = plan.dirs.toSeq
             .map((k, dir) => (k.projectId, k.scalaVersion, dir.relativeTo(root / "core/src_generated/main").toString)).sorted
 

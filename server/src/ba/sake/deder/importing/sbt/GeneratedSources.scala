@@ -19,18 +19,21 @@ object GeneratedSources {
 
   private case class Generated(key: Key, platform: String, files: Map[os.SubPath, os.Path], contents: Map[os.SubPath, Seq[Byte]])
 
-  /** @param groups
-    *   exports that are in the same Deder module group, by its directory
-    */
-  def plan(groups: Seq[(os.Path, Seq[ExportedProjectExportFile])]): GeneratedSources = {
+  /** Exports that are in the same Deder module group, and its directory. */
+  case class Group(name: String, root: os.Path, exports: Seq[ExportedProjectExportFile])
+
+  def plan(groups: Seq[Group]): GeneratedSources = {
     val planned = for {
-      (root, exports) <- groups
+      Group(name, root, exports) <- groups
+      // e.g. more matrices in the same directory, their files can be different
+      isRootShared = groups.count(_.root == root) > 1
       isTest <- Seq(false, true)
       isResource <- Seq(false, true)
       generated = exports.map(pe => generatedBy(pe, isTest, isResource)).filter(_.files.nonEmpty)
       (g, dirName) <- withDirNames(generated)
     } yield {
-      val dir = root / (if isResource then "resources_generated" else "src_generated") / (if isTest then "test" else "main") / dirName
+      val generatedRoot = root / (if isResource then "resources_generated" else "src_generated")
+      val dir = (if isRootShared then generatedRoot / name else generatedRoot) / (if isTest then "test" else "main") / dirName
       (g.key -> dir, g.files.toSeq.map((relPath, file) => (dir / relPath) -> file))
     }
     GeneratedSources(
@@ -52,8 +55,8 @@ object GeneratedSources {
       .map(os.Path(_))
       .filter(f => (isResource || Set("scala", "java").contains(f.ext)) && os.isFile(f))
       .map { file =>
-        val relPath = dirs.filter(file.startsWith).map(file.subRelativeTo).minByOption(_.segments.length)
-        relPath.getOrElse(os.sub / file.last) -> file
+        val dir = dirs.filter(file.startsWith).minByOption(_.segmentCount)
+        dir.fold(os.sub / file.last)(d => generatorDir(d) / file.subRelativeTo(d)) -> file
       }
       .toMap
     Generated(
@@ -65,6 +68,14 @@ object GeneratedSources {
       files.map((relPath, file) => relPath -> os.read.bytes(file).toSeq)
     )
   }
+
+  /** `twirl` for `twirl/main`. It's kept because compiler options can have it, e.g. `-Wconf:src=twirl/.*:s`. */
+  private def generatorDir(managedDir: os.Path): os.SubPath =
+    managedDir.segments.toSeq.takeRight(2) match {
+      case Seq("src_managed" | "resource_managed", _) => os.sub
+      case Seq(name, "main" | "test")                 => os.sub / name
+      case _                                          => os.sub
+    }
 
   /** Projects with the same generated files share a directory, usually there is one for each Scala version. */
   private def withDirNames(generated: Seq[Generated]): Seq[(Generated, os.SubPath)] = {
