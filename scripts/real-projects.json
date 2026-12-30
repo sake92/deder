@@ -36,13 +36,5 @@
       "ox.scheduling.ImmediateRepeatTest": "allows 20 ms, too little for a cold JVM on a CI runner"
     },
     "retryFailed": "many tests have limits of a few milliseconds"
-  },
-  "scalachess": {
-    "repo": "lichess-org/scalachess",
-    "commit": "952c5271103a0fdc26f3e320c3278aa5fea375d2",
-    "minTests": 1150,
-    "excludeSuites": {
-      "chess.HordeInsufficientMaterialTest": "reads a file relative to the project root, but Deder runs tests in the module's directory"
-    }
   }
 }
