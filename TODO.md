@@ -4,14 +4,9 @@
 ## Waiting for demand
 
 - Java modules (JPMS): no module path support found
-- Source includes/excludes: Hardwood's `fuzz` compiles only a few files of `core/src/test/java`
 
-## Building Hardwood (https://github.com/hardwood-hq/hardwood)
 
-Done on 2026-12-29, Hardwood `f93d6779`: all modules compile, unit, integration and native CLI tests pass, `publishLocal` works.
-The build is the `deder-build` branch of https://github.com/sake92/hardwood, timings are in its `DEDER.md`.
 
-- [ ] when the next version is released: use the published Pkl packages of Deder and `deder-japicmp` there, instead of local paths
 
 ## WONT DO
 
