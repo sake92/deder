@@ -94,7 +94,7 @@ class SbtProjectAnalyzer(
 
     val generatedSources = GeneratedSources.plan(sortedGroups.map { gi =>
       val exports = gi.concreteExports.map(_.exportedModule)
-      SbtProjectAnalyzer.sourceBase(gi.layout, os.Path(exports.head.base)) -> exports
+      GeneratedSources.Group(gi.builderVarName, SbtProjectAnalyzer.sourceBase(gi.layout, os.Path(exports.head.base)), exports)
     })
     _generatedFileCopies = generatedSources.copies
 
@@ -654,6 +654,9 @@ object SbtProjectAnalyzer {
 
   /** What `from` uses of the other project in a `dependsOn`, e.g. `compile` and `test` for `compile` in
     * `compile->compile,test;test->test`. Without an arrow, it's the main code of the other project.
+    *
+    * `optional` and `provided` are on the compile classpath too. Deder has no such module dependencies, so they are
+    * normal ones.
     */
   def targetConfigurations(mapping: String, from: String): Seq[String] =
     mapping
@@ -664,9 +667,11 @@ object SbtProjectAnalyzer {
         case Array(froms)      => froms -> Seq("compile")
         case Array(froms, tos) => froms -> tos
       }
-      .collect { case (froms, tos) if froms.contains(from) || (from == "compile" && froms.contains("default")) => tos }
+      .collect { case (froms, tos) if froms.contains(from) || (from == "compile" && froms.exists(CompileClasspathConfigurations.contains)) => tos }
       .flatten
       .distinct
+
+  private val CompileClasspathConfigurations = Set("default", "optional", "provided")
 
   /** Whether the dependency is in the `Provided` configuration, e.g. `provided` or `provided->default;test`. */
   def isProvidedDependency(dep: DependencyExport): Boolean =

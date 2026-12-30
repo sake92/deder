@@ -35,7 +35,7 @@ deder exec -t test
 | `crossProject` (JVM, Scala.js, Scala Native) | modules for each platform, with a cross-platform layout |
 | `libraryDependencies` | `deps`; `Provided` ones go to `compileOnlyDeps`, `Test` ones to the test module |
 | compiler plugins | `scalacPluginDeps` |
-| `dependsOn` | `moduleDeps` |
+| `dependsOn` | `moduleDeps`, also for `optional` and `provided` ones |
 | `scalacOptions`, `javacOptions` | the same names, for main and test modules |
 | `semanticdbEnabled := true` | `semanticdbEnabled` |
 | `compileOrder` | `compileOrder`, in modules with both Java and Scala sources |
