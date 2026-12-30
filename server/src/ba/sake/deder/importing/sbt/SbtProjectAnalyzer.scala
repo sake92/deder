@@ -335,7 +335,10 @@ class SbtProjectAnalyzer(
       resources = finalResourceDirs,
       testResources = finalTestResourceDirs,
       compileOnlyDeps = providedDeps.map(toDepDef(_, pe.scalaVersion)).distinct,
-      annotationProcessorDeps = annotationProcessors.map(toDepDef(_, pe.scalaVersion)).distinct
+      annotationProcessorDeps = annotationProcessors.map(toDepDef(_, pe.scalaVersion)).distinct,
+      semanticdbEnabled = pe.semanticdbEnabled,
+      testScalacOptions = pe.testScalacOptions.map(_.filterNot(SbtProjectAnalyzer.isScalaJsBuildOption)),
+      testJavacOptions = pe.testJavacOptions
     )
     (moduleDef, filteredCount)
   }

@@ -230,6 +230,25 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(m.scalacOptions.asScala.toSeq, Seq("-deprecation", "-Xfatal-warnings"))
   }
 
+  test("test modules have their own options only when they differ from main") {
+    val mod = emptyModule(scalacOptions = Seq("-Werror", "-Xlint"), javacOptions = Seq("-parameters"))
+    def testOptions(m: ModuleDef) = {
+      val test = scalaMod(findModule("myapp-test", renderedModules(singleModuleBuild(jvmMod = m))))
+      (test.scalacOptions.asScala.toSeq, test.javacOptions.asScala.toSeq)
+    }
+    assertEquals(testOptions(mod), (Seq("-Werror", "-Xlint"), Seq("-parameters")))
+    val differentMod = mod.copy(testScalacOptions = Some(Seq("-Werror")), testJavacOptions = Some(Seq("-parameters", "-g")))
+    assertEquals(testOptions(differentMod), (Seq("-Werror"), Seq("-parameters", "-g")))
+  }
+
+  test("semanticdbEnabled is only rendered when the build enables it") {
+    val mod = emptyModule()
+    assert(!DederPklRenderer.render(singleModuleBuild(jvmMod = mod)).contains("semanticdbEnabled"))
+    val build = singleModuleBuild(jvmMod = mod.copy(semanticdbEnabled = true))
+    assert(DederPklRenderer.render(build).contains("semanticdbEnabled = true"))
+    assert(renderedModules(build).forall(m => scalaMod(m).semanticdbEnabled))
+  }
+
   test("javacOptions are present on rendered module") {
     val mod = emptyModule(javacOptions = Seq("-Xlint:unchecked"))
     val build = singleModuleBuild(jvmMod = mod)

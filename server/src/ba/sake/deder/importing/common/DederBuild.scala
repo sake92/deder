@@ -92,7 +92,12 @@ case class ModuleDef(
     compileOnlyDeps: Seq[DepDef] = Seq.empty,
     annotationProcessorDeps: Seq[DepDef] = Seq.empty,
     // in addition to scalacPluginDeps
-    testScalacPluginDeps: Seq[DepDef] = Seq.empty
+    testScalacPluginDeps: Seq[DepDef] = Seq.empty,
+    // false if the build doesn't enable it: then Deder's default applies, which depends on `CI`
+    semanticdbEnabled: Boolean = false,
+    // None if tests have the same options as main
+    testScalacOptions: Option[Seq[String]] = None,
+    testJavacOptions: Option[Seq[String]] = None
 )
 
 /** A dependency with its formatted Pkl string and metadata for summary. */

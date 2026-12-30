@@ -261,6 +261,8 @@ object DederPklRenderer {
     /** What tests have on their own, instead of what `asTest()` takes from the main module. */
     def testListings(m: ModuleDef, refs: Seq[ModuleDepRef], main: Listings, version: String): Listings =
       main ++ Map(
+        "scalacOptions" -> m.testScalacOptions.fold(main("scalacOptions"))(optionItems),
+        "javacOptions" -> m.testJavacOptions.fold(main("javacOptions"))(optionItems),
         "sources" -> m.testSources.map(quoted),
         "resources" -> m.testResources.map(quoted),
         "deps" -> m.testDeps.map(d => quoted(d.formatted)),
@@ -311,6 +313,7 @@ object DederPklRenderer {
       case Seq(Some(p)) => renderPublishInfo(p, indent = 0, useBase = hasSharedPomBase).linesIterator.toSeq
       case _            => Seq.empty
     }
+    val semanticdbLine = Option.when(mainModules.values.exists(_.semanticdbEnabled))("semanticdbEnabled = true")
     val (mainType, mainConversion, platformVersionLine) = builder match {
       case Builder.Js     => ("ScalaJsModule", ".asJs()", platformVersion("js"))
       case Builder.Native => ("ScalaNativeModule", ".asNative()", platformVersion("native"))
@@ -321,7 +324,7 @@ object DederPklRenderer {
       case None    => s"new $mainType"
     }
     val mainTemplate = Seq(s"template = $mainBase {") ++
-      (Seq(scalaVersionLine) ++ platformVersionLine ++
+      (Seq(scalaVersionLine) ++ platformVersionLine ++ semanticdbLine ++
         listingNames.flatMap { name =>
           val items = versions.map(v => v -> main(v)(name))
           val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))

@@ -11,7 +11,7 @@ class SbtImporter(
   def this(serverNotificationsLogger: ServerNotificationsLogger) =
     this(serverNotificationsLogger, SbtImporter.runSbtExportCommand(serverNotificationsLogger))
 
-  private val sbtExportBuildVersion = "0.1.1"
+  private val sbtExportBuildVersion = "0.1.1+4-5cc37b4e-SNAPSHOT"
 
   def doImport(): String = {
     dumpSbtBuild()
@@ -35,8 +35,13 @@ class SbtImporter(
     os.makeDir.all(exportDir)
 
     val sbtCmd = SbtImporter.sbtExportCommand(os.pwd)
+    val snapshotsRepository =
+      if sbtExportBuildVersion.endsWith("-SNAPSHOT") then
+        """resolvers += "Central snapshots" at "https://central.sonatype.com/repository/maven-snapshots/"
+          |""".stripMargin
+      else ""
     val exportBuildStructurePluginSource =
-      s"""addSbtPlugin("ba.sake" % "sbt-build-extract" % "$sbtExportBuildVersion")
+      snapshotsRepository + s"""addSbtPlugin("ba.sake" % "sbt-build-extract" % "$sbtExportBuildVersion")
          |libraryDependencies += "ba.sake" %% "sbt-build-extract-core" % "$sbtExportBuildVersion"
          |ThisBuild / libraryDependencySchemes ++= Seq("upickle", "upickle-core", "upickle-implicits", "ujson", "upack", "geny")
          |  .map(name => "com.lihaoyi" %% name % VersionScheme.Always)

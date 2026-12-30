@@ -36,7 +36,8 @@ deder exec -t test
 | `libraryDependencies` | `deps`; `Provided` ones go to `compileOnlyDeps`, `Test` ones to the test module |
 | compiler plugins | `scalacPluginDeps` |
 | `dependsOn` | `moduleDeps` |
-| `scalacOptions`, `javacOptions` | the same names |
+| `scalacOptions`, `javacOptions` | the same names, for main and test modules |
+| `semanticdbEnabled := true` | `semanticdbEnabled` |
 | sbt-tpolecat, sbt-typelevel | the [module templates](/howtos/scalac-options.html) with their options |
 | `resolvers` | `repositories` |
 | `organization`, `version`, `licenses`, `developers`, `scmInfo`, ... | `pomSettings` |
