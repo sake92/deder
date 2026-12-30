@@ -112,6 +112,14 @@ deder exec -t test
       <td><code>semanticdbEnabled</code></td>
      </tr>
      <tr>
+      <td><code>scalaJSLinkerConfig</code></td>
+      <td><code>moduleKind</code></td>
+     </tr>
+     <tr>
+      <td><code>nativeConfig</code></td>
+      <td><code>multithreading</code>, <code>gc</code>, <code>mode</code>, <code>lto</code></td>
+     </tr>
+     <tr>
       <td>sbt-tpolecat, sbt-typelevel</td>
       <td>the <a href="https://sake92.github.io/deder/howtos/scalac-options.html">module templates</a> with their options</td>
      </tr>
@@ -128,7 +136,7 @@ deder exec -t test
    <h2 id="what-to-do-yourself">What to do yourself<a href="#what-to-do-yourself" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
     <li><strong><code>mainClass</code> and <code>javaOptions</code></strong> can't be imported: set <code>mainClass</code> and <code>jvmOptions</code>. The import warns if the build uses them.</li>
-    <li><strong><code>nativeConfig</code></strong> of Scala Native can't be imported either, and the import warns about it. For example, for <code>nativeConfig ~= { _.withMultithreading(true) }</code> set <code>multithreading = true</code> in the module's template.</li>
+    <li><strong>Other Scala.js and Scala Native options</strong>, e.g. <code>withESFeatures</code> or <code>withLinkingOptions</code>: set them in the module's template. The import warns about those of <code>nativeConfig</code>.</li>
     <li><strong>Generated sources</strong> are copied to <code>src_generated</code> directories, and won't change when their generator does. To generate them in Deder, use the <a href="https://sake92.github.io/deder-plugins/plugins/sourcegen.html">Sourcegen plugin</a>.</li>
     <li><strong>sbt plugins and custom tasks</strong>: look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a>.</li>
     <li><strong>Publishing</strong>: set <code>publish = true</code> on the modules you publish. To take the version from Git tags, like sbt-ci-release, remove <code>version</code> from <code>pomSettings</code>, see <a href="https://sake92.github.io/deder/howtos/ci-release.html">Release to Maven Central</a>.</li>

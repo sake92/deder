@@ -46,6 +46,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#scala-native-tutorial">Scala Native Tutorial</a>
          <ul>
           <li><a href="#scala-native-versions">Scala Native versions</a></li>
+          <li><a href="#threads">Threads</a></li>
           <li><a href="#alpine">Alpine</a></li>
          </ul></li>
        </ul>
@@ -80,6 +81,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <h2 id="scala-native-versions">Scala Native versions<a href="#scala-native-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Set <code>scalaNativeVersion</code> to the version your project needs, any Scala Native <code>0.5.x</code> is supported. Deder always links with the module's exact version, because the linker must match the module's <code>nativelib</code>. A few settings (<code>nativeCOptions</code>, <code>nativeCppOptions</code>) need Scala Native 0.5.9 or newer, Deder reports a clear error if you use them with an older version.</p>
+   <h2 id="threads">Threads<a href="#threads" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>If your program uses threads, the linker turns on multithreading, the same as in sbt. Set <code>multithreading = true</code> or <code>false</code> in the module to decide yourself. With <code>false</code>, code that uses threads doesn't link.</p>
    <h2 id="alpine">Alpine<a href="#alpine" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>To build in Alpine, install <code>clang</code> and <code>gcc</code> (<code>apk add clang gcc</code>), see the <a href="https://github.com/sake92/deder/blob/main/examples/scalanative/Dockerfile">example Dockerfile</a>. It uses the JAR client, so that it also works on ARM; on x86_64 you can use the native client.</p>
    <div role="group">
