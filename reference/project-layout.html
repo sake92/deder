@@ -213,14 +213,15 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 <span class="hljs-attribute">src</span>/main/scala-<span class="hljs-number">3</span>.<span class="hljs-number">7</span>/
 <span class="hljs-attribute">src</span>/main/scala-<span class="hljs-number">3</span>.<span class="hljs-number">7</span>.<span class="hljs-number">4</span>/
 <span class="hljs-attribute">src</span>/main/scala-<span class="hljs-number">3</span>.<span class="hljs-number">7</span>+/      # binary version and higher
-<span class="hljs-attribute">src</span>/main/scala-<span class="hljs-number">2</span>.<span class="hljs-number">13</span>+/     # cross-compilation (always added for Scala <span class="hljs-number">3</span>)
 </code></pre>
    <p>The SBT style adds extra "binary version" directories:</p>
    <ul>
     <li><code>X.Y+</code> — matches the current binary version and any higher</li>
-    <li><code>2.13+</code> — for Scala 3.x targets, this enables sharing code with <code>2.13</code> cross-builds</li>
     <li><code>2.13-</code> — for Scala 2.12 and older, code for the versions before <code>2.13</code></li>
    </ul>
+   <p>Scala 3 modules don't have <code>scala-2.13+</code>. To share it with Scala 2.13, add it to <code>sources</code> in the template:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">sources</span> { <span class="hljs-string">"src/main/scala-2.13+"</span> }
+</code></pre>
    <h2 id="cross-platform-layouts">Cross-platform layouts<a href="#cross-platform-layouts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>For projects targeting multiple platforms (JVM, JS, Native), <code>CreateCrossModules</code> supports three sbt-style layouts via the <code>layout</code> parameter. With the <code>default</code> layout, shared code is in <code>src/</code> and platform-specific code in <code>src-jvm/</code>, <code>src-js/</code> and <code>src-native/</code>.</p>
    <h3 id="sbt-cross-full"><code>sbt-cross-full</code><a href="#sbt-cross-full" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
@@ -307,7 +308,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-property">template</span> = <span class="hljs-property">new</span> { ... }
 }
 
-<span class="hljs-comment">// SBT-style with version-specific dirs and 2.13+ cross-build support</span>
+<span class="hljs-comment">// SBT-style with version-specific dirs</span>
 <span class="hljs-keyword">new</span> <span class="hljs-property">CreateScalaModules</span> {
   <span class="hljs-property">root</span> = <span class="hljs-string">"myapp"</span>
   <span class="hljs-property">layout</span> = <span class="hljs-string">"sbt"</span>
