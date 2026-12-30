@@ -3,8 +3,9 @@ set -euo pipefail
 
 # Analyzes the server's dependency graph with Codeps (https://github.com/sake92/codeps), adds a snapshot to
 # .codeps/server.ndjson and generates the page published at https://sake92.github.io/deder/code-health/
-# The docs workflow runs it for every push to main, but doesn't commit the snapshot. To keep one in the history, run it
-# on a clean checkout of main, so that it has the hash of a commit that stays, and commit .codeps/server.ndjson.
+# The docs workflow runs it for every docs deploy (docs changes on main, releases), but doesn't commit the snapshot.
+# To keep one in the history, run it on a clean checkout of main, so that it has the hash of a commit that stays, and
+# commit .codeps/server.ndjson.
 # Arguments are passed to `codeps status`.
 
 CODEPS_VERSION=0.6.0
