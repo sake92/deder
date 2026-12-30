@@ -38,6 +38,12 @@ When you run all tests and a module has classes, but none of them is a test, the
 Usually its test framework is missing in `deps`, or in `testFrameworks` if Deder doesn't know the framework.
 The run still succeeds, because some test modules only have helpers for others.
 
+## Nested JUnit classes
+
+- **JUnit 4**: nested classes run only when their outer class runs them, e.g. with `@RunWith(Enclosed.class)`. This is the same as in sbt and Maven.
+- **JUnit 5**: `@Nested` classes run as a part of their outer class. Static nested classes with tests run on their own, like in sbt.
+  Maven skips them by default. To skip one, exclude it: `deder exec -t test % '~example.MyTest$Fixture'`.
+
 ## Rerunning failed tests
 
 ```sh

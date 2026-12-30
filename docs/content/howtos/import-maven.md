@@ -79,6 +79,7 @@ compiler and Surefire plugins: Deder compiles and tests a module once. Some thin
 - resource filtering and resource `includes`/`excludes`; a module root used as a resource directory is left out
 - profiles other than the ones active when the import runs
 - TestNG tests: Deder doesn't run them
+- static nested JUnit 5 classes: Maven skips them by default, Deder [runs them](/reference/testing.html#nested-junit-classes)
 
 Then build and test:
 

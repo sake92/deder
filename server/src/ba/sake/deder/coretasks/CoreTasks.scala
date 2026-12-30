@@ -923,7 +923,9 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       category = "Verification"
     )
     .withDescription("Discover test classes and frameworks")
-    .withCacheVersion(1) // 1: finds JUnit tests on Scala.js and Scala Native
+    // 1: finds JUnit tests on Scala.js and Scala Native
+    // 2: leaves out nested JUnit 4 classes
+    .withCacheVersion(2)
     .dependsOn(compileTask)
     .dependsOn(runClasspathTask)
     .dependsOn(testFrameworksTask)
