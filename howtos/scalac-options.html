@@ -86,7 +86,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   }
 }
 </code></pre>
-   <p>Always set <code>scalaVersion</code> on a template: its default is only a placeholder. For cross-built modules, <code>forVersion(scalaVersion)</code>, <code>testForVersion(...)</code>, <code>jsForVersion(...)</code> and the other <code>...ForVersion</code> functions pick the template for a Scala version. <code>deder import</code> uses these templates when it imports an sbt build that uses sbt-tpolecat or sbt-typelevel.</p>
+   <p>Always set <code>scalaVersion</code> on a template: its default is only a placeholder. For cross-built modules, <code>forVersion(scalaVersion)</code>, <code>testForVersion(...)</code>, <code>jsForVersion(...)</code> and the other <code>...ForVersion</code> functions pick the template for a Scala version. <code>deder import</code> uses these templates when it imports an sbt build that uses sbt-tpolecat or sbt-typelevel. For sbt-tpolecat it uses the ones without fatal warnings in CI (<code>tpolecatScala3Dev</code>, <code>devForVersion(scalaVersion)</code>), and adds the option for fatal warnings if the sbt build has it: sbt-tpolecat doesn't look at <code>CI</code>.</p>
    <h2 id="notes">Notes<a href="#notes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
     <li><code>CI</code> is read when the server loads <code>deder.pkl</code>, so it comes from the environment the server started in. After changing it, restart the server with <code>deder shutdown</code>.</li>
