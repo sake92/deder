@@ -86,8 +86,6 @@ howtos:
     url: "/howtos/profile-builds.html"
   - label: "OTEL tracing/logging/metrics"
     url: "/howtos/otel.html"
-  - label: "Alpine Scala Native image"
-    url: "/howtos/alpine-containers.html"
 
 philosophies:
   - label: "Design Philosophy"

@@ -40,6 +40,8 @@ Set `scalaNativeVersion` to the version your project needs, any Scala Native `0.
 Deder always links with the module's exact version, because the linker must match the module's `nativelib`.
 A few settings (`nativeCOptions`, `nativeCppOptions`) need Scala Native 0.5.9 or newer, Deder reports a clear error if you use them with an older version.
 
-To build the executable in Alpine and ship it in a small container, see
-[Build a Scala Native app in Alpine](/howtos/alpine-containers.html).
+## Alpine
+
+To build in Alpine, install `clang` and `gcc` (`apk add clang gcc`), see the [example Dockerfile](https://github.com/sake92/deder/blob/main/examples/scalanative/Dockerfile).
+It uses the JAR client, so that it also works on ARM; on x86_64 you can use the native client.
 
