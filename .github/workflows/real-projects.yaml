@@ -10,7 +10,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/real-projects.yaml
-      - scripts/real-projects.json
+      - scripts/real-projects.yaml
       - scripts/test-real-project.sh
 
 concurrency:
@@ -32,7 +32,7 @@ jobs:
       - uses: ./.github/actions/setup-deder
       - name: List the projects
         id: projects
-        run: echo "names=$(jq -c keys scripts/real-projects.json)" >> "$GITHUB_OUTPUT"
+        run: ruby -ryaml -rjson -e 'puts "names=#{YAML.load_file(ARGV[0]).keys.to_json}"' scripts/real-projects.yaml >> "$GITHUB_OUTPUT"
       - name: Build JARs
         run: ./scripts/build-jars.sh
       - name: Upload JARs

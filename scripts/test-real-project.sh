@@ -1,13 +1,14 @@
 #!/bin/bash
 # Imports a real open source project, then compiles and tests it, with the JARs built by ./scripts/build-jars.sh.
-# The generated deder.pkl is used unedited: when a project needs an edit, that's an import bug to fix.
+# The projects are listed in real-projects.yaml. The generated deder.pkl is used unedited, except for the `tweaks` there.
 set -euo pipefail
 
 deder_repo=$(cd "$(dirname "$0")/.." && pwd)
-projects="$deder_repo/scripts/real-projects.json"
+# Ruby is on macOS and on GitHub runners, and it can read YAML
+projects=$(ruby -ryaml -rjson -e 'puts JSON.generate(YAML.load_file(ARGV[0]))' "$deder_repo/scripts/real-projects.yaml")
 project="${1:-}"
-if ! config=$(jq -e --arg p "$project" '.[$p]' "$projects"); then
-    echo "Usage: $0 <project>, one of: $(jq -r 'keys | join(", ")' "$projects")" >&2
+if ! config=$(jq -e --arg p "$project" '.[$p]' <<< "$projects"); then
+    echo "Usage: $0 <project>, one of: $(jq -r 'keys | join(", ")' <<< "$projects")" >&2
     exit 2
 fi
 get() { jq -r "$1" <<< "$config"; }
@@ -57,6 +58,24 @@ trap 'deder shutdown > /dev/null 2>&1 || true' EXIT
 
 echo "=== Import"
 deder import
+
+tweaks_count=$(get '.tweaks // [] | length')
+for ((i = 0; i < tweaks_count; i++)); do
+    tweak=$(get ".tweaks[$i]")
+    file=$(jq -r .file <<< "$tweak")
+    echo "=== Tweak $file: $(jq -r .why <<< "$tweak")"
+    # fails when the text to replace isn't there exactly once
+    jq -nrj --argjson tweak "$tweak" --rawfile content "$file" '
+      if $tweak.append then $content + $tweak.append + "\n"
+      else ($content | split($tweak.replace)) as $parts
+        | if ($parts | length) == 2 then $parts | join($tweak.with)
+          else error("found \(($parts | length) - 1) times, expected once: \($tweak.replace)") end
+      end' > "$work_dir/tweaked"
+    cp "$work_dir/tweaked" "$file"
+done
+# the server reads its properties when it starts
+if [[ "$tweaks_count" -gt 0 ]]; then deder shutdown; fi
+
 echo "=== Compile"
 deder exec -t compile --log-level warning
 echo "=== Test"
