@@ -55,7 +55,8 @@ class DederTestDiscovery(
       discoverJupiterTests.map(_ -> framework.fingerprints.head)
     } else {
       val fingerprints = framework.fingerprints()
-      val testClasses = findClassFiles()
+      val allClasses = findClassFiles()
+      val testClasses = if framework.name() == "JUnit" then allClasses.filterNot(isNested) else allClasses
       testClasses.flatMap { className =>
         fingerprints.collectFirst {
           case fp if matchesFingerprint(className, fp, classLoader) =>
@@ -72,6 +73,16 @@ class DederTestDiscovery(
       }
     }
   }
+
+  /** sbt and Maven don't run nested JUnit 4 classes on their own. Those that should run are run by their outer class, e.g.
+    * with `@RunWith(Enclosed.class)`, so they would run twice.
+    */
+  private def isNested(className: String): Boolean =
+    try classLoader.loadClass(className).getEnclosingClass != null
+    catch {
+      // matchesFingerprint reports classes that can't be loaded
+      case _: Exception | _: LinkageError => false
+    }
 
   private def findClassFiles(): Seq[String] = {
     if os.exists(testClassesDir) then
