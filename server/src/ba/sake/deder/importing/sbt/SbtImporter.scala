@@ -11,7 +11,7 @@ class SbtImporter(
   def this(serverNotificationsLogger: ServerNotificationsLogger) =
     this(serverNotificationsLogger, SbtImporter.runSbtExportCommand(serverNotificationsLogger))
 
-  private val sbtExportBuildVersion = "0.1.1+4-5cc37b4e-SNAPSHOT"
+  private val sbtExportBuildVersion = "0.1.1+6-55a9b816-SNAPSHOT"
 
   def doImport(): String = {
     dumpSbtBuild()
@@ -99,14 +99,32 @@ object SbtImporter {
   // sbt setting -> properties in deder.pkl
   private val unmappedSettings = Seq(
     "mainClass" -> "`mainClass`",
-    "javaOptions" -> "`jvmOptions`",
-    "nativeConfig" -> "the Scala Native options (`multithreading`, `gc`, `lto`, ...)"
+    "javaOptions" -> "`jvmOptions`"
   )
+
+  // of `nativeConfig`, sbt-build-extract exports only `multithreading`, `gc`, `mode` and `lto`
+  private val unmappedNativeOptions = Seq(
+    "withLinkingOptions" -> "nativeLinkingOptions",
+    "withCompileOptions" -> "nativeCompileOptions",
+    "withCOptions" -> "nativeCOptions",
+    "withCppOptions" -> "nativeCppOptions",
+    "withEmbedResources" -> "embedResources",
+    "withResourceIncludePatterns" -> "resourceIncludePatterns",
+    "withResourceExcludePatterns" -> "resourceExcludePatterns",
+    "withLinkStubs" -> "linkStubs",
+    "withOptimize" -> "optimize",
+    "withCheck" -> "check",
+    "withCheckFatalWarnings" -> "checkFatalWarnings",
+    "withTargetTriple" -> "targetTriple"
+  ).map((method, property) => method -> s"`$property`")
 
   /** Settings that sbt-build-extract doesn't export. Looks for them in the build files, so the user knows to set them. */
   private[sbt] def unmappedSettingsWarning(projectRoot: os.Path): Option[String] = {
     val buildCode = buildCodeLines(projectRoot)
-    val used = unmappedSettings.filter((setting, _) => buildCode.exists(_.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=|~=).*")))
+    val used = unmappedSettings.filter((setting, _) => buildCode.exists(_.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=|~=).*"))) ++
+      (if buildCode.exists(_.contains("nativeConfig")) then
+         unmappedNativeOptions.filter((method, _) => buildCode.exists(_.matches(s".*\\b$method\\b.*")))
+       else Seq.empty)
     Option.when(used.nonEmpty) {
       val settings = enumerate(used.map((setting, _) => s"`$setting`"))
       val properties = enumerate(used.map((_, properties) => properties))

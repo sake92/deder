@@ -36,7 +36,18 @@ case class ProjectExport(
     testManagedSources: Seq[String] = Seq.empty,
     semanticdbEnabled: Boolean = false,
     testScalacOptions: Option[Seq[String]] = None,
-    testJavacOptions: Option[Seq[String]] = None
+    testJavacOptions: Option[Seq[String]] = None,
+    scalaJs: Option[ScalaJsExport] = None,
+    scalaNative: Option[ScalaNativeExport] = None
+) derives JsonRW
+
+case class ScalaJsExport(moduleKind: String) derives JsonRW
+
+case class ScalaNativeExport(
+    multithreading: Option[Boolean], // None if the build doesn't set it
+    gc: String,
+    mode: String,
+    lto: String
 ) derives JsonRW
 
 enum ExportedPlatform:

@@ -41,10 +41,7 @@
   "ox": {
     "repo": "softwaremill/ox",
     "commit": "af5f8f7c10660b05da62276dc6a2bee86d7373a4",
-    "minTests": 1040,
-    "excludeModules": {
-      "%-native-%": "needs `multithreading = true`, which the import can't read from `nativeConfig`"
-    },
+    "minTests": 2000,
     "excludeSuites": {
       "ox.scheduling.ImmediateRepeatTest": "allows 20 ms, too little for a cold JVM on a CI runner"
     },
