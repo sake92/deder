@@ -189,6 +189,11 @@ public class DederCliClient implements DederClient {
             readThread.join();
             writeThread.join();
             logger.accept("Server disconnected");
+            if (readRunner.isConnectionLost()) {
+                System.err.println("The Deder server stopped before the command finished, so its result is unknown. " +
+                        "If you didn't stop it, see .deder/logs/server.log");
+                System.exit(1);
+            }
         } catch (InterruptedException e) {
             throw new RuntimeException(e);
         }

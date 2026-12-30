@@ -34,6 +34,27 @@ class ServerRestartSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("a command fails when the server is killed before it finishes") {
+    withTestProject("sample-projects/multi") { root =>
+      os.write(
+        root / "uber/test/src/uber/SlowSuite.scala",
+        "package uber\nclass SlowSuite extends munit.FunSuite { test(\"slow\") { Thread.sleep(60000) } }\n"
+      )
+      val outFile = root / "out.txt"
+      val command = os
+        .proc("java", "-jar", dederClientPath, "exec", "-t", "test", "-m", "uber-test", "uber.SlowSuite")
+        .spawn(cwd = root, stdout = outFile, mergeErrIntoOut = true)
+      try {
+        val deadline = System.currentTimeMillis() + 120_000
+        while !os.read(outFile).contains("SlowSuite") && System.currentTimeMillis() < deadline do Thread.sleep(50)
+        ProcessHandle.of(os.read(root / ".deder/server.lock").trim.toLong).orElseThrow().destroyForcibly()
+        assert(command.waitFor(20_000), "the client should exit when the server is gone")
+        assertEquals(command.exitCode(), 1, os.read(outFile))
+        assert(clue(os.read(outFile)).contains("server stopped before the command finished"))
+      } finally command.destroy()
+    }
+  }
+
   test("rapid restart loop — deder shutdown then deder version should not hang") {
     withTestProject("sample-projects/multi") { projectPath =>
       for (i <- 1 to 5) {

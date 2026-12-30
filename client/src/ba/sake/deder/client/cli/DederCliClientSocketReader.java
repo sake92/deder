@@ -20,6 +20,8 @@ public class DederCliClientSocketReader implements Runnable {
     /** Whether a process that we waited for has succeeded. */
     private boolean subprocessSucceeded = false;
     private volatile Thread subprocessThread;
+    /** The server stopped (or was killed) before it sent Exit, so the result of the command is unknown. */
+    private volatile boolean connectionLost = false;
 
     public DederCliClientSocketReader(Consumer<String> logger, AtomicBoolean running, InputStream is, JsonType<ServerMessage> messageType, boolean severalSubprocesses) {
         this.logger = logger;
@@ -27,6 +29,10 @@ public class DederCliClientSocketReader implements Runnable {
         this.is = is;
         this.messageType = messageType;
         this.severalSubprocesses = severalSubprocesses;
+    }
+
+    boolean isConnectionLost() {
+        return connectionLost;
     }
 
     boolean isSubprocessRunning() {
@@ -38,13 +44,16 @@ public class DederCliClientSocketReader implements Runnable {
     public void run() {
         try {
             readFromServer();
+            // the loop also ends when the client is stopping (Ctrl+C)
+            connectionLost = running.get() && !subprocessSucceeded;
         } catch (InterruptedException e) {
             // exit thread normally
         } catch (ClosedByInterruptException e) {
             // when cancelled with Ctrl+C
         } catch (IOException e) {
             // the server may have stopped while the process was running, that is not an error
-            if (!subprocessSucceeded) throw new UncheckedIOException(e);
+            connectionLost = running.get() && !subprocessSucceeded;
+            if (connectionLost) logger.accept("Failed to read from server: " + e);
         } finally {
             running.set(false);
         }
