@@ -97,8 +97,13 @@ case class ModuleDef(
     semanticdbEnabled: Boolean = false,
     // None if tests have the same options as main
     testScalacOptions: Option[Seq[String]] = None,
-    testJavacOptions: Option[Seq[String]] = None
+    testJavacOptions: Option[Seq[String]] = None,
+    // of the Scala.js or Scala Native module
+    platformProperties: Seq[PlatformProperty] = Seq.empty
 )
+
+/** A property with a rendered Pkl value, and its default in Deder. */
+case class PlatformProperty(name: String, value: String, default: String)
 
 /** A dependency with its formatted Pkl string and metadata for summary. */
 case class DepDef(

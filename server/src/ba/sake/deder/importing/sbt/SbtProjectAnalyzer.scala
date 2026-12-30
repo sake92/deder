@@ -338,7 +338,8 @@ class SbtProjectAnalyzer(
       annotationProcessorDeps = annotationProcessors.map(toDepDef(_, pe.scalaVersion)).distinct,
       semanticdbEnabled = pe.semanticdbEnabled,
       testScalacOptions = pe.testScalacOptions.map(_.filterNot(SbtProjectAnalyzer.isScalaJsBuildOption)),
-      testJavacOptions = pe.testJavacOptions
+      testJavacOptions = pe.testJavacOptions,
+      platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload)
     )
     (moduleDef, filteredCount)
   }
@@ -610,6 +611,23 @@ object SbtProjectAnalyzer {
   }
 
   /** `-scalajs` is added by Deder too. The source map URI has the path of this checkout and the current commit in it. */
+  /** Values that Deder doesn't know are left out. */
+  private[sbt] def platformProperties(pe: ProjectExport): Seq[PlatformProperty] = {
+    def oneOf(name: String, value: String, default: String, others: String*) =
+      Option.when(value == default || others.contains(value))(PlatformProperty(name, s"\"$value\"", s"\"$default\""))
+    val js = pe.scalaJs.toSeq.flatMap { js =>
+      val moduleKind = Map("NoModule" -> "no-module", "ESModule" -> "es-module", "CommonJSModule" -> "commonjs-module")
+      moduleKind.get(js.moduleKind).map(kind => PlatformProperty("moduleKind", s"\"$kind\"", "\"no-module\""))
+    }
+    val native = pe.scalaNative.toSeq.flatMap { native =>
+      native.multithreading.map(enabled => PlatformProperty("multithreading", enabled.toString, "false")).toSeq ++
+        oneOf("gc", native.gc, "immix", "none", "boehm", "commix") ++
+        oneOf("mode", native.mode, "debug", "release-fast", "release-full", "release-size") ++
+        oneOf("lto", native.lto, "none", "thin", "full")
+    }
+    js ++ native
+  }
+
   private def isScalaJsBuildOption(option: String): Boolean =
     option == "-scalajs" || option.startsWith("-P:scalajs:mapSourceURI:") || option.startsWith("-scalajs-mapSourceURI:")
 

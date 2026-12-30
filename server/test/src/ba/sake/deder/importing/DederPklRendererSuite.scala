@@ -13,6 +13,7 @@ import ba.sake.deder.importing.common.{
   RepositoryDef,
   DeveloperDef,
   DepDef,
+  PlatformProperty,
   ModuleGroup,
   DederPklRenderer
 }
@@ -261,6 +262,21 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(testOptions(mod), (Seq("-Werror", "-Xlint"), Seq("-parameters")))
     val differentMod = mod.copy(testScalacOptions = Some(Seq("-Werror")), testJavacOptions = Some(Seq("-parameters", "-g")))
     assertEquals(testOptions(differentMod), (Seq("-Werror"), Seq("-parameters", "-g")))
+  }
+
+  test("Scala.js and Scala Native properties are rendered when they aren't the default, also for tests") {
+    val js = emptyModule(scalaJsVersion = Some("1.22.0"))
+      .copy(platformProperties = Seq(PlatformProperty("moduleKind", "\"es-module\"", "\"no-module\"")))
+    val native = emptyModule(scalaNativeVersion = Some("0.5.12")).copy(platformProperties =
+      Seq(PlatformProperty("multithreading", "true", "false"), PlatformProperty("gc", "\"immix\"", "\"immix\""))
+    )
+    val build = singleModuleBuild(jsMod = Some(js), nativeMod = Some(native))
+    assert(!clue(DederPklRenderer.render(build)).contains("gc ="))
+    val modules = renderedModules(build)
+    val jsKinds = modules.collect { case m: ScalaJsModule => m.moduleKind.toString; case m: ScalaJsTestModule => m.moduleKind.toString }
+    assertEquals(jsKinds, Seq("es-module", "es-module"))
+    val nativeThreads = modules.collect { case m: ScalaNativeModule => m.multithreading; case m: ScalaNativeTestModule => m.multithreading }
+    assertEquals(nativeThreads, Seq(true, true))
   }
 
   test("semanticdbEnabled is only rendered when the build enables it") {

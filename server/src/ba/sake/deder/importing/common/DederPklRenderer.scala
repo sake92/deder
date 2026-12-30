@@ -285,24 +285,30 @@ object DederPklRenderer {
       if body.isEmpty then Seq(s"$property = ($base) {}")
       else Seq(s"$property = ($base) {") ++ body.map(l => s"  $l") ++ Seq("}")
 
-    def platformVersion(platform: String): Option[String] = {
-      val byVersion = versions.flatMap { v =>
-        moduleOf(v, platform).map { m =>
-          val version = if platform == "js" then m.scalaJsVersion else m.scalaNativeVersion
-          v -> version.getOrElse(
-            throw IllegalStateException(s"Missing the version of the $platform platform in ${g.builderVarName} for Scala $v")
-          )
-        }
-      }
-      val property = if platform == "js" then "scalaJsVersion" else "scalaNativeVersion"
-      byVersion.map(_._2).distinct match {
+    /** A property whose value can be different for each Scala version. */
+    def perVersion(property: String, valueByVersion: Seq[(String, String)]): Option[String] =
+      valueByVersion.map(_._2).distinct match {
         case Seq()       => None
-        case Seq(single) => Some(s"""$property = "$single"""")
+        case Seq(single) => Some(s"$property = $single")
         case _ =>
-          val last = s""""${byVersion.last._2}""""
-          Some(s"$property = " + byVersion.init.foldRight(last) { case ((sv, version), rest) =>
-            s"""if (sv == "$sv") "$version" else $rest"""
+          Some(s"$property = " + valueByVersion.init.foldRight(valueByVersion.last._2) { case ((sv, value), rest) =>
+            s"""if (sv == "$sv") $value else $rest"""
           })
+      }
+
+    def platformProperties(platform: String): Seq[String] = {
+      val modules = versions.flatMap(v => moduleOf(v, platform).map(v -> _))
+      val platformVersions = modules.map { (v, m) =>
+        val version = if platform == "js" then m.scalaJsVersion else m.scalaNativeVersion
+        v -> version.fold(
+          throw IllegalStateException(s"Missing the version of the $platform platform in ${g.builderVarName} for Scala $v")
+        )(version => s"\"$version\"")
+      }
+      val versionLine = perVersion(if platform == "js" then "scalaJsVersion" else "scalaNativeVersion", platformVersions)
+      val defaults = modules.flatMap(_._2.platformProperties).map(p => p.name -> p.default).distinct
+      versionLine.toSeq ++ defaults.flatMap { (name, default) =>
+        val values = modules.map((v, m) => v -> m.platformProperties.find(_.name == name).fold(default)(_.value))
+        if values.forall(_._2 == default) then None else perVersion(name, values)
       }
     }
 
@@ -314,17 +320,17 @@ object DederPklRenderer {
       case _            => Seq.empty
     }
     val semanticdbLine = Option.when(mainModules.values.exists(_.semanticdbEnabled))("semanticdbEnabled = true")
-    val (mainType, mainConversion, platformVersionLine) = builder match {
-      case Builder.Js     => ("ScalaJsModule", ".asJs()", platformVersion("js"))
-      case Builder.Native => ("ScalaNativeModule", ".asNative()", platformVersion("native"))
-      case _              => ("ScalaModule", "", None)
+    val (mainType, mainConversion, platformLines) = builder match {
+      case Builder.Js     => ("ScalaJsModule", ".asJs()", platformProperties("js"))
+      case Builder.Native => ("ScalaNativeModule", ".asNative()", platformProperties("native"))
+      case _              => ("ScalaModule", "", Seq.empty)
     }
     val mainBase = preset match {
       case Some(p) => s"(${p.template(if isMultiVersion then None else versions.headOption)}$mainConversion)"
       case None    => s"new $mainType"
     }
     val mainTemplate = Seq(s"template = $mainBase {") ++
-      (Seq(scalaVersionLine) ++ platformVersionLine ++ semanticdbLine ++
+      (Seq(scalaVersionLine) ++ platformLines ++ semanticdbLine ++
         listingNames.flatMap { name =>
           val items = versions.map(v => v -> main(v)(name))
           val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))
@@ -358,7 +364,7 @@ object DederPklRenderer {
       renderTemplate(
         s"${platform}Template",
         s"template.$conversion",
-        platformVersion(platform).toSeq ++ renderOverrides(platformMain, main)
+        platformProperties(platform) ++ renderOverrides(platformMain, main)
       ) ++ renderTemplate(
         s"${platform}TestTemplate",
         s"${platform}Template.asTest()",
