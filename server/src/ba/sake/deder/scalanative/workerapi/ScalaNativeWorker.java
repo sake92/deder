@@ -12,7 +12,7 @@ import java.nio.file.Path;
 public interface ScalaNativeWorker {
 
     /** Links NIR into a native binary and returns its path. */
-    Path link(NativeLinkRequest request);
+    Path link(NativeLinkRequest request, NativeLogger logger);
 
     /** Starts a test adapter for an already linked test binary. Caller must close it. */
     NativeTestAdapter testAdapter(Path binaryFile, NativeLogger logger);
