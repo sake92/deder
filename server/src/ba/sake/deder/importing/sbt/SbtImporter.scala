@@ -96,19 +96,26 @@ object SbtImporter {
     Seq(executable) ++ noBackgroundServer ++ Seq("exportAllBuildStructures")
   }
 
-  // sbt setting -> property in deder.pkl
-  private val unmappedSettings = Seq("mainClass" -> "mainClass", "javaOptions" -> "jvmOptions")
+  // sbt setting -> properties in deder.pkl
+  private val unmappedSettings = Seq(
+    "mainClass" -> "`mainClass`",
+    "javaOptions" -> "`jvmOptions`",
+    "nativeConfig" -> "the Scala Native options (`multithreading`, `gc`, `lto`, ...)"
+  )
 
   /** Settings that sbt-build-extract doesn't export. Looks for them in the build files, so the user knows to set them. */
   private[sbt] def unmappedSettingsWarning(projectRoot: os.Path): Option[String] = {
     val buildCode = buildCodeLines(projectRoot)
-    val used = unmappedSettings.filter((setting, _) => buildCode.exists(_.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=).*")))
+    val used = unmappedSettings.filter((setting, _) => buildCode.exists(_.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=|~=).*")))
     Option.when(used.nonEmpty) {
-      val settings = used.map((setting, _) => s"`$setting`").mkString(" and ")
-      val properties = used.map((_, property) => s"`$property`").mkString(" and ")
+      val settings = enumerate(used.map((setting, _) => s"`$setting`"))
+      val properties = enumerate(used.map((_, properties) => properties))
       s"The sbt build sets $settings, which can't be imported. Set $properties in deder.pkl yourself."
     }
   }
+
+  private def enumerate(items: Seq[String]): String =
+    if items.size < 3 then items.mkString(" and ") else s"${items.init.mkString(", ")} and ${items.last}"
 
   private[sbt] def generatedSourcesWarning(filesCount: Int): Option[String] =
     Option.when(filesCount > 0) {

@@ -346,6 +346,9 @@ class SbtImporterSuite extends FunSuite {
     assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("mainClass")))
     os.write(root / "project/Build.scala", "Compile / mainClass := Some(\"x.Main\")\n", createFolders = true)
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`mainClass` and `jvmOptions`")))
+    assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("nativeConfig")))
+    os.write.append(root / "build.sbt", "nativeConfig ~= { _.withMultithreading(true) }\n")
+    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`multithreading`")))
   }
 
   test("a command that waits for input doesn't hang") {

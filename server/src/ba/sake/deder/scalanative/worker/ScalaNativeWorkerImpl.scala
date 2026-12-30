@@ -19,7 +19,7 @@ import ba.sake.deder.scalanative.workerapi.*
   */
 final class ScalaNativeWorkerImpl extends ScalaNativeWorker {
 
-  override def link(req: NativeLinkRequest): Path = Scope { implicit scope =>
+  override def link(req: NativeLinkRequest, logger: NativeLogger): Path = Scope { implicit scope =>
     given ExecutionContext = ExecutionContext.global
     val nativeConfig = NativeConfig.empty
       .withGC(GC(req.gc))
@@ -51,6 +51,7 @@ final class ScalaNativeWorkerImpl extends ScalaNativeWorker {
       .withModuleName(req.moduleName)
       .withMainClass(req.mainClass.toScala)
       .withBaseDir(req.outputDir)
+      .withLogger(WorkerLogger(logger))
 
     // buildCached (not buildCachedAwait, added in 0.5.8) works with every 0.5.x tools version
     Await.result(Build.buildCached(config), Duration.Inf)

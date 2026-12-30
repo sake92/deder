@@ -145,7 +145,7 @@ private[scalanative] class ScalaNativeLinker(
       resourceIncludePatterns.asJava,
       resourceExcludePatterns.asJava
     )
-    val binaryPath = worker.link(request)
+    val binaryPath = worker.link(request, new ScalaNativeLinkLogger(notifications, moduleId))
     notifications.add(
       ServerNotification.logInfo(s"$label succeeded: " + binaryPath, Some(moduleId), source = Some("scalanative"))
     )

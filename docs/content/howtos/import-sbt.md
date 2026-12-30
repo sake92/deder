@@ -45,6 +45,8 @@ deder exec -t test
 ## What to do yourself
 
 - **`mainClass` and `javaOptions`** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.
+- **`nativeConfig`** of Scala Native can't be imported either, and the import warns about it. For example, for
+  `nativeConfig ~= { _.withMultithreading(true) }` set `multithreading = true` in the module's template.
 - **Generated sources** are copied to `src_generated` directories, and won't change when their generator does.
   To generate them in Deder, use the [Sourcegen plugin](https://sake92.github.io/deder-plugins/plugins/sourcegen.html).
 - **sbt plugins and custom tasks**: look for a [Deder plugin](/howtos/plugins.html).

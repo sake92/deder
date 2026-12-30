@@ -43,7 +43,7 @@
     "commit": "af5f8f7c10660b05da62276dc6a2bee86d7373a4",
     "minTests": 1040,
     "excludeModules": {
-      "%-native-%": "the Native tests don't link yet"
+      "%-native-%": "needs `multithreading = true`, which the import can't read from `nativeConfig`"
     },
     "excludeSuites": {
       "ox.scheduling.ImmediateRepeatTest": "allows 20 ms, too little for a cold JVM on a CI runner"

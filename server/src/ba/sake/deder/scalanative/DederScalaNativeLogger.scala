@@ -22,3 +22,9 @@ class DederScalaNativeLogger(
   def error(msg: String): Unit =
     notifications.add(ServerNotification.logError(msg, Some(moduleId), source = Some("scalanative")))
 }
+
+/** The linker logs its whole configuration and every phase as info. */
+class ScalaNativeLinkLogger(notifications: ServerNotificationsLogger, moduleId: String)
+    extends DederScalaNativeLogger(notifications, moduleId) {
+  override def info(msg: String): Unit = debug(msg)
+}
