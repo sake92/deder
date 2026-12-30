@@ -5,6 +5,15 @@ on:
   push:
     branches:
       - main
+    # What the docs are built from. The code health page also depends on server/, but that alone doesn't deploy:
+    # the page is updated with the next docs change or release.
+    paths:
+      - 'docs/**'
+      - 'config/resources/**'
+      - 'tooling-protocol/**'
+      - 'scripts/build-docs.sh'
+      - 'scripts/code-health.sh'
+      - '.github/workflows/ghpages.yml'
   workflow_run:
     workflows:
       - Release
@@ -12,6 +21,7 @@ on:
       - main
     types:
       - completed
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_branch || github.ref_name }}
@@ -25,6 +35,7 @@ jobs:
     if: >-
       github.repository == 'sake92/deder' &&
       (
+        github.event_name == 'workflow_dispatch' ||
         (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Releasing version') != true) ||
         (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
       )
