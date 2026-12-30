@@ -46,5 +46,10 @@
       "ox.scheduling.ImmediateRepeatTest": "allows 20 ms, too little for a cold JVM on a CI runner"
     },
     "retryFailed": "many tests have limits of a few milliseconds"
+  },
+  "lila": {
+    "repo": "lichess-org/lila",
+    "commit": "afb84c4aa5a4133f671e19d6849b166e9284bd32",
+    "minTests": 600
   }
 }
