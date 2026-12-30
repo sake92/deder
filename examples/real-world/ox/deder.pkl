@@ -1,0 +1,440 @@
+amends "@deder/DederProject.pkl"
+
+import "@deder/DederTpolecat.pkl"
+
+local const basePomSettings = new PomSettings {
+  groupId = "com.softwaremill.ox"
+  description = "core"
+  url = "http://softwaremill.com/open-source"
+  developers {
+    new PomDeveloper { id = "softwaremill"; name = "SoftwareMill"; email = "info@softwaremill.com" }
+  }
+  licenses {
+    new PomLicense { name = "Apache-2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0.txt" }
+  }
+}
+
+local const core = new CreateCrossModules {
+  root = "core"
+  id = "core"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    sources {
+      "src/main/scalajvm"
+    }
+    deps {
+      "com.softwaremill.jox:channels:1.1.2"
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "core"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    sources = new Listing {
+      "src/test/scalajvm"
+    }
+    deps {
+      "org.scalatest::scalatest:3.2.20"
+      "org.apache.pekko::pekko-stream:2.1.0"
+      "org.reactivestreams:reactive-streams-tck-flow:1.0.4"
+    }
+  }
+  nativeTemplate = (template.asNative()) {
+    scalaNativeVersion = "0.5.14"
+    multithreading = true
+    sources = new Listing {
+      "src/main/scalanative"
+    }
+    deps = new Listing {}
+  }
+  nativeTestTemplate = (nativeTemplate.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    sources = new Listing {
+      "src/test/scalanative"
+    }
+    deps {
+      "org.scalatest::scalatest::3.2.20"
+    }
+  }
+}.get
+
+local const examples = new CreateCrossModules {
+  root = "examples"
+  id = "examples"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    moduleDeps {
+      core.jvm
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "examples"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "org.scalameta::munit:1.3.6"
+    }
+  }
+  nativeTemplate = (template.asNative()) {
+    scalaNativeVersion = "0.5.14"
+    multithreading = true
+    moduleDeps = new Listing {
+      core.native
+    }
+  }
+  nativeTestTemplate = (nativeTemplate.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+  }
+}.get
+
+local const otel_context = new CreateScalaModules {
+  root = "otel-context"
+  id = "otel_context"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    deps {
+      "io.opentelemetry:opentelemetry-api:1.69.1"
+    }
+    moduleDeps {
+      core.jvm
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "otel-context"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "org.scalatest::scalatest:3.2.20"
+    }
+    moduleDeps {
+      core.jvm_test
+    }
+  }
+}.get
+
+local const kafka = new CreateScalaModules {
+  root = "kafka"
+  id = "kafka"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    deps {
+      "org.apache.kafka:kafka-clients:4.4.0"
+      "org.slf4j:slf4j-api:2.0.20"
+    }
+    moduleDeps {
+      core.jvm
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "kafka"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "ch.qos.logback:logback-classic:1.6.10"
+      "io.github.embeddedkafka::embedded-kafka:4.4.0"
+      "org.apache.pekko::pekko-connectors-kafka:2.0.0"
+      "org.apache.pekko::pekko-stream:2.1.0"
+      "org.scalatest::scalatest:3.2.20"
+    }
+  }
+}.get
+
+local const flow_reactive_streams = new CreateScalaModules {
+  root = "flow-reactive-streams"
+  id = "flow_reactive_streams"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    deps {
+      "org.reactivestreams:reactive-streams:1.0.4"
+    }
+    moduleDeps {
+      core.jvm
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "flow-reactive-streams"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "org.scalatest::scalatest:3.2.20"
+    }
+  }
+}.get
+
+local const cron = new CreateScalaModules {
+  root = "cron"
+  id = "cron"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    deps {
+      "com.github.alonsodomin.cron4s::cron4s-core:0.8.3"
+    }
+    moduleDeps {
+      core.jvm
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "cron"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "org.scalatest::scalatest:3.2.20"
+    }
+    moduleDeps {
+      core.jvm_test
+    }
+  }
+}.get
+
+local const flow_json = new CreateScalaModules {
+  root = "flow-json"
+  id = "flow_json"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    deps {
+      "com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-core:2.45.0"
+    }
+    moduleDeps {
+      core.jvm
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "flow-json"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-macros:2.45.0"
+      "org.scalatest::scalatest:3.2.20"
+    }
+  }
+}.get
+
+local const mdc_logback = new CreateScalaModules {
+  root = "mdc-logback"
+  id = "mdc_logback"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    deps {
+      "ch.qos.logback:logback-classic:1.6.10"
+    }
+    moduleDeps {
+      core.jvm
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "mdc-logback"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "org.scalatest::scalatest:3.2.20"
+    }
+  }
+}.get
+
+local const otel_tracing = new CreateScalaModules {
+  root = "otel-tracing"
+  id = "otel_tracing"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    deps {
+      "io.opentelemetry:opentelemetry-api:1.69.1"
+    }
+    moduleDeps {
+      core.jvm
+      otel_context.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "otel-tracing"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    deps {
+      "org.scalatest::scalatest:3.2.20"
+      "io.opentelemetry:opentelemetry-sdk-testing:1.69.1"
+      "io.opentelemetry:opentelemetry-exporter-otlp:1.69.1"
+    }
+    moduleDeps {
+      core.jvm_test
+      otel_context.test
+    }
+  }
+}.get
+
+local const doc = new CreateScalaModules {
+  root = "generated-doc"
+  id = "doc"
+  layout = "sbt"
+  template = (DederTpolecat.tpolecatScala3Dev) {
+    scalaVersion = "3.9.0"
+    scalacOptions {
+      "-Ycheck-all-patmat"
+      "-Wunused:patvars"
+      "-java-output-version"
+      "21"
+    }
+    resources {
+      "resources_generated/main"
+    }
+    deps {
+      "org.scalameta::mdoc:2.9.2"
+      "com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-macros:2.45.0"
+    }
+    moduleDeps {
+      core.jvm
+      kafka.main
+      mdc_logback.main
+      flow_reactive_streams.main
+      flow_json.main
+      cron.main
+      otel_context.main
+      otel_tracing.main
+    }
+    pomSettings = (basePomSettings) {
+      artifactId = "ox-doc"
+      version = "0.0.0+1-af5f8f7c-SNAPSHOT"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions {
+      "-Wconf:msg=unused value of type org.scalatest.Assertion:s"
+      "-Wconf:msg=unused value of type org.scalatest.compatible.Assertion:s"
+    }
+    resources = new Listing {}
+    deps {
+      "ch.qos.logback:logback-classic:1.6.10"
+    }
+  }
+}.get
+
+modules {
+  core.jvm
+  core.jvm_test
+  core.native
+  core.native_test
+  examples.jvm
+  examples.jvm_test
+  examples.native
+  examples.native_test
+  ...otel_context.all
+  ...kafka.all
+  ...flow_reactive_streams.all
+  ...cron.all
+  ...flow_json.all
+  ...mdc_logback.all
+  ...otel_tracing.all
+  ...doc.all
+}

@@ -1,0 +1,71 @@
+amends "@deder/DederProject.pkl"
+
+local const jsoup = new CreateJavaModules {
+  root = "."
+  id = "jsoup"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    javacOptions {
+      "-Xpkginfo:always"
+    }
+    multiReleaseSources {
+      ["11"] {
+        sources {
+          "src/main/java11/org"
+        }
+      }
+    }
+    mainClass = "org.jsoup.examples.HtmlToPlainText"
+    bomDeps {
+      "io.netty:netty-bom:4.2.19.Final"
+    }
+    deps {
+      "com.google.re2j:re2j:1.8"
+    }
+    compileOnlyDeps {
+      "org.jspecify:jspecify:1.0.1"
+    }
+    publish = true
+    pomSettings {
+      groupId = "org.jsoup"
+      artifactId = "jsoup"
+      version = "1.24.2-SNAPSHOT"
+      description = "jsoup is a Java library that simplifies working with real-world HTML and XML. It offers an easy-to-use API for URL fetching, data parsing, extraction, and manipulation using DOM API methods, CSS, and xpath selectors. jsoup implements the WHATWG HTML5 specification, and parses HTML to the same DOM as modern browsers."
+      url = "https://jsoup.org/"
+      licenses {
+        new PomLicense { name = "The MIT License"; url = "https://jsoup.org/license" }
+      }
+      developers {
+        new PomDeveloper { id = "jhy"; name = "Jonathan Hedley"; email = "jonathan@hedley.net" }
+      }
+      scm {
+        url = "https://github.com/jhy/jsoup"
+        connection = "scm:git:https://github.com/jhy/jsoup.git"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "11"
+    testParallelism = 1
+    jvmOptions {
+      "-Xss640k"
+    }
+    sources {
+      "src/test/java11"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter:5.14.4"
+      "com.google.code.gson:gson:2.14.0"
+      "io.netty:netty-codec-http"
+      "io.netty:netty-handler"
+      "org.jspecify:jspecify:1.0.1"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+modules {
+  jsoup.main
+  jsoup.test
+}

@@ -89,6 +89,9 @@ tests that must pass at least (`minTests`), and small edits (`tweaks`) for what 
 ./scripts/test-real-project.sh spring-petclinic
 ```
 
+It fails when the import makes a different build than the one stored in [`examples/real-world`](examples/real-world).
+After an intended change, update it with `./scripts/test-real-project.sh --update-build spring-petclinic`.
+
 To work on Windows support without a Windows machine, run only the Windows tests on your branch, optionally one suite:
 
 ```shell

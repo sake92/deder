@@ -12,6 +12,8 @@ on:
       - .github/workflows/real-projects.yaml
       - scripts/real-projects.yaml
       - scripts/test-real-project.sh
+      - examples/real-world/**
+      - server/src/ba/sake/deder/importing/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

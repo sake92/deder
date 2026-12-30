@@ -1,0 +1,58 @@
+# Real projects, imported
+
+The builds that `deder import` makes for real open source projects, unedited. Only the `deder.pkl` is here: the commit of
+each project is in [`real-projects.yaml`](../../scripts/real-projects.yaml), with the few edits some of them need after the import.
+
+Every week, and for every change of the import, the [Real projects](https://github.com/sake92/deder/actions/workflows/real-projects.yaml)
+workflow imports them again, checks that the build is the same as here, then compiles and tests them.
+
+## Size and tests
+
+Lines without blank ones and comments. The original build is every `pom.xml`, or `*.sbt` and `project/*.scala`.
+The comparison is rough: a `pom.xml` also configures plugins that the import leaves out, and what a parent POM or an sbt
+plugin sets isn't counted, although the imported build has it.
+
+| Project | Build tool | Original | `deder.pkl` | Tests passed in Deder | In the original build |
+|---|---|---|---|---|---|
+| [spring-petclinic](spring-petclinic/deder.pkl) | Maven | 384 | 66 | 80 | 80 |
+| [commons-lang](commons-lang/deder.pkl) | Maven | 1041 | 85 | 113550 | 113550 |
+| [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 | 2648 | 2648 |
+| [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 3180 | 2277, without 4 suites | |
+| [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 196 | 630 | 210 with one of the 3 Scala versions |
+| [scalachess](scalachess/deder.pkl) | sbt | 86 | 257 | 1154 | |
+| [Ox](ox/deder.pkl) | sbt | 202 | 427 | 2007, without 1 suite | 2018 |
+| [lila](lila/deder.pkl) | sbt | 641 | 7841 | 606 | |
+| [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 104 | 292, without the suites that need Docker or the packaged web app | |
+
+An empty cell wasn't counted. Tests that need Docker don't run on either side in spring-petclinic.
+
+## Plugins
+
+What the build files use besides compiling, testing, packaging a JAR and publishing. Plugins of parent POMs and plugins
+that only share settings aren't counted. "Yes" means that Deder has it, built in or as an
+[official plugin](https://sake92.github.io/deder-plugins/), not that it was tried on that project.
+
+The import sets up Scala.js, Scala Native and cross-building. **The other plugins have to be added by hand.**
+
+| Project | Has | Yes | No |
+|---|---|---|---|
+| spring-petclinic | 4 of 9 | Spring Boot, GraalVM native image, JaCoCo, build info | Checkstyle, Spring Java Format, CycloneDX, Enforcer, libsass |
+| commons-lang | 1 of 5 | license headers (RAT) | Checkstyle, PMD, SpotBugs, source and binary archives |
+| jsoup | 1 of 3 | japicmp | Animal Sniffer, OSGi |
+| Dropwizard | 2 of 10 | JaCoCo, shading | Enforcer, CycloneDX, Coveralls, Sonar, Sphinx, PGP verification, archetypes, Invoker |
+| scala-parser-combinators | 4 of 5 | Scala.js, Scala Native, cross-building, MiMa | OSGi |
+| scalachess | 3 of 4 | JMH, scalafix, scalafmt | snapshot4s |
+| Ox | 4 of 4 | Scala Native, mdoc, MiMa, assembly | |
+| lila | 4 of 4 | Play routes, native packager, scalafix, scalafmt | |
+| GitBucket | 5 of 7 | Twirl, scoverage, scalafmt, assembly, PGP signing | license report, WAR packaging |
+| **sbt projects** | **20 of 24** | | |
+| **Maven projects** | **8 of 27** | | |
+
+## Update a build
+
+After a change of the import, look at the new builds and commit them:
+
+```shell
+./scripts/build-jars.sh
+./scripts/test-real-project.sh --update-build jsoup
+```

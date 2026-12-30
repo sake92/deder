@@ -1,0 +1,87 @@
+amends "@deder/DederProject.pkl"
+
+local const commonsLang3 = new CreateJavaModules {
+  root = "."
+  id = "commons-lang3"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    javacOptions {
+      "-proc:none"
+    }
+    bomDeps {
+      "org.apache.commons:commons-parent:108"
+    }
+    publish = true
+    pomSettings {
+      groupId = "org.apache.commons"
+      artifactId = "commons-lang3"
+      version = "3.23.0-SNAPSHOT"
+      description = "Apache Commons Lang is a package of Java utility classes for the Java lang packages, classes that could be considered standard to justify their existence in java.lang. The code is tested using the latest revision of the JDK for supported LTS releases: 8, 11, 17, 21, and 25. See https://github.com/apache/commons-lang/blob/master/.github/workflows/maven.yml Please ensure your build environment is up-to-date and kindly report any build issues. Starting with Commons Lang 3.9, we target Java 8 and use those features. For advice on upgrading from 2.x to 3.x, see https://commons.apache.org/lang/article3_0.html"
+      url = "https://commons.apache.org/proper/commons-lang/"
+      licenses {
+        new PomLicense { name = "Apache-2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0.txt" }
+      }
+      developers {
+        new PomDeveloper { id = "dlr"; name = "Daniel Rall"; email = "dlr@finemaltcoding.com" }
+        new PomDeveloper { id = "scolebourne"; name = "Stephen Colebourne"; email = "scolebourne@joda.org" }
+        new PomDeveloper { id = "bayard"; name = "Henri Yandell"; email = "bayard@apache.org" }
+        new PomDeveloper { id = "scaswell"; name = "Steven Caswell"; email = "stevencaswell@apache.org" }
+        new PomDeveloper { id = "rdonkin"; name = "Robert Burrell Donkin"; email = "rdonkin@apache.org" }
+        new PomDeveloper { id = "ggregory"; name = "Gary Gregory"; email = "ggregory at apache.org" }
+        new PomDeveloper { id = "jcarman"; name = "James Carman"; email = "jcarman@apache.org" }
+        new PomDeveloper { id = "joehni"; name = "Joerg Schaible"; email = "joerg.schaible@gmx.de" }
+        new PomDeveloper { id = "oheger"; name = "Oliver Heger"; email = "oheger@apache.org" }
+        new PomDeveloper { id = "pbenedict"; name = "Paul Benedict"; email = "pbenedict@apache.org" }
+        new PomDeveloper { id = "britter"; name = "Benedikt Ritter"; email = "britter@apache.org" }
+        new PomDeveloper { id = "djones"; name = "Duncan Jones"; email = "djones@apache.org" }
+        new PomDeveloper { id = "lguibert"; name = "Loic Guibert"; email = "lguibert@apache.org" }
+        new PomDeveloper { id = "chtompki"; name = "Rob Tompkins"; email = "chtompki@apache.org" }
+      }
+      scm {
+        url = "https://gitbox.apache.org/repos/asf/commons-lang.git"
+        connection = "scm:git:https://gitbox.apache.org/repos/asf/commons-lang.git"
+        developerConnection = "scm:git:https://gitbox.apache.org/repos/asf/commons-lang.git"
+      }
+    }
+    publishTo = new MavenRepo { id = "apache.releases.https"; url = "https://repository.apache.org/service/local/staging/deploy/maven2" }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-Xmx1G"
+      "--add-opens"
+      "java.base/java.lang.reflect=ALL-UNNAMED"
+      "--add-opens"
+      "java.base/java.lang=ALL-UNNAMED"
+      "--add-opens"
+      "java.base/java.util=ALL-UNNAMED"
+      "--add-opens"
+      "java.base/java.time=ALL-UNNAMED"
+      "--add-opens"
+      "java.base/java.time.chrono=ALL-UNNAMED"
+      "--add-opens"
+      "java.base/java.util.concurrent.atomic=ALL-UNNAMED"
+      "-XX:+EnableDynamicAgentLoading"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit-pioneer:junit-pioneer"
+      "org.easymock:easymock:5.7.0"
+      "org.mockito:mockito-core"
+      "javax.jms:javax.jms-api:2.0.1"
+      "org.apache.commons:commons-text:1.15.0"
+      "org.openjdk.jmh:jmh-core:1.37"
+      "org.openjdk.jmh:jmh-generator-annprocess:1.37"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    javacAnnotationProcessorDeps {
+      "org.openjdk.jmh:jmh-generator-annprocess:1.37"
+    }
+  }
+}.get
+
+modules {
+  commonsLang3.main
+  commonsLang3.test
+}

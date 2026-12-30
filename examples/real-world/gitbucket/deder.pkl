@@ -1,0 +1,107 @@
+amends "@deder/DederProject.pkl"
+
+local const gitbucketScalaVersions = List("2.13.18", "3.9.0")
+
+local const gitbucketModules = gitbucketScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "."
+      id = "gitbucket-jvm-\(sv)"
+      testId = "gitbucket-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          "-deprecation"
+          "-language:postfixOps"
+          "-opt:l:method"
+          "-feature"
+          "-Werror"
+          "-Wunused:imports"
+          "-Wconf:cat=unused&src=twirl/.*:s,cat=unused&src=scala/gitbucket/core/model/[^/]+\\.scala:s"
+          when (sv == "2.13.18") {
+            "-Xsource:3-cross"
+          }
+        }
+        javacOptions {
+          "-target"
+          "11"
+          "-source"
+          "11"
+        }
+        sources {
+          when (sv == "2.13.18") {
+            "src_generated/main/scala-2.13"
+          }
+          when (sv == "3.9.0") {
+            "src_generated/main/scala-3"
+          }
+        }
+        deps {
+          "org.playframework.twirl::twirl-api:2.0.9"
+          "org.eclipse.jgit:org.eclipse.jgit.http.server:6.10.1.202505221210-r"
+          "org.eclipse.jgit:org.eclipse.jgit.archive:6.10.1.202505221210-r"
+          "org.scalatra::scalatra-javax:3.2.1"
+          "org.scalatra::scalatra-json-javax:3.2.1"
+          "org.scalatra::scalatra-forms-javax:3.2.1"
+          "io.github.json4s::json4s-jackson:4.1.1"
+          "commons-io:commons-io:2.22.0"
+          "io.github.gitbucket:solidbase:1.1.0"
+          "io.github.gitbucket:markedj:1.0.21"
+          "org.tukaani:xz:1.13"
+          "org.apache.commons:commons-compress:1.28.0"
+          "org.apache.commons:commons-email:1.6.0"
+          "commons-net:commons-net:3.13.0"
+          "org.apache.httpcomponents:httpclient:4.5.14"
+          "org.apache.sshd:apache-sshd:2.21.0,exclude=org.slf4j%slf4j-jdk14,exclude=org.apache.sshd%sshd-mina,exclude=org.apache.sshd%sshd-netty,exclude=org.apache.sshd%sshd-spring-sftp"
+          "org.apache.tika:tika-core:4.3.0"
+          "com.github.takezoe::blocking-slick:0.0.14"
+          "com.novell.ldap:jldap:2009-10-07"
+          "com.h2database:h2:2.6.260"
+          "org.mariadb.jdbc:mariadb-java-client:2.7.15"
+          "org.postgresql:postgresql:42.7.15"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "com.zaxxer:HikariCP:7.1.0,exclude=org.slf4j%slf4j-api"
+          "com.typesafe:config:1.4.10"
+          "fr.brouillard.oss.security.xhub:xhub4j-core:1.1.0"
+          "io.github.java-diff-utils:java-diff-utils:4.18"
+          "org.cache2k:cache2k-api:2.6.1.Final"
+          "org.cache2k:cache2k-core:2.6.1.Final"
+          "net.coobird:thumbnailator:0.4.21"
+          "com.github.zafarkhaja:java-semver:0.10.2"
+          "com.nimbusds:oauth2-oidc-sdk:11.39.1"
+          "net.i2p.crypto:eddsa:0.3.0"
+          "is.tagomor.woothee:woothee-java:1.11.0"
+          "org.ec4j.core:ec4j-core:1.2.0"
+        }
+        compileOnlyDeps {
+          "org.eclipse.jetty:jetty-webapp:10.0.26"
+          "javax.servlet:javax.servlet-api:3.1.0"
+        }
+        pomSettings {
+          groupId = "io.github.gitbucket"
+          artifactId = "gitbucket"
+          description = "gitbucket"
+          version = "4.48.0"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        sources = new Listing {}
+        deps {
+          "junit:junit:4.13.2"
+          "org.scalatra::scalatra-scalatest-javax:3.2.1"
+          "org.mockito:mockito-core:5.25.0"
+          "org.testcontainers:testcontainers-mysql:2.0.5"
+          "org.testcontainers:testcontainers-postgresql:2.0.5"
+          "org.kohsuke:github-api:1.330"
+          "org.eclipse.jetty:jetty-webapp:10.0.26"
+          "javax.servlet:javax.servlet-api:3.1.0"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+modules {
+  ...gitbucketModules
+}

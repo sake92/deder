@@ -1,0 +1,199 @@
+amends "@deder/DederProject.pkl"
+
+local const scala_parser_combinatorsScalaVersions = List("2.12.21", "2.13.18", "3.3.9")
+
+local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "."
+      id = "scala_parser_combinators"
+      layout = "sbt-cross-full"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          "-feature"
+          "-deprecation"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-Xlint"
+          }
+          when (sv == "2.13.18") {
+            "-Werror"
+            "-Wunused"
+            "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
+            "-Xlint"
+          }
+          when (sv == "3.3.9") {
+            "-Wunused:all"
+            "-Yfuture-lazy-vals"
+            "-java-output-version:17"
+          }
+        }
+        sources {
+          when (sv == "3.3.9") {
+            "shared/src/main/scala-2.13+"
+          }
+        }
+        resources {
+          when (sv == "2.12.21") {
+            "resources_generated/main/jvm-scala-2.12"
+          }
+          when (sv == "2.13.18") {
+            "resources_generated/main/jvm-scala-2.13"
+          }
+          when (sv == "3.3.9") {
+            "resources_generated/main/jvm-scala-3"
+          }
+        }
+        pomSettings {
+          groupId = "org.scala-lang.modules"
+          artifactId = "scala-parser-combinators"
+          description = "scala-parser-combinators"
+          url = "http://www.scala-lang.org/"
+          licenses {
+            new PomLicense { name = "Apache-2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0" }
+          }
+          scm {
+            url = "https://github.com/scala/scala-parser-combinators"
+            connection = "scm:git:git://github.com/scala/scala-parser-combinators.git"
+          }
+          version = "0.0.0+1-c76c27e9-SNAPSHOT"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Werror"
+            "-Wunused"
+            "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
+          }
+          when (sv == "3.3.9") {
+            "-Wunused:all"
+          }
+        }
+        sources = new Listing {}
+        resources = new Listing {}
+        deps {
+          "junit:junit:4.13.2"
+          "com.github.sbt:junit-interface:0.13.3"
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        scalacOptions = new Listing {
+          "-feature"
+          "-deprecation"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-Xlint"
+          }
+          when (sv == "2.13.18") {
+            "-Werror"
+            "-Wunused"
+            "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
+            "-Xlint"
+          }
+          when (sv == "3.3.9") {
+            "-Wunused:all"
+          }
+        }
+        resources = new Listing {
+          when (sv == "2.12.21") {
+            "resources_generated/main/js-scala-2.12"
+          }
+          when (sv == "2.13.18") {
+            "resources_generated/main/js-scala-2.13"
+          }
+          when (sv == "3.3.9") {
+            "resources_generated/main/js-scala-3"
+          }
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Werror"
+            "-Wunused"
+            "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
+          }
+          when (sv == "3.3.9") {
+            "-Wunused:all"
+          }
+        }
+        sources = new Listing {}
+        resources = new Listing {}
+        deps {
+          when (sv.startsWith("2.")) {
+            "org.scala-js::scalajs-junit-test-runtime:1.22.0"
+          }
+          when (sv == "3.3.9") {
+            "org.scala-js:scalajs-junit-test-runtime_2.13:1.22.0"
+          }
+          "junit:junit:4.13.2"
+          "com.github.sbt:junit-interface:0.13.3"
+        }
+        scalacPluginDeps {
+          when (sv.startsWith("2.")) {
+            "org.scala-js:::scalajs-junit-test-plugin:1.22.0"
+          }
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        scalacOptions = new Listing {
+          "-feature"
+          "-deprecation"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-Xlint"
+          }
+          when (sv == "2.13.18") {
+            "-Werror"
+            "-Wunused"
+            "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
+            "-Xlint"
+          }
+          when (sv == "3.3.9") {
+            "-Wunused:all"
+          }
+        }
+        resources = new Listing {
+          when (sv == "2.12.21") {
+            "resources_generated/main/native-scala-2.12"
+          }
+          when (sv == "2.13.18") {
+            "resources_generated/main/native-scala-2.13"
+          }
+          when (sv == "3.3.9") {
+            "resources_generated/main/native-scala-3"
+          }
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Werror"
+            "-Wunused"
+            "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
+          }
+          when (sv == "3.3.9") {
+            "-Wunused:all"
+          }
+        }
+        sources = new Listing {}
+        resources = new Listing {}
+        deps {
+          "org.scala-native::junit-runtime::0.5.14"
+          "junit:junit:4.13.2"
+          "com.github.sbt:junit-interface:0.13.3"
+        }
+        scalacPluginDeps {
+          "org.scala-native:::junit-plugin:0.5.14"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+modules {
+  ...scala_parser_combinatorsModules
+}
