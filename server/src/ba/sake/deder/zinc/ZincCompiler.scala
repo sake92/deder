@@ -53,6 +53,17 @@ object ZincCompiler {
   // stale macro expansions. Nothing hashes inc_compile.zip, so its bytes need not be reproducible.
   private[zinc] val ReproducibleAnalysis = false
 
+  // The whole artifact name: other libraries can start with the same word, e.g. `scalalib-core_3`. In the class loader
+  // of the Scala library they can't see their dependencies, so macros that use them fail.
+  private val ScalaLibraryJar = Seq(
+    """scala-library(-\d.*)?""",
+    """scala3-library(_sjs1|_native[\d.]+)?_3-.*""",
+    """scalajs-library_2\.\d+-.*""",
+    """(scala3lib|scalalib|javalib|nativelib|auxlib|clib|posixlib)_native[\d.]+_.*"""
+  ).mkString("(", "|", ")\\.jar").r
+
+  private[zinc] def isScalaLibraryJar(fileName: String): Boolean = ScalaLibraryJar.matches(fileName)
+
   def apply(
       compilerBridgeJar: os.Path,
       cacheRegistry: CacheStatsRegistry,
@@ -210,22 +221,7 @@ class ZincCompiler(
       moduleId: String,
       notifications: ServerNotificationsLogger
   ): ZincCompileResult = {
-    val scalaLibraryPrefixes = Seq(
-      "scala-library",
-      "scala3-library",
-      "scalajs-library",
-      "scala3lib",
-      "scalalib",
-      "javalib",
-      "nativelib",
-      "auxlib",
-      "clib",
-      "posixlib"
-    )
-    val scalaLibraryJars = compileClasspath.filter { p =>
-      scalaLibraryPrefixes.exists(p.last.startsWith) &&
-      p.last.endsWith(".jar")
-    }
+    val scalaLibraryJars = compileClasspath.filter(p => ZincCompiler.isScalaLibraryJar(p.last))
 
     val setup = getOrCreateSetup(javaHome, scalaVersion, compilerJars, scalaLibraryJars)
 
