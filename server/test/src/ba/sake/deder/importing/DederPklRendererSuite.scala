@@ -268,7 +268,7 @@ class DederPklRendererSuite extends FunSuite {
     val js = emptyModule(scalaJsVersion = Some("1.22.0"))
       .copy(platformProperties = Seq(PlatformProperty("moduleKind", "\"es-module\"", "\"no-module\"")))
     val native = emptyModule(scalaNativeVersion = Some("0.5.12")).copy(platformProperties =
-      Seq(PlatformProperty("multithreading", "true", "false"), PlatformProperty("gc", "\"immix\"", "\"immix\""))
+      Seq(PlatformProperty("multithreading", "true", "null"), PlatformProperty("gc", "\"immix\"", "\"immix\""))
     )
     val build = singleModuleBuild(jsMod = Some(js), nativeMod = Some(native))
     assert(!clue(DederPklRenderer.render(build)).contains("gc ="))
@@ -276,7 +276,7 @@ class DederPklRendererSuite extends FunSuite {
     val jsKinds = modules.collect { case m: ScalaJsModule => m.moduleKind.toString; case m: ScalaJsTestModule => m.moduleKind.toString }
     assertEquals(jsKinds, Seq("es-module", "es-module"))
     val nativeThreads = modules.collect { case m: ScalaNativeModule => m.multithreading; case m: ScalaNativeTestModule => m.multithreading }
-    assertEquals(nativeThreads, Seq(true, true))
+    assertEquals(nativeThreads.map(_.booleanValue), Seq(true, true))
   }
 
   test("semanticdbEnabled is only rendered when the build enables it") {

@@ -6,7 +6,7 @@ import ba.sake.tupson.JsonRW
 private[scalanative] case class ScalaNativeLinkerSettings(
     gc: String,
     mode: String,
-    multithreading: Boolean,
+    multithreading: Option[Boolean], // None: the linker detects if threads are used
     lto: String,
     embedResources: Boolean,
     linkStubs: Boolean,

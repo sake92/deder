@@ -24,7 +24,7 @@ final class ScalaNativeWorkerImpl extends ScalaNativeWorker {
     val nativeConfig = NativeConfig.empty
       .withGC(GC(req.gc))
       .withMode(Mode(req.mode))
-      .withMultithreading(enabled = req.multithreading)
+      .withMultithreading(req.multithreading.toScala.map(_.booleanValue))
       .withLTO(LTO(req.lto))
       .withEmbedResources(req.embedResources)
       .withLinkStubs(req.linkStubs)
