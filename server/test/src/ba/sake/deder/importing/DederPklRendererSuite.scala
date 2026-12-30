@@ -230,6 +230,28 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(m.scalacOptions.asScala.toSeq, Seq("-deprecation", "-Xfatal-warnings"))
   }
 
+  test("dependencies of some Scala versions stay before the common ones") {
+    val junit = dep("junit", "junit", "4.13.2")
+    def jsModule(scalaVersion: String, testDeps: DepDef*) =
+      (scalaVersion, "js", emptyModule(scalaVersion = scalaVersion, testDeps = testDeps, scalaJsVersion = Some("1.22.0")))
+    val group = concreteCrossGroup(
+      "lib",
+      Seq("2.13.18", "3.3.9"),
+      Seq(
+        jsModule("2.13.18", dep("com.example", "js-junit", "1.0.0", "binary"), junit, dep("com.example", "only213", "1.0.0")),
+        jsModule("3.3.9", dep("com.example", "js-junit_2.13", "1.0.0"), junit)
+      )
+    )
+    val modules = renderedModules(DederBuild(moduleGroups = Seq(group), repositories = Seq.empty))
+    def testDeps(scalaVersion: String) =
+      scalaMod(modules.find(m => m.id.contains("test") && m.id.contains(scalaVersion)).get).deps.asScala.toSeq
+    assertEquals(
+      testDeps("2.13.18"),
+      Seq("com.example::js-junit:1.0.0", "junit:junit:4.13.2", "com.example:only213:1.0.0")
+    )
+    assertEquals(testDeps("3.3.9"), Seq("com.example:js-junit_2.13:1.0.0", "junit:junit:4.13.2"))
+  }
+
   test("test modules have their own options only when they differ from main") {
     val mod = emptyModule(scalacOptions = Seq("-Werror", "-Xlint"), javacOptions = Seq("-parameters"))
     def testOptions(m: ModuleDef) = {
