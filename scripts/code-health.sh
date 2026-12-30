@@ -16,6 +16,9 @@ if [[ ! -f "$CODEPS_JAR" ]]; then
     mv "$CODEPS_JAR.part" "$CODEPS_JAR"
 fi
 
+# Deder generates no SemanticDB when CI is set. Its server reads this when it starts.
+unset CI
+
 # From scratch, because SemanticDB files of deleted sources would be analyzed too
 deder clean -m server -t compile
 deder exec -t compile -m server --log-level warning
