@@ -20,6 +20,7 @@ Already considered and rejected, don't add these again:
 - JDK management (download, toolchains): users install JDKs and point `javaHome` at them
 - Script mode / single-file run (`deder run Foo.scala`, `.sc`): that would be reimplementing Scala CLI
 - Import from Mill or Gradle
+- Running only the tests affected by a change (like Mill's `selective.run`, or `--affected-since <git ref>`)
 - A command that generates CI release workflows
 - Client in Scala Native (also scalino, cosmo): its javalib has no Unix domain socket channels, `java.net.http` or
   `MessageDigest`. Reconsider if it gets them. The client stays Java + GraalVM native-image

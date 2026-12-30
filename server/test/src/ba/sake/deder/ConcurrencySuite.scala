@@ -159,6 +159,56 @@ class ConcurrencySuite extends munit.FunSuite {
     assertEquals(globalVar, clientsCount)
   }
 
+  // Fails (hangs until the timeout) if requests take their task locks in different orders.
+  test("requests with overlapping tasks in many modules don't deadlock") {
+    val tasksRegistry = TasksRegistry(coreTasks.all)
+    val task1 = TaskBuilder
+      .make[String](name = "task1", supportedModuleTypes = Set(ModuleType.SCALA))
+      .build { _ => "" }
+    val task2 = TaskBuilder
+      .make[String](name = "task2", supportedModuleTypes = Set(ModuleType.SCALA))
+      .dependsOn(task1)
+      .build { _ => "" }
+    tasksRegistry.add(task1)
+    tasksRegistry.add(task2)
+    val state = ProjectContext.run(activeProjectContext) {
+      DederProjectState(
+        coreTasks,
+        publishTasks,
+        scalaJsTasks,
+        scalaNativeTasks,
+        tasksRegistry,
+        Int.MaxValue,
+        0, // wait for locks forever, so that a deadlock isn't hidden by the lock timeout
+        0L,
+        () => (),
+        configFile = testProjectDir / "deder.pkl",
+        internals = noopInternals
+      )
+    }
+    val moduleIds = Seq("common", "frontend", "backend", "uber")
+    val requestsCount = 2000
+    val finished = java.util.concurrent.atomic.AtomicInteger(0)
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(16)
+    try {
+      (1 to requestsCount).foreach { _ =>
+        pool.submit(() =>
+          ProjectContext.run(activeProjectContext) {
+            val modules = Random.shuffle(moduleIds).take(1 + Random.nextInt(moduleIds.size))
+            val taskName = if Random.nextBoolean() then "task1" else "task2"
+            val logger = new ServerNotificationsLogger(_ => ())
+            val requestId = UUID.randomUUID().toString
+            state.executeTasks(requestId, CallerType.Cli, modules, taskName, Seq.empty, false, logger, false)
+            finished.incrementAndGet()
+          }
+        )
+      }
+      pool.shutdown()
+      pool.awaitTermination(60, java.util.concurrent.TimeUnit.SECONDS)
+      assertEquals(finished.get(), requestsCount, "requests that finished")
+    } finally pool.shutdownNow()
+  }
+
   test("executeTask should timeout when lock is held longer than taskLockTimeoutSeconds") {
     val tasksRegistry = TasksRegistry(coreTasks.all)
     val slowTask = TaskBuilder

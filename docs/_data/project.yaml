@@ -134,3 +134,9 @@ philosophies:
     url: "/philosophy/design.html"
   - label: "Why Pkl?"
     url: "/philosophy/why-pkl.html"
+
+blog_posts:
+  - label: "How Deder runs concurrent commands without deadlocks"
+    url: "/blog/no-deadlocks.html"
+  - label: "Never hash your own outputs"
+    url: "/blog/never-hash-your-own-outputs.html"
