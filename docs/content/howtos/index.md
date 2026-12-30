@@ -11,5 +11,8 @@ pagination:
 > For first-time setup, see [Tutorials](/tutorials). For full command and config details, see [Reference](/reference).
 
 
-{% for h in site.data.project.howtos %}- [{{ h.label }}]({{ h.url }})
+{% for h in site.data.project.howtos %}{% ifchanged h.group %}
+## {{ h.group }}
+
+{% endifchanged %}- [{{ h.label }}]({{ h.url }})
 {% endfor %}

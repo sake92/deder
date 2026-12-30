@@ -66,11 +66,6 @@ This makes sure there are **no deadlocks**.
 
 
 
-## Caching / minimality
-- if inputs hash hasnt changed, dont do it
-- Blake3 algo for file hashing
-- use relative paths as much as possible
+## Caching
 
-
-## BSP
-- one server per BSP client (intellij/metals)
+A task runs again only when its inputs change, see [Task caching](/reference/caching.html).

@@ -58,7 +58,7 @@ Dependency tasks resolve and fetch Maven/Ivy coordinates declared in `deder.pkl`
 | `forcedVersions` | all | Returns the declared library versions that win over all others, see [forced versions](/howtos/dependencies.html#how-to-force-the-version-of-a-library). |
 | `compileOnlyDeps` | all | Returns compile-only dependency declarations (excluded from the runtime classpath). |
 | `jars` | all | Returns the local JAR files declared in `jars`, relative to the module root. Watched in watch mode. |
-| `depsTree` | all | Shows the resolved dependency tree with JAR sizes and version conflicts, see the [Cheatsheet](/reference/cheatsheet.html#dependency-tree-analysis). Cached. |
+| `depsTree` | all | Shows the resolved dependency tree with JAR sizes and version conflicts, see [Dependencies](/howtos/dependencies.html#how-to-see-the-dependency-tree). Cached. |
 | `depsUpdates` | all | Lists newer versions of the declared dependencies and of the Scala version, grouped into patch, minor and major. Not cached. |
 | `repositories` | all | Returns the effective list of Maven repositories (user-configured + defaults). |
 | `compileClasspath` | all | Resolves and fetches all JARs needed for compilation. Not cached (resolution is memoized). |

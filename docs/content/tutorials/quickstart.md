@@ -79,6 +79,31 @@ my-module/
         └── MainTest.scala
 ```
 
+with `my-module/src/Main.scala`:
+
+```scala
+package mymodule
+
+@main def Main() =
+  println(greeting("world"))
+
+def greeting(name: String) = s"Hello $name!"
+```
+
+and `my-module/test/src/MainTest.scala`:
+
+```scala
+package mymodule
+
+class MainTest extends munit.FunSuite {
+  test("greeting") {
+    assertEquals(greeting("Deder"), "Hello Deder!")
+  }
+}
+```
+
+The commands below use the module `my-module`. If you used `deder new`, run `deder modules` to see the names of yours.
+
 ## Run Your First Task
 
 ```bash

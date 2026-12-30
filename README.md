@@ -103,9 +103,11 @@ Using an AI coding agent? See [Use Deder with AI coding agents](https://sake92.g
 
 ## IDE setup
 
-The latest Metals version supports Deder import out of the box.
+- [Metals](https://scalameta.org/metals/) supports Deder import out of the box
+- IntelliJ: run `deder bsp install` first and then open as a BSP project
+- [Basamake](https://sake92.github.io/basamake/): lightweight, if you don't need all the features of the other two
 
-For IntelliJ you need to run `deder bsp install` first and then open as a BSP project.
+See [Set up your IDE](https://sake92.github.io/deder/howtos/ide.html).
 
 Supported features:
 - import of project

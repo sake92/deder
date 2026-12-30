@@ -635,7 +635,7 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     // their content makes compile's cache key change every build (it never hits). Instead we
     // take the dependency JARs and reconstruct the classpath at execute time
     // from upstream compile outputs + jars + our own (derived) classes dir.
-    // See docs/content/reference/caching.md "never content-hash a task's own outputs".
+    // See CONTRIBUTING.md "never content-hash a task's own outputs".
     .dependsOn(dependencyJarsTask)
     .dependsOn(compileOnlyJarsTask)
     // NOT semanticdbDirTask either: compile writes the semanticdb dir, so hashing its content
