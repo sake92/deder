@@ -1,6 +1,8 @@
 package ba.sake.deder.compilation
 
+import java.time.Duration
 import ba.sake.tupson.JsonRW
+import ba.sake.deder.toPrettyString
 import ba.sake.deder.tasks.TaskExecResult
 import ba.sake.deder.core.{CompileResult, ModuleFailure, PlainTextWritable, Summarizable}
 
@@ -48,10 +50,10 @@ object CompilationSummary {
 
       // Errors counts compiler diagnostics only: a module that failed before compiling (e.g. dependency
       // resolution) adds none, so the failed modules are counted separately.
-      val failedStr = if failedModules.nonEmpty then s"Failed: ${failedModules.size}  │  " else ""
-      val errorsStr = s"Errors: ${summary.totalErrors}"
-      val warningsStr = s"Warnings: ${summary.totalWarnings}"
-      val summaryLine = s"$statusIcon  $moduleStr  │  $failedStr$errorsStr  │  $warningsStr"
+      val counts = Seq("Failed" -> failedModules.size, "Errors" -> summary.totalErrors, "Warnings" -> summary.totalWarnings)
+        .collect { case (name, count) if count > 0 => s"$name: $count" }
+      val timeStr = Duration.ofMillis(summary.totalDurationMillis).toPrettyString
+      val summaryLine = (Seq(s"$statusIcon  $moduleStr") ++ counts ++ Seq(timeStr)).mkString("  │  ")
       val separator = "═" * summaryLine.length
 
       val successfulSection = successfulModules.map { case (moduleId, info) =>

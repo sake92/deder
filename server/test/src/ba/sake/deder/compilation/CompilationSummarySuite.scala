@@ -18,6 +18,7 @@ class CompilationSummarySuite extends munit.FunSuite {
         ModuleFailure("frontend", "result was unsuccessful", Some("common"))
       )
     )
+    assert(out.contains("│  Failed: 2  │  Errors: 2  │  Warnings: 1  │  1.00s"), out)
     assert(out.contains("🔴 FAILED common (2 errors, 1 warning)"), out)
     assert(out.contains("🔴 FAILED app (Error downloading org.scala-lang:scala3-compiler_3:3.99.0)"), out)
     assert(out.contains("⏭️  SKIPPED frontend (common failed)"), out)
@@ -38,13 +39,13 @@ class CompilationSummarySuite extends munit.FunSuite {
         ModuleFailure("a-test", "a failed", Some("a"))
       )
     )
-    assert(out.contains("🔴 COMPILE FAILED  4 modules  │  Failed: 2  │  Errors: 0  │  Warnings: 0"), out)
+    assert(out.contains("🔴 COMPILE FAILED  4 modules  │  Failed: 2  │  1.00s"), out)
     assert(out.contains("🔴 FAILED a (NoSuchFileException: /cache/x.pom)"), out)
   }
 
-  test("successful summary has no failed count") {
+  test("counts that are zero are left out") {
     val out = render(Seq("ok" -> CompileResult(DederPath(os.SubPath("c")), 0, 0, 1)), Seq.empty)
-    assert(out.contains("✅ COMPILED  1 module  │  Errors: 0  │  Warnings: 0"), out)
+    assert(out.contains("✅ COMPILED  1 module  │  1.00s"), out)
   }
 
   test("a cancelled compile is reported as cancelled, with its dependents skipped") {

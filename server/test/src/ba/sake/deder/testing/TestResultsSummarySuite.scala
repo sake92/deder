@@ -98,7 +98,8 @@ class TestResultsSummarySuite extends munit.FunSuite {
     assert(mixed.contains("Tests: 2 failed, 1 errored, 1 skipped, 3 passed  │"), mixed)
 
     val passing = summaryLine(DederTestResults(total = 3, passed = 3, failed = 0, errors = 0, skipped = 0, duration = 5))
-    assert(passing.contains("Tests: 3 passed  │"), passing)
+    // the time of the whole run, not the sum of the suites
+    assert(passing.contains("Tests: 3 passed  │  1.00s"), passing)
 
     val empty = summaryLine(DederTestResults.empty)
     assert(empty.contains("Suites: 0 passed  │  Tests: 0 passed  │"), empty)
