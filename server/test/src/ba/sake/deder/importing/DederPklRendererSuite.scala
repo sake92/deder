@@ -1085,6 +1085,31 @@ class DederPklRendererSuite extends FunSuite {
     assert(!DederPklRenderer.render(build.copy(moduleGroups = build.moduleGroups.takeRight(2))).contains("commonTemplate"))
   }
 
+  test("skipped tests are left out, unless other modules need them") {
+    val skipped = emptyModule().copy(isTestSkipped = true)
+    def js(m: ModuleDef) = m.copy(scalaJsVersion = Some("1.22.0"))
+    assertEquals(renderedModuleIds(singleModuleBuild("app", skipped)), Seq("app"))
+    assertEquals(renderedModuleIds(singleModuleBuild("app", skipped, crossScalaVersions = Seq("2.13.18", "3.3.5"))).sorted,
+      Seq("app-jvm-2.13.18", "app-jvm-3.3.5"))
+    assertEquals(
+      renderedModuleIds(singleModuleBuild("app", emptyModule(), jsMod = Some(js(skipped)), layout = DederProject.DirLayout.SBT_CROSS_FULL)),
+      Seq("app-jvm-3.3.5", "app-jvm-test-3.3.5", "app-js-3.3.5")
+    )
+    val user = emptyModule(testModuleDeps = Seq(ModuleDepRef("app", "main", None, isTest = true)))
+    val build = DederBuild(
+      singleModuleBuild("app", skipped).moduleGroups ++ singleModuleBuild("user", user).moduleGroups.map(_.copy(root = "user")),
+      Seq.empty
+    )
+    assertEquals(renderedModuleIds(build), Seq("app", "app-test", "user", "user-test"))
+  }
+
+  test("jvmOptions of tests are only in the test module") {
+    val options = Seq("-Dx=1", "--add-opens", "java.base/java.net=ALL-UNNAMED")
+    val mods = renderedModules(singleModuleBuild("app", emptyModule().copy(testJvmOptions = options)))
+    assertEquals(findModule("app-test", mods).asInstanceOf[JavaModule].jvmOptions.asScala.toSeq, options)
+    assertEquals(findModule("app", mods).asInstanceOf[JavaModule].jvmOptions.asScala.toSeq, Seq.empty)
+  }
+
   test("modules with shared basePomSettings keep their own description") {
     def group(name: String) = singleModuleBuild(
       name,

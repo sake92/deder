@@ -68,13 +68,12 @@ gitbucket:
       file: deder.pkl
       replace: List("2.13.18", "3.9.0")
       with: List("2.13.18")
-    - why: the import can't read `Test / javaOptions`, and without it the tests write to ~/.gitbucket
+    - why: the tests use the same directory, and sbt runs forked ones one by one
       file: deder.pkl
       replace: |
         testTemplate = (template.asTest()) {
       with: |
         testTemplate = (template.asTest()) {
-        jvmOptions { "-Dgitbucket.home=target/gitbucket_home_for_test" }
         maxTestForks = 1
         testParallelism = 1
   excludeSuites:

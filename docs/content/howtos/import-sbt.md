@@ -39,6 +39,8 @@ deder exec -t test
 | `scalacOptions`, `javacOptions` | the same names, for main and test modules |
 | `semanticdbEnabled := true` | `semanticdbEnabled` |
 | `compileOrder` | `compileOrder`, in modules with both Java and Scala sources |
+| `Test / javaOptions`, if the tests are forked | `jvmOptions` of the test module |
+| `Test / skip := true` | the test module is left out, unless other modules depend on it |
 | `scalaJSLinkerConfig` | `moduleKind` |
 | `nativeConfig` | `multithreading`, `gc`, `mode`, `lto` |
 | sbt-tpolecat, sbt-typelevel | the [module templates](/howtos/scalac-options.html) with their options |
@@ -47,7 +49,7 @@ deder exec -t test
 
 ## What to do yourself
 
-- **`mainClass` and `javaOptions`** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.
+- **`mainClass`, and `javaOptions` for running the app** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.
 - **Other Scala.js and Scala Native options**, e.g. `withESFeatures` or `withLinkingOptions`: set them in the module's template.
   The import warns about those of `nativeConfig`.
 - **Generated sources and resources** are copied to `src_generated` and `resources_generated` directories, and won't change

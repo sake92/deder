@@ -98,6 +98,9 @@ local const gitbucketModules = gitbucketScalaVersions
           "org.eclipse.jetty:jetty-webapp:10.0.26"
           "javax.servlet:javax.servlet-api:3.1.0"
         }
+        jvmOptions {
+          "-Dgitbucket.home=target/gitbucket_home_for_test"
+        }
       }
     }.get.all
   ).flatten()

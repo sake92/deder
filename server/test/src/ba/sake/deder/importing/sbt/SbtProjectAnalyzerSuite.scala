@@ -616,6 +616,17 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(order("tests", "Mixed", "src/test/scala/A.scala", "src/test/java/B.java"), Some("mixed"))
     }
 
+    test("javaOptions of tests are imported if sbt uses them, without paths of this machine") {
+        def options(fork: Boolean, options: String*) = {
+            val pe = baseModule("core", (os.pwd / "core").toString, "core")
+            val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(
+                pe.copy(payload = pe.payload.copy(testFork = fork, testJavaOptions = options))))
+            build.moduleGroups.head.jvmModule.testJvmOptions
+        }
+        assertEquals(options(fork = true, "-Dx=1", s"-Ddir=${os.pwd / "core"}"), Seq("-Dx=1"))
+        assertEquals(options(fork = false, "-Dx=1"), Seq.empty)
+    }
+
     test("sbt plugins are left out with a warning") {
         val warnings = Seq.newBuilder[String]
         val logger = ServerNotificationsLogger {

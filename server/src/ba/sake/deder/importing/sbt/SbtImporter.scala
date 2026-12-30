@@ -11,7 +11,7 @@ class SbtImporter(
   def this(serverNotificationsLogger: ServerNotificationsLogger) =
     this(serverNotificationsLogger, SbtImporter.runSbtExportCommand(serverNotificationsLogger))
 
-  private val sbtExportBuildVersion = "0.1.1+8-c02bb7cd-SNAPSHOT"
+  private val sbtExportBuildVersion = "0.1.1+10-7f7fcbf7-SNAPSHOT"
 
   def doImport(): String = {
     dumpSbtBuild()
@@ -121,7 +121,10 @@ object SbtImporter {
   /** Settings that sbt-build-extract doesn't export. Looks for them in the build files, so the user knows to set them. */
   private[sbt] def unmappedSettingsWarning(projectRoot: os.Path): Option[String] = {
     val buildCode = buildCodeLines(projectRoot)
-    val used = unmappedSettings.filter((setting, _) => buildCode.exists(_.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=|~=).*"))) ++
+    // `javaOptions` of tests are imported
+    val used = unmappedSettings.filter((setting, _) =>
+      buildCode.exists(l => l.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=|~=).*") && !l.matches(s".*\\bTest\\s*/\\s*javaOptions\\b.*"))
+    ) ++
       (if buildCode.exists(_.contains("nativeConfig")) then
          unmappedNativeOptions.filter((method, _) => buildCode.exists(_.matches(s".*\\b$method\\b.*")))
        else Seq.empty)
