@@ -2,6 +2,7 @@ package ba.sake.deder.tooling
 
 import ba.sake.tupson.{*, given}
 import java.util.Optional
+import ba.sake.deder.tasks.RequestOutputs
 import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.tooling.generated.models as dtp
 

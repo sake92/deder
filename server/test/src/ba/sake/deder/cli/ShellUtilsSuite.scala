@@ -1,5 +1,7 @@
 package ba.sake.deder.cli
 
+import ba.sake.deder.core.ShellUtils
+
 class ShellUtilsSuite extends munit.FunSuite {
 
   test("splits simple command") {

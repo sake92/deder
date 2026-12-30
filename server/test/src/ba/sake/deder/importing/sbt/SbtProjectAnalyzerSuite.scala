@@ -2,7 +2,7 @@ package ba.sake.deder.importing.sbt
 
 import munit.FunSuite
 import ba.sake.deder.core.ServerNotificationsLogger
-import ba.sake.deder.importing._
+import ba.sake.deder.importing.common.*
 
 class SbtProjectAnalyzerSuite extends FunSuite {
 

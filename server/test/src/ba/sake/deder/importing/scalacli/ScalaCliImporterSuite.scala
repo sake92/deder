@@ -1,8 +1,8 @@
 package ba.sake.deder.importing.scalacli
 
 import munit.FunSuite
+import ba.sake.deder.importing.common.DederPklRenderer
 import ba.sake.deder.core.{ProjectContext, ServerNotificationsLogger}
-import ba.sake.deder.importing.DederPklRenderer
 
 class ScalaCliImporterSuite extends FunSuite {
 

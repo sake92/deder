@@ -116,7 +116,7 @@ object ServerMain extends StrictLogging {
       val internals = DederProjectInternalsImpl(
         metricsMeter,
         cacheStatsRegistry,
-        tooling.RequestOutputs(cfg.toolingOutputRequests, cfg.toolingOutputMaxEntries)
+        RequestOutputs(cfg.toolingOutputRequests, cfg.toolingOutputMaxEntries)
       )
 
 

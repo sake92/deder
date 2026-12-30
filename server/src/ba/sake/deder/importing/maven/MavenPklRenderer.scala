@@ -1,6 +1,6 @@
 package ba.sake.deder.importing.maven
 
-import ba.sake.deder.importing.{DederPklRenderer, PklStrings, PublishInfo}
+import ba.sake.deder.importing.common.{DederPklRenderer, PklStrings, PublishInfo}
 
 /** Renders a [[MavenBuild]] as `deder.pkl`: one `CreateJavaModules` (or `CreateScalaModules`) with the Maven layout per
   * Maven module.

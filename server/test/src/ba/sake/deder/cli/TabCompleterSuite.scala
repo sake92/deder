@@ -1,5 +1,7 @@
 package ba.sake.deder.cli
 
+import ba.sake.deder.project.TabCompleter
+
 class TabCompleterSuite extends munit.FunSuite {
 
   private val moduleIds = Seq("common", "frontend", "backend", "uber", "uber-test")

@@ -1,8 +1,8 @@
 package ba.sake.deder.importing.maven
 
 import munit.FunSuite
+import ba.sake.deder.importing.common.DederPklRenderer
 import ba.sake.deder.core.{ProjectContext, ServerNotification, ServerNotificationsLogger}
-import ba.sake.deder.importing.DederPklRenderer
 
 class MavenImporterSuite extends FunSuite {
 

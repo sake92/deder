@@ -1,7 +1,6 @@
-package ba.sake.deder.importing
+package ba.sake.deder.importing.common
 
 import ba.sake.deder.core.DederGlobals
-import ba.sake.deder.cli.ImportBuildTool
 
 object ImportingUtils {
 

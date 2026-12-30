@@ -1,8 +1,8 @@
 package ba.sake.deder.importing
 
 import munit.FunSuite
+import ba.sake.deder.importing.common.{ImportBuildTool, ImportingUtils}
 import ba.sake.deder.core.ProjectContext
-import ba.sake.deder.cli.ImportBuildTool
 
 class ImporterSuite extends FunSuite {
 
