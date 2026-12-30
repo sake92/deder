@@ -31,6 +31,9 @@ case "$project" in
         min_tests=1040
         modules=(-m '%-test%' -m '~%-native-%') # the Native tests don't link yet
         retry_failed=true # many tests have limits of a few milliseconds
+        # The import uses the tpolecat template, which adds -Werror when CI is set, but Ox's sbt build doesn't.
+        # Remove this when the import is fixed.
+        unset CI
         ;;
     *)
         echo "Usage: $0 spring-petclinic|commons-lang|ox" >&2
