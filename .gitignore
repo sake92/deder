@@ -21,6 +21,7 @@ _site/
 docs/static/**/*.pkl
 docs/static/tooling-protocol/
 docs/static/code-health/
+docs/static/config-docs/
 docs/superpowers/
 
 .deder/

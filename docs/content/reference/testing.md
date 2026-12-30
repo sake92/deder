@@ -95,7 +95,7 @@ If `outputDir` is not set, Deder writes reports under the task output directory:
 
 Examples:
 
-- JVM forked tests: `.deder/out/<module-id>/test/reports/junit/`
+- JVM forked tests: `.deder/out/<module-id>/test/run-<id>/reports/junit/`, a new directory for each run
 - JVM in-memory tests: `.deder/out/<module-id>/testInMemory/reports/junit/`
 - Scala.js / Scala Native tests: `.deder/out/<module-id>/test/reports/junit/`
 
@@ -194,5 +194,5 @@ Relative paths in `jvmOptions` (e.g. `-javaagent:lib/agent.jar`) start from the 
 
 ## Test history
 
-Deder records how long each test class took in `.deder/out/<module-id>/test-history.json`, to spread the classes evenly
+Deder records how long each test class took in `.deder/out/<module-id>/test/test-history.json`, to spread the classes evenly
 across the forks. You can delete it anytime.
