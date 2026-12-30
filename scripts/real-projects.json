@@ -17,6 +17,14 @@
       "%.DefaultLocaleExtensionTest$TestFailure": "fails on purpose, only DefaultLocaleExtensionTest should run it"
     }
   },
+  "jsoup": {
+    "repo": "jhy/jsoup",
+    "commit": "d90d57521d931db7bf7ee464a4c0a1a9293db088",
+    "minTests": 2640,
+    "excludeSuites": {
+      "%IT": "integration tests, which Maven's `test` doesn't run either"
+    }
+  },
   "ox": {
     "repo": "softwaremill/ox",
     "commit": "af5f8f7c10660b05da62276dc6a2bee86d7373a4",
