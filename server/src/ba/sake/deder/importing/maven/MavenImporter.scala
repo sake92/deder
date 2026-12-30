@@ -15,7 +15,9 @@ class MavenImporter(
 
   def doImport(): String = {
     val projectRoot = DederGlobals.projectRootDir
-    importEffectivePom(effectivePom(projectRoot), projectRoot)
+    val pklContent = importEffectivePom(effectivePom(projectRoot), projectRoot)
+    MavenJvmConfig.importTo(projectRoot).foreach(w => serverNotificationsLogger.add(ServerNotification.logWarning(w)))
+    pklContent
   }
 
   /** The effective POMs of the build, or only of `artifact` (`org:name:version`) from a repository. */

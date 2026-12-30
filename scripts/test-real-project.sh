@@ -88,8 +88,8 @@ for ((i = 0; i < tweaks_count; i++)); do
       end' > "$work_dir/tweaked"
     cp "$work_dir/tweaked" "$file"
 done
-# the server reads its properties when it starts
-if [[ "$tweaks_count" -gt 0 ]]; then deder shutdown; fi
+# the server reads its properties when it starts, and the import can add JAVA_OPTS
+deder shutdown
 
 echo "=== Compile"
 deder exec -t compile --log-level warning
