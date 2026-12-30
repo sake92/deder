@@ -89,16 +89,23 @@ object DederPklRenderer {
       g.concreteModules.flatMap(_.module.publish).headOption
     }
 
-    val hasSharedPomBase: Boolean = allPublishes.size >= 2 && {
-      val base = allPublishes.head
-      allPublishes.tail.forall { p =>
-        p.organization == base.organization &&
-        p.developers == base.developers &&
-        p.licenses == base.licenses
+    // what all modules have in common, the rest is in the modules
+    val pomBase: Option[PublishInfo] = allPublishes.headOption.filter { base =>
+      allPublishes.size >= 2 && allPublishes.forall { p =>
+        p.organization == base.organization && p.developers == base.developers && p.licenses == base.licenses &&
+        p.scmInfo == base.scmInfo
       }
+    }.map { base =>
+      base.copy(
+        version = if allPublishes.forall(_.version == base.version) then base.version else "",
+        description = base.description.filter(d => allPublishes.forall(_.description.contains(d))),
+        homepage = base.homepage.filter(h => allPublishes.forall(_.homepage.contains(h)))
+      )
     }
 
-    val sharedPomBaseStr = Option.when(hasSharedPomBase)(renderPublishInfoBase(allPublishes.head))
+    val sharedPomBaseStr = pomBase.map(renderPublishInfoBase)
+
+    val shared = sharedSettings(build.moduleGroups)
 
     val builders = build.moduleGroups
       .map { g =>
@@ -107,7 +114,8 @@ object DederPklRenderer {
           g,
           groupLookup,
           if (isCross) sharedVersionListName else None,
-          hasSharedPomBase
+          pomBase,
+          shared
         )
       }
       .mkString("\n\n")
@@ -119,6 +127,7 @@ object DederPklRenderer {
       sharedVersionsDecl,
       sharedPomBaseStr,
       if (repos.nonEmpty) Some(repos) else None,
+      Option.when(shared.nonEmpty)(shared.render),
       Some(builders),
       Some(modulesBlock)
     ).flatten.mkString("\n\n")
@@ -185,7 +194,8 @@ object DederPklRenderer {
       g: ModuleGroup,
       groupLookup: Map[String, ModuleGroup],
       sharedVersionListName: Option[String],
-      hasSharedPomBase: Boolean
+      pomBase: Option[PublishInfo],
+      shared: SharedSettings
   ): String = {
     val name = g.builderVarName
     val builder = builderFor(g)
@@ -202,7 +212,7 @@ object DederPklRenderer {
     val layout = g.layout.toString.toLowerCase.replace("_", "-")
     val lines = Seq(s"new ${builder.pklName} {", s"""  root = "${g.root}"""") ++ ids.map(i => s"  $i") ++
       Seq(s"""  layout = "$layout"""") ++
-      renderTemplates(g, builder, groupLookup, hasSharedPomBase).map(l => if l.isEmpty then l else s"  $l")
+      renderTemplates(g, builder, groupLookup, pomBase, shared).map(l => if l.isEmpty then l else s"  $l")
 
     if isMultiVersion then {
       val versionsName = sharedVersionListName.getOrElse(s"${name}ScalaVersions")
@@ -229,7 +239,8 @@ object DederPklRenderer {
       g: ModuleGroup,
       builder: Builder,
       groupLookup: Map[String, ModuleGroup],
-      hasSharedPomBase: Boolean
+      pomBase: Option[PublishInfo],
+      shared: SharedSettings
   ): Seq[String] = {
     val versions = versionsFor(g)
     val isMultiVersion = g.crossScalaVersions.nonEmpty
@@ -246,17 +257,8 @@ object DederPklRenderer {
     def moduleDeps(refs: Seq[ModuleDepRef], version: String): Seq[Item] =
       refs.map(ref => Seq(renderModuleDep(ref, Option.when(isMultiVersion)(version), groupLookup))).distinct
 
-    def mainListings(m: ModuleDef, refs: Seq[ModuleDepRef], version: String): Listings = Map(
-      "scalacOptions" -> optionItems(m.scalacOptions),
-      "javacOptions" -> optionItems(m.javacOptions),
-      "sources" -> m.sources.map(quoted),
-      "resources" -> m.resources.map(quoted),
-      "deps" -> m.deps.map(d => quoted(d.formatted)),
-      "compileOnlyDeps" -> m.compileOnlyDeps.map(d => quoted(d.formatted)),
-      "javacAnnotationProcessorDeps" -> m.annotationProcessorDeps.map(d => quoted(d.formatted)),
-      "scalacPluginDeps" -> m.scalacPluginDeps.map(d => quoted(d.formatted)),
-      "moduleDeps" -> moduleDeps(refs, version)
-    )
+    def mainListings(m: ModuleDef, refs: Seq[ModuleDepRef], version: String): Listings =
+      ownListings(m) ++ Map("moduleDeps" -> moduleDeps(refs, version))
 
     /** What tests have on their own, instead of what `asTest()` takes from the main module. */
     def testListings(m: ModuleDef, refs: Seq[ModuleDepRef], main: Listings, version: String): Listings =
@@ -313,10 +315,11 @@ object DederPklRenderer {
     }
 
     val main = versions.map(v => v -> mainListings(mainModules(v), mainModules(v).moduleDeps, v)).toMap
-    val preset = Option.when(g.usesTypelevel || g.usesTpolecat)(Preset(g.usesTypelevel))
+    val preset = presetOf(g)
+    val sharedTemplate = shared.templateOf(g)
     val scalaVersionLine = if isMultiVersion then "scalaVersion = sv" else s"""scalaVersion = "${versions.head}""""
     val publishLines = mainModules.values.map(_.publish).toSeq.distinct match {
-      case Seq(Some(p)) => renderPublishInfo(p, indent = 0, useBase = hasSharedPomBase).linesIterator.toSeq
+      case Seq(Some(p)) => renderPublishInfo(p, indent = 0, pomBase).linesIterator.toSeq
       case _            => Seq.empty
     }
     val semanticdbLine = Option.when(mainModules.values.exists(_.semanticdbEnabled))("semanticdbEnabled = true")
@@ -325,22 +328,23 @@ object DederPklRenderer {
         perVersion("compileOrder", versions.map(v => v -> s"\"${mainModules(v).compileOrder.getOrElse("java-then-scala")}\""))
       }
       .flatten
-    val (mainType, mainConversion, platformLines) = builder match {
-      case Builder.Js     => ("ScalaJsModule", ".asJs()", platformProperties("js"))
-      case Builder.Native => ("ScalaNativeModule", ".asNative()", platformProperties("native"))
-      case _              => ("ScalaModule", "", Seq.empty)
+    val platformLines = builder match {
+      case Builder.Js     => platformProperties("js")
+      case Builder.Native => platformProperties("native")
+      case _              => Seq.empty
     }
-    val mainBase = preset match {
-      case Some(p) => s"(${p.template(if isMultiVersion then None else versions.headOption)}$mainConversion)"
-      case None    => s"new $mainType"
-    }
+    val mainBase = sharedTemplate.fold(templateBase(g))(t => s"(${t.name})")
     val mainTemplate = Seq(s"template = $mainBase {") ++
-      (Seq(scalaVersionLine) ++ platformLines ++ semanticdbLine ++ compileOrderLine ++
+      (Option.when(sharedTemplate.isEmpty)(scalaVersionLine) ++ platformLines ++
+        semanticdbLine.filterNot(_ => sharedTemplate.exists(_.semanticdbEnabled)) ++ compileOrderLine ++
         listingNames.flatMap { name =>
           val items = versions.map(v => v -> main(v)(name))
           val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))
-          val missing = if conflicts then items else items.map((v, is) => v -> preset.fold(is)(_.missing(name, v, is)))
-          renderListing(name, missing, isMultiVersion, isNew = conflicts)
+          val missing = items.map((v, is) => v -> preset.fold(is)(_.missing(name, v, is)).distinct)
+          val inherited = sharedTemplate.fold(Seq.empty)(_.listings.getOrElse(name, Seq.empty))
+          val isNew = conflicts || !missing.forall(_._2.startsWith(inherited))
+          val own = if isNew then items else missing.map((v, is) => v -> is.drop(inherited.size))
+          renderListing(name, own, isMultiVersion, isNew)
         } ++ publishLines).map(l => s"  $l") ++ Seq("}")
 
     val testTemplate = {
@@ -351,7 +355,8 @@ object DederPklRenderer {
       val withDeps =
         if tests.values.exists(_("deps").nonEmpty) || builder == Builder.Js || builder == Builder.Native then tests
         else tests.view.mapValues(_ ++ Map("deps" -> Seq(quoted("org.scalameta::munit:1.3.6")))).toMap
-      renderTemplate("testTemplate", "template.asTest()", renderOverrides(withDeps, main.view.mapValues(inheritedByTest).toMap))
+      val withSharedDeps = withDeps.view.mapValues(ls => ls ++ Map("deps" -> shared.testDepsOf(g, ls("deps")))).toMap
+      renderTemplate("testTemplate", "template.asTest()", renderOverrides(withSharedDeps, main.view.mapValues(inheritedByTest).toMap))
     }
 
     val platformTemplates = if builder != Builder.Cross then Seq.empty else platformsOf(g).filter(_ != "jvm").flatMap { platform =>
@@ -379,6 +384,129 @@ object DederPklRenderer {
 
     mainTemplate ++ testTemplate ++ platformTemplates
   }
+
+  /** The listings of a main module, without its module dependencies. */
+  private def ownListings(m: ModuleDef): Listings = Map(
+    "scalacOptions" -> optionItems(m.scalacOptions),
+    "javacOptions" -> optionItems(m.javacOptions),
+    "sources" -> m.sources.map(quoted),
+    "resources" -> m.resources.map(quoted),
+    "deps" -> m.deps.map(d => quoted(d.formatted)),
+    "compileOnlyDeps" -> m.compileOnlyDeps.map(d => quoted(d.formatted)),
+    "javacAnnotationProcessorDeps" -> m.annotationProcessorDeps.map(d => quoted(d.formatted)),
+    "scalacPluginDeps" -> m.scalacPluginDeps.map(d => quoted(d.formatted))
+  )
+
+  private def presetOf(g: ModuleGroup): Option[Preset] =
+    Option.when(g.usesTypelevel || g.usesTpolecat)(Preset(g.usesTypelevel))
+
+  /** What the main template of a group is made from, if it isn't a shared one. */
+  private def templateBase(g: ModuleGroup): String = {
+    val (moduleClass, conversion) = builderFor(g) match {
+      case Builder.Js     => ("ScalaJsModule", ".asJs()")
+      case Builder.Native => ("ScalaNativeModule", ".asNative()")
+      case _              => ("ScalaModule", "")
+    }
+    presetOf(g) match {
+      case Some(p) => s"(${p.template(if g.crossScalaVersions.nonEmpty then None else versionsFor(g).headOption)}$conversion)"
+      case None    => s"new $moduleClass"
+    }
+  }
+
+  // ---- settings shared by module groups ----
+
+  /** A template for the module groups with the same base and Scala version. */
+  private case class SharedTemplate(
+      name: String,
+      base: String,
+      scalaVersion: String,
+      semanticdbEnabled: Boolean,
+      listings: Listings,
+      groupNames: Set[String]
+  )
+
+  private case class SharedSettings(templates: Seq[SharedTemplate], testDepsName: String, testDeps: Seq[Item]) {
+    def nonEmpty: Boolean = templates.nonEmpty || testDeps.nonEmpty
+
+    def templateOf(g: ModuleGroup): Option[SharedTemplate] = templates.find(_.groupNames.contains(g.builderVarName))
+
+    def testDepsOf(g: ModuleGroup, deps: Seq[Item]): Seq[Item] =
+      if testDeps.nonEmpty && g.crossScalaVersions.isEmpty && deps.distinct.startsWith(testDeps)
+      then Seq(Seq(s"...$testDepsName")) ++ deps.distinct.drop(testDeps.size)
+      else deps
+
+    def render: String = {
+      val renderedTemplates = templates.map { t =>
+        val body = Seq(s"""scalaVersion = "${t.scalaVersion}"""") ++ Option.when(t.semanticdbEnabled)("semanticdbEnabled = true") ++
+          listingNames.flatMap(name =>
+            renderListing(name, Seq(t.scalaVersion -> t.listings.getOrElse(name, Seq.empty)), isMultiVersion = false, isNew = false)
+          )
+        (Seq(s"local const ${t.name} = ${t.base} {") ++ body.map(l => s"  $l") ++ Seq("}")).mkString("\n")
+      }
+      val renderedTestDeps = Option.when(testDeps.nonEmpty) {
+        (Seq(s"local const $testDepsName: Listing<String> = new {") ++ testDeps.flatten.map(l => s"  $l") ++ Seq("}")).mkString("\n")
+      }
+      (renderedTemplates ++ renderedTestDeps).mkString("\n\n")
+    }
+  }
+
+  // for fewer lines than this, a shared template isn't worth it
+  private val MinSavedLines = 6
+
+  /** Settings that many groups repeat, for groups with one Scala version. */
+  private def sharedSettings(groups: Seq[ModuleGroup]): SharedSettings = {
+    val candidates = groups.filter(_.crossScalaVersions.isEmpty)
+    val groupNames = groups.map(_.builderVarName).toSet
+    def mainModule(g: ModuleGroup): ModuleDef =
+      Seq("jvm", "js", "native").flatMap(p => g.concreteModules.find(cm => normalizedPlatform(cm.platform) == p)).head.module
+    def names(prefix: String) =
+      Iterator.from(1).map(i => if i == 1 then prefix else s"$prefix$i").filterNot(groupNames.contains)
+
+    val templates = candidates.groupBy(g => (templateBase(g), mainModule(g).scalaVersion)).toSeq
+      .sortBy((_, gs) => candidates.indexOf(gs.head))
+      .flatMap { case ((base, scalaVersion), gs) =>
+        val listingsByGroup = gs.map { g =>
+          ownListings(mainModule(g)).map((name, items) =>
+            name -> presetOf(g).fold(items)(_.missing(name, scalaVersion, items)).distinct
+          )
+        }
+        val shared = listingNames.flatMap { name =>
+          val (prefix, savedLines) = commonPrefix(listingsByGroup.map(_.getOrElse(name, Seq.empty)))
+          Option.when(prefix.nonEmpty)((name, prefix, savedLines))
+        }
+        Option.when(shared.map(_._3).sum >= MinSavedLines)(
+          (base, scalaVersion, gs, shared.map((name, prefix, _) => name -> prefix).toMap)
+        )
+      }
+      .zip(names("commonTemplate"))
+      .map { case ((base, scalaVersion, gs, listings), name) =>
+        SharedTemplate(
+          name,
+          base,
+          scalaVersion,
+          semanticdbEnabled = gs.forall(mainModule(_).semanticdbEnabled),
+          listings,
+          gs.map(_.builderVarName).toSet
+        )
+      }
+    val (testDeps, savedLines) = commonPrefix(candidates.map(mainModule(_).testDeps.map(d => quoted(d.formatted)).distinct))
+    SharedSettings(templates, names("commonTestDeps").next(), if savedLines >= MinSavedLines then testDeps else Seq.empty)
+  }
+
+  /** The items that listings start with which saves the most lines, and how many it saves.
+    *
+    * Only the first items can be shared: a listing that amends another one adds its items after them, and their order
+    * can matter, e.g. on the classpath. Listings that start with something else are written in full.
+    */
+  private def commonPrefix(listings: Seq[Seq[Item]]): (Seq[Item], Int) =
+    listings.flatMap(_.inits.filter(_.nonEmpty)).distinct
+      .map { prefix =>
+        val users = listings.count(_.startsWith(prefix))
+        prefix -> (prefix.flatten.size * (users - 1) - (listings.size - users))
+      }
+      .filter(_._2 > 0)
+      .maxByOption(_._2)
+      .getOrElse(Seq.empty -> 0)
 
   /** Items that all Scala versions have, then the rest in a `when`, shared by versions that have the same ones.
     *
@@ -559,6 +687,7 @@ object DederPklRenderer {
     lines += s"${inner}groupId = \"${p.organization}\""
     p.description.foreach(d => lines += s"""${inner}description = "$d"""")
     p.homepage.foreach(h => lines += s"""${inner}url = "$h"""")
+    if p.version.nonEmpty then lines += s"""${inner}version = "${p.version}""""
     if (p.developers.nonEmpty) {
       val devs = p.developers
         .map(d => s"""${inner2}new PomDeveloper { id = "${d.id}"; name = "${d.name}"; email = "${d.email}" }""")
@@ -585,16 +714,18 @@ object DederPklRenderer {
     lines.result().mkString("\n")
   }
 
-  private def renderPublishInfo(p: PublishInfo, indent: Int, useBase: Boolean = false): String = {
+  private def renderPublishInfo(p: PublishInfo, indent: Int, base: Option[PublishInfo]): String = {
     val spaces = " " * indent
     val inner = " " * (indent + 2)
-    if (useBase) {
+    if (base.nonEmpty) {
       val lines = Seq.newBuilder[String]
       lines += s"${spaces}pomSettings = (basePomSettings) {"
       lines += s"${inner}artifactId = \"${p.artifactName}\""
-      if (p.version.nonEmpty) {
+      if (p.version.nonEmpty && !base.exists(_.version == p.version)) {
         lines += s"${inner}version = \"${p.version}\""
       }
+      p.description.filterNot(d => base.exists(_.description.contains(d))).foreach(d => lines += s"""${inner}description = "$d"""")
+      p.homepage.filterNot(h => base.exists(_.homepage.contains(h))).foreach(h => lines += s"""${inner}url = "$h"""")
       lines += s"$spaces}"
       lines.result().mkString("\n")
     } else {

@@ -19,9 +19,9 @@ plugin sets isn't counted, although the imported build has it.
 | [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 | 2648 | 2648 |
 | [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 3180 | 2277, without 4 suites | |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 | 630 | 210 with one of the 3 Scala versions |
-| [scalachess](scalachess/deder.pkl) | sbt | 86 | 257 | 1154 | |
-| [Ox](ox/deder.pkl) | sbt | 202 | 427 | 2007, without 1 suite | 2018 |
-| [lila](lila/deder.pkl) | sbt | 641 | 7841 | 606 | |
+| [scalachess](scalachess/deder.pkl) | sbt | 86 | 197 | 1154 | |
+| [Ox](ox/deder.pkl) | sbt | 202 | 366 | 2007, without 1 suite | 2018 |
+| [lila](lila/deder.pkl) | sbt | 641 | 2223 | 606 | |
 | [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 104 | 292, without the suites that need Docker or the packaged web app | |
 
 An empty cell wasn't counted. Tests that need Docker don't run on either side in spring-petclinic.
