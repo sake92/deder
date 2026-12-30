@@ -32,6 +32,12 @@ A selector usually matches suites in only some of the test modules, which is fin
 But if a selector matches no test in **any** module, the run fails with
 `No tests matched selector(s): ...`, so a mistyped suite name in CI doesn't pass silently with 0 tests.
 
+## Modules without tests
+
+When you run all tests and a module has classes, but none of them is a test, the summary shows `NO TESTS FOUND` for it, instead of `PASSED`.
+Usually its test framework is missing in `deps`, or in `testFrameworks` if Deder doesn't know the framework.
+The run still succeeds, because some test modules only have helpers for others.
+
 ## Rerunning failed tests
 
 ```sh

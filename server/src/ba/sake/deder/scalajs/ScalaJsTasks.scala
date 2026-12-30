@@ -3,7 +3,7 @@ package ba.sake.deder.scalajs
 import ba.sake.deder.coretasks.*
 import ba.sake.deder.tasks.*
 import ba.sake.deder.config.DederProject.{ModuleType, ScalaJsModule, ScalaJsModuleKind, ScalaJsTestModule}
-import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, TestResultsSummary}
+import ba.sake.deder.testing.{DederTestResults, FailedTests, JUnitXmlReportWriter, NoTestsFound, TestResultsSummary}
 import ba.sake.deder.*
 import ba.sake.deder.core.*
 
@@ -164,7 +164,7 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
           val jsModule = ctx.module.asInstanceOf[ScalaJsTestModule]
           val worker = ScalaJsWorkerLoader.load(jsModule.scalaJsVersion, ctx.dependencyResolver, ctx.notifications)
           val runner = new ScalaJsTestRunner(worker, ctx.notifications, ctx.module.id)
-          FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
+          val allResults = FailedTests.run(ctx.args, ctx.out, ctx.notifications, ctx.module.id) { testOptions =>
             val results = runner.run(
               discoveredTests = discoveredTests,
               linkedJsDir = linkedJsDir.absPath,
@@ -175,6 +175,7 @@ class ScalaJsTasks(coreTasks: CoreTasks) {
             JUnitXmlReportWriter.outputDir(ctx.module, ctx.out).foreach(JUnitXmlReportWriter.writeReports(results, _))
             results
           }
+          NoTestsFound.mark(allResults, discoveredTests, ctx.args, DederGlobals.classesDir(ctx.module.id))
         }
       },
       isResultSuccessful = _.success
