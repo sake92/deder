@@ -79,6 +79,15 @@ Without arguments, it runs everything. Two environment variables narrow it down:
 
 `CI Full` (`.github/workflows/ci-full.yaml`) runs the same workflow with the `Slow` tests, daily at 03:17 UTC or manually.
 
+`Real projects` (`.github/workflows/real-projects.yaml`) imports a few open source projects at fixed commits, then
+compiles and tests them, weekly or manually. It fails if fewer tests pass than expected. To run one locally (Maven
+projects need `mvn` or a wrapper, sbt projects need `sbt`):
+
+```shell
+./scripts/build-jars.sh
+./scripts/test-real-project.sh spring-petclinic
+```
+
 To work on Windows support without a Windows machine, run only the Windows tests on your branch, optionally one suite:
 
 ```shell
