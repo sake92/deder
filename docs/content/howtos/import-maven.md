@@ -51,6 +51,13 @@ Test modules get the sbt test interface that lets Deder run JUnit tests (`jupite
 get `testParallelism = 1` unless Surefire is configured with `parallel`: Surefire runs test classes one after another,
 and many Maven test suites rely on it.
 
+## Shared settings
+
+What several modules have in common, usually from a parent POM, is written once at the top of `deder.pkl`: a
+`commonTemplate` with their options and dependencies, `basePomSettings` for publishing, and lists like `testJvmOptions` and
+`commonTestDeps`. Only the beginning of a list can be shared, so that its order stays the same. Settings that would save just
+a few lines stay in the modules.
+
 ## Managed versions
 
 `dependencyManagement` also chooses the versions of transitive dependencies, so the import keeps it:
@@ -67,13 +74,6 @@ Deder runs `mvn help:effective-pom` once more for each BOM. If it can't read one
 
 Versions that nothing manages can still differ from Maven: it takes the one closest to your module in the dependency
 tree, Deder the highest. Compare `deder exec -t depsTree` with `mvn dependency:tree`.
-
-## Shared settings
-
-What several modules have in common, usually from a parent POM, is written once at the top of `deder.pkl`: a
-`commonTemplate` with their options and dependencies, `basePomSettings` for publishing, and lists like `testJvmOptions` and
-`commonTestDeps`. Only the beginning of a list can be shared, so that its order stays the same. Settings that would save just
-a few lines stay in the modules.
 
 ## What is not mapped
 
