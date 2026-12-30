@@ -36,6 +36,16 @@ object DederTestStatus {
 
 object DederTestNames {
   def normalizeSuiteName(name: String): String = name.stripSuffix("$")
+
+  /** Replaces halves of surrogate pairs with U+FFFD: they can't be written as UTF-8, so not in the results' JSON. They
+    * get into test names and messages through the arguments of parameterized tests.
+    */
+  def withoutLoneSurrogates(text: String): String =
+    if !text.exists(_.isSurrogate) then text
+    else
+      text.codePoints().toArray.foldLeft(new java.lang.StringBuilder(text.length)) { (sb, cp) =>
+        sb.appendCodePoint(if cp >= Character.MIN_SURROGATE && cp <= Character.MAX_SURROGATE then 0xfffd else cp)
+      }.toString
 }
 
 case class DederTestFailure(
@@ -50,8 +60,8 @@ object DederTestFailure {
     try t.printStackTrace(printer)
     finally printer.close()
     DederTestFailure(
-      message = Option(t.getMessage),
-      stackTrace = Option(writer.toString).filter(_.nonEmpty)
+      message = Option(t.getMessage).map(DederTestNames.withoutLoneSurrogates),
+      stackTrace = Option(writer.toString).filter(_.nonEmpty).map(DederTestNames.withoutLoneSurrogates)
     )
   }
 }

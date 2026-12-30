@@ -72,6 +72,8 @@ object ForkedTestMain {
         // On any crash during initialization or execution (e.g. NoSuchMethodError
         // from a framework with a mismatched Scala version), write an error payload
         // so the orchestrator doesn't keep retrying forever.
+        val errorMessage = s"The forked test runner failed, so the results of its suites are lost: $e"
+        System.err.println(errorMessage)
         val errorResults = DederTestResults(
           total = forkedArgs.discoveredTests.flatMap(_.testClasses).size,
           passed = 0,
@@ -92,7 +94,7 @@ object ForkedTestMain {
                   duration = 0L,
                   failure = Some(
                     DederTestFailure(
-                      message = Some(s"Forked JVM crashed before tests could run: ${e.getMessage}"),
+                      message = Some(errorMessage),
                       stackTrace = None
                     )
                   )

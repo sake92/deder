@@ -13,6 +13,7 @@ import com.github.blemale.scaffeine.*
 import coursierapi.Fetch
 import coursierapi.FetchResult
 import coursierapi.ResolutionParams
+import coursierapi.error.CoursierError
 import coursierapi.Dependency as CoursierDependency
 import coursierapi.{MavenRepository as CsMavenRepository, Repository as CsRepository}
 import dependency.api.ops.*
@@ -133,12 +134,28 @@ class DependencyResolver(
       boms: Seq[CoursierDependency] = Seq.empty,
       forcedVersions: Seq[CoursierDependency] = Seq.empty
   ): FetchResult = {
+    // Coursier first looks only at local files, in all repositories: the cache and ~/.m2. So a POM in ~/.m2 wins over
+    // one from Central that isn't in the cache yet, although ~/.m2 is last. Maven often leaves POMs without their JARs
+    // there, so use it only when the others don't have everything, e.g. for `publishLocal` output.
+    def fetchFrom(repos: Seq[CsRepository]): FetchResult =
+      fetchOnce(coursierDependencies, notifications, boms, forcedVersions, repos)
+    def fetchPreferringRemote(): FetchResult = {
+      val withoutMavenLocal = repositories.filterNot(DependencyResolver.isMavenLocal)
+      if withoutMavenLocal.isEmpty || withoutMavenLocal.size == repositories.size then fetchFrom(repositories)
+      else
+        try fetchFrom(withoutMavenLocal)
+        catch {
+          case e: CoursierError =>
+            logger.debug(s"Fetching with ~/.m2 too: ${ErrorMessages.describe(e)}")
+            fetchFrom(repositories)
+        }
+    }
     def attempt(): FetchResult =
       if (coursierDependencies ++ boms ++ forcedVersions).exists(DependencyResolver.isChanging) then {
         changingFetchLock.lockInterruptibly()
-        try fetchOnce(coursierDependencies, notifications, boms, forcedVersions)
+        try fetchPreferringRemote()
         finally changingFetchLock.unlock()
-      } else fetchOnce(coursierDependencies, notifications, boms, forcedVersions)
+      } else fetchPreferringRemote()
     try attempt()
     catch {
       case NonFatal(e) if DependencyResolver.isConcurrentCacheUpdate(e) =>
@@ -151,7 +168,8 @@ class DependencyResolver(
       coursierDependencies: Seq[CoursierDependency],
       notifications: Option[ServerNotificationsLogger],
       boms: Seq[CoursierDependency],
-      forcedVersions: Seq[CoursierDependency]
+      forcedVersions: Seq[CoursierDependency],
+      repositories: Seq[CsRepository]
   ): FetchResult = {
     val cache = coursierapi.Cache
       .create()
@@ -431,6 +449,13 @@ class DependencyResolver(
 
 object DependencyResolver {
 
+  private def MavenLocalUrl = s"file://${os.home}/.m2/repository"
+
+  private def isMavenLocal(repository: CsRepository): Boolean = repository match {
+    case m: CsMavenRepository => m.getBase.stripSuffix("/") == MavenLocalUrl
+    case _                    => false
+  }
+
   /** Coursier's default artifact types (`coursier.core.Resolution.defaultTypes`), kept when adding explicit ones. */
   private[deps] val DefaultArtifactTypes: Set[String] =
     Set("jar", "test-jar", "bundle", "maven-plugin", "eclipse-plugin", "hk2-jar", "orbit", "scala-jar", "klib")
@@ -544,7 +569,7 @@ object DependencyResolver {
       // repository that has its POM. Before Central, such an entry fails the fetch, or drops the JAR silently
       // when the POM's packaging isn't `jar` (e.g. byte-buddy's `bundle`). Last, it only serves what Central
       // lacks, like `publishLocal` output.
-      val m2local = CsMavenRepository.of(s"file://${os.home}/.m2/repository")
+      val m2local = CsMavenRepository.of(MavenLocalUrl)
       userRepos ++ CsRepository.defaults().asScala.toSeq ++ Seq(m2local)
     else userRepos
   }
