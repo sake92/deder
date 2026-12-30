@@ -88,15 +88,14 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <br>
     Additionally, we must not execute the same task more than once, <em>minimality</em>.</p>
    <p>How can we build this subgraph? We start from <code>A.run</code>, and work our way backwards, collecting all depending tasks <em>recursively</em>.</p>
-   <p>Then we go the other way, starting from the tasks with no dependencies, and build "stages" of tasks.
-    <br>
-    At the end we will get a <code>List[List[Task]]</code>, where the outer <code>List</code> is a list of "stages".
-    <br>
-    The first stage contains a list of tasks which have <em>no dependencies</em>.
-    <br>
-    The second stage tasks depend on some tasks from first stage, and so on.</p>
+   <p>Then we go the other way, starting from the tasks with no dependencies, and sort them into "stages":</p>
+   <ul>
+    <li>the first stage has the tasks with <em>no dependencies</em></li>
+    <li>every other task goes one stage after the <em>last</em> of the tasks it depends on</li>
+   </ul>
+   <p>Stages are only a way to order and show the plan (<code>deder plan</code> prints them), they are not executed one by one.</p>
    <h2 id="plan-execution">Plan execution<a href="#plan-execution" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Stages only show the order of dependencies: <code>deder plan</code> prints them as levels. When executing, a task doesn't wait for a whole stage: it starts <em>as soon as all the tasks it depends on are done</em>, and gets their results.
+   <p>A task starts <em>as soon as all the tasks it depends on are done</em>, and gets their results.
     <br>
     So one slow task only holds back the tasks that need it, everything else runs concurrently.</p>
    <p>When a task fails, the tasks that depend on it (directly or not) are skipped. All other tasks still run.</p>

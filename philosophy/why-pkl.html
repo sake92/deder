@@ -43,7 +43,18 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
       <summary>On this page</summary>
       <nav aria-label="Table of contents">
        <ul>
-        <li><a href="#why-pkl">Why Pkl?</a></li>
+        <li><a href="#why-pkl">Why Pkl?</a>
+         <ul>
+          <li><a href="#data-formats-are-not-enough">Data formats are not enough</a></li>
+          <li><a href="#programming-languages-are-too-much">Programming languages are too much</a></li>
+          <li><a href="#simple-not-easy">Simple, not easy</a></li>
+          <li><a href="#plugins-cant-break-the-core">Plugins can't break the core</a></li>
+          <li><a href="#two-languages-are-not-better">Two languages are not better</a></li>
+          <li><a href="#what-it-looks-like">What it looks like</a></li>
+          <li><a href="#tooling-included">Tooling included</a></li>
+          <li><a href="#a-real-example">A real example</a></li>
+          <li><a href="#what-it-costs">What it costs</a></li>
+         </ul></li>
        </ul>
       </nav>
      </details>
@@ -52,15 +63,130 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <div></div>
    </div>
    <h1 id="why-pkl">Why Pkl?<a href="#why-pkl" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
-   <p>Scala builds can become very complex. It is not uncommon to have many combinations on multiple axis:</p>
+   <p>A Deder build is written in <a href="https://pkl-lang.org/">Pkl</a>, and only in Pkl.
+    <br>
+    There is no second syntax for simple builds, and no escape hatch into code for complex ones.</p>
+   <p>Pkl is a middle ground between a data format and a programming language: it has types, functions and loops, but the result is always plain data.</p>
+   <h2 id="data-formats-are-not-enough">Data formats are not enough<a href="#data-formats-are-not-enough" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Builds can become very complex. It is not uncommon to have many combinations on multiple axes:</p>
    <ul>
-    <li>scala version</li>
+    <li>Scala version</li>
     <li>platform: JVM/JS/Native</li>
-    <li>OS: linux/mac/win</li>
+    <li>OS: Linux/macOS/Windows</li>
    </ul>
-   <p>This makes JSON/YAML/XML not so attractive. You eventually have to invent new syntax for loops, conditionals etc.</p>
-   <p>Pkl makes this easier, it has types, docs, IDE integration etc.</p>
-   <p><a href="https://mikehadlow.blogspot.com/2012/05/configuration-complexity-clock.html">https://mikehadlow.blogspot.com/2012/05/configuration-complexity-clock.html</a></p>
+   <p>XML, YAML and JSON can't express "the same, but for each of these versions". So a tool that uses them eventually invents its own syntax for inheritance, conditionals and cross-building, on top of a format that knows nothing about it.
+    <br>
+    For example:</p>
+   <ul>
+    <li><a href="https://bleep.build/">Bleep</a>'s YAML has templates with their own merging rules, <code>cross</code> sections, and special keys like <code>for3Use213</code></li>
+    <li><a href="https://mill-build.org/mill/comparisons/maven.html">Mill's YAML</a> has <code>extends</code>, which refers to Scala traits, and an <code>!append</code> tag, because a list otherwise replaces the inherited one</li>
+   </ul>
+   <p>This pattern is well described in <a href="https://mikehadlow.blogspot.com/2012/05/configuration-complexity-clock.html">The Configuration Complexity Clock</a>.</p>
+   <h2 id="programming-languages-are-too-much">Programming languages are too much<a href="#programming-languages-are-too-much" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>With a general-purpose language you can do anything in a build, and so can everybody else. To know what a module's settings are, you have to run the code, sometimes in your head.</p>
+   <p>In sbt, you write Scala code that makes settings, which make a task graph, which then does the work. Li Haoyi, the author of Mill, explains why this is hard to follow in <a href="https://www.lihaoyi.com/post/SowhatswrongwithSBT.html">So, what's wrong with SBT?</a> It is from 2017 and some details have changed, but sbt still has these layers.</p>
+   <h2 id="simple-not-easy">Simple, not easy<a href="#simple-not-easy" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder wants builds to be <em>simple</em>, which is not the same as <em>easy</em> (see <a href="https://www.infoq.com/presentations/Simple-Made-Easy/">Simple Made Easy</a> by Rich Hickey).
+    <br>
+    Easy is when you can do anything, right there in the build file. Simple is when there are few things to know, and they don't get mixed up with each other.</p>
+   <p>So Deder exposes as little as possible to you:</p>
+   <ul>
+    <li><code>deder.pkl</code> only describes modules and their settings. It can't define tasks or run your code.</li>
+    <li>the schema is all there is: if a setting is not in it, it doesn't exist</li>
+    <li>custom logic goes in a <a href="https://sake92.github.io/deder/howtos/write-plugin.html">plugin</a>, written in Scala, with its own typed config</li>
+   </ul>
+   <p>In return, you can open any Deder build and know what you are looking at.</p>
+   <h2 id="plugins-cant-break-the-core">Plugins can't break the core<a href="#plugins-cant-break-the-core" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Sometimes you really need custom logic. Then you have to write a plugin, and that is more work, on purpose. You have to stop and think about what goes in, what comes out, and what can be configured. That usually leads to a better solution than a few quick lines in the build file: it is typed, it can be tested, and other projects can use it.
+    <br>
+    (Or let an AI agent write it, a small plugin with a clear API is a good task for one.)</p>
+   <p>In sbt, Mill and Gradle, a build can also change how the core works, e.g. replace or wrap the <code>compile</code> task. That is powerful, but then <code>compile</code> can mean something different in every project, and when it breaks, it's hard to tell if it's the build tool or the build.</p>
+   <p>A Deder plugin can add tasks, and generate sources and resources for the build. It can use the results of built-in tasks, but it can't replace them: a plugin with a task named <code>compile</code> is rejected. Compiling, caching and running tests should be boring, and work the same everywhere.</p>
+   <h2 id="two-languages-are-not-better">Two languages are not better<a href="#two-languages-are-not-better" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Many build tools ended up with more than one way to write the same build:</p>
+   <ul>
+    <li><strong>Mill</strong> has <a href="https://mill-build.org/mill/javalib/intro.html">YAML for simple builds and Scala for custom logic</a></li>
+    <li><strong>Gradle</strong> has a Groovy and a Kotlin DSL</li>
+    <li><strong>Maven</strong> has XML, and extensions for other formats: <a href="https://github.com/takari/polyglot-maven">Polyglot</a> (YAML, Kotlin, Ruby..) and <a href="https://github.com/maveniverse/mason">Mason</a> (YAML, JSON, HOCON)</li>
+   </ul>
+   <p>Every example, answer and plugin's docs then has to pick one, or show them all. And if the simple language is not enough anymore, you have to rewrite that part of the build in the other one.</p>
+   <p>In Deder, a one-module build and a big cross-built one use the same language. You only use more of it.</p>
+   <h2 id="what-it-looks-like">What it looks like<a href="#what-it-looks-like" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>This cross-builds a library for 2 Scala versions and 3 platforms, with tests:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"@deder/DederProject.pkl"</span></span>
+
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">strict</span> = <span class="hljs-keyword">new</span> Mixin&lt;ScalaModule&gt; {
+  <span class="hljs-property">scalacOptions</span> { <span class="hljs-string">"-deprecation"</span>; <span class="hljs-string">"-Werror"</span> }
+}
+
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">withMunit</span> = <span class="hljs-keyword">new</span> Mixin&lt;ScalaModule&gt; {
+  <span class="hljs-property">deps</span> { <span class="hljs-string">"org.scalameta::munit::1.2.1"</span> }
+}
+
+<span class="hljs-property">modules</span> {
+  <span class="hljs-keyword">for</span> (sv <span class="hljs-keyword">in</span> List(<span class="hljs-string">"2.13.18"</span>, <span class="hljs-string">"3.7.4"</span>)) {
+    ...<span class="hljs-property">new</span> <span class="hljs-property">CreateCrossModules</span> {
+      <span class="hljs-property">root</span> = <span class="hljs-string">"common"</span>
+      <span class="hljs-property">template</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">ScalaModule</span> { <span class="hljs-property">scalaVersion</span> = sv } |&gt; strict
+      <span class="hljs-property">testTemplate</span> = template.<span class="hljs-property">asTest</span>() |&gt; withMunit
+      <span class="hljs-property">jsTemplate</span> = (template.<span class="hljs-property">asJs</span>()) { <span class="hljs-property">scalaJsVersion</span> = <span class="hljs-string">"1.22.0"</span> }
+      <span class="hljs-property">jsTestTemplate</span> = jsTemplate.<span class="hljs-property">asTest</span>() |&gt; withMunit
+      <span class="hljs-property">nativeTemplate</span> = (template.<span class="hljs-property">asNative</span>()) { <span class="hljs-property">scalaNativeVersion</span> = <span class="hljs-string">"0.5.10"</span> }
+      <span class="hljs-property">nativeTestTemplate</span> = nativeTemplate.<span class="hljs-property">asTest</span>() |&gt; withMunit
+    }.<span class="hljs-property">get</span>.<span class="hljs-property">all</span>
+  }
+}
+</code></pre>
+   <p>Nothing here is specific to Deder's syntax, these are all Pkl features:</p>
+   <ul>
+    <li><strong>amending</strong>: <code>(template.asJs()) { ... }</code> is a copy of a module with some changes, so shared settings are written once</li>
+    <li><strong>mixins</strong>: <code>strict</code> and <code>withMunit</code> are reusable pieces of config, applied with <code>|&gt;</code> to the modules that need them</li>
+    <li><strong>loops, conditionals and functions</strong>, when you need them</li>
+   </ul>
+   <p>Mistakes are found before anything is built. If you misspell <code>scalaVersion</code>:</p>
+   <pre><code class="language- hljs language-arcade" data-highlighted="yes">Cannot <span class="hljs-built_in">find</span> property <span class="hljs-string">`scalaVersoin`</span> <span class="hljs-keyword">in</span> object <span class="hljs-keyword">of</span> type <span class="hljs-string">`ba.sake.deder.config.DederProject#ScalaModule`</span>.
+
+Did you <span class="hljs-built_in">mean</span> <span class="hljs-built_in">any</span> <span class="hljs-keyword">of</span> the following?
+scalaVersion
+</code></pre>
+   <h2 id="tooling-included">Tooling included<a href="#tooling-included" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder didn't have to invent any of this, it comes with Pkl:</p>
+   <ul>
+    <li><strong>IDE support</strong>: official plugins for <a href="https://pkl-lang.org/intellij/current/index.html">IntelliJ</a>, <a href="https://pkl-lang.org/vscode/current/index.html">VS Code</a> and <a href="https://pkl-lang.org/neovim/current/index.html">Neovim</a>, with completion, navigation and docs. They work for Deder's settings and for plugins' settings.</li>
+    <li><strong>speed</strong>: Deder's own <code>deder.pkl</code>, with 18 modules, is evaluated in about 0.03 seconds (with the native Pkl CLI, on a Mac)</li>
+    <li><strong>packages</strong>: Deder's and plugins' schemas are versioned <a href="https://sake92.github.io/deder/reference/pkl-project.html">Pkl packages</a>, with checksums. You can share your own config between projects the same way.</li>
+    <li><strong>code generation</strong>: the classes that Deder and its plugins read the config with are generated from the schemas, so they can't get out of sync. Your app can do the same, with the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a>.</li>
+    <li><strong>Pkldoc</strong>: the <a href="https://sake92.github.io/deder/reference/config.html">config reference</a> is generated from the schemas</li>
+   </ul>
+   <h2 id="a-real-example">A real example<a href="#a-real-example" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p><a href="https://github.com/sake92/hardwood/pull/1">Hardwood</a> is a Java project with a Maven build. As an experiment, it got a Deder build next to it:</p>
+   <table>
+    <thead>
+     <tr>
+      <th></th>
+      <th>Maven</th>
+      <th>Deder</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td>Build files</td>
+      <td>15 <code>pom.xml</code></td>
+      <td>1 <code>deder.pkl</code></td>
+     </tr>
+     <tr>
+      <td>Lines, without comments and blank lines</td>
+      <td>3,230</td>
+      <td>439</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>It is not a completely fair comparison: the Deder build leaves out some things, like license checks and formatting, and needs a small script to prepare some files. The PR lists all the differences.</p>
+   <h2 id="what-it-costs">What it costs<a href="#what-it-costs" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <ul>
+    <li>Pkl is one more language to learn. For most builds you need only a small part of it.</li>
+    <li>Custom logic always needs a plugin, where in sbt or Mill it can be a few lines in the build. You don't always have to write one: e.g. <a href="https://sake92.github.io/deder-plugins/plugins/sourcegen.html">Sourcegen</a> generates sources from your Scala scripts.</li>
+   </ul>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/philosophy/design.html">⬅️ Design Philosophy</a> <span></span> <span></span>
    </div>
