@@ -158,7 +158,7 @@ In the order they were found. Unless a PR is linked, they are not fixed.
 | F62 | ZIO | `zio` on Scala 2.12 fails because of "is annotated @inline but could not be inlined" warnings. Not compared with sbt yet | To check |
 | F63 | ZIO | `scalafixOutput` has the expected output of Scalafix rules and doesn't compile. Probably not compiled in sbt either | To check |
 | F64 | Guava | Test classes without tests are reported as failed with JUnit 3's "No tests found" warning. Surefire probably doesn't run them because of their names | To decide |
-| F65 | Guava | Tests depend on Truth, which brings a released `guava` JAR. In Maven the build's own `guava` module replaces it, in Deder both are on the classpath, the module first. `WriteReplaceOverridesTest` finds a class that only the JAR has, and fails | To decide |
+| F65 | Guava | Tests depend on Jimfs, which brings a released `guava` JAR (33.4.8). In Maven the build's own `guava` module replaces it, in Deder both are on the classpath, the module first. `WriteReplaceOverridesTest` finds a class that only the JAR has, and fails | To decide |
 
 The sections below are from the first try, on 2026-12-29, before most of the fixes. The Status column above is current.
 
