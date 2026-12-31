@@ -1,5 +1,7 @@
 package ba.sake.deder.core
 
+import java.util.jar.{Attributes, JarOutputStream, Manifest}
+
 /** Writes Java @-files (argument files) to keep JSON messages small.
   *
   * Java's launcher supports `java @filepath` as a shorthand — it reads the file and expands its
@@ -18,6 +20,38 @@ package ba.sake.deder.core
   * }}}
   */
 object Argfile {
+
+  /** The command that runs `mainClass`, with its options and classpath in a file.
+    *
+    * Java 8 can't read them from an argument file. There the classpath is in the manifest of an empty JAR
+    * (`key-classpath.jar`), and the rest is in the command.
+    */
+  def javaCommand(
+      javaHome: Option[os.Path],
+      dir: os.Path,
+      key: String,
+      jvmOptions: Seq[String],
+      classpath: Classpath,
+      mainClass: String,
+      args: Seq[String] = Seq.empty
+  ): Seq[String] = {
+    val java = JvmUtils.javaBinary(javaHome)
+    if JvmUtils.isJava8(javaHome) then
+      Seq(java) ++ jvmOptions ++ Seq("-cp", writeClasspathJar(dir, key, classpath).toString, mainClass) ++ args
+    else Seq(java, s"@${write(dir, key, jvmOptions, classpath, mainClass = mainClass, args = args)}")
+  }
+
+  private def writeClasspathJar(dir: os.Path, key: String, classpath: Classpath): os.Path = {
+    os.makeDir.all(dir)
+    val manifest = new Manifest
+    manifest.getMainAttributes.put(Attributes.Name.MANIFEST_VERSION, "1.0")
+    // URLs, separated by spaces. Those of directories must end with a slash, and `toUri` adds it only if they exist.
+    val urls = classpath.entries.filter(os.exists(_)).map(_.toNIO.toUri.toString)
+    manifest.getMainAttributes.put(Attributes.Name.CLASS_PATH, urls.mkString(" "))
+    val file = dir / s"$key-classpath.jar"
+    new JarOutputStream(os.write.over.outputStream(file), manifest).close()
+    file
+  }
 
   /** Write an argument file and return its absolute path.
     *

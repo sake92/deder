@@ -30,6 +30,10 @@ class JavacOptionsSuite extends munit.FunSuite {
       assertEquals(JavacOptions.forJavaVersion("17", options), Seq("--release", "17"))
   }
 
+  test("Java 8 gets -source and -target, it doesn't have --release") {
+    assertEquals(JavacOptions.forJavaVersion("8", Seq.empty, isJava8 = true), Seq("-source", "8", "-target", "8"))
+  }
+
   test("debug info is on, unless javacOptions say otherwise") {
     assertEquals(JavacOptions.withDebugInfo(Seq("-Xlint")), Seq("-g", "-Xlint"))
     for options <- Seq(Seq("-g"), Seq("-Xlint", "-g:none"), Seq("-g:source,lines")) do

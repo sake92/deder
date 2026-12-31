@@ -31,6 +31,34 @@ class ArgfileSuite extends munit.FunSuite {
     assertEquals(content, expected)
   }
 
+  test("javaCommand uses an argument file, and on Java 8 a JAR with the classpath in its manifest") {
+    val dir = os.temp.dir()
+    val classes = dir / "my classes"
+    os.makeDir(classes)
+    val jar = dir / "lib.jar"
+    os.write(jar, "")
+    def command(javaHome: os.Path) =
+      Argfile.javaCommand(Some(javaHome), dir / "out", "run", Seq("-Xmx1g"), Classpath(Seq(classes, jar)), "a.Main", Seq("x"))
+
+    val jdk21 = dir / "jdk21"
+    assertEquals(command(jdk21), Seq(JvmUtils.javaBinary(Some(jdk21)), s"@${dir / "out/run-jvm-opts.txt"}"))
+
+    val jdk8 = dir / "jdk8"
+    os.write(jdk8 / "jre/lib/rt.jar", "", createFolders = true)
+    val classpathJar = dir / "out/run-classpath.jar"
+    assertEquals(
+      command(jdk8),
+      Seq(JvmUtils.javaBinary(Some(jdk8)), "-Xmx1g", "-cp", classpathJar.toString, "a.Main", "x")
+    )
+    val jarFile = new java.util.jar.JarFile(classpathJar.toIO)
+    try
+      assertEquals(
+        jarFile.getManifest.getMainAttributes.getValue("Class-Path"),
+        s"${classes.toNIO.toUri} ${jar.toNIO.toUri}"
+      )
+    finally jarFile.close()
+  }
+
   test("write rejects invalid keys") {
     val dir = os.temp.dir()
     val cp = Classpath(Seq(p("/cp.jar")))

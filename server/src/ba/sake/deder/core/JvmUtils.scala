@@ -27,6 +27,10 @@ object JvmUtils {
     javaBinary(selectedJavaHome)
   }
 
+  /** Whether `javaHome` is a JDK 8 or older. It has the JDK's classes in `rt.jar`, newer ones have modules. */
+  def isJava8(javaHome: Option[os.Path]): Boolean =
+    javaHome.exists(home => os.exists(home / "jre/lib/rt.jar") || os.exists(home / "lib/rt.jar"))
+
   def jshellBinary(javaHome: Option[os.Path]): String =
     javaHome.map(home => (home / "bin" / executableName("jshell")).toString).getOrElse("jshell")
 

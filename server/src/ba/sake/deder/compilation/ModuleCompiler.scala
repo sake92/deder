@@ -139,7 +139,7 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
           )
           .toSeq
           .flatten ++
-        release.map(JavacOptions.forJavaVersion(_, options)).getOrElse(Seq.empty)
+        release.map(JavacOptions.forJavaVersion(_, options, JvmUtils.isJava8(javaHome))).getOrElse(Seq.empty)
 
     val finalJavacOptions =
       Option.when(separateModuleInfos.isEmpty)(modulePathOptions).toSeq.flatten ++
