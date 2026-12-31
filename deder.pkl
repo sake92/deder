@@ -111,11 +111,15 @@ local const configModule = new JavaModule {
 } |> published
 
 // Only what the server and the forked test JVMs (test-runner) share. Not published: plugins use plugin-api.
+// The test runner runs in the JVM of the tests, which can be Java 17 (`javaHome`). So its code can't use newer APIs.
+local const testRunnerScalacOptions = new Listing<String> { "-release"; "17" }
+
 local const dederCommonModules =
   new CreateScalaModules {
     root = "deder-common"
     template = new {
       scalaVersion = scalaVer
+      scalacOptions = testRunnerScalacOptions
       publish = false
       deps {
         "ba.sake::tupson:\(versions.tupson)"
@@ -130,6 +134,7 @@ local const dederCommonModules =
 local const testRunner = new ScalaModule {
   id = "test-runner"
   scalaVersion = scalaVer
+  scalacOptions = testRunnerScalacOptions
   publish = false
   moduleDeps { dederCommonModules.main }
   // The project's own version is used at runtime. Compile against the oldest one that jupiter-interface supports.

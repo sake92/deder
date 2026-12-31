@@ -65,12 +65,13 @@ class SuiteOutputCapture(reporter: ForkedTestReporter, flushIntervalMs: Long = 0
 
   @volatile private var flushRunning = true
 
-  // Dedicated virtual thread for periodic flush of all suite buffers.
+  // Dedicated thread for periodic flush of all suite buffers.
   // Only started when flushIntervalMs > 0 to preserve the documented
   // "no periodic flush when 0 (the default)" behavior.
   private val flushThread: Option[Thread] =
     Option.when(flushIntervalMs > 0) {
-      Thread.ofVirtual().name("suite-output-flush").start(() => {
+      // not a virtual thread: tests can run on Java 17 (`javaHome`), which doesn't have them
+      val thread = new Thread(() => {
         while (flushRunning) {
           try {
             Thread.sleep(flushIntervalMs)
@@ -79,7 +80,10 @@ class SuiteOutputCapture(reporter: ForkedTestReporter, flushIntervalMs: Long = 0
             case _: InterruptedException => flushRunning = false
           }
         }
-      })
+      }, "suite-output-flush")
+      thread.setDaemon(true)
+      thread.start()
+      thread
     }
 
   private def flushAllSuiteBuffers(): Unit = {
