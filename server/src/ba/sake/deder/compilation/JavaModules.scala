@@ -42,9 +42,28 @@ object JavaModules {
     if modules.isEmpty then Seq.empty else Seq("--module-path", modules.mkString(java.io.File.pathSeparator))
   }
 
+  /** The options for a `module-info.java` in the sources of one version of a multi-release JAR. The module's other
+    * classes are compiled already, `--patch-module` makes them a part of the module.
+    */
+  def versionOptions(
+      classpath: Seq[os.Path],
+      javacOptions: Seq[String],
+      moduleInfos: Seq[os.Path],
+      moduleClassesDirs: Seq[os.Path]
+  ): Seq[String] =
+    moduleInfos.flatMap(f => moduleName(os.read(f))).headOption.toSeq.flatMap { name =>
+      modulePathOptions(classpath, javacOptions, moduleInfos) ++
+        Seq("--patch-module", s"$name=${moduleClassesDirs.mkString(java.io.File.pathSeparator)}")
+    }
+
   private val AllModules = "ALL-MODULE-PATH"
   private val CommentRegex = """(?s)/\*.*?\*/|//[^\n]*""".r
   private val RequiresRegex = """\brequires\s+(?:(?:static|transitive)\s+)*([\w.]+)\s*;""".r
+
+  private val ModuleNameRegex = """\bmodule\s+([\w.]+)\s*\{""".r
+
+  private[compilation] def moduleName(moduleInfo: String): Option[String] =
+    ModuleNameRegex.findFirstMatchIn(CommentRegex.replaceAllIn(moduleInfo, " ")).map(_.group(1))
 
   private[compilation] def requiredModules(moduleInfo: String): Seq[String] =
     RequiresRegex.findAllMatchIn(CommentRegex.replaceAllIn(moduleInfo, " ")).map(_.group(1)).toSeq

@@ -178,6 +178,9 @@ In the order they were found. Unless a PR is linked, they are not fixed.
 | F70 | A small test project | With `javaHome` set to a JDK 8, compiling works, but `run` fails (options are passed in an `@file`, which needs Java 9), `test` fails (needs Java 17), and so does `javaVersion = "8"` together with it (`javac` 8 has no `--release`). `javaVersion = "8"` with a newer JDK works | `run` fixed in [#253](https://github.com/sake92/deder/pull/253), the tests need Java 17 |
 | F71 | HikariCP | A module with `module-info.java` doesn't compile when two of its JARs have the same packages ("the unnamed module reads package javassist.util from both javassist and org.javassist"), here `org.javassist:javassist` and an older `javassist` from another dependency. Deder puts all JARs on the module path, Maven only those that the module requires | Fixed in [#256](https://github.com/sake92/deder/pull/256) |
 | F72 | Tapir | The import dropped the classifier of dependencies, e.g. `("com.twitter" %% "inject-server" % "24.2.0" % Test).classifier("tests")`, so tests got the wrong JAR | Fixed in [#262](https://github.com/sake92/deder/pull/262) |
+| F73 | jsoup | The JAR had no `META-INF/versions/11/module-info.class`: `module-info.java` wasn't supported in `multiReleaseSources`. Its name as a module was then `jsoup`, not `org.jsoup`, so `requires org.jsoup;` failed | [#265](https://github.com/sake92/deder/pull/265) |
+| F74 | scala-parser-combinators | The POM has no `info.versionScheme` (`versionScheme := Some("early-semver")` in sbt), which sbt uses to report incompatible versions of a library. `pomSettings` has no option for it | To decide |
+| F75 | scala-parser-combinators, GitBucket | The import has no `developers` when the build sets them in `pomExtra` (raw XML). Maven Central requires them, Deder reports that before publishing | Open, add them by hand |
 
 The sections below are from the first try, on 2026-12-29, before most of the fixes. The Status column above is current.
 
@@ -234,6 +237,18 @@ Times are the median of 3 runs (range), one build at a time, dependencies alread
 Workaround for F7: unpack `ba/sake/deder/config/` from the early-access `deder-server.jar`, and in `PklProject` use
 `["deder"] = import("/path/to/ba/sake/deder/config/PklProject")`.
 
-Not tried yet: `publishLocal` and POMs, compile after a change, BSP, plugins (japicmp, MiMa), jsoup's integration tests with Failsafe's settings.
+### Published artifacts
+
+`publishArtifacts` compared with the original build, for scala-parser-combinators (JVM, JS and Native, each for Scala 2.12, 2.13 and 3)
+and jsoup. Nothing was published. The names, the versions, the dependencies that users of the library get and the Java
+version of the classes are the same. The JARs of scala-parser-combinators have the same files, for all platforms.
+What differs, besides F73-F75:
+
+- No OSGi headers in the manifest: that needs a plugin.
+- jsoup's JAR has its examples, which Maven's `maven-jar-plugin` excludes, and no `META-INF/jsoup/LICENSE`.
+- The sources JARs have no resources.
+- The POMs have no test dependencies, `organization`, `inceptionYear` and `issueManagement`. These don't affect users.
+
+Not tried yet: compile after a change, BSP, plugins (japicmp, MiMa), jsoup's integration tests with Failsafe's settings.
 
 Before fixing something, check "WONT DO" in [TODO.md](TODO.md).

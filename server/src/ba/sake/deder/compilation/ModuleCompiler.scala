@@ -188,7 +188,9 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
       case ConfigCompileOrder.MIXED           => CompileOrder.Mixed
     }
 
-    val multiReleaseSourceFiles = multiReleaseVersions.map(v => v -> v.sourceFiles(ctx.module))
+    val multiReleaseSourceFiles = multiReleaseVersions.map { v =>
+      v -> v.sourceFiles(ctx.module).filterNot(isTest && JavaModules.isModuleInfo(_))
+    }
     // Always compiled from scratch: there are only a few of these sources, and they replace classes that they are
     // compiled against, which Zinc's analysis doesn't expect. Also deletes versions removed from the config.
     val multiReleaseDir = DederGlobals.multiReleaseDir(ctx.module.id)
@@ -257,6 +259,12 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
           val versionGeneratedDir = multiReleaseDir / "generatedSources" / version.version.toString
           os.makeDir.all(versionClassesDir)
           os.makeDir.all(versionGeneratedDir)
+          val versionModuleOptions = JavaModules.versionOptions(
+            fullCompileClasspath.filterNot(_ == classesDir),
+            javacOptions ++ version.javacOptions,
+            sources.filter(JavaModules.isModuleInfo),
+            olderVersions ++ Seq(classesDir)
+          )
           zincCompiler.compile(
             javaHome = javaHome.map(_.toNIO),
             scalaVersion = scalaVersion,
@@ -266,7 +274,7 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
             sources = sources,
             classesDir = versionClassesDir,
             scalacOptions = Seq.empty,
-            javacOptions = makeJavacOptions(
+            javacOptions = versionModuleOptions ++ makeJavacOptions(
               javacOptions ++ version.javacOptions,
               Some(version.version.toString),
               javacAnnotationProcessors.files,

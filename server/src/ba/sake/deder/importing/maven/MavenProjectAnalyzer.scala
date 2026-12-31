@@ -412,24 +412,13 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
         base,
         buildDir,
         standard = Set.empty
-      ).flatMap(withoutModuleInfo(p, base, _))
+      )
       if sources.nonEmpty
     yield execution.id -> MavenMultiReleaseSources(
       release,
       sources,
       javacOptions(executionPlugin).diff(mainJavacOptions) // the effective POM merges in the plugin's configuration
     )
-
-  /** Deder doesn't compile the `module-info.java` of a multi-release JAR, only the one in the main sources.
-    * A source directory that has one is replaced by its subdirectories.
-    */
-  private def withoutModuleInfo(p: PomProject, base: os.Path, sourceDir: String): Seq[String] = {
-    val dir = base / os.RelPath(sourceDir)
-    if os.exists(dir / "module-info.java") then
-      warn(s"${p.artifactId}: left out $sourceDir/module-info.java: not supported in multi-release sources")
-      os.list(dir).filter(os.isDir(_)).map(d => s"$sourceDir/${d.last}")
-    else Seq(sourceDir)
-  }
 
   /** Deder compiles all sources in the source directories. */
   private def warnSourceFilters(p: PomProject, compiler: PomPlugin): Unit =

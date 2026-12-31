@@ -46,6 +46,20 @@ They can use the classes from `src`, and those for older versions in `multiRelea
 - Only Java sources are supported, also in Scala modules. Scala.js and Scala Native modules ignore `multiReleaseSources`.
 - IDEs don't get these directories from Deder, because they would see each class twice.
 
+### Java modules
+
+A library for Java 8 can have its `module-info.java` in the sources for a newer version, e.g. `src-java11/module-info.java`.
+It can export all packages of the module, also those that are only in `src`:
+
+```java
+module mylib {
+  exports mylib;
+}
+```
+
+Its class goes to `META-INF/versions/11/module-info.class`, where Java 11 and newer find it.
+See [Java modules](/howtos/java-modules.html).
+
 ### Incubator modules
 
 Incubator modules of the JDK, like the Vector API, are not loaded by default. Besides `--add-modules` in `javacOptions`,

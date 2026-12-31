@@ -1,5 +1,6 @@
 package ba.sake.deder
 
+import java.lang.module.ModuleFinder
 import java.util.jar.JarFile
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
@@ -45,6 +46,7 @@ class MultiReleaseIntegrationSuite extends BaseIntegrationSuite {
           "META-INF/MANIFEST.MF",
           "lib/Platform.class",
           "lib/Helper.class",
+          "META-INF/versions/17/module-info.class",
           "META-INF/versions/17/lib/Helper.class",
           "META-INF/versions/17/lib/Helper$Name.class",
           "META-INF/versions/21/lib/Platform.class"
@@ -59,10 +61,33 @@ class MultiReleaseIntegrationSuite extends BaseIntegrationSuite {
         Set(
           "lib/Platform.java",
           "lib/Helper.java",
+          "META-INF/versions/17/module-info.java",
           "META-INF/versions/17/lib/Helper.java",
           "META-INF/versions/21/lib/Platform.java"
         )
       )
+    }
+  }
+
+  test("module-info.java of a version exports packages of the module's other sources") {
+    withTestProject("sample-projects/multi-release") { projectPath =>
+      // only `src` has the package `api`
+      os.write(projectPath / "lib/src/api/Api.java", "package api; public class Api {}", createFolders = true)
+      os.write.over(
+        projectPath / "lib/src-java17/module-info.java",
+        "module lib { requires org.slf4j; exports lib; exports api; }"
+      )
+      val configFile = projectPath / "deder.pkl"
+      val config = os.read(configFile)
+      val option = "multiReleaseSources {"
+      assert(config.contains(option))
+      os.write.over(configFile, config.replace(option, s"""deps { "org.slf4j:slf4j-api:2.0.16" }; $option"""))
+      exec(projectPath, "jar", "lib")
+      val jar = projectPath / ".deder/out/lib/jar/lib.jar"
+      val module = ModuleFinder.of(jar.toNIO).find("lib").orElseThrow().descriptor()
+      assertEquals(module.exports().asScala.map(_.source()).toSet, Set("lib", "api"))
+      assertEquals(module.requires().asScala.map(_.name()).toSet, Set("java.base", "org.slf4j"))
+      assert(exec(projectPath, "run", "app").contains("app uses 21/17 helper"))
     }
   }
 
