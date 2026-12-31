@@ -32,6 +32,20 @@ class CompileResultSuite extends munit.FunSuite {
     assertEquals(Hashable[CompileResult].hash(base), Hashable[CompileResult].hash(withDiag))
   }
 
+  test("the early result of a pipelined compile has the same hash as the final one, which has warnings") {
+    val early = CompileResult(
+      DederPath("mod-a/classes"),
+      errors = 0,
+      warnings = 0,
+      sourceCount = 3,
+      inputsHash = "H1",
+      pipelined = true,
+      early = Some(EarlyOutput(DederPath("mod-a/early.jar"), "3.9.0"))
+    )
+    val done = early.copy(warnings = 2, early = None)
+    assertEquals(Hashable[CompileResult].hash(early), Hashable[CompileResult].hash(done))
+  }
+
   test("hasAllErrors is false when an error has no source position to be listed under") {
     val file = DederPath("mod-a/src/X.scala")
     def diagnostic(severity: CompileSeverity) = CompileDiagnostic(CompileRange(0, 0, 0, 1), severity, "msg", None)

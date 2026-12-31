@@ -1,0 +1,34 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const baseModule: ScalaModule = new {
+  scalaVersion = "3.7.4"
+  zincOptions {
+    pipelining = true
+  }
+}
+
+local const core = (baseModule) {
+  id = "core"
+}
+
+local const macros = (baseModule) {
+  id = "macros"
+  moduleDeps { core }
+}
+
+local const service = (baseModule) {
+  id = "service"
+  moduleDeps { core }
+}
+
+local const app = (baseModule) {
+  id = "app"
+  moduleDeps { service; macros }
+}
+
+modules {
+  core
+  macros
+  service
+  app
+}

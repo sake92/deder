@@ -26,7 +26,11 @@ class TasksExecutor(
     onTaskFinished: (TaskInstance, Option[Throwable]) => Unit = (_, _) => ()
 ) extends StrictLogging {
 
+  private sealed trait TaskEvent
+  /** The same task of dependent modules can start with this result, but the task still runs. */
+  private case class EarlyResult(ti: TaskInstance, result: TaskResult[?]) extends TaskEvent
   private case class ExecutionOutcome(result: TaskExecResult, taskResult: Option[TaskResult[?]], duration: Duration)
+      extends TaskEvent
 
   private def isTargetTask(ti: TaskInstance, taskName: String, moduleIds: Seq[String]): Boolean =
     ti.task.name == taskName && moduleIds.contains(ti.moduleId)
@@ -66,6 +70,10 @@ class TasksExecutor(
     var completed = Vector.empty[String]
     var failed = Vector.empty[String]
     var skipped = Vector.empty[String]
+    // Pipelining: results of running tasks, tasks that started with them, and those of them that finished first
+    var earlyResults = Map.empty[String, TaskResult[?]]
+    val startedEarly = scala.collection.mutable.Set.empty[String]
+    var waitingForDependencies = Vector.empty[ExecutionOutcome]
 
     def addTargetResult(result: TaskExecResult): Unit =
       if isTargetTask(result.taskInstance, taskName, moduleIds) then targetResults += result
@@ -79,12 +87,59 @@ class TasksExecutor(
       dependents.getOrElse(ti.id, Seq.empty).foreach { dependent =>
         val left = unfinishedDependencies(dependent.id) - 1
         unfinishedDependencies(dependent.id) = left
-        if left == 0 then ready += dependent
+        if left == 0 && !startedEarly(dependent.id) then ready += dependent
       }
+
+    /** Starts tasks of dependent modules whose other dependencies are all done. */
+    def startDependentsEarly(ti: TaskInstance): Unit =
+      if earlyResults.nonEmpty then dependents.getOrElse(ti.id, Seq.empty).foreach { dependent =>
+        val notDone = tasksGraph.outgoingEdgesOf(dependent).asScala.toSeq
+          .map(tasksGraph.getEdgeTarget)
+          .filterNot(d => taskResults.contains(d.id))
+        def onlyEarly = notDone.forall { d =>
+          d.module != dependent.module && d.task.name == dependent.task.name && earlyResults.contains(d.id)
+        }
+        if notDone.nonEmpty && !startedEarly(dependent.id) && onlyEarly &&
+          failedDependency(dependent).isEmpty &&
+          dependent.task.canStartEarlyUnsafe(directDepResults(dependent, taskResults), notDone.map(d => earlyResults(d.id)))
+        then {
+          startedEarly += dependent.id
+          ready += dependent
+        }
+      }
+
+    def handleEvent(event: TaskEvent): Unit = event match {
+      case EarlyResult(ti, result) =>
+        earlyResults = earlyResults.updated(ti.id, result)
+        startDependentsEarly(ti)
+      case outcome: ExecutionOutcome =>
+        // A task that started early isn't done before its dependencies: tasks after it need their class files too.
+        waitingForDependencies = waitingForDependencies.appended(outcome)
+        var next = waitingForDependencies.find(isRecordable)
+        while next.isDefined do {
+          waitingForDependencies = waitingForDependencies.filterNot(_ eq next.get)
+          recordOutcome(next.get)
+          next = waitingForDependencies.find(isRecordable)
+        }
+    }
+
+    def isRecordable(outcome: ExecutionOutcome): Boolean =
+      unfinishedDependencies(outcome.result.taskInstance.id) == 0
 
     def recordOutcome(outcome: ExecutionOutcome): Unit = {
       val ti = outcome.result.taskInstance
       running -= ti.id
+      earlyResults -= ti.id
+      if startedEarly(ti.id) then
+        failedDependency(ti) match {
+          case Some(cause) =>
+            rootFailures(ti.id) = cause
+            skipped = skipped.appended(ti.id)
+            addTargetResult(TaskExecResult.Skipped(ti, cause))
+            releaseDependents(ti)
+            return
+          case None =>
+        }
       if isTargetTask(ti, taskName, moduleIds) then targetDurations(ti.id) = outcome.duration
       addTargetResult(outcome.result)
       outcome.result match {
@@ -110,6 +165,8 @@ class TasksExecutor(
         case _: TaskExecResult.Skipped => // tasks that ran are never skipped
       }
       releaseDependents(ti)
+      // the rest of their dependencies may have had early results already
+      startDependentsEarly(ti)
     }
 
     def reportProgress(): Unit = {
@@ -134,7 +191,7 @@ class TasksExecutor(
     // task spans are children of the request's span; the context is not inherited by forks
     val parentContext = Context.current()
     supervised {
-      val finished = LinkedBlockingQueue[ExecutionOutcome]()
+      val finished = LinkedBlockingQueue[TaskEvent]()
       while ready.nonEmpty || running.nonEmpty do {
         while ready.nonEmpty do {
           val ti = ready.dequeue()
@@ -146,21 +203,21 @@ class TasksExecutor(
               releaseDependents(ti)
             case None =>
               running += ti.id
-              val resultsSoFar = taskResults
+              val resultsSoFar = earlyResults ++ taskResults
               // an unexpected (fatal) error ends the whole scope and is rethrown from it
               forkUser {
                 // `add`, not `put`: put throws if a cancellation interrupted this thread while the task was finishing
                 finished.add(
-                  executeSingleTask(ti, projectConfig, resultsSoFar, args, watch, serverNotificationsLogger, dependencyResolver, requestId, parentContext)
+                  executeSingleTask(ti, projectConfig, resultsSoFar, args, watch, serverNotificationsLogger, dependencyResolver, requestId, parentContext, early => finished.add(EarlyResult(ti, early)))
                 )
               }
           }
         }
         reportProgress()
         if running.nonEmpty then {
-          recordOutcome(finished.take())
+          handleEvent(finished.take())
           // handle everything that finished in the meantime
-          Iterator.continually(finished.poll()).takeWhile(_ != null).foreach(recordOutcome)
+          Iterator.continually(finished.poll()).takeWhile(_ != null).foreach(handleEvent)
         }
       }
     }
@@ -179,7 +236,8 @@ class TasksExecutor(
       serverNotificationsLogger: ServerNotificationsLogger,
       dependencyResolver: DependencyResolver,
       requestId: String,
-      parentContext: Context
+      parentContext: Context,
+      onEarlyResult: TaskResult[?] => Unit
   ): ExecutionOutcome = {
     // don't start anything new once the request is cancelled, also tasks that don't depend on a cancelled one
     if isCancelled(requestId) then
@@ -198,19 +256,12 @@ class TasksExecutor(
 
       Using.resource(taskSpan.makeCurrent()) { scope =>
         val allTaskDeps = tasksGraph.outgoingEdgesOf(ti).asScala.toSeq
-        val sameModuleResults = allTaskDeps.flatMap { depEdge =>
-          val d = tasksGraph.getEdgeTarget(depEdge)
-          val depRes = taskResults(d.id)
-          Option.when(d.module == ti.module)(depRes)
-        }
-        val otherModulesResults =
-          ti.task.otherModulesDeps(ti.module).map((module, task) => taskResults(s"${module.id}.${task.name}"))
-        val depResults = sameModuleResults ++ otherModulesResults
+        val depResults = directDepResults(ti, taskResults)
         val transitiveResults = getTransitiveResults(ti, taskResults, allTaskDeps)
         val dependentModulesTree = dependentModulesTreeFor(ti.module)
         val (taskRes, changed, fromCache) = ti.task.executeUnsafe(
           projectConfig, ti.module, depResults, transitiveResults, dependentModulesTree,
-          args, watch, serverNotificationsLogger, dependencyResolver
+          args, watch, serverNotificationsLogger, dependencyResolver, onEarlyResult
         )
         // If the request was cancelled, clean up and throw so the task is
         // recorded as Cancelled rather than Success or Failure.
@@ -263,6 +314,17 @@ class TasksExecutor(
         case q    => q.remove(Thread.currentThread())
       taskSpan.end()
     }
+  }
+
+  /** Results of the dependencies in the same module, and of explicit ones in other modules. */
+  private def directDepResults(ti: TaskInstance, taskResults: Map[String, TaskResult[?]]): Seq[TaskResult[?]] = {
+    val sameModuleResults = tasksGraph.outgoingEdgesOf(ti).asScala.toSeq
+      .map(tasksGraph.getEdgeTarget)
+      .filter(_.module == ti.module)
+      .map(d => taskResults(d.id))
+    val otherModulesResults =
+      ti.task.otherModulesDeps(ti.module).map((module, task) => taskResults(s"${module.id}.${task.name}"))
+    sameModuleResults ++ otherModulesResults
   }
 
   private def isCancelled(requestId: String): Boolean =

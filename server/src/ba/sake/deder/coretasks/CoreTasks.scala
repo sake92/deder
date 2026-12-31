@@ -702,7 +702,13 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
         moduleCompiler.compile(ctx, inputs)
       },
       isResultSuccessful = _.errors == 0,
-      isResultReusable = _.hasAllErrors
+      isResultReusable = _.hasAllErrors,
+      canStartEarly = Some { (deps, earlyResults) =>
+        val sources = deps(0) ++ deps(1)
+        val scalaVersion = deps(6)
+        Pipelining.isSupported(scalaVersion, sources) &&
+        earlyResults.flatMap(_.early).forall(e => Pipelining.isCompatible(e.scalaVersion, scalaVersion))
+      }
     )
 
   /** The module's own multi-release JAR, if it has `multiReleaseSources`, and those of the modules it depends on. */

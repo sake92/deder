@@ -5,10 +5,10 @@ import java.util.function.Supplier
 import xsbti.compile.CompileOrder
 import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
-import ba.sake.deder.config.DederProject.{CompileOrder as ConfigCompileOrder, JavaTestModule, ScalaJsModule, ScalaTestModule}
+import ba.sake.deder.config.DederProject.{CompileOrder as ConfigCompileOrder, JavaTestModule, ScalaJsModule, ScalaModule, ScalaTestModule}
 import ba.sake.deder.deps.{Dependency, DependencyJars}
 import ba.sake.deder.plugin.Hashable
-import ba.sake.deder.zinc.{DederZincLogger, JavacOptions, JdkUtils, ZincCompilersCache}
+import ba.sake.deder.zinc.{DederZincLogger, JavacOptions, JdkUtils, ZincCompiler, ZincCompilersCache}
 
 object ModuleCompiler {
 
@@ -48,7 +48,9 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
     // Upstream module class dirs come from transitive compile outputs (this is a transitive
     // task). Their change-detection is via the transitive results' outputHashes, not by us
     // content-hashing the dirs. Own classes dir is added below for javac annotation processing.
-    val upstreamClassesDirs = ctx.transitiveResults.flatten.map(_.classesDir.absPath)
+    // A module that is still compiling only has its early output.
+    val upstreamClassesDirs =
+      ctx.transitiveResults.flatten.map(r => r.early.map(_.jar).getOrElse(r.classesDir).absPath)
     val depsJars = dependencyJars.files
     // Own classes dir on the classpath so javac-annotation-processor-generated sources are
     // visible to scalac within this same compile (the original reason for feeding own classes).
@@ -109,6 +111,7 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
       os.remove.all(zincCacheFile)
       os.remove.all(classesDir)
       os.remove.all(generatedSourcesDir.absPath)
+      os.remove.all(ctx.out / "early")
     }
     os.write.over(compilerPluginsHashFile, compilerPluginsHash, createFolders = true)
 
@@ -203,6 +206,30 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
       os.remove.all(moduleInfoDir)
     }
 
+    val allSourceFiles = (sourceFiles ++ allGeneratedSourceFiles).distinct
+    // Not in the cache key: it doesn't change the class files. Zinc recompiles everything when it's turned on, because
+    // the option for the early JAR is new, so the JAR always has all classes.
+    val isPipelined = ctx.module match {
+      case m: ScalaModule =>
+        m.zincOptions.pipelining && multiReleaseVersions.isEmpty && Pipelining.isSupported(scalaVersion, allSourceFiles)
+      case _ => false
+    }
+    val early = Option.when(isPipelined) {
+      val jar = ctx.out / "early" / "early.jar"
+      os.makeDir.all(jar / os.up)
+      // created here, because the compiler calls `onReady` on its own thread, which has no project context
+      val result = CompileResult(
+        classesDir = DederPath(classesDir),
+        errors = 0,
+        warnings = 0,
+        sourceCount = allSourceFiles.size,
+        inputsHash = ctx.inputsHash,
+        pipelined = true,
+        early = Some(EarlyOutput(DederPath(jar), scalaVersion))
+      )
+      ZincCompiler.Early(jar, onReady = () => ctx.earlyResult(result))
+    }
+
     val sem = DederGlobals.compileSemaphore
     sem.acquire()
     val zincResults =
@@ -223,7 +250,8 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
             zincLogger = zincLogger,
             moduleId = ctx.module.id,
             notifications = notifications,
-            ownOutputDirs = Seq(classesDir, generatedSourcesDir.absPath, semanticdbDir.absPath)
+            ownOutputDirs = Seq(classesDir, generatedSourcesDir.absPath, semanticdbDir.absPath, ctx.out / "early"),
+            early = early
           )
         // Zinc loads the classes to read their API, which fails when they are for a newer Java than the server's.
         // It only needs the API for incremental compilation.
@@ -319,7 +347,8 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
       diagnostics = zincResults.flatMap(_.diagnostics).toList,
       // Output token: carry our own inputsHash so downstream/jar/publish key on input identity
       // instead of re-hashing the (huge) classes dir. See Hashable[CompileResult].
-      inputsHash = ctx.inputsHash
+      inputsHash = ctx.inputsHash,
+      pipelined = isPipelined
     )
   }
 }
