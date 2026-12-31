@@ -56,7 +56,7 @@ class DederTestDiscovery(
     } else {
       val fingerprints = framework.fingerprints()
       val allClasses = findClassFiles()
-      val testClasses = if framework.name() == "JUnit" then allClasses.filterNot(isNested) else allClasses
+      val testClasses = if framework.name() == "JUnit" then allClasses.filterNot(c => isNested(c) || isCreatedByJUnit3Suite(c)) else allClasses
       testClasses.flatMap { className =>
         fingerprints.collectFirst {
           case fp if matchesFingerprint(className, fp, classLoader) =>
@@ -81,6 +81,21 @@ class DederTestDiscovery(
     try classLoader.loadClass(className).getEnclosingClass != null
     catch {
       // matchesFingerprint reports classes that can't be loaded
+      case _: Exception | _: LinkageError => false
+    }
+
+  /** Subclasses of JUnit 3's `TestCase` whose constructors all need arguments, other than the name of the test. JUnit can't
+    * create them and reports them as failed, but a suite in another class can, with its own arguments.
+    */
+  private def isCreatedByJUnit3Suite(className: String): Boolean =
+    try {
+      val cls = classLoader.loadClass(className)
+      val isTestCase = Iterator.iterate[Class[?]](cls)(_.getSuperclass).takeWhile(_ != null).exists(_.getName == "junit.framework.TestCase")
+      def canBeCreated = cls.getDeclaredConstructors.map(_.getParameterTypes.toSeq).exists(p => p.isEmpty || p == Seq(classOf[String]))
+      def hasSuite = cls.getMethods.exists(m => m.getName == "suite" && m.getParameterCount == 0)
+      def hasRunner = cls.getAnnotations.exists(_.annotationType.getName == "org.junit.runner.RunWith")
+      isTestCase && !canBeCreated && !hasSuite && !hasRunner
+    } catch {
       case _: Exception | _: LinkageError => false
     }
 
