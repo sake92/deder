@@ -39,6 +39,7 @@ children inherit.
 | executions of `maven-compiler-plugin` with `multiReleaseOutput`         | `multiReleaseSources`, see [multi-release JARs](/howtos/multi-release-jars.html). A `module-info.java` there is left out, with a warning |
 | `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build |
 | Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module                              |
+| `--add-exports`, `--add-opens`, `--add-reads` and `--add-modules` in `.mvn/jvm.config` | `JAVA_OPTS` in `.deder/server.properties`, see [below](#jvm-options-for-javac) |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
 | extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |
 | `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`                                                  |
@@ -67,6 +68,15 @@ Deder runs `mvn help:effective-pom` once more for each BOM. If it can't read one
 
 Versions that nothing manages can still differ from Maven: it takes the one closest to your module in the dependency
 tree, Deder the highest. Compare `deder exec -t depsTree` with `mvn dependency:tree`.
+
+## JVM options for javac
+
+Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from `.mvn/jvm.config`. In Deder, javac
+runs inside the server, so the import adds these options to `JAVA_OPTS` in
+[`.deder/server.properties`](/reference/server-properties.html). Run `deder shutdown` after the import, so that the server
+starts with them. If you already have `JAVA_OPTS` there, the import doesn't change it, and tells you what to add.
+
+`.deder` is usually ignored by Git, so other developers and CI need the same line in their `.deder/server.properties`.
 
 ## What is not mapped
 
