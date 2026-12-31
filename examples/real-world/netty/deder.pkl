@@ -1,0 +1,3922 @@
+amends "@deder/DederProject.pkl"
+
+repositories {
+  new MavenRepository { url = "https://oss.sonatype.org/content/repositories/snapshots" }
+}
+
+local const boms: Listing<String> = new {
+  "org.bouncycastle:bc-jdk18on-bom:1.84"
+}
+
+local const managedVersions: Listing<String> = new {
+  "io.netty:netty-jni-util:0.0.12.Final"
+  "com.sun.activation:javax.activation:1.2.0"
+  "org.jboss.marshalling:jboss-marshalling:2.3.0"
+  "com.google.protobuf:protobuf-java:3.25.9"
+  "com.google.protobuf.nano:protobuf-javanano:3.1.0"
+  "io.netty:netty-tcnative-classes:2.0.87.Final"
+  "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+  "org.conscrypt:conscrypt-openjdk-uber:2.5.2"
+  "software.amazon.cryptools:AmazonCorrettoCryptoProvider:2.5.0"
+  "com.fasterxml:aalto-xml:1.3.4"
+  "com.jcraft:jzlib:1.1.3"
+  "com.ning:compress-lzf:1.2.1"
+  "at.yawk.lz4:lz4-java:1.13.0"
+  "com.github.jponge:lzma-java:1.3"
+  "com.github.luben:zstd-jni:1.6.0-3"
+  "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-ppc64le:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-x86_64:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-aarch64:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-riscv64:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-armv7:1.24.0"
+  "com.aayushatharva.brotli4j:native-osx-aarch64:1.24.0"
+  "com.aayushatharva.brotli4j:native-windows-x86_64:1.24.0"
+  "com.aayushatharva.brotli4j:native-windows-aarch64:1.24.0"
+  "org.jctools:jctools-core:4.0.7"
+  "org.jctools:jctools-core-jdk11:4.0.7"
+  "org.jetbrains:annotations:26.1.0"
+  "org.jboss:jdk-misc:3.Final"
+  "org.rxtx:rxtx:2.1.7"
+  "com.barchart.udt:barchart-udt-bundle:2.3.0"
+  "javax.servlet:servlet-api:2.5"
+  "org.slf4j:slf4j-api:2.0.17"
+  "commons-logging:commons-logging:1.3.6"
+  "org.apache.logging.log4j:log4j-api:2.25.4"
+  "org.apache.logging.log4j:log4j-1.2-api:2.25.4"
+  "org.junit.jupiter:junit-jupiter-api:5.14.3"
+  "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+  "org.junit.jupiter:junit-jupiter-params:5.14.3"
+  "com.code-intelligence:jazzer-junit:0.30.0"
+  "io.netty:netty-build-common:31"
+  "org.assertj:assertj-core:3.27.7"
+  "org.mockito:mockito-core:4.11.0"
+  "org.reflections:reflections:0.10.2"
+  "ch.qos.logback:logback-classic:1.3.16"
+  "io.github.artsok:rerunner-jupiter:2.1.6"
+  "org.jboss.marshalling:jboss-marshalling-serial:2.3.0"
+  "org.jboss.marshalling:jboss-marshalling-river:2.3.0"
+  "com.google.caliper:caliper:0.5-rc1"
+  "org.apache.commons:commons-compress:1.28.0"
+  "commons-io:commons-io:2.22.0"
+  "com.google.code.gson:gson:2.14.0"
+  "org.tukaani:xz:1.12"
+  "org.apache.directory.server:apacheds-protocol-dns:2.0.0.AM27"
+  "org.apache.logging.log4j:log4j-core:2.25.4"
+  "io.projectreactor.tools:blockhound:1.0.19.RELEASE"
+  "org.graalvm.nativeimage:svm:19.3.6"
+}
+
+local const managedVersions2: Listing<String> = new {
+  "io.netty:netty-jni-util:0.0.12.Final"
+  "com.sun.activation:javax.activation:1.2.0"
+  "org.jboss.marshalling:jboss-marshalling:2.3.0"
+  "com.google.protobuf:protobuf-java:3.25.9"
+  "com.google.protobuf.nano:protobuf-javanano:3.1.0"
+  "io.netty:netty-tcnative-classes:2.0.87.Final"
+  "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+  "org.conscrypt:conscrypt-openjdk-uber:2.5.2"
+  "software.amazon.cryptools:AmazonCorrettoCryptoProvider:2.5.0"
+  "com.fasterxml:aalto-xml:1.3.4"
+  "com.jcraft:jzlib:1.1.3"
+  "com.ning:compress-lzf:1.2.1"
+  "at.yawk.lz4:lz4-java:1.13.0"
+  "com.github.jponge:lzma-java:1.3"
+  "com.github.luben:zstd-jni:1.6.0-3"
+  "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-ppc64le:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-x86_64:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-aarch64:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-riscv64:1.24.0"
+  "com.aayushatharva.brotli4j:native-linux-armv7:1.24.0"
+  "com.aayushatharva.brotli4j:native-osx-aarch64:1.24.0"
+  "com.aayushatharva.brotli4j:native-windows-x86_64:1.24.0"
+  "com.aayushatharva.brotli4j:native-windows-aarch64:1.24.0"
+  "org.jctools:jctools-core:4.0.7"
+  "org.jctools:jctools-core-jdk11:4.0.7"
+  "org.jetbrains:annotations:26.1.0"
+  "org.jboss:jdk-misc:3.Final"
+  "org.rxtx:rxtx:2.1.7"
+  "com.barchart.udt:barchart-udt-bundle:2.3.0"
+  "javax.servlet:servlet-api:2.5"
+  "org.slf4j:slf4j-api:2.0.17"
+  "commons-logging:commons-logging:1.3.6"
+  "org.apache.logging.log4j:log4j-api:2.25.4"
+  "org.apache.logging.log4j:log4j-1.2-api:2.25.4"
+  "org.junit.jupiter:junit-jupiter-api:5.14.3"
+  "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+  "org.junit.jupiter:junit-jupiter-params:5.14.3"
+  "com.code-intelligence:jazzer-junit:0.30.0"
+  "io.netty:netty-build-common:31"
+  "org.assertj:assertj-core:3.27.7"
+  "org.mockito:mockito-core:4.11.0"
+  "org.reflections:reflections:0.10.2"
+  "ch.qos.logback:logback-classic:1.3.16"
+  "io.github.artsok:rerunner-jupiter:2.1.6"
+  "org.jboss.marshalling:jboss-marshalling-serial:2.3.0"
+  "org.jboss.marshalling:jboss-marshalling-river:2.3.0"
+  "com.google.caliper:caliper:0.5-rc1"
+  "org.apache.commons:commons-compress:1.28.0"
+  "commons-io:commons-io:2.22.0"
+  "com.google.code.gson:gson:2.14.0"
+  "org.tukaani:xz:1.12"
+  "org.apache.directory.server:apacheds-protocol-dns:2.0.0.AM27"
+  "org.apache.logging.log4j:log4j-core:2.25.4"
+  "io.projectreactor.tools:blockhound:1.0.19.RELEASE"
+  "org.graalvm.nativeimage:svm:19.3.6"
+  "io.netty:netty-tcnative:2.0.87.Final"
+}
+
+local const basePomSettings = new PomSettings {
+  groupId = "io.netty"
+  version = "4.2.23.Final-SNAPSHOT"
+  licenses {
+    new PomLicense { name = "Apache License, Version 2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0" }
+  }
+  developers {
+    new PomDeveloper { id = "netty.io"; name = "The Netty Project Contributors"; email = "netty@googlegroups.com" }
+  }
+}
+
+local const commonTemplate = new JavaModule {
+  javaVersion = "8"
+  javacOptions {
+    "-Xlint:-options"
+  }
+  bomDeps = boms
+  forcedVersions = managedVersions
+}
+
+local const commonTestDeps: Listing<String> = new {
+  "org.junit.jupiter:junit-jupiter-api:5.14.3"
+  "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+  "org.junit.jupiter:junit-jupiter-params:5.14.3"
+  "org.assertj:assertj-core:3.27.7"
+  "com.github.sbt.junit:jupiter-interface:0.16.0"
+}
+
+local const nettyJfrStub = new CreateJavaModules {
+  root = "jfr-stub"
+  id = "netty-jfr-stub"
+  layout = "maven"
+  template = (commonTemplate) {
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-jfr-stub"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-jfr-stub/"
+      scm {
+        url = "https://github.com/netty/netty/netty-jfr-stub"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-jfr-stub"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-jfr-stub"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-jfr-stub"
+    }
+  }
+}.get
+
+local const nettyVarhandleStub = new CreateJavaModules {
+  root = "varhandle-stub"
+  id = "netty-varhandle-stub"
+  layout = "maven"
+  template = (commonTemplate) {
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-varhandle-stub"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-varhandle-stub/"
+      scm {
+        url = "https://github.com/netty/netty/netty-varhandle-stub"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-varhandle-stub"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-varhandle-stub"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-varhandle-stub"
+    }
+  }
+}.get
+
+local const nettyFfmStub = new CreateJavaModules {
+  root = "ffm-stub"
+  id = "netty-ffm-stub"
+  layout = "maven"
+  template = (commonTemplate) {
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-ffm-stub"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-ffm-stub/"
+      scm {
+        url = "https://github.com/netty/netty/netty-ffm-stub"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-ffm-stub"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-ffm-stub"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-ffm-stub"
+    }
+  }
+}.get
+
+local const nettyDevTools = new CreateJavaModules {
+  root = "dev-tools"
+  id = "netty-dev-tools"
+  layout = "maven"
+  template = (commonTemplate) {
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-dev-tools"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-dev-tools/"
+      scm {
+        url = "https://github.com/netty/netty/netty-dev-tools"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-dev-tools"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-dev-tools"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-dev-tools"
+    }
+  }
+}.get
+
+local const nettyCommon = new CreateJavaModules {
+  root = "common"
+  id = "netty-common"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src_generated/main"
+    }
+    deps {
+      "org.jctools:jctools-core:4.0.7"
+      "org.jctools:jctools-core-jdk11:4.0.7"
+      "org.slf4j:slf4j-api:2.0.17"
+      "commons-logging:commons-logging:1.3.6"
+      "org.apache.logging.log4j:log4j-1.2-api:2.25.4,exclude=javax.mail%mail,exclude=javax.jms%jms,exclude=com.sun.jdmk%jmxtools,exclude=com.sun.jmx%jmxri"
+      "org.apache.logging.log4j:log4j-api:2.25.4"
+      "io.projectreactor.tools:blockhound:1.0.19.RELEASE"
+    }
+    compileOnlyDeps {
+      "org.graalvm.nativeimage:svm:19.3.6"
+      "org.jboss:jdk-misc:3.Final"
+      "org.jetbrains:annotations:26.1.0"
+    }
+    moduleDeps {
+      nettyJfrStub.main
+      nettyVarhandleStub.main
+      nettyFfmStub.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-common"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-common/"
+      scm {
+        url = "https://github.com/netty/netty/netty-common"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-common"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-common"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-common"
+    }
+    sources = new Listing {
+      "src_generated/test"
+    }
+    deps {
+      "org.graalvm.nativeimage:svm:19.3.6"
+      "org.jboss:jdk-misc:3.Final"
+      "org.jetbrains:annotations:26.1.0"
+      "org.apache.logging.log4j:log4j-core:2.25.4"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyDevTools.main
+    }
+  }
+}.get
+
+local const nettyTestsuiteCommon = new CreateJavaModules {
+  root = "testsuite-common"
+  id = "netty-testsuite-common"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.reflections:reflections:0.10.2"
+      "com.google.code.gson:gson:2.14.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-common"
+    }
+    deps {
+      "org.junit.platform:junit-platform-testkit:1.14.0"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyBuffer = new CreateJavaModules {
+  root = "buffer"
+  id = "netty-buffer"
+  layout = "maven"
+  template = (commonTemplate) {
+    compileOnlyDeps {
+      "org.graalvm.nativeimage:svm:19.3.6"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyJfrStub.main
+      nettyVarhandleStub.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-buffer"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-buffer/"
+      scm {
+        url = "https://github.com/netty/netty/netty-buffer"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-buffer"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-buffer"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-buffer"
+    }
+    deps {
+      "org.graalvm.nativeimage:svm:19.3.6"
+      "org.mockito:mockito-core:4.11.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyResolver = new CreateJavaModules {
+  root = "resolver"
+  id = "netty-resolver"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-resolver"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-resolver/"
+      scm {
+        url = "https://github.com/netty/netty/netty-resolver"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-resolver"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-resolver"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-resolver"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyTransport = new CreateJavaModules {
+  root = "transport"
+  id = "netty-transport"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyVarhandleStub.main
+      nettyCommon.main
+      nettyBuffer.main
+      nettyResolver.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecBase = new CreateJavaModules {
+  root = "codec-base"
+  id = "netty-codec-base"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-base"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-base/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-base"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-base"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-base"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-base"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "org.apache.commons:commons-compress:1.28.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecCompression = new CreateJavaModules {
+  root = "codec-compression"
+  id = "netty-codec-compression"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.jcraft:jzlib:1.1.3"
+      "com.ning:compress-lzf:1.2.1"
+      "at.yawk.lz4:lz4-java:1.13.0"
+      "com.github.jponge:lzma-java:1.3"
+      "com.github.luben:zstd-jni:1.6.0-3"
+      "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-x86_64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-riscv64:1.24.0"
+      "com.aayushatharva.brotli4j:native-osx-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-windows-x86_64:1.24.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-compression"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-compression/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-compression"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-compression"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-compression"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-compression"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "org.apache.commons:commons-compress:1.28.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecProtobuf = new CreateJavaModules {
+  root = "codec-protobuf"
+  id = "netty-codec-protobuf"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.google.protobuf:protobuf-java:3.25.9"
+      "com.google.protobuf.nano:protobuf-javanano:3.1.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-protobuf"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-protobuf/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-protobuf"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-protobuf"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-protobuf"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-protobuf"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecMarshalling = new CreateJavaModules {
+  root = "codec-marshalling"
+  id = "netty-codec-marshalling"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.jboss.marshalling:jboss-marshalling:2.3.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-marshalling"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-marshalling/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-marshalling"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-marshalling"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-marshalling"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-marshalling"
+    }
+    deps {
+      "org.jboss.marshalling:jboss-marshalling-serial:2.3.0"
+      "org.jboss.marshalling:jboss-marshalling-river:2.3.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodec = new CreateJavaModules {
+  root = "codec"
+  id = "netty-codec"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.google.protobuf:protobuf-java:3.25.9"
+      "com.google.protobuf.nano:protobuf-javanano:3.1.0"
+      "org.jboss.marshalling:jboss-marshalling:2.3.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+      nettyCodecCompression.main
+      nettyCodecProtobuf.main
+      nettyCodecMarshalling.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec"
+    }
+  }
+}.get
+
+local const nettyCodecDns = new CreateJavaModules {
+  root = "codec-dns"
+  id = "netty-codec-dns"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-dns"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-dns/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-dns"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-dns"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-dns"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-dns"
+    }
+    deps {
+      "org.apache.directory.server:apacheds-protocol-dns:2.0.0.AM27"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecHaproxy = new CreateJavaModules {
+  root = "codec-haproxy"
+  id = "netty-codec-haproxy"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-haproxy"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-haproxy/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-haproxy"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-haproxy"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-haproxy"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-haproxy"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyTransportNativeUnixCommon = new CreateJavaModules {
+  root = "transport-native-unix-common"
+  id = "netty-transport-native-unix-common"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src/main/c"
+    }
+    deps {
+      "io.netty:netty-jni-util:0.0.12.Final,classifier=sources"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-native-unix-common"
+      description = "Static library which contains common unix utilities."
+      url = "https://netty.io/netty-transport-native-unix-common/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-native-unix-common"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-native-unix-common"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-native-unix-common"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-Xcheck:jni"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-native-unix-common"
+    }
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const nettyPkitesting = new CreateJavaModules {
+  root = "pkitesting"
+  id = "netty-pkitesting"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.bouncycastle:bcprov-jdk18on"
+    }
+    moduleDeps {
+      nettyCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-pkitesting"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-pkitesting/"
+      scm {
+        url = "https://github.com/netty/netty/netty-pkitesting"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-pkitesting"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-pkitesting"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-pkitesting"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "org.bouncycastle:bctls-jdk18on"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyHandler = new CreateJavaModules {
+  root = "handler"
+  id = "netty-handler"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "io.netty:netty-tcnative-classes:2.0.87.Final"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.bouncycastle:bctls-jdk18on"
+      "org.conscrypt:conscrypt-openjdk-uber:2.5.2"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyResolver.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+      nettyCodecBase.main
+      nettyPkitesting.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-handler"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-handler/"
+      scm {
+        url = "https://github.com/netty/netty/netty-handler"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-handler"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-handler"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "--add-exports"
+      "java.base/sun.security.x509=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-handler"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "software.amazon.cryptools:AmazonCorrettoCryptoProvider:2.5.0,classifier=osx-aarch_64"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecHttp = new CreateJavaModules {
+  root = "codec-http"
+  id = "netty-codec-http"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.jcraft:jzlib:1.1.3"
+      "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+      "com.github.luben:zstd-jni:1.6.0-3"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+      nettyCodecCompression.main
+      nettyHandler.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-http"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-http/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-http"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-http"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-http"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-http"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "commons-io:commons-io:2.22.0"
+      "com.aayushatharva.brotli4j:native-linux-x86_64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-riscv64:1.24.0"
+      "com.aayushatharva.brotli4j:native-osx-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-windows-x86_64:1.24.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecHttp2 = new CreateJavaModules {
+  root = "codec-http2"
+  id = "netty-codec-http2"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.jcraft:jzlib:1.1.3"
+      "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+      "com.github.luben:zstd-jni:1.6.0-3"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+      nettyCodecCompression.main
+      nettyHandler.main
+      nettyCodecHttp.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-http2"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-http2/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-http2"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-http2"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-http2"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "--add-exports"
+      "java.base/sun.security.x509=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-http2"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "org.bouncycastle:bcpkix-jdk18on"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "com.aayushatharva.brotli4j:native-linux-x86_64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-riscv64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-armv7:1.24.0"
+      "com.aayushatharva.brotli4j:native-osx-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-windows-x86_64:1.24.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "com.code-intelligence:jazzer-junit:0.30.0,exclude=org.junit.jupiter%junit-jupiter-api,exclude=org.junit.jupiter%junit-jupiter-params,exclude=org.junit.platform%junit-platform-commons,exclude=org.junit.platform%junit-platform-launcher"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyPkitesting.main
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyTransportClassesEpoll = new CreateJavaModules {
+  root = "transport-classes-epoll"
+  id = "netty-transport-classes-epoll"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-classes-epoll"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-classes-epoll/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-classes-epoll"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-classes-epoll"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-classes-epoll"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-classes-epoll"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyCodecClassesQuic = new CreateJavaModules {
+  root = "codec-classes-quic"
+  id = "netty-codec-classes-quic"
+  layout = "maven"
+  template = (commonTemplate) {
+    compileOnlyDeps {
+      "org.jetbrains:annotations:26.1.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+      nettyHandler.main
+      nettyTransportClassesEpoll.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-classes-quic"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-classes-quic/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-classes-quic"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-classes-quic"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-classes-quic"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-classes-quic"
+    }
+    deps {
+      "org.jetbrains:annotations:26.1.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyCodecNativeQuic = new CreateJavaModules {
+  root = "codec-native-quic"
+  id = "netty-codec-native-quic"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src/main/c"
+    }
+    deps {
+      "io.netty:netty-jni-util:0.0.12.Final,classifier=sources"
+    }
+    compileOnlyDeps {
+      "org.jetbrains:annotations:26.1.0"
+    }
+    moduleDeps {
+      nettyCodecClassesQuic.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-native-quic"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-native-quic/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-native-quic"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-native-quic"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-native-quic"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-native-quic"
+    }
+    sources = new Listing {}
+    deps {
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.jetbrains:annotations:26.1.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTransportClassesEpoll.main
+      nettyPkitesting.main
+    }
+  }
+}.get
+
+local const nettyCodecHttp3 = new CreateJavaModules {
+  root = "codec-http3"
+  id = "netty-codec-http3"
+  layout = "maven"
+  template = (commonTemplate) {
+    compileOnlyDeps {
+      "org.jetbrains:annotations:26.1.0"
+      "com.google.code.findbugs:jsr305:3.0.2"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyCodecBase.main
+      nettyCodecHttp.main
+      nettyTransport.main
+      nettyCodecClassesQuic.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-http3"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-http3/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-http3"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-http3"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-http3"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-http3"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.hamcrest:hamcrest-library:1.3"
+      "io.netty:netty-build-common:31"
+      "org.mockito:mockito-core:4.11.0"
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.jetbrains:annotations:26.1.0"
+      "com.google.code.findbugs:jsr305:3.0.2"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyCodecNativeQuic.main
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecMemcache = new CreateJavaModules {
+  root = "codec-memcache"
+  id = "netty-codec-memcache"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-memcache"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-memcache/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-memcache"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-memcache"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-memcache"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-memcache"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecMqtt = new CreateJavaModules {
+  root = "codec-mqtt"
+  id = "netty-codec-mqtt"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-mqtt"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-mqtt/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-mqtt"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-mqtt"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-mqtt"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-mqtt"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecRedis = new CreateJavaModules {
+  root = "codec-redis"
+  id = "netty-codec-redis"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-redis"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-redis/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-redis"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-redis"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-redis"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-redis"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecSmtp = new CreateJavaModules {
+  root = "codec-smtp"
+  id = "netty-codec-smtp"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-smtp"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-smtp/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-smtp"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-smtp"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-smtp"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-smtp"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecSocks = new CreateJavaModules {
+  root = "codec-socks"
+  id = "netty-codec-socks"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-socks"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-socks/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-socks"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-socks"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-socks"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-socks"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecStomp = new CreateJavaModules {
+  root = "codec-stomp"
+  id = "netty-codec-stomp"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-stomp"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-stomp/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-stomp"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-stomp"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-stomp"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-stomp"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyCodecXml = new CreateJavaModules {
+  root = "codec-xml"
+  id = "netty-codec-xml"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.fasterxml:aalto-xml:1.3.4"
+    }
+    moduleDeps {
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-codec-xml"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-codec-xml/"
+      scm {
+        url = "https://github.com/netty/netty/netty-codec-xml"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-codec-xml"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-codec-xml"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-codec-xml"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyHandlerProxy = new CreateJavaModules {
+  root = "handler-proxy"
+  id = "netty-handler-proxy"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecBase.main
+      nettyCodecSocks.main
+      nettyCodecHttp.main
+      nettyHandler.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-handler-proxy"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-handler-proxy/"
+      scm {
+        url = "https://github.com/netty/netty/netty-handler-proxy"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-handler-proxy"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-handler-proxy"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "--add-exports"
+      "java.base/sun.security.x509=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-handler-proxy"
+    }
+    deps {
+      "org.mockito:mockito-core:4.11.0"
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyPkitesting.main
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyResolverDns = new CreateJavaModules {
+  root = "resolver-dns"
+  id = "netty-resolver-dns"
+  layout = "maven"
+  template = (commonTemplate) {
+    compileOnlyDeps {
+      "org.jetbrains:annotations:26.1.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyResolver.main
+      nettyTransport.main
+      nettyCodecBase.main
+      nettyCodecDns.main
+      nettyHandler.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-resolver-dns"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-resolver-dns/"
+      scm {
+        url = "https://github.com/netty/netty/netty-resolver-dns"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-resolver-dns"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-resolver-dns"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-resolver-dns"
+    }
+    deps {
+      "org.apache.directory.server:apacheds-protocol-dns:2.0.0.AM27"
+      "org.jetbrains:annotations:26.1.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyHandlerSslOcsp = new CreateJavaModules {
+  root = "handler-ssl-ocsp"
+  id = "netty-handler-ssl-ocsp"
+  layout = "maven"
+  template = (commonTemplate) {
+    compileOnlyDeps {
+      "org.bouncycastle:bcpkix-jdk18on"
+    }
+    moduleDeps {
+      nettyCodecHttp.main
+      nettyHandler.main
+      nettyTransport.main
+      nettyResolverDns.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-handler-ssl-ocsp"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-handler-ssl-ocsp/"
+      scm {
+        url = "https://github.com/netty/netty/netty-handler-ssl-ocsp"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-handler-ssl-ocsp"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-handler-ssl-ocsp"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-handler-ssl-ocsp"
+    }
+    deps {
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyPkitesting.main
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyTransportRxtx = new CreateJavaModules {
+  root = "transport-rxtx"
+  id = "netty-transport-rxtx"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.rxtx:rxtx:2.1.7"
+    }
+    moduleDeps {
+      nettyBuffer.main
+      nettyTransport.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-rxtx"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-rxtx/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-rxtx"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-rxtx"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-rxtx"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-rxtx"
+    }
+  }
+}.get
+
+local const nettyTransportSctp = new CreateJavaModules {
+  root = "transport-sctp"
+  id = "netty-transport-sctp"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyCodec.main
+      nettyTransport.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-sctp"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-sctp/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-sctp"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-sctp"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-sctp"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-sctp"
+    }
+    deps {
+      ...commonTestDeps
+    }
+    moduleDeps {
+      nettyTestsuiteCommon.main
+    }
+  }
+}.get
+
+local const nettyTransportUdt = new CreateJavaModules {
+  root = "transport-udt"
+  id = "netty-transport-udt"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.barchart.udt:barchart-udt-bundle:2.3.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-udt"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-udt/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-udt"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-udt"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-udt"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-udt"
+    }
+    deps {
+      "com.google.caliper:caliper:0.5-rc1"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyTransportClassesKqueue = new CreateJavaModules {
+  root = "transport-classes-kqueue"
+  id = "netty-transport-classes-kqueue"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-classes-kqueue"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-classes-kqueue/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-classes-kqueue"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-classes-kqueue"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-classes-kqueue"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-classes-kqueue"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyResolverDnsClassesMacos = new CreateJavaModules {
+  root = "resolver-dns-classes-macos"
+  id = "netty-resolver-dns-classes-macos"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyResolverDns.main
+      nettyTransportNativeUnixCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-resolver-dns-classes-macos"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-resolver-dns-classes-macos/"
+      scm {
+        url = "https://github.com/netty/netty/netty-resolver-dns-classes-macos"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-resolver-dns-classes-macos"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-resolver-dns-classes-macos"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-resolver-dns-classes-macos"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const nettyResolverDnsClassesWindows = new CreateJavaModules {
+  root = "resolver-dns-classes-windows"
+  id = "netty-resolver-dns-classes-windows"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyResolverDns.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-resolver-dns-classes-windows"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-resolver-dns-classes-windows/"
+      scm {
+        url = "https://github.com/netty/netty/netty-resolver-dns-classes-windows"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-resolver-dns-classes-windows"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-resolver-dns-classes-windows"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-resolver-dns-classes-windows"
+    }
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const nettyTransportClassesIoUring = new CreateJavaModules {
+  root = "transport-classes-io_uring"
+  id = "netty-transport-classes-io_uring"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "9"
+    javacOptions {
+      "-Xlint:-options"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-classes-io_uring"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-classes-io_uring/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-classes-io_uring"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-classes-io_uring"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-classes-io_uring"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-classes-io_uring"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyAll = new CreateJavaModules {
+  root = "all"
+  id = "netty-all"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    javacOptions {
+      "-Xlint:-options"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions2
+    moduleDeps {
+      nettyBuffer.main
+      nettyCodecBase.main
+      nettyCodec.main
+      nettyCodecDns.main
+      nettyCodecHaproxy.main
+      nettyCodecCompression.main
+      nettyCodecHttp.main
+      nettyCodecHttp2.main
+      nettyCodecHttp3.main
+      nettyCodecMemcache.main
+      nettyCodecMqtt.main
+      nettyCodecRedis.main
+      nettyCodecSmtp.main
+      nettyCodecSocks.main
+      nettyCodecStomp.main
+      nettyCodecXml.main
+      nettyCodecProtobuf.main
+      nettyCodecMarshalling.main
+      nettyCommon.main
+      nettyHandler.main
+      nettyHandlerProxy.main
+      nettyHandlerSslOcsp.main
+      nettyResolver.main
+      nettyResolverDns.main
+      nettyTransport.main
+      nettyTransportRxtx.main
+      nettyTransportSctp.main
+      nettyTransportUdt.main
+      nettyTransportClassesEpoll.main
+      nettyTransportClassesKqueue.main
+      nettyResolverDnsClassesMacos.main
+      nettyResolverDnsClassesWindows.main
+      nettyTransportClassesIoUring.main
+      nettyCodecClassesQuic.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-all"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-all/"
+      scm {
+        url = "https://github.com/netty/netty/netty-all"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-all"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-all"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-all"
+    }
+  }
+}.get
+
+local const nettyResolverDnsNativeMacos = new CreateJavaModules {
+  root = "resolver-dns-native-macos"
+  id = "netty-resolver-dns-native-macos"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src/main/c"
+    }
+    moduleDeps {
+      nettyResolverDnsClassesMacos.main
+      nettyTransportNativeUnixCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-resolver-dns-native-macos"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-resolver-dns-native-macos/"
+      scm {
+        url = "https://github.com/netty/netty/netty-resolver-dns-native-macos"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-resolver-dns-native-macos"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-resolver-dns-native-macos"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-Xcheck:jni"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-resolver-dns-native-macos"
+    }
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const nettyResolverDnsNativeWindows = new CreateJavaModules {
+  root = "resolver-dns-native-windows"
+  id = "netty-resolver-dns-native-windows"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src/main/c"
+    }
+    moduleDeps {
+      nettyResolverDnsClassesWindows.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-resolver-dns-native-windows"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-resolver-dns-native-windows/"
+      scm {
+        url = "https://github.com/netty/netty/netty-resolver-dns-native-windows"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-resolver-dns-native-windows"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-resolver-dns-native-windows"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-Xcheck:jni"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-resolver-dns-native-windows"
+    }
+    sources = new Listing {}
+    deps {
+      ...commonTestDeps
+    }
+  }
+}.get
+
+local const nettyTransportNativeUnixCommonTests = new CreateJavaModules {
+  root = "transport-native-unix-common-tests"
+  id = "netty-transport-native-unix-common-tests"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+    }
+    moduleDeps {
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-native-unix-common-tests"
+      description = "Tests for the static library which contains common unix utilities."
+      url = "https://netty.io/netty-transport-native-unix-common-tests/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-native-unix-common-tests"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-native-unix-common-tests"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-native-unix-common-tests"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-Xcheck:jni"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-native-unix-common-tests"
+    }
+  }
+}.get
+
+local const nettyTestsuite = new CreateJavaModules {
+  root = "testsuite"
+  id = "netty-testsuite"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.tukaani:xz:1.12"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core:4.11.0"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "org.bouncycastle:bcpkix-jdk18on"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportSctp.main
+      nettyHandler.main
+      nettyPkitesting.main
+      nettyCodecHttp.main
+      nettyTransportUdt.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-testsuite"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-testsuite/"
+      scm {
+        url = "https://github.com/netty/netty/netty-testsuite"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-testsuite"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-testsuite"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "--add-exports"
+      "java.base/sun.security.x509=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite"
+    }
+  }
+}.get
+
+local const nettyTransportNativeEpoll = new CreateJavaModules {
+  root = "transport-native-epoll"
+  id = "netty-transport-native-epoll"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src/main/c"
+    }
+    deps {
+      "org.bouncycastle:bcpkix-jdk18on"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+      nettyTransportClassesEpoll.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-native-epoll"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-native-epoll/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-native-epoll"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-native-epoll"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-native-epoll"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-Xcheck:jni"
+      "--add-exports"
+      "java.base/sun.security.x509=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-native-epoll"
+    }
+    sources = new Listing {}
+    deps {
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "io.github.artsok:rerunner-jupiter:2.1.6"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuite.main
+      nettyTransportNativeUnixCommonTests.main
+    }
+  }
+}.get
+
+local const nettyTransportNativeIoUring = new CreateJavaModules {
+  root = "transport-native-io_uring"
+  id = "netty-transport-native-io_uring"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src/main/c"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+      nettyTransportClassesIoUring.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-native-io_uring"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-native-io_uring/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-native-io_uring"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-native-io_uring"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-native-io_uring"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-Xcheck:jni"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-native-io_uring"
+    }
+    sources = new Listing {}
+    deps {
+      "org.bouncycastle:bcpkix-jdk18on"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuite.main
+      nettyTransportNativeUnixCommonTests.main
+      nettyTransportClassesEpoll.main
+    }
+  }
+}.get
+
+local const nettyTransportNativeKqueue = new CreateJavaModules {
+  root = "transport-native-kqueue"
+  id = "netty-transport-native-kqueue"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src/main/c"
+    }
+    deps {
+      "org.bouncycastle:bcpkix-jdk18on"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyTransportNativeUnixCommon.main
+      nettyTransportClassesKqueue.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-transport-native-kqueue"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-transport-native-kqueue/"
+      scm {
+        url = "https://github.com/netty/netty/netty-transport-native-kqueue"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-transport-native-kqueue"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-transport-native-kqueue"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-Xcheck:jni"
+      "--add-exports"
+      "java.base/sun.security.x509=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-native-kqueue"
+    }
+    sources = new Listing {}
+    deps {
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyTestsuite.main
+      nettyTransportNativeUnixCommonTests.main
+    }
+  }
+}.get
+
+local const nettyExample = new CreateJavaModules {
+  root = "example"
+  id = "netty-example"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.google.protobuf:protobuf-java:3.25.9"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.conscrypt:conscrypt-openjdk-uber:2.5.2"
+      "com.jcraft:jzlib:1.1.3"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-x86_64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-riscv64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-armv7:1.24.0"
+      "com.aayushatharva.brotli4j:native-osx-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-windows-x86_64:1.24.0"
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.bouncycastle:bcprov-jdk18on"
+      "com.sun.activation:javax.activation:1.2.0"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodec.main
+      nettyHandler.main
+      nettyPkitesting.main
+      nettyHandlerSslOcsp.main
+      nettyTransportSctp.main
+      nettyHandlerProxy.main
+      nettyCodecCompression.main
+      nettyCodecHttp.main
+      nettyCodecHttp2.main
+      nettyCodecMemcache.main
+      nettyCodecRedis.main
+      nettyCodecSocks.main
+      nettyCodecStomp.main
+      nettyCodecMqtt.main
+      nettyCodecHaproxy.main
+      nettyCodecDns.main
+      nettyCodecProtobuf.main
+      nettyTransportUdt.main
+      nettyTransportRxtx.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-example"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-example/"
+      scm {
+        url = "https://github.com/netty/netty/netty-example"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-example"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-example"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-example"
+    }
+  }
+}.get
+
+local const nettyTestsuiteAutobahn = new CreateJavaModules {
+  root = "testsuite-autobahn"
+  id = "netty-testsuite-autobahn"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyCodecHttp.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-autobahn"
+    }
+  }
+}.get
+
+local const nettyTestsuiteHttp2 = new CreateJavaModules {
+  root = "testsuite-http2"
+  id = "netty-testsuite-http2"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyHandler.main
+      nettyCodecHttp.main
+      nettyCodecHttp2.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-http2"
+    }
+  }
+}.get
+
+local const nettyTestsuiteJpms = new CreateJavaModules {
+  root = "testsuite-jpms"
+  id = "netty-testsuite-jpms"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "11"
+    javacOptions {
+      "-Xlint:-options"
+    }
+    bomDeps = boms
+    forcedVersions {
+      "io.netty:netty-jni-util:0.0.12.Final"
+      "com.sun.activation:javax.activation:1.2.0"
+      "org.jboss.marshalling:jboss-marshalling:2.3.0"
+      "com.google.protobuf:protobuf-java:3.25.9"
+      "com.google.protobuf.nano:protobuf-javanano:3.1.0"
+      "io.netty:netty-tcnative-classes:2.0.87.Final"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.conscrypt:conscrypt-openjdk-uber:2.5.2"
+      "software.amazon.cryptools:AmazonCorrettoCryptoProvider:2.5.0"
+      "com.fasterxml:aalto-xml:1.3.4"
+      "com.jcraft:jzlib:1.1.3"
+      "com.ning:compress-lzf:1.2.1"
+      "at.yawk.lz4:lz4-java:1.13.0"
+      "com.github.jponge:lzma-java:1.3"
+      "com.github.luben:zstd-jni:1.6.0-3"
+      "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-ppc64le:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-x86_64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-riscv64:1.24.0"
+      "com.aayushatharva.brotli4j:native-linux-armv7:1.24.0"
+      "com.aayushatharva.brotli4j:native-osx-aarch64:1.24.0"
+      "com.aayushatharva.brotli4j:native-windows-x86_64:1.24.0"
+      "com.aayushatharva.brotli4j:native-windows-aarch64:1.24.0"
+      "org.jctools:jctools-core:4.0.7"
+      "org.jctools:jctools-core-jdk11:4.0.7"
+      "org.jetbrains:annotations:26.1.0"
+      "org.jboss:jdk-misc:3.Final"
+      "org.rxtx:rxtx:2.1.7"
+      "com.barchart.udt:barchart-udt-bundle:2.3.0"
+      "javax.servlet:servlet-api:2.5"
+      "org.slf4j:slf4j-api:2.0.17"
+      "commons-logging:commons-logging:1.3.5"
+      "org.apache.logging.log4j:log4j-api:2.25.4"
+      "org.apache.logging.log4j:log4j-1.2-api:2.25.4"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "com.code-intelligence:jazzer-junit:0.30.0"
+      "io.netty:netty-build-common:31"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-core:4.11.0"
+      "org.reflections:reflections:0.10.2"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "io.github.artsok:rerunner-jupiter:2.1.6"
+      "org.jboss.marshalling:jboss-marshalling-serial:2.3.0"
+      "org.jboss.marshalling:jboss-marshalling-river:2.3.0"
+      "com.google.caliper:caliper:0.5-rc1"
+      "org.apache.commons:commons-compress:1.28.0"
+      "commons-io:commons-io:2.22.0"
+      "com.google.code.gson:gson:2.14.0"
+      "org.tukaani:xz:1.12"
+      "org.apache.directory.server:apacheds-protocol-dns:2.0.0.AM27"
+      "org.apache.logging.log4j:log4j-core:2.25.4"
+      "io.projectreactor.tools:blockhound:1.0.19.RELEASE"
+      "org.graalvm.nativeimage:svm:19.3.6"
+    }
+    deps {
+      "io.netty:netty-tcnative-classes:2.0.87.Final"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final,classifier=osx-aarch_64"
+      "org.bouncycastle:bcpkix-jdk18on"
+      "org.bouncycastle:bcprov-jdk18on"
+    }
+    moduleDeps {
+      nettyBuffer.main
+      nettyCodecBase.main
+      nettyHandler.main
+      nettyPkitesting.main
+      nettyCodecHttp.main
+      nettyTransportClassesKqueue.main
+      nettyTransportClassesEpoll.main
+      nettyTransportClassesIoUring.main
+      nettyCodecHttp3.main
+      nettyTransportNativeKqueue.main
+      nettyResolverDnsNativeMacos.main
+      nettyCodecNativeQuic.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-jpms"
+    }
+    deps {
+      "com.google.protobuf:protobuf-java:3.25.9"
+      "com.google.protobuf.nano:protobuf-javanano:3.1.0"
+      "org.jboss.marshalling:jboss-marshalling:2.3.0"
+      "org.jboss.marshalling:jboss-marshalling-serial:2.3.0"
+      "org.apache.logging.log4j:log4j-api:2.25.4"
+      "org.apache.logging.log4j:log4j-core:2.25.4"
+      "com.github.luben:zstd-jni:1.6.0-3"
+      "com.aayushatharva.brotli4j:brotli4j:1.24.0"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "ch.qos.logback:logback-classic:1.3.16"
+      "commons-logging:commons-logging:1.3.5"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+    moduleDeps {
+      nettyCodecHttp2.main
+      nettyCodecXml.main
+      nettyCodecCompression.main
+      nettyCodecMqtt.main
+      nettyCodecSmtp.main
+      nettyCodecMemcache.main
+      nettyCodecStomp.main
+      nettyCodecSocks.main
+      nettyCodecRedis.main
+      nettyCodecHaproxy.main
+      nettyCodecProtobuf.main
+      nettyCodecMarshalling.main
+      nettyResolverDnsClassesMacos.main
+      nettyResolverDnsClassesWindows.main
+      nettyHandlerSslOcsp.main
+    }
+  }
+}.get
+
+local const nettyTestsuiteKaraf = new CreateJavaModules {
+  root = "testsuite-karaf"
+  id = "netty-testsuite-karaf"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    javacOptions {
+      "-Xlint:-options"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions2
+    deps {
+      "org.apache.karaf.features:framework:4.4.8,type=kar"
+      "org.apache.karaf.features:framework:4.4.8,classifier=features,type=xml"
+    }
+    moduleDeps {
+      nettyBuffer.main
+      nettyCodecBase.main
+      nettyCodecCompression.main
+      nettyCodecClassesQuic.main
+      nettyCodecDns.main
+      nettyCodecHaproxy.main
+      nettyCodecHttp.main
+      nettyCodecHttp2.main
+      nettyCodecHttp3.main
+      nettyCodecMarshalling.main
+      nettyCodecMemcache.main
+      nettyCodecMqtt.main
+      nettyCodecRedis.main
+      nettyCodecSmtp.main
+      nettyCodecSocks.main
+      nettyCodecStomp.main
+      nettyCodecXml.main
+      nettyCommon.main
+      nettyHandler.main
+      nettyHandlerProxy.main
+      nettyHandlerSslOcsp.main
+      nettyResolver.main
+      nettyResolverDns.main
+      nettyResolverDnsClassesMacos.main
+      nettyResolverDnsClassesWindows.main
+      nettyTransport.main
+      nettyTransportClassesEpoll.main
+      nettyTransportClassesIoUring.main
+      nettyTransportClassesKqueue.main
+      nettyTransportNativeUnixCommon.main
+      nettyTransportRxtx.main
+      nettyTransportSctp.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-karaf"
+    }
+  }
+}.get
+
+local const nettyTestsuiteOsgi = new CreateJavaModules {
+  root = "testsuite-osgi"
+  id = "netty-testsuite-osgi"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.apache.felix:org.apache.felix.configadmin:1.9.14"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "--add-opens=java.base/java.lang=ALL-UNNAMED"
+      "--add-opens=java.base/jdk.internal.loader=ALL-UNNAMED"
+      "--add-opens=java.base/java.net=ALL-UNNAMED"
+      "--add-opens=java.base/java.security=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-osgi"
+    }
+    deps {
+      "org.apache.felix:org.apache.felix.framework:6.0.2"
+      "org.ops4j.pax.exam:pax-exam-junit4:4.13.0"
+      "org.ops4j.pax.exam:pax-exam-container-native:4.13.0"
+      "org.ops4j.pax.exam:pax-exam-link-assembly:4.13.0"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+    moduleDeps {
+      nettyBuffer.main
+      nettyCodec.main
+      nettyCodecDns.main
+      nettyCodecHaproxy.main
+      nettyCodecHttp.main
+      nettyCodecHttp2.main
+      nettyCodecMemcache.main
+      nettyCodecMqtt.main
+      nettyCodecSocks.main
+      nettyCodecStomp.main
+      nettyCodecProtobuf.main
+      nettyCodecMarshalling.main
+      nettyCodecCompression.main
+      nettyCommon.main
+      nettyHandler.main
+      nettyHandlerProxy.main
+      nettyResolver.main
+      nettyResolverDns.main
+      nettyTransport.main
+      nettyTransportSctp.main
+      nettyTransportUdt.main
+      nettyTransportNativeKqueue.main
+    }
+  }
+}.get
+
+local const nettyTestsuiteShading = new CreateJavaModules {
+  root = "testsuite-shading"
+  id = "netty-testsuite-shading"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+    }
+    moduleDeps {
+      nettyCommon.main
+      nettyTransportNativeKqueue.main
+      nettyHandler.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-shading"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyTestsuiteNative = new CreateJavaModules {
+  root = "testsuite-native"
+  id = "netty-testsuite-native"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyTransportNativeEpoll.main
+      nettyTransportNativeKqueue.main
+      nettyResolverDnsNativeMacos.main
+      nettyResolverDnsNativeWindows.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-native"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyTestsuiteNativeImage = new CreateJavaModules {
+  root = "testsuite-native-image"
+  id = "netty-testsuite-native-image"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+      nettyBuffer.main
+      nettyTransport.main
+      nettyHandler.main
+      nettyCodecHttp.main
+      nettyTransportClassesEpoll.main
+      nettyTransportClassesIoUring.main
+      nettyCodecClassesQuic.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-native-image"
+    }
+  }
+}.get
+
+local const nettyTestsuiteNativeImageClient = new CreateJavaModules {
+  root = "testsuite-native-image-client"
+  id = "netty-testsuite-native-image-client"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyTransport.main
+      nettyResolverDns.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-native-image-client"
+    }
+  }
+}.get
+
+local const nettyTestsuiteNativeImageClientRuntimeInit = new CreateJavaModules {
+  root = "testsuite-native-image-client-runtime-init"
+  id = "netty-testsuite-native-image-client-runtime-init"
+  layout = "maven"
+  template = (commonTemplate) {
+    moduleDeps {
+      nettyCommon.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-testsuite-native-image-client-runtime-init"
+    }
+  }
+}.get
+
+local const nettyTransportBlockhoundTests = new CreateJavaModules {
+  root = "transport-blockhound-tests"
+  id = "netty-transport-blockhound-tests"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.bouncycastle:bcpkix-jdk18on"
+    }
+    moduleDeps {
+      nettyTransport.main
+      nettyHandler.main
+      nettyPkitesting.main
+      nettyResolverDns.main
+      nettyCodecHttp.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "-XX:+AllowRedefinitionToAddDeleteMethods"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "--add-exports"
+      "java.base/sun.security.x509=ALL-UNNAMED"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-transport-blockhound-tests"
+    }
+    deps {
+      "io.projectreactor.tools:blockhound:1.0.19.RELEASE"
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.junit.jupiter:junit-jupiter-params:5.14.3"
+      "org.assertj:assertj-core:3.27.7"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const nettyMicrobench = new CreateJavaModules {
+  root = "microbench"
+  id = "netty-microbench"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.junit.jupiter:junit-jupiter-api:5.14.3"
+      "org.junit.jupiter:junit-jupiter-engine:5.14.3"
+      "org.openjdk.jmh:jmh-core:1.36"
+      "org.agrona:Agrona:0.5.1"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final"
+      "org.jctools:jctools-core:4.0.7"
+      "org.jfree:jfreechart:1.5.6"
+    }
+    compileOnlyDeps {
+      "org.openjdk.jmh:jmh-generator-annprocess:1.36"
+    }
+    javacAnnotationProcessorDeps {
+      "org.openjdk.jmh:jmh-generator-annprocess:1.36"
+    }
+    moduleDeps {
+      nettyHandler.main
+      nettyCodecCompression.main
+      nettyCodecHttp.main
+      nettyCodecHttp2.main
+      nettyCodecRedis.main
+      nettyCodecMqtt.main
+      nettyCodecStomp.main
+      nettyCodecProtobuf.main
+      nettyJfrStub.main
+      nettyTransportNativeEpoll.main
+      nettyTransportNativeKqueue.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "netty-microbench"
+      description = "Netty is an asynchronous event-driven network application framework for rapid development of maintainable high performance protocol servers and clients."
+      url = "https://netty.io/netty-microbench/"
+      scm {
+        url = "https://github.com/netty/netty/netty-microbench"
+        connection = "scm:git:git://github.com/netty/netty.git/netty-microbench"
+        developerConnection = "scm:git:ssh://git@github.com/netty/netty.git/netty-microbench"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-server"
+      "-dsa"
+      "-da"
+      "-ea:io.netty..."
+      "-XX:+HeapDumpOnOutOfMemoryError"
+      "-XX:+PrintGCDetails"
+      "-Djunit.jupiter.extensions.autodetection.enabled=true"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-D_"
+      "-Dio.netty.bootstrap.extensions=serviceload"
+      "-Dio.netty.eventLoopThreads=2"
+      "-DperfReportDir=target/reports/performance"
+      "-Dlogback.configurationFile=../common/src/test/resources/logback-test.xml"
+      "-DlogLevel=warn"
+      "-DnativeImage.handlerMetadataGroupId=io.netty"
+      "-Dnativeimage.handlerMetadataArtifactId=netty-microbench"
+    }
+  }
+}.get
+
+modules {
+  nettyJfrStub.main
+  nettyJfrStub.test
+  nettyVarhandleStub.main
+  nettyVarhandleStub.test
+  nettyFfmStub.main
+  nettyFfmStub.test
+  nettyDevTools.main
+  nettyDevTools.test
+  nettyCommon.main
+  nettyCommon.test
+  nettyTestsuiteCommon.main
+  nettyTestsuiteCommon.test
+  nettyBuffer.main
+  nettyBuffer.test
+  nettyResolver.main
+  nettyResolver.test
+  nettyTransport.main
+  nettyTransport.test
+  nettyCodecBase.main
+  nettyCodecBase.test
+  nettyCodecCompression.main
+  nettyCodecCompression.test
+  nettyCodecProtobuf.main
+  nettyCodecProtobuf.test
+  nettyCodecMarshalling.main
+  nettyCodecMarshalling.test
+  nettyCodec.main
+  nettyCodec.test
+  nettyCodecDns.main
+  nettyCodecDns.test
+  nettyCodecHaproxy.main
+  nettyCodecHaproxy.test
+  nettyTransportNativeUnixCommon.main
+  nettyTransportNativeUnixCommon.test
+  nettyPkitesting.main
+  nettyPkitesting.test
+  nettyHandler.main
+  nettyHandler.test
+  nettyCodecHttp.main
+  nettyCodecHttp.test
+  nettyCodecHttp2.main
+  nettyCodecHttp2.test
+  nettyTransportClassesEpoll.main
+  nettyTransportClassesEpoll.test
+  nettyCodecClassesQuic.main
+  nettyCodecClassesQuic.test
+  nettyCodecNativeQuic.main
+  nettyCodecNativeQuic.test
+  nettyCodecHttp3.main
+  nettyCodecHttp3.test
+  nettyCodecMemcache.main
+  nettyCodecMemcache.test
+  nettyCodecMqtt.main
+  nettyCodecMqtt.test
+  nettyCodecRedis.main
+  nettyCodecRedis.test
+  nettyCodecSmtp.main
+  nettyCodecSmtp.test
+  nettyCodecSocks.main
+  nettyCodecSocks.test
+  nettyCodecStomp.main
+  nettyCodecStomp.test
+  nettyCodecXml.main
+  nettyCodecXml.test
+  nettyHandlerProxy.main
+  nettyHandlerProxy.test
+  nettyResolverDns.main
+  nettyResolverDns.test
+  nettyHandlerSslOcsp.main
+  nettyHandlerSslOcsp.test
+  nettyTransportRxtx.main
+  nettyTransportRxtx.test
+  nettyTransportSctp.main
+  nettyTransportSctp.test
+  nettyTransportUdt.main
+  nettyTransportUdt.test
+  nettyTransportClassesKqueue.main
+  nettyTransportClassesKqueue.test
+  nettyResolverDnsClassesMacos.main
+  nettyResolverDnsClassesMacos.test
+  nettyResolverDnsClassesWindows.main
+  nettyResolverDnsClassesWindows.test
+  nettyTransportClassesIoUring.main
+  nettyTransportClassesIoUring.test
+  nettyAll.main
+  nettyAll.test
+  nettyResolverDnsNativeMacos.main
+  nettyResolverDnsNativeMacos.test
+  nettyResolverDnsNativeWindows.main
+  nettyResolverDnsNativeWindows.test
+  nettyTransportNativeUnixCommonTests.main
+  nettyTransportNativeUnixCommonTests.test
+  nettyTestsuite.main
+  nettyTestsuite.test
+  nettyTransportNativeEpoll.main
+  nettyTransportNativeEpoll.test
+  nettyTransportNativeIoUring.main
+  nettyTransportNativeIoUring.test
+  nettyTransportNativeKqueue.main
+  nettyTransportNativeKqueue.test
+  nettyExample.main
+  nettyExample.test
+  nettyTestsuiteAutobahn.main
+  nettyTestsuiteAutobahn.test
+  nettyTestsuiteHttp2.main
+  nettyTestsuiteHttp2.test
+  nettyTestsuiteJpms.main
+  nettyTestsuiteJpms.test
+  nettyTestsuiteKaraf.main
+  nettyTestsuiteKaraf.test
+  nettyTestsuiteOsgi.main
+  nettyTestsuiteOsgi.test
+  nettyTestsuiteShading.main
+  nettyTestsuiteShading.test
+  nettyTestsuiteNative.main
+  nettyTestsuiteNative.test
+  nettyTestsuiteNativeImage.main
+  nettyTestsuiteNativeImage.test
+  nettyTestsuiteNativeImageClient.main
+  nettyTestsuiteNativeImageClient.test
+  nettyTestsuiteNativeImageClientRuntimeInit.main
+  nettyTestsuiteNativeImageClientRuntimeInit.test
+  nettyTransportBlockhoundTests.main
+  nettyTransportBlockhoundTests.test
+  nettyMicrobench.main
+  nettyMicrobench.test
+}

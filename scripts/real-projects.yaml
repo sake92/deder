@@ -1,6 +1,8 @@
 # Open source projects that ./scripts/test-real-project.sh imports, compiles and tests, also weekly in CI.
 #
 # minTests:       how many tests must pass at least, update it together with `commit`
+# java:           the Java version that the build needs, if not 21
+# testModules:    modules whose tests to run, if not all of them, and why
 # excludeSuites:  test suites to leave out, and why
 # excludeModules: modules whose tests to leave out, and why
 # retryFailed:    why to run the failed tests again
@@ -125,3 +127,19 @@ jackson-databind:
   repo: FasterXML/jackson-databind
   commit: b9f9caa8a70a604667a27472725bf513471400f6 # 3.3.1, other commits need SNAPSHOT versions of jackson-core
   minTests: 6900
+
+guava:
+  repo: google/guava
+  commit: 99277fa333cc151bdb03a66b27da27ed53a3ecb7
+  java: 25
+  minTests: 900000
+
+netty:
+  repo: netty/netty
+  commit: 715c7f8642ee1ba1093f313abec27813b4fb77f7
+  minTests: 25000
+  testModules:
+    # the others test sockets, native libraries or JAR contents
+    netty-common-test: fast, needs no network
+    netty-buffer-test: fast, needs no network
+    netty-codec%-test: fast, needs no network
