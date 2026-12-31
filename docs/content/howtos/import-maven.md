@@ -76,6 +76,17 @@ Deder runs `mvn help:effective-pom` once more for each BOM. If it can't read one
 Versions that nothing manages can still differ from Maven: it takes the one closest to your module in the dependency
 tree, Deder the highest. Compare `deder exec -t depsTree` with `mvn dependency:tree`.
 
+## Generated sources
+
+If the build has plugins that can generate sources (from templates, grammars, `.proto` files, ...), the import runs Maven
+up to the `process-test-resources` phase, without compiling. It copies the sources from `target/generated-sources` and
+`target/generated-test-sources` to `src_generated/main` and `src_generated/test` of each module, and adds these directories
+to `sources`.
+
+Deder doesn't update these files when a template or grammar changes. Some generators have a
+[Deder plugin](/howtos/plugins.html), e.g. for Protobuf: use it and delete the copies. Sources that a plugin puts
+elsewhere, and generated resources, are not copied.
+
 ## JVM options for javac
 
 Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from `.mvn/jvm.config`. In Deder, javac
@@ -91,8 +102,7 @@ The import warns about what it skips, including `excludes` and `testExcludes` of
 all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the
 compiler and Surefire plugins: Deder compiles and tests a module once. Some things it leaves out without a warning:
 
-- other Maven plugins (code generators, Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html)
-  or add a task
+- other Maven plugins (Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html) or add a task
 - resource filtering and resource `includes`/`excludes`; a module root used as a resource directory is left out
 - profiles other than the ones active when the import runs
 - TestNG tests: Deder doesn't run them
