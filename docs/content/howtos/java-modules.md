@@ -18,7 +18,8 @@ The `compile` task then passes the dependencies that can be Java modules to java
 the `module-info.class`. A dependency without a `module-info.class` can be required by its automatic name.
 Another Deder module must have its own `module-info.java` to be required.
 
-- **For Java 8**, set `javaVersion = "8"` as usual: only `module-info.java` is compiled for Java 9, older versions ignore it.
+- **For Java 8**, set `javaVersion = "8"` as usual: `module-info.java` is compiled for Java 9, everything else for Java 8.
+  Java 8 ignores the `module-info.class`.
 - **Tests and `run` use the classpath**, where the rules of Java modules don't apply. A `module-info.java` in the sources
   of a test module is ignored.
 - **API docs** are also made without `module-info.java`.
