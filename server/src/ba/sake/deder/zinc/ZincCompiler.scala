@@ -4,6 +4,7 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Path
 import java.util.Optional
+import java.util.zip.GZIPInputStream
 import javax.tools.ToolProvider
 import scala.concurrent.duration.*
 import com.github.blemale.scaffeine.*
@@ -13,6 +14,7 @@ import sbt.internal.inc.javac.{JavaTools as ZincJavaTools, LocalJavaCompiler}
 import sbt.internal.inc.consistent.ConsistentFileAnalysisStore
 import xsbti.compile.{
   AnalysisContents,
+  AnalysisStore,
   ClasspathOptions,
   ClasspathOptionsUtil,
   CompileAnalysis,
@@ -28,6 +30,7 @@ import xsbti.compile.{
   PreviousResult,
   Setup
 }
+import scala.util.Using
 import scala.util.control.NonFatal
 import com.typesafe.scalalogging.StrictLogging
 import sbt.internal.inc.ScalaInstance
@@ -44,6 +47,7 @@ import ba.sake.deder.core.{
   TaskCancelledException
 }
 import scala.jdk.CollectionConverters.*
+import scala.jdk.OptionConverters.*
 
 object ZincCompiler {
 
@@ -297,7 +301,7 @@ class ZincCompiler(
               reproducible = ReproducibleAnalysis,
               parallelism = math.min(Runtime.getRuntime.availableProcessors(), 8)
             )
-            Option(store.get().orElse(null))
+            readAnalysis(store, inferredZincCache)
           else None
         contentsOpt.map(ac => entryNio -> relocatableAnalysis.read(ac.getAnalysis))
       }.toMap
@@ -332,7 +336,7 @@ class ZincCompiler(
         .setAttribute("moduleId", moduleId)
         .startSpan()
       try {
-        val previous = analysisStore.get()
+        val previous = readAnalysis(analysisStore, zincCacheFile).toJava
         PreviousResult.of(
           previous.map(ac => relocatableAnalysis.read(ac.getAnalysis)),
           previous.map(_.getMiniSetup)
@@ -447,6 +451,12 @@ class ZincCompiler(
     val diagnostics = diagnosticsMap.map((file, diags) => FileDiagnostics(file, diags)).toList
 
     ZincCompileResult(errorsCount, warningsCount, sources.size, diagnostics, problems.toSeq)
+  }
+
+  /** Zinc doesn't close a file that isn't gzipped, e.g. an empty one. On Windows it then can't replace the file. */
+  private def readAnalysis(store: AnalysisStore, file: os.Path): Option[AnalysisContents] = {
+    val isGzipped = os.exists(file) && Using(os.read.inputStream(file))(GZIPInputStream(_)).isSuccess
+    if isGzipped then store.get().toScala else None
   }
 
   /** Deletes what a cancelled or failed run wrote, because no stored analysis describes those files. Zinc records only
