@@ -47,7 +47,10 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
          <ul>
           <li><a href="#quick-reference">Quick reference</a></li>
           <li><a href="#flat-style-default">Flat-style (default)</a></li>
-          <li><a href="#maven--sbt-style-maven-sbt">Maven / SBT style (maven, sbt)</a></li>
+          <li><a href="#maven--sbt-style-maven-sbt">Maven / SBT style (maven, sbt)</a>
+           <ul>
+            <li><a href="#additional-directories">Additional directories</a></li>
+           </ul></li>
           <li><a href="#version-specific-source-directories">Version-specific source directories</a>
            <ul>
             <li><a href="#deder-style-versionstyle--deder">Deder style (versionStyle = "deder")</a></li>
@@ -187,6 +190,14 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>For Scala modules, <code>src/main/java</code> is automatically added as an extra source directory (Java modules only get <code>src/main/java</code>)</li>
     <li>Resources live under <code>src/main/resources</code> and <code>src/test/resources</code></li>
    </ul>
+   <h3 id="additional-directories">Additional directories<a href="#additional-directories" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p><code>sources</code> and <code>resources</code> in a template are added to the directories of the layout. A directory can also be named <code>src</code>, like the default one:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">template</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">JavaModule</span> {
+  <span class="hljs-property">sources</span> { <span class="hljs-string">"src"</span> }  <span class="hljs-comment">// compiles my-module/src/main/java and my-module/src</span>
+}
+</code></pre>
+   <p><code>template.asTest()</code> keeps the added directories. If tests have others, replace them: <code>sources = new Listing { "test" }</code>.</p>
+   <p>A listing made with <code>new Listing</code> must not start with <code>"src"</code> (<code>"resources"</code> for <code>resources</code>): layouts other than <code>default</code> take that for the default value, and leave it out.</p>
    <h2 id="version-specific-source-directories">Version-specific source directories<a href="#version-specific-source-directories" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Scala modules can use version-specific source directories to share code across Scala versions. Deder has two naming styles, controlled by the layout's <code>versionStyle</code>.</p>
    <blockquote>
