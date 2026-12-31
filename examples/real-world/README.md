@@ -17,7 +17,7 @@ plugin sets isn't counted, although the imported build has it.
 | [spring-petclinic](spring-petclinic/deder.pkl) | Maven | 384 | 66 | 80 | 80 |
 | [commons-lang](commons-lang/deder.pkl) | Maven | 1041 | 85 | 113550 | 113550 |
 | [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 | 2648 | 2648 |
-| [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 3180 | 2277, without 4 suites | |
+| [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 2001 | 2277, without 4 suites | |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 | 630 | 210 with one of the 3 Scala versions |
 | [scalachess](scalachess/deder.pkl) | sbt | 86 | 197 | 1154 | |
 | [Ox](ox/deder.pkl) | sbt | 202 | 369 | 2007, without 1 suite | 2018 |
