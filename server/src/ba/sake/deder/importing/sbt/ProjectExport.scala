@@ -112,7 +112,7 @@ object ExportedProjectExportFile:
         s"Exported sbt project file name scalaVersion '${fileName.scalaVersion}' does not match payload scalaVersion '${payload.scalaVersion}' in $path"
       )
     ExportedProjectExportFile(
-      payload = payload,
+      payload = payload.copy(externalDependencies = payload.externalDependencies.flatMap(_.splitByArtifact)),
       exportedProjectId = fileName.projectId,
       exportedScalaVersion = fileName.scalaVersion,
       platform = ExportedPlatform.fromBase(payload.base)
@@ -141,8 +141,26 @@ case class DependencyExport(
     configurations: Option[String], // provided, test ..
     excludes: Seq[DependencyExcludeExport],
     crossVersion: String, // "binary", "full", "none", etc.
-    platformOpt: Option[String] = None // "js", "native", or None (JVM)
-) derives JsonRW
+    platformOpt: Option[String] = None, // "js", "native", or None (JVM)
+    artifacts: Seq[DependencyArtifactExport] = Seq.empty // explicit ones, e.g. from `classifier`. Empty means the main JAR
+) derives JsonRW {
+
+  /** One dependency for each artifact that goes on the classpath, e.g. not the sources from `withSources()`. */
+  def splitByArtifact: Seq[DependencyExport] = {
+    val used = artifacts.filterNot(a => a.classifier.exists(Set("sources", "javadoc").contains))
+    if used.isEmpty then Seq(copy(artifacts = Seq.empty))
+    else used.map(a => copy(artifacts = if a.isMain then Seq.empty else Seq(a)))
+  }
+}
+
+case class DependencyArtifactExport(
+    name: String,
+    artifactType: String, // jar, test-jar ..
+    extension: String,
+    classifier: Option[String] // tests, sources ..
+) derives JsonRW {
+  def isMain: Boolean = classifier.isEmpty && extension == "jar"
+}
 
 case class DependencyExcludeExport(
     organization: String, // groupId
