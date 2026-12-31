@@ -102,6 +102,8 @@ abstract class DederModule {
   root: String(rootValidation) = id
 
   /// Source directories, relative to module root. Defaults to `src`.
+  /// Other layouts than `default` replace that `src` with their own directories. To add one named `src`, write
+  /// `sources { "src" }`, not `sources = new Listing { "src" }`. Same for `resources`.
   sources: Listing<String> = new Listing { "src" }
 
   /// Module dependencies
@@ -732,11 +734,11 @@ const function javaModules(
         sources = new Listing {
           cfg.mainScalaSrcBase
           ...(cfg.mainExtraSrc)
-          for (s in _template.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_template.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.mainResources
-          for (r in _template.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_template.resources, "resources", cfg.mainResources.toList())
         }
       }
       test = (_testTemplate) {
@@ -745,11 +747,11 @@ const function javaModules(
         sources = new Listing {
           cfg.testScalaSrcBase
           ...(cfg.testExtraSrc)
-          for (s in _testTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_testTemplate.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.testResources
-          for (r in _testTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_testTemplate.resources, "resources", cfg.mainResources.toList())
         }
         moduleDeps {
           main
@@ -812,11 +814,11 @@ const function scalaModulesWithTestId(
               "\(cfg.mainScalaSrcBase)-\(prefix)"
             }
           }
-          for (s in _template.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_template.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.mainResources
-          for (r in _template.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_template.resources, "resources", cfg.mainResources.toList())
         }
       }
       test = (_testTemplate) {
@@ -833,11 +835,11 @@ const function scalaModulesWithTestId(
               "\(cfg.testScalaSrcBase)-\(prefix)"
             }
           }
-          for (s in _testTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_testTemplate.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.testResources
-          for (r in _testTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_testTemplate.resources, "resources", cfg.mainResources.toList())
         }
         moduleDeps {
           main
@@ -883,11 +885,11 @@ const function scalaJsModules(
               "\(cfg.mainScalaSrcBase)-\(prefix)"
             }
           }
-          for (s in _template.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_template.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.mainResources
-          for (r in _template.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_template.resources, "resources", cfg.mainResources.toList())
         }
       }
       test = (_testTemplate) {
@@ -904,11 +906,11 @@ const function scalaJsModules(
               "\(cfg.testScalaSrcBase)-\(prefix)"
             }
           }
-          for (s in _testTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_testTemplate.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.testResources
-          for (r in _testTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_testTemplate.resources, "resources", cfg.mainResources.toList())
         }
         moduleDeps {
           main
@@ -954,11 +956,11 @@ const function scalaNativeModules(
               "\(cfg.mainScalaSrcBase)-\(prefix)"
             }
           }
-          for (s in _template.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_template.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.mainResources
-          for (r in _template.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_template.resources, "resources", cfg.mainResources.toList())
         }
       }
       test = (_testTemplate) {
@@ -975,11 +977,11 @@ const function scalaNativeModules(
               "\(cfg.testScalaSrcBase)-\(prefix)"
             }
           }
-          for (s in _testTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_testTemplate.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.testResources
-          for (r in _testTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_testTemplate.resources, "resources", cfg.mainResources.toList())
         }
         moduleDeps {
           main
@@ -1129,14 +1131,14 @@ const function crossModules(
             cfg.versionStyle,
             sv,
           )
-          for (s in _template.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_template.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.mainResources
           when (sharedPrefix != null) {
             for (r in cfg.mainResources) { "shared/\(r)" }
           }
-          for (r in _template.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_template.resources, "resources", cfg.mainResources.toList())
         }
       }
       jvm_test = (_testTemplate) {
@@ -1151,14 +1153,14 @@ const function crossModules(
             cfg.versionStyle,
             sv,
           )
-          for (s in _testTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_testTemplate.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.testResources
           when (sharedPrefix != null) {
             for (r in cfg.testResources) { "shared/\(r)" }
           }
-          for (r in _testTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_testTemplate.resources, "resources", cfg.mainResources.toList())
         }
         moduleDeps {
           jvm
@@ -1176,14 +1178,14 @@ const function crossModules(
             cfg.versionStyle,
             sv,
           )
-          for (s in _jsTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_jsTemplate.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.mainResources
           when (sharedPrefix != null) {
             for (r in cfg.mainResources) { "shared/\(r)" }
           }
-          for (r in _jsTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_jsTemplate.resources, "resources", cfg.mainResources.toList())
         }
       }
       js_test = (_jsTestTemplate) {
@@ -1198,14 +1200,14 @@ const function crossModules(
             cfg.versionStyle,
             sv,
           )
-          for (s in _jsTestTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_jsTestTemplate.sources, "src", List(cfg.testScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.testResources
           when (sharedPrefix != null) {
             for (r in cfg.testResources) { "shared/\(r)" }
           }
-          for (r in _jsTestTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_jsTestTemplate.resources, "resources", cfg.testResources.toList())
         }
         moduleDeps {
           js
@@ -1223,14 +1225,14 @@ const function crossModules(
             cfg.versionStyle,
             sv,
           )
-          for (s in _nativeTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_nativeTemplate.sources, "src", List(cfg.mainScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.mainResources
           when (sharedPrefix != null) {
             for (r in cfg.mainResources) { "shared/\(r)" }
           }
-          for (r in _nativeTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_nativeTemplate.resources, "resources", cfg.mainResources.toList())
         }
       }
       native_test = (_nativeTestTemplate) {
@@ -1245,14 +1247,14 @@ const function crossModules(
             cfg.versionStyle,
             sv,
           )
-          for (s in _nativeTestTemplate.sources) { when (s != "src") { s } }
+          ...I.addedDirs(_nativeTestTemplate.sources, "src", List(cfg.testScalaSrcBase))
         }
         resources = new Listing {
           ...cfg.testResources
           when (sharedPrefix != null) {
             for (r in cfg.testResources) { "shared/\(r)" }
           }
-          for (r in _nativeTestTemplate.resources) { when (r != "resources") { r } }
+          ...I.addedDirs(_nativeTestTemplate.resources, "resources", cfg.testResources.toList())
         }
         moduleDeps {
           native

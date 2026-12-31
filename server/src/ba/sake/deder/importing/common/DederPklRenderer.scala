@@ -540,7 +540,8 @@ object DederPklRenderer {
     }.unzip
     val body = whens(first) ++ common.flatten ++ whens(rest)
     if body.isEmpty then { if isNew then Seq(s"$name = new Listing {}") else Seq.empty }
-    else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++ body.map(l => s"  $l") ++ Seq("}")
+    else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++
+        (if isNew then SharedListings.replacing(name, body) else body).map(l => s"  $l") ++ Seq("}")
   }
 
   /** True for `versions`, out of `allVersions`. */

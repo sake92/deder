@@ -3,6 +3,12 @@ package ba.sake.deder.importing.common
 /** Finds what the listings of an imported build have in common, so it can be written once. */
 object SharedListings {
 
+  /** Items for `name = new Listing { ... }`. The schema takes the default directory, if it's the first one, for "not set",
+    * so a directory with that name must come after it.
+    */
+  def replacing(name: String, items: Seq[String]): Seq[String] =
+    items.headOption.filter(i => Map("sources" -> "\"src\"", "resources" -> "\"resources\"").get(name).contains(i)).toSeq ++ items
+
   /** For fewer lines than this, sharing isn't worth it. */
   val MinSavedLines = 6
 

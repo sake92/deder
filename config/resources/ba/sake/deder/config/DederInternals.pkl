@@ -80,6 +80,13 @@ const function crossPlatformSources(baseDir: String, platformDir: String, extraS
   }
 
 /// Resolves layout-specific directory paths for Create*Modules helpers.
+/// Directories that a template adds to those of its layout. A template's listing starts with `defaultDir` (`src` or
+/// `resources`), which only the default layout uses. The same name after it was added by the user.
+const function addedDirs(dirs: Listing<String>, defaultDir: String, layoutDirs: List<String>): List<String> =
+  let (all = dirs.toList())
+  let (added = if (all.firstOrNull == defaultDir) all.drop(1) else all)
+    added.filter((dir) -> !layoutDirs.contains(dir))
+
 class LayoutConfig {
   mainScalaSrcBase: String
   testScalaSrcBase: String
