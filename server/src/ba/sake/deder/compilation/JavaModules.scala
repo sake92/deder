@@ -13,9 +13,15 @@ object JavaModules {
 
   def isModuleInfo(file: os.Path): Boolean = file.last == "module-info.java"
 
-  /** Whether javac can compile `module-info.java` for this `javaVersion`, together with the other sources. */
-  def isSupportedBy(javaVersion: Option[String]): Boolean =
-    javaVersion.forall(JdkUtils.getVersion(_) >= MinJavaVersion)
+  private val SourceVersionOptions = Set("--release", "-source", "--source")
+
+  /** Whether javac can compile `module-info.java` for the module's Java version, together with the other sources. */
+  def isSupportedBy(javaVersion: Option[String], javacOptions: Seq[String]): Boolean = {
+    val fromOptions = javacOptions.zip(javacOptions.drop(1)).collectFirst {
+      case (name, version) if SourceVersionOptions(name) => version
+    }
+    javaVersion.orElse(fromOptions).forall(JdkUtils.getVersion(_) >= MinJavaVersion)
+  }
 
   /** The `--module-path` option with the modules of the classpath. A module sees only those: the classes on the classpath
     * are hidden from it. Nothing if `javacOptions` already have it.

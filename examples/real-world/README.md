@@ -19,7 +19,7 @@ plugin sets isn't counted, although the imported build has it.
 | [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 | 2648 | 2648 |
 | [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 1997 | 2277, without 4 suites | |
 | [Gson](gson/deder.pkl) | Maven | 1620 | 214 | 4980, without 1 suite and the Java modules test | |
-| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 | 6967, without 1 suite | |
+| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 | 6989 | |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 | 630 | 210 with one of the 3 Scala versions |
 | [scalachess](scalachess/deder.pkl) | sbt | 86 | 197 | 1154 | |
 | [Ox](ox/deder.pkl) | sbt | 202 | 369 | 2007, without 1 suite | 2018 |

@@ -80,7 +80,7 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
     // for an older Java version `module-info.java` is compiled separately, like libraries for Java 8 do it
     val (sources, separateModuleInfos) =
       if isTest then (plainSources, Seq.empty)
-      else if JavaModules.isSupportedBy(javaVersion) then (allSources, Seq.empty)
+      else if JavaModules.isSupportedBy(javaVersion, javacOptions) then (allSources, Seq.empty)
       else (plainSources, moduleInfos)
     val modulePathOptions =
       if isTest || moduleInfos.isEmpty then Seq.empty

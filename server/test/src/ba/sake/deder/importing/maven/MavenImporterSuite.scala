@@ -456,6 +456,52 @@ class MavenImporterSuite extends FunSuite {
     )
   }
 
+  test("source and target are kept if the code uses packages that --release hides") {
+    val dir = os.temp.dir()
+    def imported(code: String, configuration: String) = {
+      os.write.over(dir / "src/main/java/A.java", code, createFolders = true)
+      val xml = withPlugins(
+        project("lib", "", ""),
+        s"<plugin><artifactId>maven-compiler-plugin</artifactId><configuration>$configuration</configuration></plugin>"
+      ).replace(root.toString, dir.toString)
+      val m = new MavenProjectAnalyzer(dir).analyze(EffectivePom.parse(projects(xml))).modules.head
+      (m.javaVersion, m.javacOptions)
+    }
+    val sourceAndTarget =
+      """<source>1.8</source><target>1.8</target>
+        |<compilerArgs><arg>-J--add-exports=a/b=c</arg><arg>-sourcepath</arg><arg>x</arg><arg>-Xlint</arg></compilerArgs>""".stripMargin
+    val unsafe = "class A { sun.misc.Unsafe unsafe; }"
+    assertEquals(imported(unsafe, sourceAndTarget), (None, Seq("-Xlint", "-source", "8", "-target", "8")))
+    assertEquals(imported("class A {}", sourceAndTarget), (Some("8"), Seq("-Xlint")))
+    assertEquals(imported(unsafe, "<release>8</release>"), (Some("8"), Seq.empty))
+  }
+
+  test("executions that compile module-info.java are left to Deder") {
+    val dir = os.temp.dir()
+    os.write(dir / "src/main/java/module-info.java", "module lib {}", createFolders = true)
+    def execution(id: String, configuration: String) =
+      s"""<execution><id>$id</id><goals><goal>compile</goal></goals>
+         |<configuration><release>9</release>$configuration</configuration></execution>""".stripMargin
+    val sameSources = s"<compileSourceRoots><compileSourceRoot>$root/src/main/java</compileSourceRoot></compileSourceRoots>"
+    val xml = withPlugins(
+      project("lib", "", ""),
+      s"""<plugin><artifactId>maven-compiler-plugin</artifactId><executions>
+         |  <execution><id>default-compile</id><goals><goal>compile</goal></goals><configuration><release>8</release></configuration></execution>
+         |  ${execution("included", "<includes><include>module-info.java</include></includes>")}
+         |  ${execution("all", s"$sameSources<multiReleaseOutput>true</multiReleaseOutput>")}
+         |  ${execution("other", "")}
+         |</executions></plugin>""".stripMargin
+    ).replace(root.toString, dir.toString)
+    val analyzer = new MavenProjectAnalyzer(dir)
+    val m = analyzer.analyze(EffectivePom.parse(projects(xml))).modules.head
+    assertEquals(m.javaVersion, Some("8"))
+    assertEquals(m.multiReleaseSources, Seq.empty)
+    assertEquals(
+      analyzer.warnings,
+      Seq("lib: skipped execution 'other' of maven-compiler-plugin: Deder runs only the default one")
+    )
+  }
+
   test("multiReleaseSources are found when default-compile is disabled") {
     val dir = os.temp.dir()
     try {

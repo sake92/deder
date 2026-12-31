@@ -85,10 +85,12 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     val boms = bomsOf.flatten.distinct.flatMap(readBom).map(b => b.coordinate -> b).toMap
     val managed = modules.zip(bomsOf).map((p, coordinates) => ManagedVersions.of(p, coordinates.flatMap(boms.get)))
 
+    // for all modules: such builds often also use newer APIs, after checking that they exist
+    val buildNeedsSourceAndTarget = modules.exists(usesHiddenPackages)
     val localIds = projects.map(p => (p.groupId, p.artifactId)).toSet
     val moduleDefs = modules.zip(managed).zip(varNames).zip(ids).map { case (((p, m), varName), id) =>
       val forced = forcedLibraries(p, m, modules.zip(managed)).filterNot(localIds.contains)
-      analyzeModule(p, varName, id, reactor, m, forcedVersions(p, m, forced))
+      analyzeModule(p, varName, id, reactor, m, forcedVersions(p, m, forced), buildNeedsSourceAndTarget)
     }
     val repositories = projects
       .flatMap(_.repositories)
@@ -145,7 +147,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       id: String,
       reactor: Map[(String, String), String],
       managed: ManagedVersions,
-      forcedVersions: Seq[String]
+      forcedVersions: Seq[String],
+      buildNeedsSourceAndTarget: Boolean
   ): MavenModuleDef = {
     val base = p.baseDir.get
     val root = base.relativeTo(projectRoot).toString match {
@@ -218,10 +221,13 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       warn(s"${p.artifactId}: TestNG tests are not supported by Deder, they won't run")
 
     val compiler = compilerPlugin(p)
-    val mainJavacOptions = compiler.toSeq.flatMap(javacOptions)
+    val javaVersion = detectJavaVersion(p)
+    val keepsSourceAndTarget = buildNeedsSourceAndTarget && !usesRelease(p)
+    val mainJavacOptions = compiler.toSeq.flatMap(javacOptions) ++
+      javaVersion.filter(_ => keepsSourceAndTarget).toSeq.flatMap(v => Seq("-source", v, "-target", v))
     val (multiReleaseExecutions, multiReleaseSources) =
       findMultiReleaseSources(p, base, buildDir, mainJavacOptions).unzip
-    warnAdditionalExecutions(p, except = multiReleaseExecutions.toSet)
+    warnAdditionalExecutions(p, except = multiReleaseExecutions.toSet ++ moduleInfoExecutions(p).map(_.id))
     val scalaPlugin = p.plugins.find(_.artifactId == "scala-maven-plugin")
 
     val (extraSources, extraTestSources) = {
@@ -256,8 +262,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       id = id,
       root = root,
       scalaVersion = scalaVersion,
-      javaVersion = detectJavaVersion(p),
-      testJavaVersion = detectTestJavaVersion(p).filterNot(detectJavaVersion(p).contains),
+      javaVersion = javaVersion.filterNot(_ => keepsSourceAndTarget),
+      testJavaVersion = detectTestJavaVersion(p).filterNot(javaVersion.contains),
       javacOptions = mainJavacOptions,
       multiReleaseSources = multiReleaseSources,
       scalacOptions = scalaPlugin.toSeq.flatMap(pl => pl.configTexts("args", "arg") ++ pl.configTexts("addScalacArgs")),
@@ -317,6 +323,16 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     findJavaVersion(configs, Seq("release", "target", "source"), p)
   }
 
+  private def usesRelease(p: PomProject): Boolean =
+    findJavaVersion(compilerPlugin(p).toSeq.flatMap(_.configurations), Seq("release"), p).isDefined
+
+  /** Whether the code uses packages of the JDK that `javac --release 8` hides, but `-source 8 -target 8` doesn't. */
+  private def usesHiddenPackages(p: PomProject): Boolean =
+    !usesRelease(p) && detectJavaVersion(p).flatMap(_.toIntOption).exists(_ <= 8) &&
+      p.sourceDirectory.map(os.Path(_)).filter(os.exists).exists { dir =>
+        os.walk.stream(dir).filter(f => f.ext == "java" && os.isFile(f)).exists(f => HiddenPackages.findFirstIn(os.read(f)).isDefined)
+      }
+
   private def detectTestJavaVersion(p: PomProject): Option[String] = {
     val compiler = compilerPlugin(p).toSeq
     val testExecutions = compiler.flatMap(_.executions).filter(_.goals.contains("testCompile")).flatMap(_.configuration)
@@ -340,7 +356,25 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     val args = compiler.configTexts("compilerArgs", "arg")
     val single = compiler.configText("compilerArgument").toSeq
     val parameters = Option.when(compiler.configText("parameters").contains("true"))("-parameters")
+    // `-J` options are for a separate javac process, see MavenJvmConfig. Deder passes all sources, not `-sourcepath`.
+    val sourcePath = args.zip(args.drop(1)).collect { case ("-sourcepath", path) => path }
     (args ++ single ++ parameters).distinct
+      .filterNot(o => o.startsWith("-J") || o == "-sourcepath" || sourcePath.contains(o))
+  }
+
+  /** Executions that add the `module-info.class` for Java 9, after everything is compiled for an older version. Deder does
+    * that itself. They can also compile the other main sources again.
+    */
+  private def moduleInfoExecutions(p: PomProject): Seq[PomExecution] = {
+    val mainDir = p.sourceDirectory.filter(d => os.exists(os.Path(d) / "module-info.java"))
+    p.plugin("maven-compiler-plugin").toSeq.flatMap(_.additionalExecutions("compile")).filter { execution =>
+      mainDir.exists { dir =>
+        def texts(path: String*) = execution.configuration.toSeq.flatMap(PomDom.pathAll(_, path)).flatMap(PomDom.text)
+        val sources = texts("compileSourceRoots", "compileSourceRoot")
+        (sources.isEmpty || sources == Seq(dir)) &&
+        (sources.nonEmpty || texts("includes", "include").exists(_.endsWith("module-info.java")))
+      }
+    }
   }
 
   /** Executions of the compiler plugin for a multi-release JAR, by id, with what they compile. */
@@ -353,7 +387,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     for
       plugin <- p.plugin("maven-compiler-plugin").toSeq
       execution <- plugin.additionalExecutions("compile")
-      if !execution.phase.contains("none") && execution.isMultiRelease
+      if !execution.phase.contains("none") && execution.isMultiRelease && !moduleInfoExecutions(p).contains(execution)
       config <- execution.configuration
       release <- PomDom.childText(config, "release")
       if release.toIntOption.exists(_ >= 9)
@@ -454,7 +488,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     unresolved.foreach { (name, value) =>
       warn(s"${p.artifactId}: skipped system property $name of maven-surefire-plugin: can't resolve $value")
     }
-    (args ++ properties.map((name, value) => s"-D$name=$value")).map(relativePaths(_, base))
+    (TestModuleOptions.forClasspath(args) ++ properties.map((name, value) => s"-D$name=$value")).map(relativePaths(_, base))
   }
 
   /** The effective POM has absolute paths. Tests start in the root of their module, so make those inside the project
@@ -555,6 +589,9 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
 }
 
 object MavenProjectAnalyzer {
+
+  private val HiddenPackages = """\b(sun\.misc|sun\.reflect|com\.sun\.nio\.file)\.""".r
+
 
   private val ImportRegex = """(?m)^\s*import\s+(?:static\s+)?([\w.]+)""".r
   private val JUnit4Imports = Set("org.junit.Test", "org.junit.runner.RunWith")

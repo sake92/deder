@@ -43,6 +43,18 @@ class MavenJvmConfigSuite extends FunSuite {
     assertEquals(imported(Some(jvmConfig), Some(complete)), (None, Some(complete)))
   }
 
+  test("the -J options of maven-compiler-plugin are added to JAVA_OPTS") {
+    val args = options.map(o => s"<arg>-J$o</arg>").mkString + "<arg>-J-Xmx2g</arg><arg>-Xlint</arg>"
+    val pom =
+      s"""<project><groupId>a</groupId><artifactId>b</artifactId><version>1</version><build><plugins><plugin>
+         |<artifactId>maven-compiler-plugin</artifactId>
+         |<configuration><compilerArgs>$args</compilerArgs></configuration>
+         |</plugin></plugins></build></project>""".stripMargin
+    val root = os.temp.dir()
+    assert(MavenJvmConfig.importTo(root, EffectivePom.parse(pom)).isDefined)
+    assertEquals(os.read(root / ".deder/server.properties"), s"JAVA_OPTS=${options.mkString(" ")}\n")
+  }
+
   test("nothing is written without such options") {
     assertEquals(imported(None, None), (None, None))
     assertEquals(imported(Some("-Xmx2g\n"), None), (None, None))

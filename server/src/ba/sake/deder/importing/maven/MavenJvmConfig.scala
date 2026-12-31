@@ -3,8 +3,8 @@ package ba.sake.deder.importing.maven
 import java.io.StringReader
 import java.util.Properties
 
-/** JVM options that javac plugins like Error Prone need, from `.mvn/jvm.config`. Javac runs in the Deder server, so they
-  * go to `JAVA_OPTS` in `.deder/server.properties`.
+/** JVM options that javac plugins like Error Prone need, from `.mvn/jvm.config` and the `-J` options of
+  * `maven-compiler-plugin`. Javac runs in the Deder server, so they go to `JAVA_OPTS` in `.deder/server.properties`.
   */
 object MavenJvmConfig {
 
@@ -19,13 +19,24 @@ object MavenJvmConfig {
     }.distinct
   }
 
+  /** JVM options for a forked javac, e.g. `-J--add-exports=...`. */
+  private[maven] def compilerOptions(projects: Seq[PomProject]): Seq[String] =
+    for
+      project <- projects
+      plugin <- project.plugin("maven-compiler-plugin").toSeq
+      arg <- plugin.configElements("compilerArgs", "arg").flatMap(PomDom.text)
+      if arg.startsWith("-J")
+      option <- moduleAccessOptions(arg.stripPrefix("-J"))
+    yield option
+
   /** Adds the options to `.deder/server.properties`.
     * @return
     *   what the user has to do
     */
-  def importTo(projectRoot: os.Path): Option[String] = {
+  def importTo(projectRoot: os.Path, projects: Seq[PomProject] = Seq.empty): Option[String] = {
     val jvmConfig = projectRoot / ".mvn/jvm.config"
-    val options = if os.exists(jvmConfig) then moduleAccessOptions(os.read(jvmConfig)) else Seq.empty
+    val configOptions = if os.exists(jvmConfig) then moduleAccessOptions(os.read(jvmConfig)) else Seq.empty
+    val options = (configOptions ++ compilerOptions(projects)).distinct
     val serverProperties = projectRoot / ".deder/server.properties"
     val existing = if os.exists(serverProperties) then os.read(serverProperties) else ""
     val properties = new Properties()
@@ -36,13 +47,13 @@ object MavenJvmConfig {
     if missing.isEmpty then None
     else if javaOpts.nonEmpty then
       Some(
-        s"Javac needs options from .mvn/jvm.config. Add them to `JAVA_OPTS` in .deder/server.properties and run `deder shutdown`: ${missing.mkString(" ")}"
+        s"Javac needs JVM options that the Maven build sets. Add them to `JAVA_OPTS` in .deder/server.properties and run `deder shutdown`: ${missing.mkString(" ")}"
       )
     else {
       val separator = if existing.isEmpty || existing.endsWith("\n") then "" else "\n"
       os.write.over(serverProperties, s"$existing${separator}JAVA_OPTS=${missing.mkString(" ")}\n", createFolders = true)
       Some(
-        "Added the options that javac needs from .mvn/jvm.config to `JAVA_OPTS` in .deder/server.properties. " +
+        "Added the JVM options that the Maven build sets for javac to `JAVA_OPTS` in .deder/server.properties. " +
           "Run `deder shutdown` before you build, so that the server uses them."
       )
     }
