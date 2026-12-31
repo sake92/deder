@@ -40,7 +40,7 @@ local const springPetclinic = new CreateJavaModules {
         new PomLicense { name = "Apache License, Version 2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0" }
       }
       developers {
-        new PomDeveloper { id = "Spring"; name = "Spring"; email = "ask@spring.io" }
+        new PomDeveloper { name = "Spring"; email = "ask@spring.io" }
       }
     }
   }

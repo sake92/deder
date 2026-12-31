@@ -400,7 +400,7 @@ class DederPklRendererSuite extends FunSuite {
       Some(PublishInfo(
         organization = "com.example", artifactName = "myapp", version = "1.0.0",
         description = Some("A test app"), homepage = Some("https://example.com"),
-        developers = Seq(DeveloperDef("dev1", "Dev One", "dev1@example.com")),
+        developers = Seq(DeveloperDef(Some("dev1"), Some("Dev One"), Some("dev1@example.com"))),
         licenses = Seq(LicenseDef("MIT", "https://opensource.org/licenses/MIT")),
         scmInfo = None
       ))
@@ -1022,7 +1022,7 @@ class DederPklRendererSuite extends FunSuite {
   test("shared basePomSettings when multiple modules share same publish info") {
     val publish = PublishInfo("com.example", "mod1", "1.0.0",
       Some("desc"), Some("https://example.com"),
-      Seq(DeveloperDef("dev1", "Dev One", "dev1@example.com")),
+      Seq(DeveloperDef(Some("dev1"), Some("Dev One"), Some("dev1@example.com"))),
       Seq(LicenseDef("MIT", "https://opensource.org/licenses/MIT")),
       Some(ScmDef("https://github.com/eg", "scm:git:https://...", None)))
     val publish2 = publish.copy(artifactName = "mod2")

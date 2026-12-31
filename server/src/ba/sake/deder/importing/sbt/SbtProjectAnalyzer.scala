@@ -20,7 +20,6 @@ class SbtProjectAnalyzer(
         ServerNotification.logWarning(s"Left out sbt plugins, only sbt can build them: $ids")
       )
     }
-    warnIncompleteDevelopers(exportedSbtModules)
     var filteredDepCount = 0
 
     serverNotificationsLogger.add(ServerNotification.logInfo(s"Discovered ${exportedSbtModules.length} modules"))
@@ -293,7 +292,7 @@ class SbtProjectAnalyzer(
           version = pe.version,
           description = if (pe.description.nonEmpty) Some(pe.description) else None,
           homepage = pe.homepage,
-          developers = pe.developers.filter(isComplete).map(d => DeveloperDef(d.id, d.name, d.email)),
+          developers = pe.developers.flatMap(d => DeveloperDef.of(Some(d.id), Some(d.name), Some(d.email))),
           licenses = pe.licenses.map(l => LicenseDef(l.name, l.url)),
           scmInfo = pe.scmInfo.map(s => ScmDef(s.browseUrl, s.connection, s.devConnection))
         )
@@ -365,16 +364,6 @@ class SbtProjectAnalyzer(
         s"Left out `Test / javaOptions` of ${pe.id} that have paths of this machine, set them in deder.pkl yourself: ${local.map(shortened).mkString(" ")}"
       )
     portable
-  }
-
-  private def isComplete(d: DeveloperExport): Boolean =
-    Seq(d.id, d.name, d.email).forall(_.trim.nonEmpty)
-
-  private def warnIncompleteDevelopers(projects: Seq[ExportedProjectExportFile]): Unit = {
-    val names = projects.flatMap(_.developers).filterNot(isComplete).map { d =>
-      Seq(d.name, d.id).find(_.trim.nonEmpty).getOrElse("?")
-    }.distinct
-    if names.nonEmpty then warnOnce(s"Left out developers without an id, name or email: ${names.mkString(", ")}")
   }
 
   private val warned = scala.collection.mutable.Set.empty[String]

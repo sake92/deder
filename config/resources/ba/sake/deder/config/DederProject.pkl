@@ -180,10 +180,11 @@ class PomLicense {
   /// URL to the license text
   url: String(!isEmpty)
 }
+/// All properties are optional, like in Maven.
 class PomDeveloper {
-  id: String(!isEmpty)
-  name: String(!isEmpty)
-  email: String(!isEmpty)
+  id: String(!isEmpty)?
+  name: String(!isEmpty)?
+  email: String(!isEmpty)?
 }
 class PomScm {
   /// URL of the SCM repository, e.g. GitHub URL

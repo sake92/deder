@@ -482,14 +482,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     val deploySkipped = p.properties.get("maven.deploy.skip").contains("true") ||
       p.plugin("maven-deploy-plugin").flatMap(_.configText("skip")).contains("true")
     Option.when(!deploySkipped && (p.licenses.nonEmpty || p.distributionRepository.isDefined)) {
-      val developers = p.developers.flatMap { d =>
-        (d.id.orElse(d.name), d.name.orElse(d.id), d.email) match {
-          case (Some(id), Some(name), Some(email)) => Some(DeveloperDef(id, name, email))
-          case _ =>
-            warn(s"${p.artifactId}: skipped developer ${d.name.orElse(d.id).getOrElse("?")}: Deder needs id, name and email")
-            None
-        }
-      }
+      val developers = p.developers.flatMap(d => DeveloperDef.of(d.id, d.name, d.email))
       val licenses = p.licenses.flatMap {
         case PomLicense(Some(name), Some(url)) => Some(LicenseDef(name, url))
         case l =>

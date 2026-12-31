@@ -2,7 +2,7 @@ package ba.sake.deder.publish
 
 import scala.jdk.CollectionConverters.*
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader
-import ba.sake.deder.config.DederProject.PomSettings as PklPomSettings
+import ba.sake.deder.config.DederProject.{PomDeveloper, PomSettings as PklPomSettings}
 import ba.sake.deder.deps.Dependency
 
 class PomGeneratorSuite extends munit.FunSuite {
@@ -32,6 +32,12 @@ class PomGeneratorSuite extends munit.FunSuite {
       ),
       Seq("os-lib_3" -> Seq("com.lihaoyi:geny_3", "org.foo:bar"), "pprint_3" -> Seq.empty)
     )
+  }
+
+  test("developers are published without the properties they don't have") {
+    val settings = pomSettings.withDevelopers(java.util.List.of(new PomDeveloper(null, "No Email", null)))
+    val pom = PomGenerator.generate("com.example", "lib", "1.0.0", Seq.empty, settings, Seq.empty)
+    assert(clue(pom.replaceAll("\\s+", "")).contains("<developer><name>NoEmail</name></developer>"))
   }
 
   test("classifier and type of a dependency are published") {

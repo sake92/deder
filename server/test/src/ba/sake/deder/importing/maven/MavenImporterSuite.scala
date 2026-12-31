@@ -149,6 +149,7 @@ class MavenImporterSuite extends FunSuite {
          |      }
          |      developers {
          |        new PomDeveloper { id = "jd"; name = "John Doe"; email = "jd@example.com" }
+         |        new PomDeveloper { name = "No Email" }
          |      }
          |    }
          |    publishTo = new MavenRepo { id = "nexus"; url = "https://nexus.example.com/releases" }
@@ -196,7 +197,7 @@ class MavenImporterSuite extends FunSuite {
          |}
          |""".stripMargin
     )
-    assertEquals(analyzer.warnings, Seq("demo-core: skipped developer No Email: Deder needs id, name and email"))
+    assertEquals(analyzer.warnings, Seq.empty)
     assertEquals(analyzer.dependenciesMapped, 5)
   }
 

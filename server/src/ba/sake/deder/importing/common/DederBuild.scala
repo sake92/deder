@@ -137,7 +137,27 @@ case class PublishInfo(
     scmInfo: Option[ScmDef]
 )
 
-case class DeveloperDef(id: String, name: String, email: String)
+case class DeveloperDef(id: Option[String], name: Option[String], email: Option[String]) {
+
+  /** The `PomDeveloper` in `deder.pkl`, with only the properties that are set. */
+  def pkl: String = {
+    val properties = Seq("id" -> id, "name" -> name, "email" -> email).collect { case (property, Some(value)) =>
+      s"$property = ${PklStrings.literal(value)}"
+    }
+    s"new PomDeveloper { ${properties.mkString("; ")} }"
+  }
+}
+
+object DeveloperDef {
+
+  /** None if nothing is known about the developer. */
+  def of(id: Option[String], name: Option[String], email: Option[String]): Option[DeveloperDef] = {
+    def nonBlank(value: Option[String]) = value.map(_.trim).filter(_.nonEmpty)
+    val developer = DeveloperDef(nonBlank(id), nonBlank(name), nonBlank(email))
+    Option.when(developer != DeveloperDef(None, None, None))(developer)
+  }
+}
+
 case class LicenseDef(name: String, url: String)
 case class ScmDef(browseUrl: String, connection: String, devConnection: Option[String])
 case class RepositoryDef(url: String)

@@ -148,20 +148,15 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(depNames(dep("org.scala-native", "test-interface", Some("test"))), Seq.empty)
     }
 
-    test("developers without an email are left out, with one warning") {
-        val developers = Seq(DeveloperExport("jd", "John Doe", "jd@example.com", ""), DeveloperExport("before", "No Email", "", ""))
-        val modules = Seq("a", "b").map { id =>
-            val module = baseModule(id, (os.pwd / id).toString, id)
-            module.copy(payload = module.payload.copy(developers = developers))
-        }
-        val warnings = Seq.newBuilder[String]
-        val logger = new ServerNotificationsLogger({
-            case l: ServerNotification.Log if l.level == ServerNotification.LogLevel.WARNING => warnings += l.message
-            case _                                                                          => ()
-        })
-        val build = new SbtProjectAnalyzer(logger).analyze(modules.toIndexedSeq)
-        assertEquals(build.moduleGroups.flatMap(_.jvmModule.publish).map(_.developers.map(_.id)), Seq(Seq("jd"), Seq("jd")))
-        assertEquals(warnings.result(), Seq("Left out developers without an id, name or email: No Email"))
+    test("developers can be without an email") {
+        val module = baseModule("a", os.pwd.toString, "a")
+        val developers = Seq(DeveloperExport("jd", "John Doe", "jd@example.com", ""), DeveloperExport("before", "No Email", "", ""), DeveloperExport("", "", "", ""))
+        val withDevelopers = module.copy(payload = module.payload.copy(developers = developers))
+        val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(withDevelopers))
+        assertEquals(
+            build.moduleGroups.flatMap(_.jvmModule.publish).flatMap(_.developers),
+            Seq(DeveloperDef(Some("jd"), Some("John Doe"), Some("jd@example.com")), DeveloperDef(Some("before"), Some("No Email"), None))
+        )
     }
 
     test("preserves scalacOptions from ProjectExport") {
