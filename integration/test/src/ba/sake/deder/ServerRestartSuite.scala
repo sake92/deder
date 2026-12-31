@@ -47,8 +47,12 @@ class ServerRestartSuite extends BaseIntegrationSuite {
       try {
         val deadline = System.currentTimeMillis() + 120_000
         while !os.read(outFile).contains("SlowSuite") && System.currentTimeMillis() < deadline do Thread.sleep(50)
-        ProcessHandle.of(os.read(root / ".deder/server.lock").trim.toLong).orElseThrow().destroyForcibly()
+        val server = ProcessHandle.of(os.read(root / ".deder/server.lock").trim.toLong).orElseThrow()
+        val testJvms = server.children().toList
+        assert(!testJvms.isEmpty, "the tests should run in a separate JVM")
+        server.destroyForcibly()
         assert(command.waitFor(20_000), "the client should exit when the server is gone")
+        testJvms.forEach(_.onExit().get(20, java.util.concurrent.TimeUnit.SECONDS))
         assertEquals(command.exitCode(), 1, os.read(outFile))
         assert(clue(os.read(outFile)).contains("server stopped before the command finished"))
       } finally command.destroy()
