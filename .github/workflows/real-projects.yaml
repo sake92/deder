@@ -29,7 +29,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     outputs:
-      matrix: ${{ steps.projects.outputs.matrix }}
+      projects: ${{ steps.projects.outputs.names }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -42,8 +42,7 @@ jobs:
         run: |
           ruby -ryaml -rjson -e '
             only = ENV["ONLY"].to_s.split
-            projects = YAML.load_file(ARGV[0]).select { |name, _| only.empty? || only.include?(name) }
-            puts "matrix=#{projects.map { |name, p| { project: name, java: (p["java"] || 21).to_s } }.to_json}"
+            puts "names=#{YAML.load_file(ARGV[0]).keys.select { |name| only.empty? || only.include?(name) }.to_json}"
           ' scripts/real-projects.yaml >> "$GITHUB_OUTPUT"
       - name: Build JARs
         run: ./scripts/build-jars.sh
@@ -66,7 +65,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.build.outputs.matrix) }}
+        project: ${{ fromJSON(needs.build.outputs.projects) }}
     env:
       # Google's mirror first, as in setup-deder: Maven Central rate-limits GitHub runners.
       # No setup-deder here: it restores a coursier cache, and these builds should start with an empty one.
@@ -76,7 +75,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
-          java-version: ${{ matrix.java }}
+          java-version: '25' # Guava needs it
       - uses: sbt/setup-sbt@v1 # for the sbt projects
         with:
           sbt-runner-version: 1.12.11

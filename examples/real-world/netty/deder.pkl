@@ -1198,7 +1198,7 @@ local const nettyHandler = new CreateJavaModules {
     }
     deps {
       "org.mockito:mockito-core:4.11.0"
-      "software.amazon.cryptools:AmazonCorrettoCryptoProvider:2.5.0,classifier=osx-aarch_64"
+      "software.amazon.cryptools:AmazonCorrettoCryptoProvider:2.5.0,classifier=linux-x86_64"
       "org.junit.jupiter:junit-jupiter-api:5.14.3"
       "org.junit.jupiter:junit-jupiter-engine:5.14.3"
       "org.junit.jupiter:junit-jupiter-params:5.14.3"
@@ -3272,7 +3272,7 @@ local const nettyTestsuiteJpms = new CreateJavaModules {
     }
     deps {
       "io.netty:netty-tcnative-classes:2.0.87.Final"
-      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final,classifier=osx-aarch_64"
+      "io.netty:netty-tcnative-boringssl-static:2.0.87.Final,classifier=linux-x86_64"
       "org.bouncycastle:bcpkix-jdk18on"
       "org.bouncycastle:bcprov-jdk18on"
     }

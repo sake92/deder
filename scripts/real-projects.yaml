@@ -1,7 +1,6 @@
 # Open source projects that ./scripts/test-real-project.sh imports, compiles and tests, also weekly in CI.
 #
 # minTests:       how many tests must pass at least, update it together with `commit`
-# java:           the Java version that the build needs, if not 21
 # testModules:    modules whose tests to run, if not all of them, and why
 # excludeSuites:  test suites to leave out, and why
 # excludeModules: modules whose tests to leave out, and why
@@ -131,8 +130,7 @@ jackson-databind:
 guava:
   repo: google/guava
   commit: 99277fa333cc151bdb03a66b27da27ed53a3ecb7
-  java: 25
-  minTests: 900000
+  minTests: 1450000
 
 netty:
   repo: netty/netty
@@ -143,3 +141,14 @@ netty:
     netty-common-test: fast, needs no network
     netty-buffer-test: fast, needs no network
     netty-codec%-test: fast, needs no network
+  excludeSuites:
+    "%.NativeImageHandlerMetadataTest": leaves out test classes only when they are in Maven's directory
+  linuxNames:
+    osx-aarch_64: linux-x86_64
+  tweaks:
+    - why: needs the module names that a Maven plugin adds to the JARs of the other modules
+      file: deder.pkl
+      replace: |2
+          nettyTestsuiteJpms.main
+          nettyTestsuiteJpms.test
+      with: ""
