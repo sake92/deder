@@ -192,6 +192,26 @@ jars {
 - It is not published: the POM of a published module can't refer to a local file.
   Publish the JAR to a repository (see [Custom Repositories](/reference/repositories.html)) if consumers need it.
 
+## What if a dependency needs a library that is a module in my build?
+
+Then only the module is used, like in Maven and sbt. For example, `jimfs` needs a released `guava`, but this build has its own:
+
+```pkl
+local const guava = new JavaModule {
+  id = "guava"
+  pomSettings { groupId = "com.google.guava"; artifactId = "guava" /* ... */ }
+}
+local const guavaTests = new JavaTestModule {
+  id = "guava-tests"
+  moduleDeps { guava }
+  deps { "com.google.jimfs:jimfs:1.3.1" }
+}
+```
+
+The released `guava` JAR isn't on the classpath of `guava-tests`, whatever its version.
+Deder compares the published name: `groupId` and `artifactId` in `pomSettings`, with the Scala version and platform suffix.
+Modules that don't depend on `guava` still get the JAR.
+
 ## Advanced declarations
 
 Deder passes dependency strings to Coursier's parser (`DependencyParser.parse`), so you can use advanced declarations like:

@@ -11,8 +11,7 @@ import ba.sake.deder.config.CredentialsParser
 import ba.sake.deder.core.{*, given}
 import ba.sake.deder.jvm.*
 import ba.sake.deder.compilation.MultiRelease
-import dependency.ScalaVersion
-import ba.sake.deder.deps.{Dependency, DependencyJars, ForcedVersions}
+import ba.sake.deder.deps.{Dependency, DependencyJars, ForcedVersions, ModuleLibrary}
 import ba.sake.deder.zinc.JavacOptions
 import java.io.File
 import javax.tools.ToolProvider
@@ -61,22 +60,12 @@ class PublishTasks(coreTasks: CoreTasks) extends StrictLogging {
           if jm.publish && pom == null then
             throw RuntimeException(s"POM settings are not set for ${jm.id}, but publish is enabled")
           Option(pom).map { pom =>
-            val finalArtifactId = jm match {
-              case m: ScalaJsModule =>
-                s"${pom.artifactId}_sjs${ScalaVersion.jsBinary(m.scalaJsVersion).get}_${ScalaVersion.binary(m.scalaVersion)}"
-              case m: ScalaNativeModule =>
-                s"${pom.artifactId}_native${ScalaVersion.nativeBinary(m.scalaNativeVersion).get}_${ScalaVersion.binary(m.scalaVersion)}"
-              case m: ScalaModule =>
-                s"${pom.artifactId}_${ScalaVersion.binary(m.scalaVersion)}"
-              case _ =>
-                pom.artifactId
-            }
             val resolvedVersion =
               if pom.version != null then pom.version
               else detectGitVersion()
             PomSettings(
               groupId = pom.groupId,
-              artifactId = finalArtifactId,
+              artifactId = ModuleLibrary.artifactId(jm, pom.artifactId),
               version = resolvedVersion
             )
           }
