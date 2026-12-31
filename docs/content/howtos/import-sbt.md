@@ -48,6 +48,8 @@ deder exec -t test
 | `resolvers` | `repositories` |
 | `organization`, `version`, `licenses`, `developers`, `scmInfo`, ... | `pomSettings` |
 
+If something behaves differently than in sbt, see [Coming from sbt](/howtos/coming-from-sbt.html).
+
 ## What to do yourself
 
 - **`mainClass`, and `javaOptions` for running the app** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.

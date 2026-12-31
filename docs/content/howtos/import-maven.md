@@ -98,6 +98,11 @@ starts with them. If you already have `JAVA_OPTS` there, the import doesn't chan
 
 `.deder` is usually ignored by Git, so other developers and CI need the same line in their `.deder/server.properties`.
 
+## Differences from Maven
+
+If something behaves differently than in Maven, e.g. more tests run, see
+[Coming from Maven](/howtos/coming-from-maven.html).
+
 ## What is not mapped
 
 The import warns about what it skips, including `excludes` and `testExcludes` of `maven-compiler-plugin`: Deder compiles
