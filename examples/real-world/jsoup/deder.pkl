@@ -12,7 +12,7 @@ local const jsoup = new CreateJavaModules {
     multiReleaseSources {
       ["11"] {
         sources {
-          "src/main/java11/org"
+          "src/main/java11"
         }
       }
     }

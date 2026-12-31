@@ -24,4 +24,5 @@ Another Deder module must have its own `module-info.java` to be required.
   of a test module is ignored.
 - **API docs** are also made without `module-info.java`.
 - To set the module path yourself, add `--module-path` to `javacOptions`.
-- `module-info.java` in [`multiReleaseSources`](/howtos/multi-release-jars.html) is not supported.
+- **In a multi-release JAR**, `module-info.java` can also be in the sources for a newer Java version, see
+  [multi-release JARs](/howtos/multi-release-jars.html#java-modules). Other Deder modules can't require such a module.

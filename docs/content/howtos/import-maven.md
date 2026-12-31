@@ -37,7 +37,7 @@ children inherit.
 | `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`), also of the test module |
 | `source` and `target` without `release`, if a module for Java 8 uses hidden packages like `sun.misc` | `-source` and `-target` in `javacOptions` of all modules, because `javaVersion` hides these packages |
 | `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
-| executions of `maven-compiler-plugin` with `multiReleaseOutput`         | `multiReleaseSources`, see [multi-release JARs](/howtos/multi-release-jars.html). A `module-info.java` there is left out, with a warning |
+| executions of `maven-compiler-plugin` with `multiReleaseOutput`         | `multiReleaseSources`, see [multi-release JARs](/howtos/multi-release-jars.html). |
 | `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build |
 | Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module. Options for the project's own Java module are changed for the classpath |
 | Surefire's `environmentVariables`                                      | `forkEnv` of the test module                                 |

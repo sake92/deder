@@ -75,4 +75,9 @@ class JavaModulesSuite extends FunSuite {
       Seq(oldJavassist, lib, javassist)
     )
   }
+
+  test("the module's name is found") {
+    assertEquals(JavaModules.moduleName("/* module a { */\n@Deprecated open module b.c {\n}"), Some("b.c"))
+    assertEquals(JavaModules.moduleName("module d{}"), Some("d"))
+  }
 }

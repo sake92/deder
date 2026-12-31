@@ -604,12 +604,9 @@ class MavenImporterSuite extends FunSuite {
       assertEquals(m.javacOptions, Seq("-Xlint"))
       assertEquals(
         m.multiReleaseSources,
-        Seq(MavenMultiReleaseSources("11", Seq("src/main/java11/demo"), Seq("-Xextra")))
+        Seq(MavenMultiReleaseSources("11", Seq("src/main/java11"), Seq("-Xextra")))
       )
-      assertEquals(
-        analyzer.warnings,
-        Seq("lib: left out src/main/java11/module-info.java: not supported in multi-release sources")
-      )
+      assertEquals(analyzer.warnings, Seq.empty)
     } finally os.remove.all(dir)
   }
 
