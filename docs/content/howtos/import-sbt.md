@@ -46,7 +46,7 @@ deder exec -t test
 | `nativeConfig` | `multithreading`, `gc`, `mode`, `lto` |
 | sbt-tpolecat, sbt-typelevel | the [module templates](/howtos/scalac-options.html) with their options |
 | `resolvers` | `repositories` |
-| `organization`, `version`, `licenses`, `developers`, `scmInfo`, ... | `publish = true` and `pomSettings`. Without a license only `pomSettings`, with `publish / skip := true` nothing |
+| `organization`, `version`, `versionScheme`, `licenses`, `developers`, `scmInfo`, ... | `publish = true` and `pomSettings`. Without a license only `pomSettings`, with `publish / skip := true` nothing |
 | `Automatic-Module-Name` in `packageOptions` | `manifest` |
 
 If something behaves differently than in sbt, see [Coming from sbt](/howtos/coming-from-sbt.html).

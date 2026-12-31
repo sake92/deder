@@ -198,6 +198,9 @@ class PomScm {
   /// Optional tag/branch to point to, e.g. "v1.0.0" or "main". Not commonly used but can be helpful for linking to the exact code corresponding to a release.
   tag: String?
 }
+/// How the versions of a library say if they are binary compatible, `versionScheme` in sbt.
+typealias VersionScheme = "early-semver" | "semver-spec" | "pvp" | "strict" | "always"
+
 class PomSettings {
   /// Group ID for publishing, e.g. "com.example". Required for publishing to Maven Central. Not strictly required for local publishing but recommended to avoid conflicts.
   groupId: String(!isEmpty)
@@ -212,6 +215,9 @@ class PomSettings {
   licenses: Listing<PomLicense> = new Listing {}
   developers: Listing<PomDeveloper> = new Listing {}
   scm: PomScm?
+  /// Which versions of this library are binary compatible, e.g. "early-semver": 1.2.0 can replace 1.1.0, but 2.0.0 can't.
+  /// sbt reads it from the POM, and fails when a build would get a version that isn't compatible with the one that a library needs.
+  versionScheme: VersionScheme?
 }
 
 class ManifestSettings {

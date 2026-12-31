@@ -2,7 +2,7 @@ package ba.sake.deder.publish
 
 import scala.jdk.CollectionConverters.*
 import org.apache.maven.model.io.xpp3.MavenXpp3Reader
-import ba.sake.deder.config.DederProject.{PomDeveloper, PomSettings as PklPomSettings}
+import ba.sake.deder.config.DederProject.{PomDeveloper, PomSettings as PklPomSettings, VersionScheme}
 import ba.sake.deder.deps.Dependency
 
 class PomGeneratorSuite extends munit.FunSuite {
@@ -16,6 +16,7 @@ class PomGeneratorSuite extends munit.FunSuite {
     "https://example.com",
     java.util.List.of(),
     java.util.List.of(),
+    null,
     null
   )
 
@@ -31,6 +32,18 @@ class PomGeneratorSuite extends munit.FunSuite {
         d.getArtifactId -> d.getExclusions.asScala.toSeq.map(e => s"${e.getGroupId}:${e.getArtifactId}")
       ),
       Seq("os-lib_3" -> Seq("com.lihaoyi:geny_3", "org.foo:bar"), "pprint_3" -> Seq.empty)
+    )
+  }
+
+  test("versionScheme is published as the property that sbt reads") {
+    def properties(settings: PklPomSettings) = {
+      val pom = PomGenerator.generate("com.example", "lib", "1.0.0", Seq.empty, settings, Seq.empty)
+      new MavenXpp3Reader().read(new java.io.StringReader(pom)).getProperties.asScala.toMap
+    }
+    assertEquals(properties(pomSettings), Map.empty)
+    assertEquals(
+      properties(pomSettings.withVersionScheme(VersionScheme.EARLY_SEMVER)),
+      Map("info.versionScheme" -> "early-semver")
     )
   }
 

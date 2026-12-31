@@ -102,7 +102,8 @@ object DederPklRenderer {
       base.copy(
         version = if allPublishes.forall(_.version == base.version) then base.version else "",
         description = base.description.filter(d => allPublishes.forall(_.description.contains(d))),
-        homepage = base.homepage.filter(h => allPublishes.forall(_.homepage.contains(h)))
+        homepage = base.homepage.filter(h => allPublishes.forall(_.homepage.contains(h))),
+        versionScheme = base.versionScheme.filter(v => allPublishes.forall(_.versionScheme.contains(v)))
       )
     }
 
@@ -785,6 +786,7 @@ object DederPklRenderer {
     p.description.foreach(d => lines += s"""${inner}description = "$d"""")
     p.homepage.foreach(h => lines += s"""${inner}url = "$h"""")
     if p.version.nonEmpty then lines += s"""${inner}version = "${p.version}""""
+    p.versionScheme.foreach(v => lines += s"""${inner}versionScheme = "$v"""")
     if (p.developers.nonEmpty) {
       val devs = p.developers
         .map(d => s"$inner2${d.pkl}")
@@ -823,6 +825,9 @@ object DederPklRenderer {
       }
       p.description.filterNot(d => base.exists(_.description.contains(d))).foreach(d => lines += s"""${inner}description = "$d"""")
       p.homepage.filterNot(h => base.exists(_.homepage.contains(h))).foreach(h => lines += s"""${inner}url = "$h"""")
+      p.versionScheme
+        .filterNot(v => base.exists(_.versionScheme.contains(v)))
+        .foreach(v => lines += s"""${inner}versionScheme = "$v"""")
       lines += s"$spaces}"
       lines.result().mkString("\n")
     } else {
@@ -858,6 +863,7 @@ object DederPklRenderer {
       if (p.version.nonEmpty) {
         lines += s"""${inner}version = "${p.version}""""
       }
+      p.versionScheme.foreach(v => lines += s"""${inner}versionScheme = "$v"""")
       lines += s"$spaces}"
       lines.result().mkString("\n")
     }

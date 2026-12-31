@@ -1195,6 +1195,26 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(DederPklRenderer.render(build).linesIterator.count(_.contains("version = \"1.0.0\"")), 1)
   }
 
+  test("versionScheme is shared only if all modules have the same one") {
+    def schemes(values: Option[String]*): (Seq[String], String) = {
+      val groups = values.zipWithIndex.map { (scheme, i) =>
+        val publish = PublishInfo("org.example", s"m$i", "1.0.0", None, None, Seq.empty, Seq.empty, None, scheme)
+        singleModuleBuild(s"m$i", emptyModule(publish = Some(publish))).moduleGroups.head.copy(root = s"m$i")
+      }
+      val build = DederBuild(groups, Seq.empty)
+      val mods = renderedModules(build)
+      val rendered = values.indices.map { i =>
+        String.valueOf(findModule(s"m$i", mods).asInstanceOf[JavaModule].pomSettings.versionScheme)
+      }
+      (rendered, DederPklRenderer.render(build))
+    }
+    val (same, samePkl) = schemes(Some("early-semver"), Some("early-semver"))
+    assertEquals(same, Seq("early-semver", "early-semver"))
+    assertEquals(samePkl.linesIterator.count(_.contains("versionScheme")), 1)
+    assertEquals(schemes(Some("early-semver"), None, Some("strict"))._1, Seq("early-semver", "null", "strict"))
+    assertEquals(schemes(Some("pvp"))._1, Seq("pvp"))
+  }
+
   test("differing publish infos produce distinct pomSettings") {
     val publish1 = PublishInfo("com.example", "mod1", "1.0.0", None, None, Seq.empty, Seq.empty, None)
     val publish2 = PublishInfo("com.other", "mod2", "2.0.0", None, None, Seq.empty, Seq.empty, None)

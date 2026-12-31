@@ -39,6 +39,7 @@ case class ProjectExport(
     testJavacOptions: Option[Seq[String]] = None,
     scalaJs: Option[ScalaJsExport] = None,
     scalaNative: Option[ScalaNativeExport] = None,
+    versionScheme: Option[String] = None,
     compileOrder: String = "JavaThenScala", // or Mixed, ScalaThenJava
     isSbtPlugin: Boolean = false,
     // made by resourceGenerators

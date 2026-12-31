@@ -61,6 +61,7 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
             connection = "scm:git:git://github.com/scala/scala-parser-combinators.git"
           }
           version = "0.0.0+1-c76c27e9-SNAPSHOT"
+          versionScheme = "early-semver"
         }
       }
       testTemplate = (template.asTest()) {
