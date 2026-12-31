@@ -11,7 +11,7 @@ class SbtImporter(
   def this(serverNotificationsLogger: ServerNotificationsLogger) =
     this(serverNotificationsLogger, SbtImporter.runSbtExportCommand(serverNotificationsLogger))
 
-  private val sbtExportBuildVersion = "0.1.1+16-730b4c82-SNAPSHOT"
+  private val sbtExportBuildVersion = "0.1.1+18-f7a9519b-SNAPSHOT"
 
   def doImport(): String = {
     dumpSbtBuild()
