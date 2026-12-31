@@ -145,7 +145,11 @@ deder exec -t test
      </tr>
      <tr>
       <td><code>organization</code>, <code>version</code>, <code>licenses</code>, <code>developers</code>, <code>scmInfo</code>, ...</td>
-      <td><code>pomSettings</code></td>
+      <td><code>publish = true</code> and <code>pomSettings</code>. Without a license only <code>pomSettings</code>, with <code>publish / skip := true</code> nothing</td>
+     </tr>
+     <tr>
+      <td><code>Automatic-Module-Name</code> in <code>packageOptions</code></td>
+      <td><code>manifest</code></td>
      </tr>
     </tbody>
    </table>
@@ -157,7 +161,9 @@ deder exec -t test
     <li><strong>Generated sources and resources</strong> are copied to <code>src_generated</code> and <code>resources_generated</code> directories, and won't change when their generator does. To generate sources in Deder, use the <a href="https://sake92.github.io/deder-plugins/plugins/sourcegen.html">Sourcegen plugin</a>.</li>
     <li><strong>sbt plugins and custom tasks</strong>: look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a>.</li>
     <li><strong>Projects that are sbt plugins</strong> (<code>sbtPlugin := true</code>) are left out, with a warning: only sbt can build them.</li>
-    <li><strong>Publishing</strong>: set <code>publish = true</code> on the modules you publish. To take the version from Git tags, like sbt-ci-release, remove <code>version</code> from <code>pomSettings</code>, see <a href="https://sake92.github.io/deder/howtos/ci-release.html">Release to Maven Central</a>.</li>
+    <li><strong><code>includeFilter</code> and <code>excludeFilter</code> of sources</strong>: Deder compiles all files in the source directories, so move or delete those that sbt leaves out. The import warns if the build uses these settings.</li>
+    <li><strong>OSGi headers</strong> of sbt-osgi aren't added to the JARs. The import warns about it.</li>
+    <li><strong>Publishing</strong>: check which modules have <code>publish = true</code>: sbt can publish every project by default. To take the version from Git tags, like sbt-ci-release, remove <code>version</code> from <code>pomSettings</code>, see <a href="https://sake92.github.io/deder/howtos/ci-release.html">Release to Maven Central</a>.</li>
     <li><strong>Flaky tests</strong>: Deder runs test classes in parallel by default, see <a href="https://sake92.github.io/deder/howtos/parallel-tests.html">Running tests in parallel</a>.</li>
    </ul>
    <div role="group">
