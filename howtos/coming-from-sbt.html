@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Coming from sbt | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a> <a href="https://sake92.github.io/deder/blog">Blog</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#coming-from-sbt">Coming from sbt</a>
+         <ul>
+          <li><a href="#a-test-cant-find-a-file">A test can't find a file</a></li>
+          <li><a href="#jvm-options-of-tests-did-nothing">JVM options of tests did nothing</a></li>
+          <li><a href="#what-does-optional-compile-mean">What does optional-&gt;compile mean?</a></li>
+          <li><a href="#tests-fail-only-sometimes">Tests fail only sometimes</a></li>
+          <li><a href="#a-released-jar-of-my-own-library-is-missing">A released JAR of my own library is missing</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="coming-from-sbt">Coming from sbt<a href="#coming-from-sbt" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>What works differently in Deder, found by importing real open source projects. To move a build to Deder, see <a href="https://sake92.github.io/deder/howtos/import-sbt.html">Import an sbt project</a>.</p>
+   <h2 id="a-test-cant-find-a-file">A test can't find a file<a href="#a-test-cant-find-a-file" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>A test in the module <code>core</code> opens <code>File("data.txt")</code>. Which file is that in sbt? It depends on <code>fork</code>:</p>
+   <table>
+    <thead>
+     <tr>
+      <th><code>build.sbt</code></th>
+      <th>Tests run in</th>
+      <th>File</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>Test / fork := false</code> (default)</td>
+      <td>sbt's own JVM, started in the project root</td>
+      <td><code>data.txt</code></td>
+     </tr>
+     <tr>
+      <td><code>Test / fork := true</code></td>
+      <td>a new JVM, started in the module</td>
+      <td><code>core/data.txt</code></td>
+     </tr>
+    </tbody>
+   </table>
+   <p>The <code>test</code> task in Deder always runs tests in new JVMs, and the directory is a separate setting:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">testWorkingDir</span> = <span class="hljs-string">"module"</span>   <span class="hljs-comment">// default</span>
+<span class="hljs-property">testWorkingDir</span> = <span class="hljs-string">"project"</span>  <span class="hljs-comment">// like sbt without fork</span>
+</code></pre>
+   <p>The import sets it for you. See <a href="https://sake92.github.io/deder/reference/testing.html#working-directory">Working directory</a>.</p>
+   <h2 id="jvm-options-of-tests-did-nothing">JVM options of tests did nothing<a href="#jvm-options-of-tests-did-nothing" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-type">Test</span> / javaOptions += <span class="hljs-string">"-Xmx4g"</span>
+</code></pre>
+   <p>sbt ignores this unless <code>Test / fork := true</code>, because the tests run in sbt's own JVM. In Deder, the <code>test</code> task always uses <code>jvmOptions</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">jvmOptions</span> { <span class="hljs-string">"-Xmx4g"</span> }
+</code></pre>
+   <p>The import leaves out options that sbt ignored. If you want them, add them to the test module.</p>
+   <p><code>testInMemory</code> is like sbt without <code>fork</code>: it runs tests in the server's JVM, so it ignores <code>jvmOptions</code> and <code>testWorkingDir</code>.</p>
+   <h2 id="what-does-optional-compile-mean">What does <code>optional-&gt;compile</code> mean?<a href="#what-does-optional-compile-mean" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">lazy</span> <span class="hljs-keyword">val</span> app = project.dependsOn(json % <span class="hljs-string">"optional-&gt;compile"</span>)
+</code></pre>
+   <p><code>app</code> can use the code of <code>json</code>, but modules that depend on <code>app</code> don't get <code>json</code> from it. Deder doesn't have optional module dependencies, so the import writes a normal one:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">moduleDeps</span> { json }
+</code></pre>
+   <p>Modules that depend on <code>app</code> get <code>json</code> too.</p>
+   <h2 id="tests-fail-only-sometimes">Tests fail only sometimes<a href="#tests-fail-only-sometimes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>sbt runs test classes in parallel in one JVM, or one after another if <code>fork := true</code>. Deder runs them in parallel in several JVMs. So tests that share files, ports or static state can start failing. To run the classes of a module one by one:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">testParallelism</span> = <span class="hljs-number">1</span>
+<span class="hljs-property">maxTestForks</span> = <span class="hljs-number">1</span>
+</code></pre>
+   <p>See <a href="https://sake92.github.io/deder/howtos/parallel-tests.html">Running tests in parallel</a>.</p>
+   <h2 id="a-released-jar-of-my-own-library-is-missing">A released JAR of my own library is missing<a href="#a-released-jar-of-my-own-library-is-missing" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Guava's tests use Jimfs, which itself needs a released Guava. That JAR isn't on the classpath, because <code>guava</code> is a module of the build. Maven, sbt and Deder all do this, based on the published name of the module (<code>groupId</code> and <code>artifactId</code>). See <a href="https://sake92.github.io/deder/howtos/dependencies.html#what-if-a-dependency-needs-a-library-that-is-a-module-in-my-build">the example</a>.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/import-maven.html">⬅️ Import a Maven project</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/coming-from-maven.html">Coming from Maven ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>

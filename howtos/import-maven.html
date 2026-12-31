@@ -50,6 +50,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#managed-versions">Managed versions</a></li>
           <li><a href="#generated-sources">Generated sources</a></li>
           <li><a href="#jvm-options-for-javac">JVM options for javac</a></li>
+          <li><a href="#differences-from-maven">Differences from Maven</a></li>
           <li><a href="#what-is-not-mapped">What is not mapped</a></li>
          </ul></li>
        </ul>
@@ -187,6 +188,8 @@ deder import --from maven   # explicit
    <h2 id="jvm-options-for-javac">JVM options for javac<a href="#jvm-options-for-javac" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from <code>.mvn/jvm.config</code> or <code>-J</code> options. In Deder, javac runs inside the server, so the import adds these options to <code>JAVA_OPTS</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html"><code>.deder/server.properties</code></a>. Run <code>deder shutdown</code> after the import, so that the server starts with them. If you already have <code>JAVA_OPTS</code> there, the import doesn't change it, and tells you what to add.</p>
    <p><code>.deder</code> is usually ignored by Git, so other developers and CI need the same line in their <code>.deder/server.properties</code>.</p>
+   <h2 id="differences-from-maven">Differences from Maven<a href="#differences-from-maven" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>If something behaves differently than in Maven, e.g. more tests run, see <a href="https://sake92.github.io/deder/howtos/coming-from-maven.html">Coming from Maven</a>.</p>
    <h2 id="what-is-not-mapped">What is not mapped<a href="#what-is-not-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the compiler and Surefire plugins: Deder compiles and tests a module once. Some things it leaves out without a warning:</p>
    <ul>
@@ -201,7 +204,7 @@ deder import --from maven   # explicit
 deder exec -t test
 </code></pre>
    <div role="group">
-    <a role="button" href="https://sake92.github.io/deder/howtos/import-scala-cli.html">⬅️ Import a Scala CLI project</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/dependencies.html">Adding dependencies ➡️</a>
+    <a role="button" href="https://sake92.github.io/deder/howtos/import-scala-cli.html">⬅️ Import a Scala CLI project</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/coming-from-sbt.html">Coming from sbt ➡️</a>
    </div>
   </main>
   <footer class="pico container site-footer">
