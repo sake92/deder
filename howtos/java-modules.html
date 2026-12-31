@@ -64,7 +64,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li><strong>Tests and <code>run</code> use the classpath</strong>, where the rules of Java modules don't apply. A <code>module-info.java</code> in the sources of a test module is ignored.</li>
     <li><strong>API docs</strong> are also made without <code>module-info.java</code>.</li>
     <li>To set the module path yourself, add <code>--module-path</code> to <code>javacOptions</code>.</li>
-    <li><code>module-info.java</code> in <a href="https://sake92.github.io/deder/howtos/multi-release-jars.html"><code>multiReleaseSources</code></a> is not supported.</li>
+    <li><strong>In a multi-release JAR</strong>, <code>module-info.java</code> can also be in the sources for a newer Java version, see <a href="https://sake92.github.io/deder/howtos/multi-release-jars.html#java-modules">multi-release JARs</a>. Other Deder modules can't require such a module.</li>
    </ul>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/annotation-processors.html">⬅️ Use annotation processors and ErrorProne</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/multi-release-jars.html">Multi-release JARs ➡️</a>
