@@ -17,7 +17,7 @@ A test in the module `core` opens `File("data.txt")`. Which file is that in sbt?
 | `Test / fork := false` (default) | sbt's own JVM, started in the project root | `data.txt` |
 | `Test / fork := true` | a new JVM, started in the module | `core/data.txt` |
 
-Deder always runs tests in new JVMs, and the directory is a separate setting:
+The `test` task in Deder always runs tests in new JVMs, and the directory is a separate setting:
 
 ```pkl
 testWorkingDir = "module"   // default
@@ -32,13 +32,15 @@ The import sets it for you. See [Working directory](/reference/testing.html#work
 Test / javaOptions += "-Xmx4g"
 ```
 
-sbt ignores this unless `Test / fork := true`, because the tests run in sbt's own JVM. In Deder, `jvmOptions` always apply:
+sbt ignores this unless `Test / fork := true`, because the tests run in sbt's own JVM. In Deder, the `test` task always uses `jvmOptions`:
 
 ```pkl
 jvmOptions { "-Xmx4g" }
 ```
 
 The import leaves out options that sbt ignored. If you want them, add them to the test module.
+
+`testInMemory` is like sbt without `fork`: it runs tests in the server's JVM, so it ignores `jvmOptions` and `testWorkingDir`.
 
 ## What does `optional->compile` mean?
 
