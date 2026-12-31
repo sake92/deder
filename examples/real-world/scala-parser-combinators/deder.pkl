@@ -11,20 +11,21 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
       template = new ScalaModule {
         scalaVersion = sv
         scalacOptions {
-          "-feature"
-          "-deprecation"
-          "-unchecked"
-          when (sv == "2.12.21") {
-            "-Xlint"
-          }
           when (sv == "2.13.18") {
             "-Werror"
             "-Wunused"
             "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
-            "-Xlint"
           }
           when (sv == "3.3.9") {
             "-Wunused:all"
+          }
+          "-feature"
+          "-deprecation"
+          "-unchecked"
+          when (sv.startsWith("2.")) {
+            "-Xlint"
+          }
+          when (sv == "3.3.9") {
             "-Yfuture-lazy-vals"
             "-java-output-version:17"
           }
@@ -83,20 +84,19 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
       jsTemplate = (template.asJs()) {
         scalaJsVersion = "1.22.0"
         scalacOptions = new Listing {
-          "-feature"
-          "-deprecation"
-          "-unchecked"
-          when (sv == "2.12.21") {
-            "-Xlint"
-          }
           when (sv == "2.13.18") {
             "-Werror"
             "-Wunused"
             "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
-            "-Xlint"
           }
           when (sv == "3.3.9") {
             "-Wunused:all"
+          }
+          "-feature"
+          "-deprecation"
+          "-unchecked"
+          when (sv.startsWith("2.")) {
+            "-Xlint"
           }
         }
       }
@@ -132,20 +132,19 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
       nativeTemplate = (template.asNative()) {
         scalaNativeVersion = "0.5.14"
         scalacOptions = new Listing {
-          "-feature"
-          "-deprecation"
-          "-unchecked"
-          when (sv == "2.12.21") {
-            "-Xlint"
-          }
           when (sv == "2.13.18") {
             "-Werror"
             "-Wunused"
             "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
-            "-Xlint"
           }
           when (sv == "3.3.9") {
             "-Wunused:all"
+          }
+          "-feature"
+          "-deprecation"
+          "-unchecked"
+          when (sv.startsWith("2.")) {
+            "-Xlint"
           }
         }
       }

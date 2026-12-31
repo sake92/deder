@@ -632,6 +632,23 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(lib213.scalacOptions.asScala.toSeq, Seq("-deprecation", "-Xsource:3"))
   }
 
+  test("compiler options stay in the order they have in each version") {
+    val optionsByVersion = Seq(
+      "2.12.21" -> Seq("-deprecation", "-Xfatal-warnings", "-Xlint", "-Wconf:any:silent", "-explain"),
+      "2.13.18" -> Seq("-deprecation", "-Xlint", "-Wconf:any:silent", "-Xsource:3", "-explain"),
+      "3.3.9" -> Seq("-new-syntax", "-explain", "-deprecation", "-Wconf:any:silent")
+    )
+    val group = concreteCrossGroup("lib", optionsByVersion.map(_._1),
+      slices = optionsByVersion.map((v, options) => (v, "main", emptyModule(scalaVersion = v, scalacOptions = options)))
+    )
+    val pkl = DederPklRenderer.render(DederBuild(Seq(group), Seq.empty))
+    val mods = renderedModules(DederBuild(Seq(group), Seq.empty))
+    for (v, options) <- optionsByVersion do
+      assertEquals(scalaMod(findBy(s"lib-jvm-$v", mods)).scalacOptions.asScala.toSeq, options, pkl)
+    // shared by all versions
+    assertEquals("-Wconf".r.findAllIn(pkl).size, 1, pkl)
+  }
+
   test("versions with the same settings share them, and other platforms only add what is different") {
     val versions = Seq("2.12.21", "2.13.18", "3.7.4")
     def options(v: String) = Seq("-deprecation") ++ Seq(if v.startsWith("2.") then "-Xlint" else "-new-syntax")
