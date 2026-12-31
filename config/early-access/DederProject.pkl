@@ -277,7 +277,7 @@ open class JavaModule extends DederModule {
   type = "java"
   /// Resource directories, relative to module root. Defaults to `resources/`.
   resources: Listing<String> = new Listing { "resources" }
-  /// Path to the JDK used for compilation and running. Deder doesn't download JDKs: install them yourself (e.g. with SDKMAN or coursier). If not provided, Deder uses the JDK running the Deder server. Tests need Java 17 or newer.
+  /// Path to the JDK used for compilation and running. Deder doesn't download JDKs: install them yourself (e.g. with SDKMAN or coursier). If not provided, Deder uses the JDK running the Deder server. Compiling and running work with Java 8 or newer, tests need Java 17 or newer.
   javaHome: String?
   /// JVM options to use for running and testing, e.g. "-DXmx2g". These are not used for compilation, which uses `javacOptions` instead.
   jvmOptions: Listing<String> = new Listing {}
