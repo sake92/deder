@@ -206,6 +206,10 @@ class ZincCompiler(
     ZincJavaTools(javac, javadoc)
   }
 
+  /** @param ownOutputDirs
+    *   directories that only this compilation writes to. They are emptied when Zinc's analysis is lost, unreadable or
+    *   from before a killed compile: Zinc would never delete the files in them that it doesn't know about.
+    */
   def compile(
       javaHome: Option[Path],
       scalaVersion: String,
@@ -219,7 +223,8 @@ class ZincCompiler(
       compileOrder: CompileOrder = CompileOrder.JavaThenScala,
       zincLogger: xsbti.Logger,
       moduleId: String,
-      notifications: ServerNotificationsLogger
+      notifications: ServerNotificationsLogger,
+      ownOutputDirs: Seq[os.Path] = Seq.empty
   ): ZincCompileResult = {
     val scalaLibraryJars = compileClasspath.filter(p => ZincCompiler.isScalaLibraryJar(p.last))
 
@@ -239,7 +244,8 @@ class ZincCompiler(
         compileOrder = compileOrder,
         zincLogger = zincLogger,
         moduleId = moduleId,
-        notifications = notifications
+        notifications = notifications,
+        ownOutputDirs = ownOutputDirs
       )
     } finally {
       Thread.currentThread().setContextClassLoader(oldClassloader)
@@ -257,7 +263,8 @@ class ZincCompiler(
       compileOrder: CompileOrder,
       zincLogger: xsbti.Logger,
       moduleId: String,
-      notifications: ServerNotificationsLogger
+      notifications: ServerNotificationsLogger,
+      ownOutputDirs: Seq[os.Path]
   ): ZincCompileResult = {
     // Root-relative file ids + machine-independent analysis keep .deder/out relocatable
     // (copying the project to another directory must not force a full recompile).
@@ -317,6 +324,9 @@ class ZincCompiler(
       // No need to utilize more than 8 cores to serialize a small file
       parallelism = math.min(Runtime.getRuntime.availableProcessors(), 8)
     )
+    // exists while a compile runs, so it's still there after the server was killed
+    val runningMarker = zincCacheFile / os.up / s"${zincCacheFile.last}.running"
+    if os.exists(runningMarker) then os.remove(zincCacheFile)
     val previousResult = locally {
       val span = OTEL.TRACER.spanBuilder("ZincCompiler.analysisStore.get")
         .setAttribute("moduleId", moduleId)
@@ -328,6 +338,11 @@ class ZincCompiler(
           previous.map(_.getMiniSetup)
         )
       } finally span.end()
+    }
+    if ownOutputDirs.nonEmpty then {
+      if previousResult.analysis.isEmpty then
+        ownOutputDirs.filter(os.exists).flatMap(os.list(_)).foreach(os.remove.all(_))
+      os.write.over(runningMarker, "", createFolders = true)
     }
 
     val reporter = new DederZincReporter(moduleId, notifications, zincLogger, relocatableAnalysis.withRealSourceFile)
@@ -402,6 +417,7 @@ class ZincCompiler(
         }
     } finally {
       if !analysisStored then deleteFilesWrittenSince(classesDir, startedAtMillis)
+      os.remove(runningMarker)
     }
 
     val problems = reporter.problems()

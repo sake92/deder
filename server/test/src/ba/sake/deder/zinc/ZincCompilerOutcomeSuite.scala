@@ -18,6 +18,7 @@ class ZincCompilerOutcomeSuite extends munit.FunSuite {
   private class CompiledModule(root: os.Path) {
     private val out = root / ".deder" / "out" / "mod" / "compile"
     val classesDir: os.Path = out / "classes"
+    val zincCacheFile: os.Path = out / "zinc" / "inc_compile.zip"
     private val outcomeNotifications = Seq.newBuilder[ServerNotification]
 
     /** How the compilation ended, as reported to CLI and BSP clients. */
@@ -45,14 +46,15 @@ class ZincCompilerOutcomeSuite extends munit.FunSuite {
             scalaVersion = scalaVersion,
             compilerJars = fetch(compilerDep),
             compileClasspath = fetch(libraryDep),
-            zincCacheFile = out / "zinc" / "inc_compile.zip",
+            zincCacheFile = zincCacheFile,
             sources = os.list(root / "src"),
             classesDir = classesDir,
             scalacOptions = Seq.empty,
             javacOptions = javacOptions,
             zincLogger = DederZincLogger(notifications, "mod"),
             moduleId = "mod",
-            notifications = notifications
+            notifications = notifications,
+            ownOutputDirs = Seq(classesDir)
           )
       }
     }
@@ -165,6 +167,37 @@ class ZincCompilerOutcomeSuite extends munit.FunSuite {
       os.remove(root / "src" / "A.java")
       assertEquals(module.compile().errors, 0)
       assert(!os.exists(module.classesDir / "p" / "A.class"), "A.class is stale")
+    }
+  }
+
+  private def checkNoLeftoverAfter(damage: CompiledModule => Unit): Unit =
+    withModule { (module, root) =>
+      module.source("A.java", "package p; public class A {}")
+      module.source("B.java", "package p; public class B {}")
+      assertEquals(module.compile().errors, 0)
+      damage(module)
+      assertEquals(module.compile().errors, 0)
+      assertEquals(os.list(module.classesDir / "p").map(_.last), Seq("A.class", "B.class"))
+
+      os.remove(root / "src" / "A.java")
+      assertEquals(module.compile().errors, 0)
+      assertEquals(os.list(module.classesDir / "p").map(_.last), Seq("B.class"))
+      assertEquals(os.list(module.zincCacheFile / os.up), Seq(module.zincCacheFile))
+    }
+
+  test("a class is deleted with its source after Zinc's analysis was lost") {
+    checkNoLeftoverAfter(module => os.remove(module.zincCacheFile))
+  }
+
+  test("a class is deleted with its source after Zinc's analysis was damaged") {
+    checkNoLeftoverAfter(module => os.write.over(module.zincCacheFile, "xx"))
+  }
+
+  test("classes written by a killed compile are deleted") {
+    checkNoLeftoverAfter { module =>
+      // the state after the server is killed: a new class that the analysis doesn't have
+      os.write(module.classesDir / "p" / "New.class", "")
+      os.write(module.zincCacheFile / os.up / s"${module.zincCacheFile.last}.running", "")
     }
   }
 

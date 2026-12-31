@@ -222,7 +222,8 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
             compileOrder = compileOrder,
             zincLogger = zincLogger,
             moduleId = ctx.module.id,
-            notifications = notifications
+            notifications = notifications,
+            ownOutputDirs = Seq(classesDir, generatedSourcesDir.absPath, semanticdbDir.absPath)
           )
         // Zinc loads the classes to read their API, which fails when they are for a newer Java than the server's.
         // It only needs the API for incremental compilation.
