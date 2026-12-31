@@ -20,6 +20,7 @@ class SbtProjectAnalyzer(
         ServerNotification.logWarning(s"Left out sbt plugins, only sbt can build them: $ids")
       )
     }
+    warnIncompleteDevelopers(exportedSbtModules)
     var filteredDepCount = 0
 
     serverNotificationsLogger.add(ServerNotification.logInfo(s"Discovered ${exportedSbtModules.length} modules"))
@@ -256,7 +257,7 @@ class SbtProjectAnalyzer(
     val (compileDeps, pluginDeps, testDeps, filteredCount) = partitionDeps(pe)
     // e.g. the JUnit plugin of Scala.js
     val testPluginDeps = pe.externalDependencies
-      .filter(d => SbtProjectAnalyzer.isTestPluginDependency(d) && !isIgnoredDep(d.organization, d.name))
+      .filter(d => SbtProjectAnalyzer.isTestPluginDependency(d) && !isIgnoredDep(d))
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
     val providedDeps = SbtProjectAnalyzer.providedDependencies(pe.externalDependencies)
@@ -273,7 +274,7 @@ class SbtProjectAnalyzer(
       .filter(resolveInterProjectRef(_, dependerScalaVersion, idMap, refsByProject).isEmpty)
       .foreach { project =>
         val message = s"${pe.id} depends on $project, which has no version for Scala $dependerScalaVersion. Left it out."
-        serverNotificationsLogger.add(ServerNotification.logWarning(message))
+        warnOnce(message)
       }
     def moduleDepsOf(from: String) = (for
       ipde <- pe.interProjectDependencies
@@ -292,7 +293,7 @@ class SbtProjectAnalyzer(
           version = pe.version,
           description = if (pe.description.nonEmpty) Some(pe.description) else None,
           homepage = pe.homepage,
-          developers = pe.developers.map(d => DeveloperDef(d.id, d.name, d.email)),
+          developers = pe.developers.filter(isComplete).map(d => DeveloperDef(d.id, d.name, d.email)),
           licenses = pe.licenses.map(l => LicenseDef(l.name, l.url)),
           scmInfo = pe.scmInfo.map(s => ScmDef(s.browseUrl, s.connection, s.devConnection))
         )
@@ -360,29 +361,43 @@ class SbtProjectAnalyzer(
     def shortened(option: String) = if option.length > 80 then s"${option.take(80)}..." else option
     val (local, portable) = options.partition(_.contains(os.pwd.toString))
     if local.nonEmpty then
-      serverNotificationsLogger.add(
-        ServerNotification.logWarning(
-          s"Left out `Test / javaOptions` of ${pe.id} that have paths of this machine, set them in deder.pkl yourself: ${local.map(shortened).mkString(" ")}"
-        )
+      warnOnce(
+        s"Left out `Test / javaOptions` of ${pe.id} that have paths of this machine, set them in deder.pkl yourself: ${local.map(shortened).mkString(" ")}"
       )
     portable
   }
 
+  private def isComplete(d: DeveloperExport): Boolean =
+    Seq(d.id, d.name, d.email).forall(_.trim.nonEmpty)
+
+  private def warnIncompleteDevelopers(projects: Seq[ExportedProjectExportFile]): Unit = {
+    val names = projects.flatMap(_.developers).filterNot(isComplete).map { d =>
+      Seq(d.name, d.id).find(_.trim.nonEmpty).getOrElse("?")
+    }.distinct
+    if names.nonEmpty then warnOnce(s"Left out developers without an id, name or email: ${names.mkString(", ")}")
+  }
+
+  private val warned = scala.collection.mutable.Set.empty[String]
+
+  /** Projects of a build often have the same problem. */
+  private def warnOnce(message: String): Unit =
+    if warned.add(message) then serverNotificationsLogger.add(ServerNotification.logWarning(message))
+
   private def partitionDeps(pe: ExportedProjectExportFile): (Seq[DepDef], Seq[DepDef], Seq[DepDef], Int) = {
-    val ignoredCount = pe.externalDependencies.count(d => isIgnoredDep(d.organization, d.name))
+    val ignoredCount = pe.externalDependencies.count(isIgnoredDep)
     val compileDeps = pe.externalDependencies
-      .filterNot(d => isIgnoredDep(d.organization, d.name))
+      .filterNot(isIgnoredDep)
       .filterNot(d => d.configurations.exists(c => c.contains("plugin") || c.contains("test")))
       .filterNot(SbtProjectAnalyzer.isProvidedDependency)
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
     val pluginDeps = pe.externalDependencies
       .filter(d => SbtProjectAnalyzer.isPluginDependency(d) && !SbtProjectAnalyzer.isTestPluginDependency(d))
-      .filterNot(d => isIgnoredDep(d.organization, d.name))
+      .filterNot(isIgnoredDep)
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
     val testDeps = pe.externalDependencies
-      .filterNot(d => isIgnoredDep(d.organization, d.name))
+      .filterNot(isIgnoredDep)
       .filter(d => d.configurations.exists(_.contains("test")))
       .filterNot(d => d.configurations.exists(_.contains("plugin")))
       .map(toDepDef(_, pe.scalaVersion))
@@ -617,11 +632,17 @@ object SbtProjectAnalyzer {
 
   private val ClasspathConfigurations = Set("compile", "runtime", "default", "optional", "provided", "test", "*")
 
-  def isIgnoredDep(org: String, name: String): Boolean =
+  /** Whether Deder adds the dependency itself. */
+  def isIgnoredDep(dep: DependencyExport): Boolean =
     // a library with only the interfaces, test frameworks compile against it
-    name != "test-interface-sbt-defs" && IgnoredDeps.exists { case (ignoredOrg, ignoredName) =>
-      org == ignoredOrg && name.startsWith(ignoredName)
+    dep.name != "test-interface-sbt-defs" && !isTestInterfaceOfMain(dep) && IgnoredDeps.exists { case (org, name) =>
+      dep.organization == org && dep.name.startsWith(name)
     }
+
+  /** Deder adds the test interface only to tests, but the main code of a test framework needs it too. */
+  private def isTestInterfaceOfMain(dep: DependencyExport): Boolean =
+    Set("scalajs-test-interface", "test-interface").contains(dep.name) &&
+      dep.configurations.forall(_.split("[;,]").exists(_.split("->").head.trim == "compile"))
 
   /** Whether the project really is a Scala.js / Scala Native one if its directory is named like that. */
   private def isOnDeclaredPlatform(pe: ExportedProjectExportFile): Boolean = {
@@ -695,7 +716,7 @@ object SbtProjectAnalyzer {
     dep.configurations.exists(_.split("[;,]").exists(_.split("->").head.trim == "provided"))
 
   def providedDependencies(deps: Seq[DependencyExport]): Seq[DependencyExport] =
-    deps.filter(isProvidedDependency).filterNot(d => isIgnoredDep(d.organization, d.name))
+    deps.filter(isProvidedDependency).filterNot(isIgnoredDep)
 
   def formatDependency(dep: DependencyExport, scalaVersion: String): String = {
     val binaryVersion = if scalaVersion.startsWith("3") then "3" else scalaVersion.split("\\.").take(2).mkString(".")
