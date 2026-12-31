@@ -88,6 +88,18 @@ When a few bigger projects work: a short section "Can it build serious projects?
 
 Clone them outside this repo. Move good candidates for speed comparisons to jvm-build-tools-bench.
 
+## Scala CLI projects
+
+Tried on 2026-12-31, imported with `deder import --move-files`:
+
+| Project | Platform | Tests in Deder | Edits |
+|---|---|---|---|
+| [metals-standalone-client](https://github.com/jpablo/metals-standalone-client) | JVM | 64 pass | none |
+| [ast-explorer](https://github.com/scalameta/ast-explorer) | Scala.js | 3 pass | none |
+| [CrateToM3U](https://github.com/MartinHH/cratetom3u) | JVM | 7 pass | a `BuildInfo` object |
+| [scala-monitor](https://github.com/polyvariant/scala-monitor) | Scala Native | 100 pass, with the fix for F66 | a `BuildInfo` object |
+| [Iskra](https://github.com/VirtusLab/iskra) | JVM (Spark) | 50 pass, with the fix for F67 | Java 17, `--add-opens` for Spark, suites one by one |
+
 ## Findings
 
 In the order they were found. Unless a PR is linked, they are not fixed.
@@ -159,6 +171,10 @@ In the order they were found. Unless a PR is linked, they are not fixed.
 | F63 | ZIO | `scalafixOutput` has the expected output of Scalafix rules and doesn't compile. Probably not compiled in sbt either | To check |
 | F64 | Guava | Test classes without tests are reported as failed with JUnit 3's "No tests found" warning. Surefire probably doesn't run them because of their names | To decide |
 | F65 | Guava | Tests depend on Jimfs, which brings a released `guava` JAR (33.4.8). In Maven the build's own `guava` module replaces it, in Deder both are on the classpath, the module first. `WriteReplaceOverridesTest` finds a class that only the JAR has, and fails | Fixed: the module replaces the JAR, like in Maven and sbt |
+| F66 | scala-monitor | `alloc` doesn't compile in Scala Native modules with Scala 3: "Macro code depends on object UnsafePackageCompat ... could not be loaded" | [#249](https://github.com/sake92/deder/pull/249) |
+| F67 | Iskra | Tests crash with `javaHome` set to Java 17: the test runner starts a virtual thread, which needs Java 21 | [#250](https://github.com/sake92/deder/pull/250) |
+| F68 | Iskra, CrateToM3U, scala-monitor | The Scala CLI import leaves out `jvm` and `buildInfo` without a warning. Scala CLI's export has `jvmVersion` | To do |
+| F69 | Iskra, metals-standalone-client, CrateToM3U | The Scala CLI import moves `src/test/scala/a/FooTest.scala` to `test/test/scala/a/FooTest.scala`. `test/a/FooTest.scala` would be nicer, or keeping the Maven layout as it is | To do |
 
 The sections below are from the first try, on 2026-12-29, before most of the fixes. The Status column above is current.
 

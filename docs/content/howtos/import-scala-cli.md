@@ -47,6 +47,8 @@ relative to its directory. If a moved file has directives with relative paths, c
 | `mainClass`                                   | `mainClass`                                              |
 | `repository` (other than Maven Central)       | `repositories`                                           |
 
-Scala CLI's export leaves out some directives, so add them to `deder.pkl` by hand: dependency exclusions
-(`,exclude=...`), `javaOpt` (`jvmOptions`), `publish.*` (`publish` and `pomSettings`), and the Scala.js and Scala
-Native linker settings. Scripts (`.sc`) and Markdown sources are skipped.
+Some directives are left out, so add them to `deder.pkl` by hand: dependency exclusions (`,exclude=...`), `jvm`
+(`javaHome`), `javaOpt` (`jvmOptions`), `buildInfo`, `publish.*` (`publish` and `pomSettings`), and the Scala.js and
+Scala Native linker settings. Scripts (`.sc`) and Markdown sources are skipped.
+
+If something behaves differently than in Scala CLI, see [Coming from Scala CLI](/howtos/coming-from-scala-cli.html).
