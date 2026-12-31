@@ -48,6 +48,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#a-test-cant-find-a-file">A test can't find a file</a></li>
           <li><a href="#jvm-options-of-tests-did-nothing">JVM options of tests did nothing</a></li>
           <li><a href="#what-does-optional-compile-mean">What does optional-&gt;compile mean?</a></li>
+          <li><a href="#conflicting-dependencies">"Conflicting dependencies"</a></li>
           <li><a href="#tests-fail-only-sometimes">Tests fail only sometimes</a></li>
           <li><a href="#a-released-jar-of-my-own-library-is-missing">A released JAR of my own library is missing</a></li>
          </ul></li>
@@ -103,6 +104,16 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">moduleDeps</span> { json }
 </code></pre>
    <p>Modules that depend on <code>app</code> get <code>json</code> too.</p>
+   <h2 id="conflicting-dependencies">"Conflicting dependencies"<a href="#conflicting-dependencies" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Two libraries can want versions of a third one that don't fit together, for example:</p>
+   <pre><code class="language- hljs language-pkl" data-highlighted="yes">com.<span class="hljs-property">google</span>.<span class="hljs-property">inject</span>:<span class="hljs-type"><span class="hljs-type">guice</span>:5.1.0 <span class="hljs-type">or</span> [4.0</span>,<span class="hljs-number">5.0</span>) wanted by ...
+</code></pre>
+   <p>sbt ignores the range and uses 5.1.0, Deder stops with this error. To get the same as in sbt, choose the version yourself:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">forcedVersions</span> {
+  <span class="hljs-string">"com.google.inject:guice:5.1.0"</span>
+}
+</code></pre>
+   <p>See <a href="https://sake92.github.io/deder/howtos/dependencies.html#how-to-force-the-version-of-a-library">How to force the version of a library?</a>.</p>
    <h2 id="tests-fail-only-sometimes">Tests fail only sometimes<a href="#tests-fail-only-sometimes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>sbt runs test classes in parallel in one JVM, or one after another if <code>fork := true</code>. Deder runs them in parallel in several JVMs. So tests that share files, ports or static state can start failing. To run the classes of a module one by one:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">testParallelism</span> = <span class="hljs-number">1</span>
