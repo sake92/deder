@@ -26,6 +26,9 @@ object ScalaCliProject {
   val MainDir = "src"
   val TestDir = "test"
 
+  private val JvmDirective = """//>\s*using\s+jvm\s+"?([^"\s]+)"?""".r
+  private val BuildInfoDirective = """//>\s*using\s+buildInfo(\s+"?true"?)?""".r
+
   private val IgnoredResolvers = Set(
     "https://repo1.maven.org/maven2",
     "https://repo.maven.apache.org/maven2"
@@ -57,6 +60,14 @@ object ScalaCliProject {
     moves.collect { case (from, _) if hasDirectives(from) => from }.foreach { f =>
       warnings += s"${f.relativeTo(root)} has `//> using` directives: check relative paths in them after the move"
     }
+
+    // from the sources: the export has no buildInfo, and always a Java version, also when the project doesn't set it
+    val directives = (main.sources ++ test.sources).distinct.flatMap(f => readLines(os.Path(f))).map(_.trim)
+    directives.collectFirst { case JvmDirective(version) => version }.foreach { v =>
+      warnings += s"Left out `//> using jvm $v`: the project will use the Java that runs Deder. To use another one, set `javaHome` in deder.pkl"
+    }
+    if directives.exists(BuildInfoDirective.matches) then
+      warnings += "Left out `//> using buildInfo`: Deder doesn't generate `scala.cli.build.BuildInfo`, see https://sake92.github.io/deder/howtos/coming-from-scala-cli.html"
 
     ScalaCliProject(
       id = ImportingUtils.sanitizeId(root.last.replaceAll("[^.a-zA-Z0-9_-]", "-")),
@@ -90,7 +101,8 @@ object ScalaCliProject {
     }
 
   /** Main code goes to `src/`, tests to `test/`, keeping their paths: `Foo.scala` → `src/Foo.scala`,
-    * `src/a/Foo.test.scala` → `test/a/Foo.test.scala`. Files already in place stay, and so does a main file with only
+    * `src/a/Foo.test.scala` → `test/a/Foo.test.scala`, `src/test/scala/a/Foo.scala` → `test/a/Foo.scala` (unless two files
+    * would get the same path). Files already in place stay, and so does a main file with only
     * directives (e.g. `project.scala`): Deder doesn't need it, and moving it would break relative paths in it.
     */
   def planMoves(root: os.Path, mainFiles: Seq[os.Path], testFiles: Seq[os.Path]): Seq[(os.Path, os.Path)] = {
@@ -102,10 +114,21 @@ object ScalaCliProject {
     val testMoves = testFiles.collect {
       case f if !f.startsWith(testDir) =>
         val rel = if f.startsWith(mainDir) then f.relativeTo(mainDir) else f.relativeTo(root)
-        f -> testDir / rel.asSubPath
+        (f, testDir / withoutTestDir(rel.asSubPath), testDir / rel.asSubPath)
     }
-    mainMoves ++ testMoves
+    val targetCounts = testMoves.groupMapReduce(_._2)(_ => 1)(_ + _)
+    mainMoves ++ testMoves.map { (from, short, full) =>
+      from -> (if targetCounts(short) > 1 || os.exists(short) then full else short)
+    }
   }
+
+  /** `a/Foo.scala` for `test/a/Foo.scala`, `test/scala/a/Foo.scala` and `test/java/a/Foo.scala`. */
+  private def withoutTestDir(path: os.SubPath): os.SubPath =
+    path.segments.toList match {
+      case "test" :: ("scala" | "java") :: rest if rest.nonEmpty => os.SubPath(rest.toIndexedSeq)
+      case "test" :: rest if rest.nonEmpty                       => os.SubPath(rest.toIndexedSeq)
+      case _                                                     => path
+    }
 
   private def readLines(f: os.Path): Seq[String] =
     if os.isFile(f) then os.read.lines(f) else Seq.empty

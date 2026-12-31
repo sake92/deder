@@ -52,6 +52,44 @@ class ScalaCliImporterSuite extends FunSuite {
     )
   }
 
+  dir.test("planMoves: tests in src/test/ lose the test and scala directories, unless paths would clash") { root =>
+    val tests = write(
+      root,
+      "src/test/scala/a/ATest.scala" -> "class ATest",
+      "src/test/java/a/BTest.java" -> "class BTest {}",
+      "src/test/CTest.scala" -> "class CTest",
+      "src/test/scala/Same.scala" -> "class Same1",
+      "src/test/Same.scala" -> "class Same2",
+      "src/test/scala/Taken.scala" -> "class Taken1",
+      "test/Taken.scala" -> "class Taken2"
+    )
+    assertEquals(
+      ScalaCliProject.planMoves(root, Seq.empty, tests).map((from, to) => from.relativeTo(root).toString -> to.relativeTo(root).toString),
+      Seq(
+        "src/test/scala/a/ATest.scala" -> "test/a/ATest.scala",
+        "src/test/java/a/BTest.java" -> "test/a/BTest.java",
+        "src/test/CTest.scala" -> "test/CTest.scala",
+        "src/test/scala/Same.scala" -> "test/test/scala/Same.scala",
+        "src/test/Same.scala" -> "test/test/Same.scala",
+        "src/test/scala/Taken.scala" -> "test/test/scala/Taken.scala"
+      )
+    )
+  }
+
+  dir.test("analyze warns about the Java version and buildInfo") { root =>
+    def warnings(directives: String) = {
+      write(root, "project.scala" -> directives)
+      val scope = ScalaCliScope(sources = Seq((root / "project.scala").toString))
+      ScalaCliProject.analyze(ScalaCliExport("3.7.4", scopes = Map("main" -> scope)), root).warnings
+    }
+    val both = warnings("//> using jvm temurin:17\n//> using buildInfo\n")
+    assertEquals(both.size, 2)
+    assertEquals(warnings("//> using jvm \"17\"").size, 1)
+    assert(clue(both(0)).contains("temurin:17") && both(0).contains("javaHome"))
+    assert(clue(both(1)).contains("BuildInfo"))
+    assertEquals(warnings("//> using scala 3.7.4\n//> using buildInfo false\n"), Seq.empty)
+  }
+
   dir.test("analyze and render: deps without the test scope's copies, repositories, resources, a Scala.js module") {
     root =>
       write(root, "src/Main.scala" -> "object Main", "test/MainTest.scala" -> "class MainTest")

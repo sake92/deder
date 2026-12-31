@@ -31,7 +31,8 @@ Deder needs main and test code in separate directories, so these files would mov
 Re-run with --move-files to move them (with `git mv` when they are tracked by git).
 ```
 
-`deder import --move-files` moves them, keeping their paths below `src/` and `test/`. A file with only `//> using`
+`deder import --move-files` moves them, keeping their paths below `src/` and `test/`. Tests in the Maven layout get shorter
+paths: `src/test/scala/a/FooTest.scala` moves to `test/a/FooTest.scala`. A file with only `//> using`
 directives, like `project.scala`, stays where it is: Deder doesn't need it, and the paths in its directives are
 relative to its directory. If a moved file has directives with relative paths, check them.
 
@@ -49,6 +50,6 @@ relative to its directory. If a moved file has directives with relative paths, c
 
 Some directives are left out, so add them to `deder.pkl` by hand: dependency exclusions (`,exclude=...`), `jvm`
 (`javaHome`), `javaOpt` (`jvmOptions`), `buildInfo`, `publish.*` (`publish` and `pomSettings`), and the Scala.js and
-Scala Native linker settings. Scripts (`.sc`) and Markdown sources are skipped.
+Scala Native linker settings. The import warns about `jvm` and `buildInfo`. Scripts (`.sc`) and Markdown sources are skipped.
 
 If something behaves differently than in Scala CLI, see [Coming from Scala CLI](/howtos/coming-from-scala-cli.html).

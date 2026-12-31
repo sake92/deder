@@ -173,8 +173,9 @@ In the order they were found. Unless a PR is linked, they are not fixed.
 | F65 | Guava | Tests depend on Jimfs, which brings a released `guava` JAR (33.4.8). In Maven the build's own `guava` module replaces it, in Deder both are on the classpath, the module first. `WriteReplaceOverridesTest` finds a class that only the JAR has, and fails | Fixed: the module replaces the JAR, like in Maven and sbt |
 | F66 | scala-monitor | `alloc` doesn't compile in Scala Native modules with Scala 3: "Macro code depends on object UnsafePackageCompat ... could not be loaded" | [#249](https://github.com/sake92/deder/pull/249) |
 | F67 | Iskra | Tests crash with `javaHome` set to Java 17: the test runner starts a virtual thread, which needs Java 21 | [#250](https://github.com/sake92/deder/pull/250) |
-| F68 | Iskra, CrateToM3U, scala-monitor | The Scala CLI import leaves out `jvm` and `buildInfo` without a warning. Scala CLI's export has `jvmVersion` | To do |
-| F69 | Iskra, metals-standalone-client, CrateToM3U | The Scala CLI import moves `src/test/scala/a/FooTest.scala` to `test/test/scala/a/FooTest.scala`. `test/a/FooTest.scala` would be nicer, or keeping the Maven layout as it is | To do |
+| F68 | Iskra, CrateToM3U, scala-monitor | The Scala CLI import leaves out `jvm` and `buildInfo` without a warning. | [#252](https://github.com/sake92/deder/pull/252) |
+| F69 | Iskra, metals-standalone-client, CrateToM3U | The Scala CLI import moves `src/test/scala/a/FooTest.scala` to `test/test/scala/a/FooTest.scala`. `test/a/FooTest.scala` would be nicer, or keeping the Maven layout as it is | [#252](https://github.com/sake92/deder/pull/252) |
+| F70 | A small test project | With `javaHome` set to a JDK 8, compiling works, but `run` fails (options are passed in an `@file`, which needs Java 9), `test` fails (needs Java 17), and so does `javaVersion = "8"` together with it (`javac` 8 has no `--release`). `javaVersion = "8"` with a newer JDK works | To decide |
 
 The sections below are from the first try, on 2026-12-29, before most of the fixes. The Status column above is current.
 

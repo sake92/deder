@@ -35,8 +35,8 @@ src/IntervalTree.test.scala -> test/IntervalTree.test.scala
 //> using jvm temurin:17
 ```
 
-Scala CLI downloads that Java. Deder doesn't download Java and the import leaves this out, so the code runs on the Java that
-runs Deder. To use another one, install it and set its path:
+Scala CLI downloads that Java. Deder doesn't download Java and the import leaves this out, with a warning, so the code runs
+on the Java that runs Deder. To use another one, install it and set its path:
 
 ```pkl
 javaHome = "/path/to/jdk-17"
