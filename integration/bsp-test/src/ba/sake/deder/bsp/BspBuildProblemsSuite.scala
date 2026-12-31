@@ -75,6 +75,31 @@ class BspBuildProblemsSuite extends BaseIntegrationSuite {
     }
   }
 
+  test("a compiler error without a file is shown as a message") {
+    withProject("bsp-build-problems-option") { (testDir, buildServer, client) =>
+      val pkl = testDir / "deder.pkl"
+      val changed = os.read(pkl).replace("id = \"common\"", "id = \"common\"\n  scalacOptions { \"-color:nope\" }")
+      os.write.over(pkl, changed)
+      val message = compileUntil(buildServer, client, "common") {
+        client.messages.asScala.find(_.getMessage.contains("nope"))
+      }
+      assert(message.isDefined, s"expected the compiler's error, got: ${client.messages.asScala.toSeq}")
+      assertEquals(message.get.getType, MessageType.ERROR)
+      assert(message.get.getMessage.startsWith("[common] "), message.get.getMessage)
+    }
+  }
+
+  test("the background compile starts after the requests of the import") {
+    withProject("bsp-import-first") { (testDir, buildServer, client) =>
+      val targets = buildServer.workspaceBuildTargets().get(5, TimeUnit.MINUTES).getTargets.asScala.map(_.getId).asJava
+      buildServer.buildTargetSources(new SourcesParams(targets)).get(5, TimeUnit.MINUTES)
+      buildServer.buildTargetScalacOptions(new ScalacOptionsParams(targets)).get(5, TimeUnit.MINUTES)
+      assertEquals(client.taskStarts.asScala.toSeq, Seq.empty)
+      val started = client.awaitTaskStart(60.seconds)
+      assert(started.isDefined, "expected all modules to be compiled in the background")
+    }
+  }
+
   /** Compiles `moduleId` until `found` returns something: the edited deder.pkl is reloaded asynchronously. */
   private def compileUntil[T](buildServer: BspServerAll, client: CapturingBuildClient, moduleId: String)(
       found: => Option[T]

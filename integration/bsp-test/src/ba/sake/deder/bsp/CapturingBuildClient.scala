@@ -12,6 +12,7 @@ class CapturingBuildClient extends BuildClient {
   val diagnostics = new ConcurrentLinkedQueue[PublishDiagnosticsParams]()
   val taskProgresses = new ConcurrentLinkedQueue[TaskProgressParams]()
   val runOutput = new ConcurrentLinkedQueue[PrintParams]()
+  val messages = new ConcurrentLinkedQueue[ShowMessageParams]()
   val didChangeNotifications = new ConcurrentLinkedQueue[DidChangeBuildTarget]()
 
   def clear(): Unit =
@@ -21,6 +22,7 @@ class CapturingBuildClient extends BuildClient {
     taskProgresses.clear()
     didChangeNotifications.clear()
     runOutput.clear()
+    messages.clear()
 
   def awaitTaskStart(
       timeout: FiniteDuration = 15.seconds,
@@ -86,7 +88,7 @@ class CapturingBuildClient extends BuildClient {
   override def onBuildPublishDiagnostics(p: PublishDiagnosticsParams): Unit = diagnostics.add(p)
   override def onBuildTaskProgress(p: TaskProgressParams): Unit = taskProgresses.add(p)
   override def onBuildTargetDidChange(p: DidChangeBuildTarget): Unit = didChangeNotifications.add(p)
-  override def onBuildShowMessage(p: ShowMessageParams): Unit = ()
+  override def onBuildShowMessage(p: ShowMessageParams): Unit = messages.add(p)
   override def onBuildLogMessage(p: LogMessageParams): Unit = ()
   override def onRunPrintStdout(p: PrintParams): Unit = runOutput.add(p)
   override def onRunPrintStderr(p: PrintParams): Unit = runOutput.add(p)
