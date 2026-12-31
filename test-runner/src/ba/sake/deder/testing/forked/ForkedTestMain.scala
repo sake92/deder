@@ -26,11 +26,17 @@ object ForkedTestMain {
       Map(JupiterFrameworkClassName -> new JUnitPlatformRunner(args.testParallelism, classLoader, logger, hooks))
     else Map.empty
 
+  /** A killed server can't stop its test JVMs, and a test that hangs would then run forever. */
+  private def exitWithServer(): Unit =
+    // halt, because shutdown hooks of the tests can hang too
+    ProcessHandle.current().parent().ifPresent(server => server.onExit().thenRun(() => Runtime.getRuntime.halt(1)))
+
   def main(args: Array[String]): Unit = {
     if (args.length < 1) {
       System.err.println("Usage: ForkedTestMain <args-file-path>")
       System.exit(2)
     }
+    exitWithServer()
     val argsFilePath = args(0)
     val forkedArgs = os.read.bytes(os.Path(argsFilePath)).parseJson[ForkedTestArgs]
 
