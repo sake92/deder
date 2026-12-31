@@ -45,6 +45,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
        <ul>
         <li><a href="#publishing-tutorial">Publishing Tutorial</a>
          <ul>
+          <li><a href="#version-scheme">Version scheme</a></li>
           <li><a href="#git-driven-versioning">Git driven versioning</a></li>
           <li><a href="#publish-to-local-maven-repository">Publish to Local Maven Repository</a></li>
           <li><a href="#publish-to-sonatype-maven-central">Publish to Sonatype Maven Central</a></li>
@@ -101,6 +102,45 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 }
 </code></pre>
    <p>All this information is necessary for publishing to Maven Central. See the official <a href="https://central.sonatype.org/publish/requirements/#required-pom-metadata/">Sonatype Central Repository documentation</a> for more details.</p>
+   <h3 id="version-scheme">Version scheme<a href="#version-scheme" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
+   <p>A library can also say which of its versions are binary compatible:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">pomSettings</span> {
+  <span class="hljs-comment">// ...</span>
+  <span class="hljs-property">versionScheme</span> = <span class="hljs-string">"early-semver"</span>
+}
+</code></pre>
+   <p>sbt reads this from the POM. Say that an app uses two libraries, one needs <code>mylibrary</code> 1.2.0 and the other 2.0.0. Then sbt stops with an error, instead of silently using 2.0.0, which can fail at runtime with <code>NoSuchMethodError</code>.</p>
+   <table>
+    <thead>
+     <tr>
+      <th><code>versionScheme</code></th>
+      <th>Not compatible</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>early-semver</code>, <a href="https://docs.scala-lang.org/overviews/core/binary-compatibility-for-library-authors.html">recommended</a> for Scala libraries</td>
+      <td>1.x and 2.x, 0.1.x and 0.2.x</td>
+     </tr>
+     <tr>
+      <td><code>semver-spec</code></td>
+      <td>1.x and 2.x, all 0.x versions</td>
+     </tr>
+     <tr>
+      <td><code>pvp</code></td>
+      <td>1.1.x and 1.2.x</td>
+     </tr>
+     <tr>
+      <td><code>strict</code></td>
+      <td>all versions</td>
+     </tr>
+     <tr>
+      <td><code>always</code></td>
+      <td>none</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>Set it only if you keep to it. The <a href="https://sake92.github.io/deder-plugins/plugins/mima.html">MiMa plugin</a> can check that. sbt is the only build tool known to use it, Deder itself doesn't check the versions of dependencies.</p>
    <h3 id="git-driven-versioning">Git driven versioning<a href="#git-driven-versioning" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>You can also use git driven versioning to automatically set the version based on your git tags. To do this, you need to <strong>remove the version</strong> from <code>pomSettings</code>. Deder will automatically set the version based on the latest semver-based git tag (with optional <code>v</code> prefix).</p>
    <ul>
