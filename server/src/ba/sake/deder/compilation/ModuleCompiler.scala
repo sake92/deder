@@ -84,7 +84,7 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
       else (plainSources, moduleInfos)
     val modulePathOptions =
       if isTest || moduleInfos.isEmpty then Seq.empty
-      else JavaModules.modulePathOptions(fullCompileClasspath.filterNot(_ == classesDir), javacOptions)
+      else JavaModules.modulePathOptions(fullCompileClasspath.filterNot(_ == classesDir), javacOptions, moduleInfos)
 
     // Zinc tracks the classpath JARs, but of compiler plugins and annotation processors only their paths in the
     // options. A changed SNAPSHOT or republished `.m2` JAR keeps its path, so drop Zinc's analysis and this task's
