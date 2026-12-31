@@ -146,8 +146,7 @@ netty:
     netty-codec-http3-test: needs the same library
   excludeSuites:
     "%.NativeImageHandlerMetadataTest": leaves out test classes only when they are in Maven's directory
-  linuxNames:
-    osx-aarch_64: linux-x86_64
+  # its Maven build has other modules on macOS, so there the import differs from the stored build
   tweaks:
     - why: needs the module names that a Maven plugin adds to the JARs of the other modules
       file: deder.pkl

@@ -24,7 +24,7 @@ It uses [Pkl](https://pkl-lang.org/) for configuration, providing type safety, I
 
 ## Can it build serious projects?
 
-Yes, and `deder import` writes the build for you: [lila](https://github.com/lichess-org/lila) (the Lichess server, 172 modules), [Jackson Databind](https://github.com/FasterXML/jackson-databind), [Gson](https://github.com/google/gson), [Dropwizard](https://github.com/dropwizard/dropwizard), [Commons Lang](https://github.com/apache/commons-lang), [jsoup](https://github.com/jhy/jsoup) and [more](https://github.com/sake92/deder/tree/main/examples/real-world).  
+Yes, and `deder import` writes the build for you: [Guava](https://github.com/google/guava) (1.4 million tests), [Netty](https://github.com/netty/netty), [lila](https://github.com/lichess-org/lila) (the Lichess server, 172 modules), [Jackson Databind](https://github.com/FasterXML/jackson-databind), [Gson](https://github.com/google/gson), [Dropwizard](https://github.com/dropwizard/dropwizard), [Commons Lang](https://github.com/apache/commons-lang), [jsoup](https://github.com/jhy/jsoup) and [more](https://github.com/sake92/deder/tree/main/examples/real-world).  
 Every week [CI](https://github.com/sake92/deder/actions/workflows/real-projects.yaml) imports them from sbt or Maven, compiles them and runs their tests. A few need small edits after the import, and some build plugins have to be added by hand.
 
 
