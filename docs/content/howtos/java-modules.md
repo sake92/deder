@@ -14,7 +14,7 @@ module mylib {
 }
 ```
 
-The `compile` task then passes the dependencies that can be Java modules to javac as `--module-path`, and `jar` contains
+The `compile` task then passes the required modules, and those that they require, to javac as `--module-path`. `jar` contains
 the `module-info.class`. A dependency without a `module-info.class` can be required by its automatic name.
 Another Deder module must have its own `module-info.java` to be required.
 
