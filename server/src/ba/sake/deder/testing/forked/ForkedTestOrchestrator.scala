@@ -3,6 +3,7 @@ package ba.sake.deder.testing.forked
 import java.time.Instant
 import java.time.format.DateTimeFormatter
 import scala.jdk.CollectionConverters.*
+import scala.util.Using
 import scala.util.control.NonFatal
 import ox.{supervised, forkUser}
 import ba.sake.deder.*
@@ -543,10 +544,10 @@ object ForkedTestOrchestrator extends StrictLogging {
       text.linesIterator.foreach { l =>
         if l.nonEmpty then notifications.add(ServerNotification.logInfo(s"$tag$l", Some(moduleId)))
       }
-    case ForkedTestEnvelope.ForkCompleted(_, totals) =>
+    case ForkedTestEnvelope.ForkCompleted(_, total, passed, failed) =>
       notifications.add(
         ServerNotification.logDebug(
-          s"${tag}completed: ${totals.total} tests, ${totals.passed} passed, ${totals.failed} failed",
+          s"${tag}completed: $total tests, $passed passed, $failed failed",
           Some(moduleId)
         )
       )
@@ -686,7 +687,7 @@ object ForkedTestOrchestrator extends StrictLogging {
   ): ForkOutcome =
     if os.exists(resultsFilePath) then
       try {
-        val payload = os.read.bytes(resultsFilePath).parseJson[ForkedTestResultsPayload]
+        val payload = Using.resource(os.read.inputStream(resultsFilePath))(_.parseJson[ForkedTestResultsPayload])
         ForkOutcome.Success(
           payload.copy(
             results = payload.results.withSuiteStdout(suiteOutputs.asScala.view.mapValues(_.result()).toMap)

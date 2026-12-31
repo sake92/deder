@@ -1,7 +1,7 @@
 package ba.sake.deder.plugin
 
 import java.nio.ByteBuffer
-import ba.sake.tupson.{JsonRW, toJson}
+import ba.sake.tupson.{JsonRW, writeJson}
 import ba.sake.deder.plugin.internal.HashUtils
 
 /** Hashes task results. Deder compares the hash of a task's result with the previous one to decide whether
@@ -57,7 +57,7 @@ object Hashable extends HashableLowPriority {
 
 sealed trait HashableLowPriority {
 
-  /** Fallback: hashes the canonical JSON of the value. */
+  /** Fallback: hashes the canonical JSON of the value. Streams it, results of tests can be hundreds of MB. */
   given jsonHashable[T](using jsonRW: JsonRW[T]): Hashable[T] =
-    value => HashUtils.hashStr(value.toJson(spaces = 0, sort = true))
+    value => HashUtils.hashWritten(value.writeJson(_, spaces = 0, sort = true))
 }

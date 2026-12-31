@@ -49,5 +49,8 @@ class PluginHashableSuite extends munit.FunSuite {
     assertEquals(Hashable[Long].hash(7L), HashUtils.hashStr(7L.toJson(spaces = 0, sort = true)))
     case class Pair(a: String, b: Int) derives JsonRW
     assertEquals(Hashable[Pair].hash(Pair("x", 1)), HashUtils.hashStr(Pair("x", 1).toJson(spaces = 0, sort = true)))
+    // bigger than any buffer, with characters of 1 to 4 bytes
+    val big = Pair("ač€😀\n".repeat(50_000), 1)
+    assertEquals(Hashable[Pair].hash(big), HashUtils.hashStr(big.toJson(spaces = 0, sort = true)))
   }
 }

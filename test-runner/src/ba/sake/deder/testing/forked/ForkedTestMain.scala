@@ -65,7 +65,7 @@ object ForkedTestMain {
       )
       val payload = ForkedTestResultsPayload(results, testRunner.perClassStats)
       writeResults(forkedArgs.resultsFile, payload)
-      reporter.emit(ForkedTestEnvelope.ForkCompleted(forkedArgs.forkId, results))
+      reporter.emit(ForkedTestEnvelope.ForkCompleted(forkedArgs.forkId, results.total, results.passed, results.failed))
       System.exit(if results.success then 0 else 1)
     } catch {
       case e: Throwable =>
