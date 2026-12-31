@@ -105,6 +105,7 @@ class SbtProjectAnalyzer(
           concreteExport.scalaVersion,
           globalIdMap,
           refsByProject,
+          exports = allExportedModules,
           layout = gi.layout,
           generatedSourceDirs = generatedSources.dirs,
           isJs = concreteExport.platform == "js",
@@ -248,6 +249,7 @@ class SbtProjectAnalyzer(
       dependerScalaVersion: String,
       idMap: Map[(String, String), ResolvedModuleRef],
       refsByProject: Map[String, Seq[(String, ResolvedModuleRef)]],
+      exports: Seq[ExportedProjectExportFile],
       layout: DederProject.DirLayout,
       generatedSourceDirs: Map[GeneratedSources.Key, os.Path],
       isJs: Boolean = false,
@@ -259,7 +261,7 @@ class SbtProjectAnalyzer(
       .filter(d => SbtProjectAnalyzer.isTestPluginDependency(d) && !isIgnoredDep(d))
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
-    val providedDeps = SbtProjectAnalyzer.providedDependencies(pe.externalDependencies)
+    val providedDeps = SbtProjectAnalyzer.providedDependencies(pe, exports)
     val annotationProcessors = pe.externalDependencies.filter { d =>
       val isMainDep = d.configurations.forall(c => !c.contains("test") && !c.contains("plugin"))
       isMainDep && ImportingUtils.isAnnotationProcessor(d.organization, d.name)
@@ -710,8 +712,21 @@ object SbtProjectAnalyzer {
   def isProvidedDependency(dep: DependencyExport): Boolean =
     dep.configurations.exists(_.split("[;,]").exists(_.split("->").head.trim == "provided"))
 
-  def providedDependencies(deps: Seq[DependencyExport]): Seq[DependencyExport] =
-    deps.filter(isProvidedDependency).filterNot(isIgnoredDep)
+  /** Also those of the projects that `pe` depends on with `provided->provided`, which sbt passes on. */
+  def providedDependencies(pe: ExportedProjectExportFile, exports: Seq[ExportedProjectExportFile]): Seq[DependencyExport] = {
+    def binaryVersion(e: ExportedProjectExportFile) = e.scalaVersion.split("\\.").take(if e.scalaVersion.startsWith("3") then 1 else 2).toSeq
+    def collect(project: ExportedProjectExportFile, visited: Set[String]): Seq[DependencyExport] = {
+      val inherited = project.interProjectDependencies
+        .filter(d => !visited.contains(d.project) && targetConfigurations(d.configuration, "provided").contains("provided"))
+        .flatMap { d =>
+          val candidates = exports.filter(e => e.id == d.project && binaryVersion(e) == binaryVersion(pe))
+          candidates.find(_.scalaVersion == pe.scalaVersion).orElse(candidates.headOption)
+        }
+      project.externalDependencies.filter(isProvidedDependency).filterNot(isIgnoredDep) ++
+        inherited.flatMap(collect(_, visited ++ Set(project.id)))
+    }
+    collect(pe, Set.empty).distinct
+  }
 
   def formatDependency(dep: DependencyExport, scalaVersion: String): String = {
     val binaryVersion = if scalaVersion.startsWith("3") then "3" else scalaVersion.split("\\.").take(2).mkString(".")

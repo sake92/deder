@@ -728,6 +728,23 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(targets("test->compile"), Seq.empty)
     }
 
+    test("provided dependencies are passed on by provided->provided") {
+        val annotations = DependencyExport(
+            organization = "org.example", name = "annotations", revision = "1.0.0",
+            extraAttributes = Map.empty, configurations = Some("provided"), excludes = Seq.empty, crossVersion = "none"
+        )
+        def module(id: String, mapping: String, on: String) =
+            baseModule(id, (os.pwd / id).toString, id, interProjectDeps = Seq(InterProjectDependencyExport(on, mapping)))
+        val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(
+            baseModule("a", (os.pwd / "a").toString, "a", externalDeps = Seq(annotations)),
+            module("b", "compile->compile;provided->provided", on = "a"),
+            module("c", "compile->compile;provided->provided", on = "b"),
+            module("d", "compile->compile", on = "a")
+        ))
+        val compileOnly = build.moduleGroups.map(g => g.builderVarName -> g.jvmModule.compileOnlyDeps.map(_.name)).toMap
+        assertEquals(compileOnly, Map("a" -> Seq("annotations"), "b" -> Seq("annotations"), "c" -> Seq("annotations"), "d" -> Seq.empty))
+    }
+
     test("generated resources of any type are copied to their own directory") {
         val root = os.temp.dir()
         val managed = root / "target/resource_managed/main"

@@ -57,6 +57,24 @@ moduleDeps { json }
 
 Modules that depend on `app` get `json` too.
 
+## "Conflicting dependencies"
+
+Two libraries can want versions of a third one that don't fit together, for example:
+
+```
+com.google.inject:guice:5.1.0 or [4.0,5.0) wanted by ...
+```
+
+sbt ignores the range and uses 5.1.0, Deder stops with this error. To get the same as in sbt, choose the version yourself:
+
+```pkl
+forcedVersions {
+  "com.google.inject:guice:5.1.0"
+}
+```
+
+See [How to force the version of a library?](/howtos/dependencies.html#how-to-force-the-version-of-a-library).
+
 ## Tests fail only sometimes
 
 sbt runs test classes in parallel in one JVM, or one after another if `fork := true`. Deder runs them in parallel in several
