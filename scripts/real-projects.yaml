@@ -1,5 +1,6 @@
 # Open source projects that ./scripts/test-real-project.sh imports, compiles and tests, also weekly in CI.
 #
+# buildTool:      sbt or maven, so that a change of one import runs only its projects
 # minTests:       how many tests must pass at least, update it together with `commit`
 # testModules:    modules whose tests to run, if not all of them, and why
 # excludeSuites:  test suites to leave out, and why
@@ -12,6 +13,7 @@
 
 spring-petclinic:
   repo: spring-projects/spring-petclinic
+  buildTool: maven
   commit: 3be767b4d6ebde5e331302c546d31a3e6884737c
   minTests: 80
   excludeSuites:
@@ -20,6 +22,7 @@ spring-petclinic:
 
 commons-lang:
   repo: apache/commons-lang
+  buildTool: maven
   commit: 23d95a674c166bd577586fe45af4562ca993bab1
   minTests: 113000
   excludeSuites:
@@ -28,6 +31,7 @@ commons-lang:
 
 jsoup:
   repo: jhy/jsoup
+  buildTool: maven
   commit: d90d57521d931db7bf7ee464a4c0a1a9293db088
   minTests: 2640
   excludeSuites:
@@ -35,16 +39,19 @@ jsoup:
 
 scala-parser-combinators:
   repo: scala/scala-parser-combinators
+  buildTool: sbt
   commit: c76c27e9578f6383d59ff781e43c565b537c4b8c
   minTests: 630
 
 scalachess:
   repo: lichess-org/scalachess
+  buildTool: sbt
   commit: 952c5271103a0fdc26f3e320c3278aa5fea375d2
   minTests: 1150
 
 ox:
   repo: softwaremill/ox
+  buildTool: sbt
   commit: af5f8f7c10660b05da62276dc6a2bee86d7373a4
   minTests: 1950 # of 2002, those that pass only when retried are not counted
   excludeSuites:
@@ -54,6 +61,7 @@ ox:
 
 lila:
   repo: lichess-org/lila
+  buildTool: sbt
   commit: afb84c4aa5a4133f671e19d6849b166e9284bd32
   minTests: 600
   linuxNames:
@@ -63,6 +71,7 @@ lila:
 
 gitbucket:
   repo: gitbucket/gitbucket
+  buildTool: sbt
   commit: 3413a51a9f64649aebc2e06a26bd1e8ed7dc7e9f
   minTests: 280
   tweaks:
@@ -88,6 +97,7 @@ gitbucket:
 
 dropwizard:
   repo: dropwizard/dropwizard
+  buildTool: maven
   commit: d26ab5cbbb346bf599977187ea2931e994ab1c0b
   minTests: 2265
   tweaks:
@@ -114,6 +124,7 @@ dropwizard:
 
 gson:
   repo: google/gson
+  buildTool: maven
   commit: e44a74aa314719656369f5f6773fe0d358f8a8cd
   minTests: 4900
   excludeModules:
@@ -124,16 +135,19 @@ gson:
 
 jackson-databind:
   repo: FasterXML/jackson-databind
+  buildTool: maven
   commit: b9f9caa8a70a604667a27472725bf513471400f6 # 3.3.1, other commits need SNAPSHOT versions of jackson-core
   minTests: 6900
 
 guava:
   repo: google/guava
+  buildTool: maven
   commit: 99277fa333cc151bdb03a66b27da27ed53a3ecb7
   minTests: 1450000
 
 netty:
   repo: netty/netty
+  buildTool: maven
   commit: 715c7f8642ee1ba1093f313abec27813b4fb77f7
   minTests: 25000
   testModules:
