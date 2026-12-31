@@ -339,8 +339,14 @@ object DederPklRenderer {
     val sharedTemplate = shared.templateOf(g)
     val scalaVersionLine = if isMultiVersion then "scalaVersion = sv" else s"""scalaVersion = "${versions.head}""""
     val publishLines = mainModules.values.map(_.publish).toSeq.distinct match {
-      case Seq(Some(p)) => renderPublishInfo(p, indent = 0, pomBase).linesIterator.toSeq
-      case _            => Seq.empty
+      case Seq(Some(p)) =>
+        Option.when(mainModules.values.forall(_.isPublished))("publish = true") ++
+          renderPublishInfo(p, indent = 0, pomBase).linesIterator
+      case _ => Seq.empty
+    }
+    val manifestLine = mainModules.values.map(_.automaticModuleName).toSeq.distinct match {
+      case Seq(Some(name)) => Some(s"manifest { mainAttributes { [\"Automatic-Module-Name\"] = ${PklStrings.literal(name)} } }")
+      case _               => None
     }
     val semanticdbLine = Option.when(mainModules.values.exists(_.semanticdbEnabled))("semanticdbEnabled = true")
     // both are the same directory for a module in the project root
@@ -372,7 +378,7 @@ object DederPklRenderer {
           val isNew = conflicts || !missing.forall(_._2.startsWith(inherited))
           val own = if isNew then items else missing.map((v, is) => v -> is.drop(inherited.size))
           renderListing(name, own, isMultiVersion, isNew)
-        } ++ publishLines).map(l => s"  $l") ++ Seq("}")
+        } ++ manifestLine ++ publishLines).map(l => s"  $l") ++ Seq("}")
 
     val testTemplate = {
       val tests = versions.map { v =>

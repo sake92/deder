@@ -11,7 +11,7 @@ class SbtImporter(
   def this(serverNotificationsLogger: ServerNotificationsLogger) =
     this(serverNotificationsLogger, SbtImporter.runSbtExportCommand(serverNotificationsLogger))
 
-  private val sbtExportBuildVersion = "0.1.1+10-7f7fcbf7-SNAPSHOT"
+  private val sbtExportBuildVersion = "0.1.1+12-6391ebd5-SNAPSHOT"
 
   def doImport(): String = {
     dumpSbtBuild()
@@ -23,7 +23,7 @@ class SbtImporter(
     summary.log(serverNotificationsLogger)
     val copies = analyzer.generatedFileCopies()
     copies.foreach((to, from) => os.copy.over(from, to, createFolders = true))
-    (SbtImporter.unmappedSettingsWarning(os.pwd) ++ SbtImporter.generatedFilesWarning(copies.size)).foreach { warning =>
+    (SbtImporter.unmappedSettingsWarning(os.pwd) ++ SbtImporter.sourceFiltersWarning(os.pwd) ++ SbtImporter.generatedFilesWarning(copies.size)).foreach { warning =>
       serverNotificationsLogger.add(ServerNotification.logWarning(warning))
     }
     pklContent
@@ -132,6 +132,18 @@ object SbtImporter {
       val settings = enumerate(used.map((setting, _) => s"`$setting`"))
       val properties = enumerate(used.map((_, properties) => properties))
       s"The sbt build sets $settings, which can't be imported. Set $properties in deder.pkl yourself."
+    }
+  }
+
+  private[sbt] def sourceFiltersWarning(projectRoot: os.Path): Option[String] = {
+    val sources = "(unmanagedSources|sources)"
+    val filter = "(includeFilter|excludeFilter)"
+    val assignment = "\\s*(:=|~=|\\+=|-=)"
+    val setting = s"(\\b$sources\\s*/\\s*$filter$assignment|\\b$filter\\s+in\\s+\\(?.*\\b$sources\\s*\\)?$assignment)".r
+    val filters = buildCodeLines(projectRoot).flatMap(setting.findFirstIn).flatMap(filter.r.findFirstIn).distinct.sorted
+    Option.when(filters.nonEmpty) {
+      s"The sbt build sets ${enumerate(filters.map(f => s"`$f`"))} for its sources. Deder compiles all files in the source " +
+        "directories, so move or delete those that sbt leaves out."
     }
   }
 

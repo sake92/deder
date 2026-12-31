@@ -354,6 +354,18 @@ class SbtImporterSuite extends FunSuite {
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`nativeLinkingOptions`")))
   }
 
+  test("warns about filters of source files, not of others") {
+    def warning(line: String) = {
+      val root = os.temp.dir()
+      os.write(root / "build.sbt", line)
+      SbtImporter.sourceFiltersWarning(root)
+    }
+    assert(clue(warning("Test / unmanagedSources / excludeFilter := HiddenFileFilter")).exists(_.contains("sets `excludeFilter` for")))
+    assert(clue(warning("includeFilter in (Compile, unmanagedSources) := \"*.scala\"")).exists(_.contains("`includeFilter`")))
+    assertEquals(warning("Compile / PB.generate / excludeFilter := \"a.proto\""), None)
+    assertEquals(warning("Compile / unmanagedResources / excludeFilter := \"a.txt\""), None)
+  }
+
   test("a command that waits for input doesn't hang") {
     assume(!scala.util.Properties.isWin, "needs `cat`")
     val exitCode = SbtImporter.runLogged(ServerNotificationsLogger(_ => ()), Seq("cat"))

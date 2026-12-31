@@ -106,7 +106,11 @@ case class ModuleDef(
     // instead of the module's root
     testsRunInProjectRoot: Boolean = false,
     // the build has a test module, but skips it
-    isTestSkipped: Boolean = false
+    isTestSkipped: Boolean = false,
+    // otherwise `publish` is only the metadata
+    isPublished: Boolean = false,
+    // in the manifest of the JAR
+    automaticModuleName: Option[String] = None
 )
 
 /** A property with a rendered Pkl value, and its default in Deder. */

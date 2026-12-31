@@ -284,7 +284,9 @@ class SbtProjectAnalyzer(
     val testModuleDeps = moduleDepsOf("test")
 
     // Publish info
-    val publish = if (pe.organization.nonEmpty || pe.version.nonEmpty) {
+    if pe.plugins.exists(_.endsWith("SbtOsgi")) then
+      warnOnce("The sbt build adds OSGi headers to the manifests of JARs (sbt-osgi), Deder doesn't.")
+    val publish = if (!pe.publishSkip && (pe.organization.nonEmpty || pe.version.nonEmpty)) {
       Some(
         PublishInfo(
           organization = pe.organization,
@@ -349,7 +351,10 @@ class SbtProjectAnalyzer(
       compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
       testJvmOptions = testJvmOptions(pe),
       testsRunInProjectRoot = !pe.testFork,
-      isTestSkipped = pe.testSkip
+      isTestSkipped = pe.testSkip,
+      // sbt can publish every project by default, also applications. Maven Central needs a license.
+      isPublished = publish.exists(_.licenses.nonEmpty),
+      automaticModuleName = pe.automaticModuleName
     )
     (moduleDef, filteredCount)
   }

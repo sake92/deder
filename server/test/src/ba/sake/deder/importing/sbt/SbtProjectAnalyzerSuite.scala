@@ -99,6 +99,41 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(build.moduleGroups.head.jvmModule.scalaVersion, "3.3.5")
     }
 
+    test("modules that sbt publishes are published, with their Automatic-Module-Name") {
+        def rendered(change: ProjectExport => ProjectExport) = {
+            val mod = baseModule("myapp", os.pwd.toString, "myapp")
+            val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(mod.copy(payload = change(mod.payload))))
+            DederPklRenderer.render(build)
+        }
+        val licenses = Seq(LicenseExport("MIT", "https://opensource.org/licenses/MIT"))
+
+        val published = rendered(_.copy(licenses = licenses, automaticModuleName = Some("com.example.myapp")))
+        assert(clue(published).contains("publish = true"))
+        assert(published.contains("pomSettings"))
+        assert(published.contains("""manifest { mainAttributes { ["Automatic-Module-Name"] = "com.example.myapp" } }"""))
+
+        // probably an application
+        val withoutLicense = rendered(identity)
+        assert(!clue(withoutLicense).contains("publish = true"))
+        assert(withoutLicense.contains("pomSettings"))
+        assert(!withoutLicense.contains("manifest"))
+
+        val skipped = rendered(_.copy(licenses = licenses, publishSkip = true))
+        assert(!clue(skipped).contains("publish = true"))
+        assert(!skipped.contains("pomSettings"))
+    }
+
+    test("warns once about OSGi headers") {
+        val messages = scala.collection.mutable.ArrayBuffer.empty[String]
+        val logger = ServerNotificationsLogger {
+            case l: ServerNotification.Log => messages += l.message
+            case _                         => ()
+        }
+        val modules = Seq("a", "b").map(id => baseModule(id, (os.pwd / id).toString, id, plugins = Seq("com.github.sbt.osgi.SbtOsgi")))
+        new SbtProjectAnalyzer(logger).analyze(modules.toIndexedSeq)
+        assertEquals(messages.count(_.contains("OSGi")), 1, clue(messages))
+    }
+
     test("topological sort: independent modules appear before dependents") {
         val a = baseModule("a", (os.pwd / "a").toString, "a")
         val b = baseModule("b", (os.pwd / "b").toString, "b",
