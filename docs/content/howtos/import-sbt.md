@@ -33,7 +33,7 @@ deder exec -t test
 | root project that only aggregates others | left out |
 | `crossScalaVersions`, `projectMatrix` | modules for each Scala version |
 | `crossProject` (JVM, Scala.js, Scala Native) | modules for each platform, with a cross-platform layout |
-| `libraryDependencies` | `deps`; `Provided` ones go to `compileOnlyDeps`, `Test` ones to the test module |
+| `libraryDependencies` | `deps`; `Provided` ones go to `compileOnlyDeps`, `Test` ones to the test module. A `classifier` is kept |
 | compiler plugins | `scalacPluginDeps` |
 | `dependsOn` | `moduleDeps`, also for `optional` and `provided` ones |
 | `scalacOptions`, `javacOptions` | the same names, for main and test modules |

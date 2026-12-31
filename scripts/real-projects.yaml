@@ -56,6 +56,8 @@ lila:
   minTests: 600
   linuxNames:
     netty-transport-native-kqueue: netty-transport-native-epoll
+    classifier=osx-aarch_64: classifier=linux-x86_64
+    classifier=osx-x86_64: classifier=linux-x86_64
 
 gitbucket:
   repo: gitbucket/gitbucket

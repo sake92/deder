@@ -67,7 +67,7 @@ local const commonTemplate = new ScalaModule {
     "com.github.ben-manes.caffeine:caffeine:3.3.1"
     "io.lettuce:lettuce-core:7.9.0.RELEASE"
     "org.uaparser::uap-scala:0.21.0"
-    "io.netty:netty-transport-native-epoll:4.2.22.Final"
+    "io.netty:netty-transport-native-epoll:4.2.22.Final,classifier=linux-x86_64"
     "org.typelevel::cats-mtl:1.7.0"
     "org.typelevel::cats-core:2.13.0"
     "org.typelevel::alleycats-core:2.13.0"
@@ -2205,7 +2205,7 @@ local const lila = new CreateScalaModules {
       "com.github.ben-manes.caffeine:caffeine:3.3.1"
       "io.lettuce:lettuce-core:7.9.0.RELEASE"
       "org.uaparser::uap-scala:0.21.0"
-      "io.netty:netty-transport-native-epoll:4.2.22.Final"
+      "io.netty:netty-transport-native-epoll:4.2.22.Final,classifier=linux-x86_64"
       "org.typelevel::cats-mtl:1.7.0"
     }
     moduleDeps {

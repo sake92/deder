@@ -728,7 +728,7 @@ object SbtProjectAnalyzer {
         case _                   => ""
       }
       val artifact = s"${dep.name}$platformSuffix${otherBinaryVersion.fold("")(v => s"_$v")}"
-      return s"${dep.organization}:$artifact:${dep.revision}${formatExcludes(dep)}"
+      return s"${dep.organization}:$artifact:${dep.revision}${formatArtifact(dep)}${formatExcludes(dep)}"
     }
     val scalaColon = dep.crossVersion match {
       case "full" | "patch"                         => ":::"
@@ -739,8 +739,14 @@ object SbtProjectAnalyzer {
       case Some(_) => "::"
       case None    => ":"
     }
-    s"${dep.organization}$scalaColon${dep.name}$platformColon${dep.revision}${formatExcludes(dep)}"
+    s"${dep.organization}$scalaColon${dep.name}$platformColon${dep.revision}${formatArtifact(dep)}${formatExcludes(dep)}"
   }
+
+  private def formatArtifact(dep: DependencyExport): String =
+    dep.artifacts.headOption.fold("") { a =>
+      val extension = Option.when(a.extension != "jar")(s",type=${a.extension},ext=${a.extension}")
+      a.classifier.fold("")(c => s",classifier=$c") + extension.getOrElse("")
+    }
 
   private def formatExcludes(dep: DependencyExport): String =
     dep.excludes.map(e => s",exclude=${e.organization}%${e.name}").mkString

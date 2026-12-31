@@ -812,6 +812,21 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(format("patch", "2.12.21"), "com.x:::lib:1.0")
     }
 
+    test("dependencies keep their classifier") {
+        def artifact(classifier: Option[String], extension: String = "jar") =
+            DependencyArtifactExport("server", extension, extension, classifier)
+        def formatted(artifacts: DependencyArtifactExport*) = DependencyExport(
+            organization = "org.example", name = "server", revision = "1.0.0", extraAttributes = Map.empty,
+            configurations = Some("test"), excludes = Seq.empty, crossVersion = "binary", artifacts = artifacts
+        ).splitByArtifact.map(SbtProjectAnalyzer.formatDependency(_, "2.13.18"))
+        assertEquals(formatted(), Seq("org.example::server:1.0.0"))
+        assertEquals(formatted(artifact(Some("tests"))), Seq("org.example::server:1.0.0,classifier=tests"))
+        assertEquals(formatted(artifact(None), artifact(Some("tests"))), Seq("org.example::server:1.0.0", "org.example::server:1.0.0,classifier=tests"))
+        assertEquals(formatted(artifact(Some("dist"), "zip")), Seq("org.example::server:1.0.0,classifier=dist,type=zip,ext=zip"))
+        // withSources()
+        assertEquals(formatted(artifact(None), artifact(Some("sources"))), Seq("org.example::server:1.0.0"))
+    }
+
     test("a Scala.js project outside of a js directory is on the js platform") {
         val base = (os.pwd / "dom").toString
         val options = Seq("-P:scalajs:mapSourceURI:file:/x->https://y", "-P:scalajs:nowarnGlobalExecutionContext")
