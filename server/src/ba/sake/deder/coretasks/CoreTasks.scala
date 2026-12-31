@@ -12,7 +12,7 @@ import ba.sake.deder.compilation.{CompilationSummary, ModuleCompiler, MultiRelea
 import ba.sake.deder.zinc.ZincCompilersCache
 import ba.sake.deder.jvm.{JarManifest, JarUtils}
 import ba.sake.deder.config.DederProject.{JavaModule, JavaTestModule, ModuleType, ScalaModule, ScalaTestModule}
-import ba.sake.deder.deps.{Boms, Dependency, DependencyJars, DepsUpdates, ForcedVersions, PlatformDependencies}
+import ba.sake.deder.deps.{Boms, Dependency, DependencyJars, DepsUpdates, ForcedVersions, ModuleLibrary, PlatformDependencies}
 import ba.sake.deder.deps.{DepTree, given}
 import ba.sake.deder.testing.*
 import ba.sake.deder.testing.inmemory.InMemoryTestOrchestrator
@@ -187,6 +187,20 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       )
     }
 
+  // What the module and the modules it depends on are published as. If a library needs a released version of one of
+  // them, its JAR is left out, like in Maven and sbt: it could have classes that the module doesn't have anymore.
+  private val moduleLibrariesTask = CachedTaskBuilder
+    .make[Seq[String]](
+      name = "moduleLibraries",
+      transitive = true,
+      category = "Dependencies",
+      internal = true
+    )
+    .dependsOn(moduleLibraryTask)
+    .build { ctx =>
+      (ctx.depResults._1.toSeq ++ ctx.transitiveResults.flatten.flatten).distinct
+    }
+
   // Uncached, like dependencyJars: a cached result would keep the hash of the JARs it first resolved.
   val compileOnlyJarsTask = TaskBuilder
     .make[DependencyJars](
@@ -196,8 +210,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     )
     .withDescription("Resolved JARs of the module's compile-only dependencies")
     .dependsOn(compileOnlyDependenciesTask)
+    .dependsOn(moduleLibrariesTask)
     .build { ctx =>
-      val compileOnlyDeps = ctx.depResults._1
+      val (declared, moduleLibraries) = ctx.depResults
+      val compileOnlyDeps = ModuleLibrary.replaceWithModules(declared, moduleLibraries)
       DependencyJars(
         if compileOnlyDeps.nonEmpty then ctx.dependencyResolver.fetchFiles(compileOnlyDeps, Some(ctx.notifications))
         else Seq.empty
@@ -250,9 +266,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(dependenciesTask)
     .dependsOn(bomsTask)
     .dependsOn(forcedCoordinatesTask)
+    .dependsOn(moduleLibrariesTask)
     .withCacheVersion(1) // keeps artifacts of a module that differ in classifier or type
     .build { ctx =>
-      val (deps, ownBoms, ownForced) = ctx.depResults
+      val (deps, ownBoms, ownForced, moduleLibraries) = ctx.depResults
       val result = DependencyDedup.deduplicate(deps)
       result.conflicts.foreach { conflict =>
         ctx.notifications.add(
@@ -268,7 +285,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
       // The module's own ones come first, so they win.
       val boms = (ownBoms ++ allDeps.flatMap(_.boms)).distinct
       val forced = ForcedVersions.firstOfEach(ownForced ++ allDeps.flatMap(_.forcedVersions))
-      ForcedVersions.applyTo(allDeps.map(_.copy(boms = boms)), forced).distinct
+      val withVersions = ForcedVersions.applyTo(allDeps.map(_.copy(boms = boms)), forced)
+      ModuleLibrary.replaceWithModules(withVersions, moduleLibraries).distinct
     }
 
   private val depthPattern = "--depth (\\d+)".r
@@ -1026,8 +1044,10 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     .dependsOn(mandatoryDependenciesTask)
     .dependsOn(allDependenciesTask)
     .dependsOn(compileOnlyDependenciesTask)
+    .dependsOn(moduleLibrariesTask)
     .build { ctx =>
-      val (mandatoryDependencies, dependencies, compileOnlyDependencies) = ctx.depResults
+      val (mandatoryDependencies, dependencies, declaredCompileOnly, moduleLibraries) = ctx.depResults
+      val compileOnlyDependencies = ModuleLibrary.replaceWithModules(declaredCompileOnly, moduleLibraries)
       def fetchSources(deps: Seq[Dependency]): Seq[os.Path] =
         try ctx.dependencyResolver.fetchSourceFiles(deps, Some(ctx.notifications))
         catch {
@@ -1089,6 +1109,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     semanticdbEnabledTask,
     bomDepsTask,
     bomsTask, // before the tasks that depend on it
+    moduleLibraryTask,
+    moduleLibrariesTask,
     forcedVersionsTask,
     forcedCoordinatesTask, // same
     javacAnnotationProcessorDepsTask,

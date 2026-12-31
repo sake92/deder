@@ -29,8 +29,8 @@ class ExecutionPlannerSuite extends munit.FunSuite {
       assertEquals(
         stageTaskIds,
         Seq(
-          Set("common.deps", "common.boms", "common.forcedCoordinates", "common.jars", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
-          Set("common.dependencies", "common.mandatoryDependencies", "common.allLocalJars"),
+          Set("common.deps", "common.boms", "common.moduleLibrary", "common.forcedCoordinates", "common.jars", "common.scalaJsVersion", "common.scalaNativeVersion", "common.scalaVersion"),
+          Set("common.dependencies", "common.mandatoryDependencies", "common.moduleLibraries", "common.allLocalJars"),
           Set("common.allDependencies"),
           Set("common.dependencyJars"),
           Set("common.compileClasspath")
@@ -48,6 +48,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
             "common.compileOnlyDeps",
             "common.deps",
             "common.boms",
+            "common.moduleLibrary",
             "common.forcedCoordinates",
             "common.jars",
             "common.javaHome",
@@ -72,6 +73,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           ),
           Set(
             "common.mandatoryDependencies",
+            "common.moduleLibraries",
             "common.allLocalJars",
             "common.compilerDeps",
             "common.dependencies",
@@ -168,6 +170,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
         Set(
           "backend.deps",
           "backend.boms",
+          "backend.moduleLibrary",
           "backend.forcedCoordinates",
           "backend.javaHome",
           "backend.javaVersion",
@@ -183,6 +186,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           "backend.semanticdbEnabled",
           "common.deps",
           "common.boms",
+          "common.moduleLibrary",
           "common.forcedCoordinates",
           "common.javaHome",
           "common.javaVersion",
@@ -198,6 +202,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           "common.semanticdbEnabled",
           "frontend.deps",
           "frontend.boms",
+          "frontend.moduleLibrary",
           "frontend.forcedCoordinates",
           "frontend.javaHome",
           "frontend.javaVersion",
@@ -213,6 +218,7 @@ class ExecutionPlannerSuite extends munit.FunSuite {
           "frontend.compileOnlyDeps",
           "uber.deps",
           "uber.boms",
+          "uber.moduleLibrary",
           "uber.forcedCoordinates",
           "uber.javaHome",
           "uber.javaVersion",

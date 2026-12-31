@@ -54,7 +54,7 @@ Ordered by wave: small ones first, so basic problems are fixed before the big bu
 |---|---|---|---|---|
 | 21 | [Jackson Databind](https://github.com/FasterXML/jackson-databind) | Maven | 1,457 | needs two edits (F51, F52), then 5430 tests pass, 1 fails (F59) |
 | 22 | [Netty](https://github.com/netty/netty) | Maven | 3,759 | with one edit (F51) 125 of 126 modules compile. Tests of 10 modules: 25168 pass, 4 fail (F58). The others weren't run |
-| 23 | [Guava](https://github.com/google/guava) | Maven | 3,312 | compiles unedited on JDK 25, 952,729 tests of `guava` and `guava-tests` pass, 6 fail (F64, F65) |
+| 23 | [Guava](https://github.com/google/guava) | Maven | 3,312 | compiles unedited on JDK 25, 952,730 tests of `guava` and `guava-tests` pass, 5 fail (F64) |
 | 24 | [ZIO](https://github.com/zio/zio) | sbt 1 | 1,114 | 6 of 390 modules fail unedited (F61, F62, F63) and block others. Import 3 min, compile 18 min |
 | 25 | [http4s](https://github.com/http4s/http4s) | sbt 1 | 685 | the import takes 4 min, but `deder.pkl` is invalid (F60). Without that developer 299 of 300 modules compile in 11 min. `site` fails: `cryptobits_3:1.3` can't be downloaded, not compared with sbt. Tests not run |
 
@@ -158,7 +158,7 @@ In the order they were found. Unless a PR is linked, they are not fixed.
 | F62 | ZIO | `zio` on Scala 2.12 fails because of "is annotated @inline but could not be inlined" warnings. Not compared with sbt yet | To check |
 | F63 | ZIO | `scalafixOutput` has the expected output of Scalafix rules and doesn't compile. Probably not compiled in sbt either | To check |
 | F64 | Guava | Test classes without tests are reported as failed with JUnit 3's "No tests found" warning. Surefire probably doesn't run them because of their names | To decide |
-| F65 | Guava | Tests depend on Jimfs, which brings a released `guava` JAR (33.4.8). In Maven the build's own `guava` module replaces it, in Deder both are on the classpath, the module first. `WriteReplaceOverridesTest` finds a class that only the JAR has, and fails | To decide |
+| F65 | Guava | Tests depend on Jimfs, which brings a released `guava` JAR (33.4.8). In Maven the build's own `guava` module replaces it, in Deder both are on the classpath, the module first. `WriteReplaceOverridesTest` finds a class that only the JAR has, and fails | Fixed: the module replaces the JAR, like in Maven and sbt |
 
 The sections below are from the first try, on 2026-12-29, before most of the fixes. The Status column above is current.
 

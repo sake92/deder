@@ -1,0 +1,39 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+// os-lib needs a released geny, but this build has its own
+local const geny = new ScalaModule {
+  id = "geny"
+  scalaVersion = "3.7.4"
+  pomSettings {
+    groupId = "com.lihaoyi"
+    artifactId = "geny"
+    name = "geny"
+    description = "geny"
+    url = "https://example.com"
+  }
+}
+
+local const app = new ScalaModule {
+  id = "app"
+  scalaVersion = "3.7.4"
+  deps {
+    "com.lihaoyi::os-lib:0.11.6"
+  }
+  moduleDeps {
+    geny
+  }
+}
+
+local const other = new ScalaModule {
+  id = "other"
+  scalaVersion = "3.7.4"
+  deps {
+    "com.lihaoyi::os-lib:0.11.6"
+  }
+}
+
+modules {
+  geny
+  app
+  other
+}

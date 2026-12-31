@@ -16,7 +16,7 @@ import ba.sake.deder.config.DederProject.{
   ScalaNativeTestModule,
   ScalaTestModule
 }
-import ba.sake.deder.deps.{Boms, ForcedVersions, PlatformDependencies}
+import ba.sake.deder.deps.{Boms, ForcedVersions, ModuleLibrary, PlatformDependencies}
 
 /** The tasks of [[CoreTasks]] that only read a value from the project config.
   *
@@ -188,6 +188,13 @@ trait ConfigTasks {
         case _              => Seq.empty
       }
     },
+    internal = true
+  )
+
+  /** `org:name` that the module is published as. */
+  val moduleLibraryTask = ConfigValueTask[Option[String]](
+    name = "moduleLibrary",
+    execute = { ctx => ModuleLibrary.of(ctx.module) },
     internal = true
   )
 
