@@ -15,9 +15,7 @@ class MavenImporter(
 
   def doImport(): String = {
     val projectRoot = DederGlobals.projectRootDir
-    val pklContent = importEffectivePom(effectivePom(projectRoot), projectRoot)
-    MavenJvmConfig.importTo(projectRoot).foreach(w => serverNotificationsLogger.add(ServerNotification.logWarning(w)))
-    pklContent
+    importEffectivePom(effectivePom(projectRoot), projectRoot)
   }
 
   /** The effective POMs of the build, or only of `artifact` (`org:name:version`) from a repository. */
@@ -91,7 +89,7 @@ class MavenImporter(
     val build = withGeneratedSources(analyzer.analyze(projects, readBom(_, projectRoot)), generatedSources, projectRoot)
     if build.modules.isEmpty then
       throw new IllegalStateException("No Maven modules with sources found (only `pom` packaging?)")
-    analyzer.warnings.foreach(w => serverNotificationsLogger.add(ServerNotification.logWarning(w)))
+    (analyzer.warnings ++ MavenJvmConfig.importTo(projectRoot, projects)).foreach(w => serverNotificationsLogger.add(ServerNotification.logWarning(w)))
     ImportSummary(
       modulesImported = build.modules.size * 2,
       moduleGroups = build.modules.size,

@@ -1,5 +1,6 @@
 package ba.sake.deder.zinc
 
+import java.lang.module.ModuleFinder
 import scala.math.Ordering.Implicits.infixOrderingOps
 
 import dependency.ScalaParameters
@@ -30,6 +31,13 @@ object JdkUtils {
     JdkCompat(27, "3.10.0"),
     JdkCompat(28, "3.10.1")
   ).sortBy(-_.jdkVersion)
+
+  /** Modules of the JDK that runs the server. */
+  lazy val moduleNames: Set[String] = {
+    val names = Set.newBuilder[String]
+    ModuleFinder.ofSystem().findAll().forEach(m => names += m.descriptor().name())
+    names.result()
+  }
 
   def getVersion(javaSpecVersion: String): Int = {
     if javaSpecVersion.startsWith("1.") then javaSpecVersion.split("\\.")(1).toInt

@@ -10,18 +10,12 @@ object JavacOptions {
   // javac rejects these with --release when they change a module of the JDK
   private val ReleaseConflicts = Set("--add-exports", "--add-reads", "--patch-module")
 
-  private lazy val jdkModules: Set[String] = {
-    val names = Set.newBuilder[String]
-    ModuleFinder.ofSystem().findAll().forEach(m => names += m.descriptor().name())
-    names.result()
-  }
-
   /** Options that set the Java version: `--release`, or `-source` and `-target` like in Maven when `javacOptions` open up
     * internals of the JDK, which `--release` hides.
     */
   def forJavaVersion(javaVersion: String, javacOptions: Seq[String]): Seq[String] = {
     val changesJdkModule = moduleOptions(javacOptions).exists { (name, value) =>
-      ReleaseConflicts(name) && jdkModules(value.takeWhile(c => c != '/' && c != '='))
+      ReleaseConflicts(name) && JdkUtils.moduleNames(value.takeWhile(c => c != '/' && c != '='))
     }
     if changesJdkModule then Seq("-source", javaVersion, "-target", javaVersion)
     else Seq("--release", javaVersion)

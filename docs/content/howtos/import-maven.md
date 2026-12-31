@@ -35,11 +35,13 @@ children inherit.
 | classifiers, types, exclusions                                         | `,classifier=`, `,type=`, `,exclude=` in the dependency      |
 | `Foo_2.13` artifacts in a Scala 2.13 module                            | `org::Foo:version`                                           |
 | `release` / `target` / `source` of `maven-compiler-plugin` or `maven.compiler.*` | `javaVersion` (`1.8` becomes `8`), also of the test module |
+| `source` and `target` without `release`, if a module for Java 8 uses hidden packages like `sun.misc` | `-source` and `-target` in `javacOptions` of all modules, because `javaVersion` hides these packages |
 | `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
 | executions of `maven-compiler-plugin` with `multiReleaseOutput`         | `multiReleaseSources`, see [multi-release JARs](/howtos/multi-release-jars.html). A `module-info.java` there is left out, with a warning |
 | `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build |
-| Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module                              |
-| `--add-exports`, `--add-opens`, `--add-reads` and `--add-modules` in `.mvn/jvm.config` | `JAVA_OPTS` in `.deder/server.properties`, see [below](#jvm-options-for-javac) |
+| Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module. Options for the project's own Java module are changed for the classpath |
+| executions that compile only `module-info.java`                        | nothing, Deder [compiles it](/howtos/java-modules.html)      |
+| `--add-exports`, `--add-opens`, `--add-reads` and `--add-modules` in `.mvn/jvm.config`, or with `-J` in `compilerArgs` | `JAVA_OPTS` in `.deder/server.properties`, see [below](#jvm-options-for-javac) |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
 | extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |
 | `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`                                                  |
@@ -89,7 +91,7 @@ elsewhere, and generated resources, are not copied.
 
 ## JVM options for javac
 
-Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from `.mvn/jvm.config`. In Deder, javac
+Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from `.mvn/jvm.config` or `-J` options. In Deder, javac
 runs inside the server, so the import adds these options to `JAVA_OPTS` in
 [`.deder/server.properties`](/reference/server-properties.html). Run `deder shutdown` after the import, so that the server
 starts with them. If you already have `JAVA_OPTS` there, the import doesn't change it, and tells you what to add.
