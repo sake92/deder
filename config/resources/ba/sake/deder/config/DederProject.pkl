@@ -248,6 +248,15 @@ class JUnitXmlReportSettings {
   outputDir: String?
 }
 
+/// Options for Zinc, the incremental compiler.
+class ZincOptions {
+  /// Lets modules that depend on this one start compiling as soon as its types are known, before its class files are written.
+  /// Speeds up clean builds with many modules. Only the module that others wait for needs it.
+  /// Ignored in modules with Java sources, and in Scala versions older than 3.5, 2.13 and 2.12.13.
+  /// Modules that define macros can have it, but the ones that depend on them wait for the class files.
+  pipelining: Boolean = false
+}
+
 /// Java sources of a multi-release JAR for one Java version.
 class MultiReleaseSources {
   /// Source directories, relative to module root. Only for Java sources.
@@ -421,6 +430,8 @@ open class ScalaModule extends JavaModule {
   /// They are only used by the compiler: they don't go on the classpath of this module.
   scalacPluginModuleDeps: Listing<JavaModule> = new Listing {}
   scalaSemanticdbVersion: String?
+  /// Options for Zinc, the incremental compiler, e.g. `zincOptions { pipelining = true }`.
+  zincOptions: ZincOptions = new {}
   /// Scalafix version used by the `fix` and `fixCheck` tasks.
   /// Scalafix rule dependencies are built for a specific Scalafix version, so keep them in sync.
   scalafixVersion: String(!isEmpty) = "0.14.10"

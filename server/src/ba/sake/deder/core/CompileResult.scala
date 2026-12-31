@@ -13,7 +13,11 @@ case class CompileResult(
     // The producing compile task's own inputsHash. Used as the cache "output token" so downstream
     // tasks key on "compiled with inputs X" instead of re-hashing the (huge, non-deterministic)
     // class-file tree. Empty when unknown (e.g. BSP-synthesized failure results).
-    inputsHash: String = ""
+    inputsHash: String = "",
+    // Whether dependent modules could start with the `early` result, see Pipelining
+    pipelined: Boolean = false,
+    // Only in the early result
+    early: Option[EarlyOutput] = None
 ) derives JsonRW {
   def success: Boolean = errors == 0
 
@@ -23,6 +27,9 @@ case class CompileResult(
   def hasAllErrors: Boolean =
     diagnostics.map(_.diagnostics.count(_.severity == CompileSeverity.Error)).sum >= errors
 }
+
+/** JAR with only the signatures (TASTy or pickles) of a module, written before its class files. */
+case class EarlyOutput(jar: DederPath, scalaVersion: String) derives JsonRW
 
 // One source file's diagnostics. A list (not a Map) because tupson cannot derive JsonRW
 // for a Map with a non-String key (DederPath). Clean files are present with an empty list.
@@ -63,6 +70,8 @@ object CompileResult {
   // a build output — hashing it would churn jar/publish caches on a warning text change).
   given Hashable[CompileResult] with {
     def hash(value: CompileResult): String =
-      s"${value.inputsHash}-${value.errors}-${value.warnings}-${value.sourceCount}".hashStr
+      // The early result must have the same hash as the final one, and the warnings aren't known yet.
+      if value.pipelined then s"${value.inputsHash}-${value.errors}-${value.sourceCount}".hashStr
+      else s"${value.inputsHash}-${value.errors}-${value.warnings}-${value.sourceCount}".hashStr
   }
 }

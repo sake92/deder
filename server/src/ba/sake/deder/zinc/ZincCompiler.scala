@@ -8,7 +8,7 @@ import java.util.zip.GZIPInputStream
 import javax.tools.ToolProvider
 import scala.concurrent.duration.*
 import com.github.blemale.scaffeine.*
-import sbt.internal.inc.{MappedFileConverter, ZincUtil}
+import sbt.internal.inc.{CompileOutput, MappedFileConverter, ZincUtil}
 import sbt.internal.inc.Locate
 import sbt.internal.inc.javac.{JavaTools as ZincJavaTools, LocalJavaCompiler}
 import sbt.internal.inc.consistent.ConsistentFileAnalysisStore
@@ -65,6 +65,9 @@ object ZincCompiler {
     """scala3-library(_sjs1|_native[\d.]+)?_3-.*""",
     """scalajs-library_2\.\d+-.*"""
   ).mkString("(", "|", ")\\.jar").r
+
+  /** @param onReady called when the JAR is complete, so that dependent modules can use it */
+  case class Early(jar: os.Path, onReady: () => Unit)
 
   private[zinc] def isScalaLibraryJar(fileName: String): Boolean = ScalaLibraryJar.matches(fileName)
 
@@ -228,7 +231,8 @@ class ZincCompiler(
       zincLogger: xsbti.Logger,
       moduleId: String,
       notifications: ServerNotificationsLogger,
-      ownOutputDirs: Seq[os.Path] = Seq.empty
+      ownOutputDirs: Seq[os.Path] = Seq.empty,
+      early: Option[ZincCompiler.Early] = None
   ): ZincCompileResult = {
     val scalaLibraryJars = compileClasspath.filter(p => ZincCompiler.isScalaLibraryJar(p.last))
 
@@ -249,7 +253,8 @@ class ZincCompiler(
         zincLogger = zincLogger,
         moduleId = moduleId,
         notifications = notifications,
-        ownOutputDirs = ownOutputDirs
+        ownOutputDirs = ownOutputDirs,
+        early = early
       )
     } finally {
       Thread.currentThread().setContextClassLoader(oldClassloader)
@@ -268,7 +273,8 @@ class ZincCompiler(
       zincLogger: xsbti.Logger,
       moduleId: String,
       notifications: ServerNotificationsLogger,
-      ownOutputDirs: Seq[os.Path]
+      ownOutputDirs: Seq[os.Path],
+      early: Option[ZincCompiler.Early]
   ): ZincCompileResult = {
     // Root-relative file ids + machine-independent analysis keep .deder/out relocatable
     // (copying the project to another directory must not force a full recompile).
@@ -310,7 +316,7 @@ class ZincCompiler(
       /*_classpath =*/ classpathVFs,
       /*_sources =*/ sourcesVFs,
       /*_classesDirectory =*/ classesDir.toNIO,
-      /*_scalacOptions =*/ scalacOptions.toArray,
+      /*_scalacOptions =*/ (scalacOptions ++ early.toSeq.flatMap(e => Seq("-Ypickle-write", e.jar.toString))).toArray,
       /*_javacOptions =*/ javacOptions.toArray,
       /*_maxErrors =*/ 100,
       /*_sourcePositionMapper =*/ null,
@@ -318,7 +324,7 @@ class ZincCompiler(
       /*_temporaryClassesDirectory =*/ Optional.empty[Path](),
       /*_converter =*/ Optional.of[xsbti.FileConverter](converter),
       /*_stamper =*/ Optional.empty[xsbti.compile.analysis.ReadStamps](),
-      /*_earlyOutput =*/ Optional.empty[xsbti.compile.Output]()
+      /*_earlyOutput =*/ early.map(e => CompileOutput(e.jar.toNIO): xsbti.compile.Output).toJava
     )
 
     val analysisStore = ConsistentFileAnalysisStore.binary(
@@ -350,7 +356,22 @@ class ZincCompiler(
     }
 
     val reporter = new DederZincReporter(moduleId, notifications, zincLogger, relocatableAnalysis.withRealSourceFile)
-    val setup = getSetup(zincCacheFile.toNIO, reporter, moduleId, notifications, converter, classpathAnalysisMap)
+    // next to the early JAR like the full analysis is next to the classes, so classpathAnalysisMap finds it
+    val earlyAnalysisStore = early.map { e =>
+      os.makeDir.all(e.jar / os.up / "zinc")
+      EarlyOutputStore(
+        e.jar,
+        ConsistentFileAnalysisStore.binary(
+          file = (e.jar / os.up / "zinc" / "inc_compile.zip").toIO,
+          mappers = mappers,
+          reproducible = ReproducibleAnalysis,
+          parallelism = math.min(Runtime.getRuntime.availableProcessors(), 8)
+        )
+      )
+    }
+    val setup = getSetup(
+      zincCacheFile.toNIO, reporter, moduleId, notifications, converter, classpathAnalysisMap, early, earlyAnalysisStore
+    )
     val inputs = xsbti.compile.Inputs.of(compilers, compileOptions, setup, previousResult)
 
     logger.debug(
@@ -488,7 +509,9 @@ class ZincCompiler(
       moduleId: String,
       notifications: ServerNotificationsLogger,
       converter: MappedFileConverter,
-      classpathAnalysis: Map[Path, CompileAnalysis]
+      classpathAnalysis: Map[Path, CompileAnalysis],
+      early: Option[ZincCompiler.Early],
+      earlyAnalysisStore: Option[EarlyOutputStore]
   ): Setup = {
     val perClasspathEntryLookup: PerClasspathEntryLookup = new PerClasspathEntryLookup {
       override def analysis(classpathEntry: xsbti.VirtualFile): Optional[CompileAnalysis] =
@@ -515,7 +538,18 @@ class ZincCompiler(
       Array(tastyFiles, NirFiles, scalaJsFiles)
     val incOptions: IncOptions = IncOptions.of().withAuxiliaryClassFiles(auxiliaryClassFiles)
 
+    val startedNanos = System.nanoTime()
     val compileProgress = new CompileProgress {
+      override def afterEarlyOutput(success: Boolean): Unit = {
+        logger.debug(s"Early output of $moduleId: $success, after ${(System.nanoTime() - startedNanos) / 1000000} ms")
+        // no success: the module has macros, which need class files
+        // Runs on a thread of the compiler, without fork-locals. The executor checks if the request was cancelled.
+        if success then {
+          earlyAnalysisStore.foreach(_.deleteStaleTasty())
+          early.foreach(_.onReady())
+        }
+      }
+
       override def advance(current: Int, total: Int, prevPhase: String, nextPhase: String): Boolean = {
         notifications.add(
           ServerNotification.TaskProgress(moduleId, "compile", current.toLong, total.toLong)
@@ -531,7 +565,8 @@ class ZincCompiler(
       cache,
       incOptions,
       reporter,
-      compileProgress,
+      Optional.of[CompileProgress](compileProgress),
+      earlyAnalysisStore.map(store => store: xsbti.compile.AnalysisStore).toJava,
       Array.empty[xsbti.T2[String, String]] // extra
     )
   }

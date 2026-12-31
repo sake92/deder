@@ -371,6 +371,79 @@ class TasksExecutorSuite extends munit.FunSuite {
     assertEquals(skipped.map(_.because.error).distinct, Seq("boom details"))
   }
 
+  /** Runs `pipelined` and `after`, which depends on it, in "core" and in "app", which depends on "core". */
+  private def runPipelined(pipelined: TaskExecContext[String, ?] => String, after: String => Unit) = {
+    val pipelinedTask = CachedTaskBuilder
+      .make[String]("pipelined", transitive = true, supportedModuleTypes = Set(ModuleType.SCALA))
+      .dependsOn(coreTasks.scalaVersionTask)
+      .buildSummarized[MultiModuleResults[String]](execute = pipelined, canStartEarly = Some((_, _) => true))
+    val afterTask = TaskBuilder
+      .make[String]("after", supportedModuleTypes = Set(ModuleType.SCALA))
+      .dependsOn(pipelinedTask)
+      .build { ctx =>
+        after(ctx.module.id)
+        ctx.depResults._1
+      }
+    val extraTasks = Seq(pipelinedTask, afterTask)
+    val instances =
+      for
+        task <- Seq("scalaVersion", pipelinedTask.name, afterTask.name)
+        module <- Seq("core", "app")
+      yield taskInstance(task, extraTasks, module, dependentConfig)
+    ProjectContext.run(ProjectContext(os.temp.dir())) {
+      newExecutor(extraTasks, dependentConfig).execute(
+        requestId = "pipelined",
+        taskInstances = instances,
+        moduleIds = Seq("core", "app"),
+        taskName = afterTask.name,
+        args = Seq.empty,
+        watch = false,
+        serverNotificationsLogger = ServerNotificationsLogger(_ => ())
+      ).results
+    }
+  }
+
+  test("a task starts with the early result of a dependency, but is done only after it") {
+    val appDone = CountDownLatch(1)
+    @volatile var coreDone = false
+    @volatile var ranTooEarly = false
+    val results = runPipelined(
+      pipelined = ctx =>
+        if ctx.module.id == "core" then {
+          ctx.earlyResult("core early")
+          if !appDone.await(20, TimeUnit.SECONDS) then throw RuntimeException("app waited for core")
+          Thread.sleep(200) // enough for app.after to start, if it didn't wait
+          coreDone = true
+          "core"
+        } else {
+          appDone.countDown()
+          s"app with ${ctx.transitiveResults.flatten.mkString}"
+        },
+      after = module => if module == "app" && !coreDone then ranTooEarly = true
+    )
+    assertEquals(results.collect { case s: TaskExecResult.Success => s.value }, Seq[Any]("core", "app with core early"))
+    assert(!ranTooEarly, "app.after should wait for core.pipelined")
+  }
+
+  test("a task that started early is skipped when its dependency fails later") {
+    val appDone = CountDownLatch(1)
+    val results = runPipelined(
+      pipelined = ctx =>
+        if ctx.module.id == "core" then {
+          ctx.earlyResult("core early")
+          appDone.await(20, TimeUnit.SECONDS)
+          throw RuntimeException("backend failed")
+        } else {
+          appDone.countDown()
+          "app"
+        },
+      after = _ => fail("should not run")
+    )
+    val skipped = results.collect { case s: TaskExecResult.Skipped => s }
+    assertEquals(skipped.map(_.taskInstance.id), Seq("core.after", "app.after"))
+    assertEquals(skipped.map(_.because.error).distinct, Seq("backend failed"))
+  }
+
   test("tasks that don't depend on a failed task run, in the same module and in dependent modules") {
     val independent = TaskBuilder
       .make[String]("independent", supportedModuleTypes = Set(ModuleType.SCALA))

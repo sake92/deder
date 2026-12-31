@@ -678,6 +678,20 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(order("tests", "Mixed", "src/test/scala/A.scala", "src/test/java/B.java"), Some("mixed"))
     }
 
+    test("sbt's options for pipelining become `pipelining`, without the path of its JAR") {
+        def imported(options: Seq[String], testOptions: Seq[String]) = {
+            val pe = baseModule("core", (os.pwd / "core").toString, "core")
+            val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(
+                pe.copy(payload = pe.payload.copy(scalacOptions = options, testScalacOptions = Some(testOptions)))))
+            val module = build.moduleGroups.head.jvmModule
+            (module.pipelining, module.scalacOptions, module.testScalacOptions.getOrElse(module.scalacOptions))
+        }
+        val main = Seq("-Ypickle-java", "-Ypickle-write", "/me/core/target/early/early.jar", "-deprecation")
+        val test = Seq("-Ypickle-java", "-Ypickle-write", "/me/core/target/test-early/early.jar")
+        assertEquals(imported(main, test ++ main), (true, Seq("-deprecation"), Seq("-deprecation")))
+        assertEquals(imported(Seq("-deprecation"), Seq("-feature")), (false, Seq("-deprecation"), Seq("-feature")))
+    }
+
     test("javaOptions of tests are imported if sbt uses them, without paths of this machine") {
         def options(fork: Boolean, options: String*) = {
             val pe = baseModule("core", (os.pwd / "core").toString, "core")

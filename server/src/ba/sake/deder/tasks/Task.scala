@@ -193,7 +193,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
   def buildSummarized[S2](
       execute: TaskExecContext[T, Deps] => T,
       isResultSuccessful: T => Boolean = (_: T) => true,
-      isResultReusable: T => Boolean = (_: T) => true
+      isResultReusable: T => Boolean = (_: T) => true,
+      canStartEarly: Option[(TaskDepResults[Deps], Seq[T]) => Boolean] = None
   )(using Deps <:< NonEmptyTuple, Summarizable[T, S2]): Task[T, Deps, S2] =
     CachedTask(
       name,
@@ -211,7 +212,8 @@ case class CachedTaskBuilder[T: JsonRW: Hashable, Deps <: Tuple, S] private (
       cliReplayFn = cliReplayFn,
       cacheVersion = cacheVersion,
       isResultReusable = isResultReusable,
-      usesArgs = usesArgs
+      usesArgs = usesArgs,
+      canStartEarly = canStartEarly
     )
 }
 
@@ -268,7 +270,10 @@ case class TaskExecContext[T, Deps <: Tuple](
     // This task's own cache inputsHash (hash of all dependency outputHashes + args). Set for
     // CachedTask; empty for always-run tasks. Lets a producer embed it in its result as a stable,
     // cheap "output token" (see CompileResult.inputsHash) instead of content-hashing big outputs.
-    inputsHash: String = ""
+    inputsHash: String = "",
+    // Publishes a result that is good enough for the same task of dependent modules, before this one is done.
+    // Only tasks with `canStartEarly` use it. See TasksExecutor.
+    earlyResult: T => Unit = (_: T) => ()
 )(using ev: TaskDeps[Deps] =:= true)
 
 /** Public-facing base trait for a task, without exposing the `Deps` type parameter. Use this type in plugin APIs so
@@ -336,8 +341,15 @@ sealed trait Task[T, Deps <: Tuple, S](using
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
-      dependencyResolver: DependencyResolverApi
+      dependencyResolver: DependencyResolverApi,
+      onEarlyResult: TaskResult[?] => Unit = _ => ()
   ): (res: TaskResult[T], changed: Boolean, fromCache: Boolean)
+
+  /** Whether this task can start with early results of the same task in the modules it depends on. All other
+    * dependencies are done.
+    */
+  private[deder] def canStartEarlyUnsafe(depResults: Seq[TaskResult[?]], earlyResults: Seq[TaskResult[?]]): Boolean =
+    false
 
   /** Type-erased cross-module aggregation returning the summary value. */
   private[deder] def summarizeValueUnsafe(
@@ -380,7 +392,8 @@ class TaskImpl[T: JsonRW: Hashable, Deps <: Tuple, S](
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
-      dependencyResolver: DependencyResolverApi
+      dependencyResolver: DependencyResolverApi,
+      onEarlyResult: TaskResult[?] => Unit
   ): (res: TaskResult[T], changed: Boolean, fromCache: Boolean) = {
     serverNotificationsLogger.add(
       ServerNotification.logDebug(s"Executing ${name}", Some(module.id))
@@ -432,13 +445,24 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
     // when false, the task runs again even if its inputs did not change
     val isResultReusable: T => Boolean = (_: T) => true,
     // when false, the task gets no arguments and they are not part of its cache key
-    val usesArgs: Boolean = false
+    val usesArgs: Boolean = false,
+    // see canStartEarlyUnsafe
+    val canStartEarly: Option[(TaskDepResults[Deps], Seq[T]) => Boolean] = None
 )(using
     summarizable: Summarizable[T, S],
     ev: TaskDeps[Deps] =:= true
 ) extends Task[T, Deps, S](using summon[JsonRW[T]], summarizable, ev) {
 
   override def castRes(res: Any): T = res.asInstanceOf[T]
+
+  override private[deder] def canStartEarlyUnsafe(
+      depResults: Seq[TaskResult[?]],
+      earlyResults: Seq[TaskResult[?]]
+  ): Boolean =
+    canStartEarly.exists { f =>
+      val deps = Tuple.fromArray(depResults.map(_.value).toArray).asInstanceOf[TaskDepResults[Deps]]
+      f(deps, earlyResults.map(_.value.asInstanceOf[T]))
+    }
 
   private[deder] override def executeUnsafe(
       project: DederProject,
@@ -449,7 +473,8 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
-      dependencyResolver: DependencyResolverApi
+      dependencyResolver: DependencyResolverApi,
+      onEarlyResult: TaskResult[?] => Unit
   ): (res: TaskResult[T], changed: Boolean, fromCache: Boolean) = {
 
     serverNotificationsLogger.add(ServerNotification.logDebug(s"Executing ${name}", Some(module.id)))
@@ -482,7 +507,8 @@ class CachedTask[T: JsonRW: Hashable, Deps <: Tuple, S](
           serverNotificationsLogger,
           outDir,
           dependencyResolver,
-          inputsHash
+          inputsHash,
+          early => onEarlyResult(TaskResult(early, inputsHash, Hashable[T].hash(early)))
         )
       )
       val outputHash = Hashable[T].hash(res)
@@ -647,7 +673,8 @@ class FanInTask[T: JsonRW: Hashable](
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
-      dependencyResolver: DependencyResolverApi
+      dependencyResolver: DependencyResolverApi,
+      onEarlyResult: TaskResult[?] => Unit
   ): (res: TaskResult[Seq[T]], changed: Boolean, fromCache: Boolean) = {
     serverNotificationsLogger.add(ServerNotification.logDebug(s"Executing ${name}", Some(module.id)))
     val collected =
@@ -707,7 +734,8 @@ class OtherModulesTask[T: JsonRW: Hashable](
       args: Seq[String],
       watch: Boolean,
       serverNotificationsLogger: ServerNotificationsLogger,
-      dependencyResolver: DependencyResolverApi
+      dependencyResolver: DependencyResolverApi,
+      onEarlyResult: TaskResult[?] => Unit
   ): (res: TaskResult[Seq[T]], changed: Boolean, fromCache: Boolean) = {
     serverNotificationsLogger.add(ServerNotification.logDebug(s"Executing ${name}", Some(module.id)))
     val collected = depResults.map(_.value.asInstanceOf[T])

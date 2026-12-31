@@ -351,6 +351,7 @@ object DederPklRenderer {
       case _               => None
     }
     val semanticdbLine = Option.when(mainModules.values.exists(_.semanticdbEnabled))("semanticdbEnabled = true")
+    val zincOptionsLine = Option.when(mainModules.values.exists(_.pipelining))(PipeliningLine)
     // both are the same directory for a module in the project root
     val testWorkingDirLine =
       if g.root == "." || !platformsOf(g).contains("jvm") then None
@@ -371,7 +372,8 @@ object DederPklRenderer {
     val mainBase = sharedTemplate.fold(templateBase(g))(t => s"(${t.name})")
     val mainTemplate = Seq(s"template = $mainBase {") ++
       (Option.when(sharedTemplate.isEmpty)(scalaVersionLine) ++ platformLines ++
-        semanticdbLine.filterNot(_ => sharedTemplate.exists(_.semanticdbEnabled)) ++ compileOrderLine ++ testWorkingDirLine ++
+        semanticdbLine.filterNot(_ => sharedTemplate.exists(_.semanticdbEnabled)) ++
+        zincOptionsLine.filterNot(_ => sharedTemplate.exists(_.pipelining)) ++ compileOrderLine ++ testWorkingDirLine ++
         listingNames.flatMap { name =>
           val items = versions.map(v => v -> main(v)(name))
           val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))
@@ -455,6 +457,8 @@ object DederPklRenderer {
     }
   }
 
+  private val PipeliningLine = "zincOptions { pipelining = true }"
+
   // ---- settings shared by module groups ----
 
   /** A template for the module groups with the same base and Scala version. */
@@ -463,6 +467,7 @@ object DederPklRenderer {
       base: String,
       scalaVersion: String,
       semanticdbEnabled: Boolean,
+      pipelining: Boolean,
       testsRunInProjectRoot: Boolean,
       listings: Listings,
       groupNames: Set[String]
@@ -481,6 +486,7 @@ object DederPklRenderer {
     def render: String = {
       val renderedTemplates = templates.map { t =>
         val body = Seq(s"""scalaVersion = "${t.scalaVersion}"""") ++ Option.when(t.semanticdbEnabled)("semanticdbEnabled = true") ++
+          Option.when(t.pipelining)(PipeliningLine) ++
           Option.when(t.testsRunInProjectRoot)(renderTestWorkingDir(isInProjectRoot = true)) ++
           listingNames.flatMap(name =>
             renderListing(name, Seq(t.scalaVersion -> t.listings.getOrElse(name, Seq.empty)), isMultiVersion = false, isNew = false)
@@ -526,6 +532,7 @@ object DederPklRenderer {
           base,
           scalaVersion,
           semanticdbEnabled = gs.forall(mainModule(_).semanticdbEnabled),
+          pipelining = gs.forall(mainModule(_).pipelining),
           // what most of them have
           testsRunInProjectRoot = {
             val (inProjectRoot, inModuleRoot) =

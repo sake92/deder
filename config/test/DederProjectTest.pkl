@@ -362,6 +362,15 @@ facts {
     && result.test.sources.toList().contains("gen") == true
   }
 
+  // zincOptions
+  ["zincOptions of a template are used by all of its platforms"] {
+    local scalaMod = new DederProject.ScalaModule { scalaVersion = "3.7.4"; id = "x"; zincOptions { pipelining = true } }
+    new DederProject.ScalaModule { scalaVersion = "3.7.4"; id = "y" }.zincOptions.pipelining == false
+    && scalaMod.asJs().zincOptions.pipelining == true
+    && scalaMod.asNative().zincOptions.pipelining == true
+    && DederProject.scalaModules(scalaMod, scalaMod.asTest(), "mylib", "default", null).main.zincOptions.pipelining == true
+  }
+
   // crossModules
   ["crossModules template default does NOT pollute (maven layout)"] {
     local scalaMod = new DederProject.ScalaModule { scalaVersion = "3.7.4"; id = "x" }

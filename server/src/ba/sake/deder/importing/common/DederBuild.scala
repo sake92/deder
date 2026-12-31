@@ -95,6 +95,7 @@ case class ModuleDef(
     testScalacPluginDeps: Seq[DepDef] = Seq.empty,
     // false if the build doesn't enable it: then Deder's default applies, which depends on `CI`
     semanticdbEnabled: Boolean = false,
+    pipelining: Boolean = false,
     // None if tests have the same options as main
     testScalacOptions: Option[Seq[String]] = None,
     testJavacOptions: Option[Seq[String]] = None,

@@ -330,7 +330,7 @@ class SbtProjectAnalyzer(
 
     val moduleDef = ModuleDef(
       scalaVersion = pe.scalaVersion,
-      scalacOptions = pe.scalacOptions.filterNot(SbtProjectAnalyzer.isScalaJsBuildOption),
+      scalacOptions = SbtProjectAnalyzer.importedScalacOptions(pe.scalacOptions),
       javacOptions = pe.javacOptions,
       deps = compileDeps,
       scalacPluginDeps = pluginDeps,
@@ -348,7 +348,9 @@ class SbtProjectAnalyzer(
       compileOnlyDeps = providedDeps.map(toDepDef(_, pe.scalaVersion)).distinct,
       annotationProcessorDeps = annotationProcessors.map(toDepDef(_, pe.scalaVersion)).distinct,
       semanticdbEnabled = pe.semanticdbEnabled,
-      testScalacOptions = pe.testScalacOptions.map(_.filterNot(SbtProjectAnalyzer.isScalaJsBuildOption)),
+      // sbt adds it to projects with `exportPipelining`, by default those with `usePipelining`
+      pipelining = pe.scalacOptions.contains(SbtProjectAnalyzer.PickleWriteOption),
+      testScalacOptions = pe.testScalacOptions.map(SbtProjectAnalyzer.importedScalacOptions),
       testJavacOptions = pe.testJavacOptions,
       platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
       compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
@@ -814,6 +816,20 @@ object SbtProjectAnalyzer {
   }
 
   /** The value in deder.pkl, only when it matters: when main or test has both Java and Scala sources. */
+  private val PickleWriteOption = "-Ypickle-write"
+
+  /** Without the options that sbt or its plugins add for their own build, and Deder adds for its own. */
+  private[sbt] def importedScalacOptions(options: Seq[String]): Seq[String] = {
+    // The option after `-Ypickle-write` is the path of a JAR in sbt's `target`. Tests have both twice: also those of main.
+    val previous = Seq("") ++ options
+    options.zip(previous).collect {
+      case (option, previousOption)
+          if previousOption != PickleWriteOption && option != PickleWriteOption && option != "-Ypickle-java" &&
+            !isScalaJsBuildOption(option) =>
+        option
+    }
+  }
+
   private[sbt] def compileOrder(pe: ProjectExport): Option[String] = {
     def hasBoth(dirs: Seq[String], managed: Seq[String]) = {
       val files = dirs.map(os.Path(_)).filter(os.isDir(_)).iterator.flatMap(os.walk(_)).map(_.ext) ++
