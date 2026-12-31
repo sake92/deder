@@ -67,7 +67,33 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 </code></pre>
    <p>or in a single module. The module that others wait for needs the setting, not the ones that depend on it.</p>
    <h2 id="when-it-helps">When it helps<a href="#when-it-helps" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>It helps clean builds of projects with many modules that depend on each other, when there are idle CPU cores. Clean builds of <a href="https://github.com/lichess-org/lila">lila</a> (172 modules) were about 18% faster. Incremental builds recompile the same files with it and without it.</p>
+   <p>It helps clean builds of projects with many modules that depend on each other, when there are idle CPU cores. How much depends on the project. With a warm server, on a machine with 10 cores:</p>
+   <table>
+    <thead>
+     <tr>
+      <th>Project</th>
+      <th>Without</th>
+      <th>With</th>
+      <th></th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><a href="https://github.com/lichess-org/lila">lila</a>, 172 modules, Scala 3</td>
+      <td>72 s</td>
+      <td>65 s</td>
+      <td>10% faster</td>
+     </tr>
+     <tr>
+      <td><a href="https://github.com/http4s/http4s">http4s</a>, its 52 JVM modules for Scala 2.13</td>
+      <td>38 s</td>
+      <td>37 s</td>
+      <td>no clear difference</td>
+     </tr>
+    </tbody>
+   </table>
+   <p>In http4s most modules depend on <code>core</code>, which has macros, so they wait for it (see <a href="#limitations">Limitations</a>).</p>
+   <p>Incremental builds recompile the same files with it and without it.</p>
    <p>Measure your own project, with a warm server:</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">deder clean -t compile &amp;&amp; deder exec -t compile
 </code></pre>
