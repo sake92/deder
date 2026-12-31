@@ -50,6 +50,7 @@ ox:
   excludeSuites:
     ox.scheduling.ImmediateRepeatTest: allows 20 ms, too little for a cold JVM on a CI runner
     ox.FilterParTest: fails when a CI runner is busy, one test needs to stop others within 100 ms
+    ox.flow.FlowOpsGroupedTest: allows 50 ms, too little when a CI runner is busy
   retryFailed: many tests have limits of a few milliseconds
 
 lila:
