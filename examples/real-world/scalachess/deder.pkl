@@ -45,6 +45,7 @@ local const scalachess = new CreateScalaModules {
       "dev.optics::monocle-core:3.3.0"
       "org.typelevel::kittens:3.5.0"
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "scalachess"
       description = "scalachess"
@@ -65,6 +66,7 @@ local const scalachess_rating = new CreateScalaModules {
     moduleDeps {
       scalachess.main
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-rating"
       description = "scalachess-rating"
@@ -89,6 +91,7 @@ local const scalachess_play_json = new CreateScalaModules {
     moduleDeps {
       scalachess.main
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-play-json"
       description = "scalachess-play-json"
@@ -110,6 +113,7 @@ local const scalachess_tiebreak = new CreateScalaModules {
       scalachess.main
       scalachess_rating.main
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-tiebreak"
       description = "scalachess-tiebreak"
@@ -136,6 +140,7 @@ local const scalachess_test_kit = new CreateScalaModules {
       scalachess_rating.main
       scalachess_tiebreak.main
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "scalachess-test-kit"
       description = "scalachess-test-kit"
@@ -185,10 +190,6 @@ local const bench = new CreateScalaModules {
       scalachess.main
       scalachess_test_kit.main
       scalachess_test_kit.test
-    }
-    pomSettings = (basePomSettings) {
-      artifactId = "bench"
-      description = "bench"
     }
   }
   testTemplate = (template.asTest()) {

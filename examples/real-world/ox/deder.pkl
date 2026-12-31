@@ -37,6 +37,7 @@ local const core = new CreateCrossModules {
     deps {
       "com.softwaremill.jox:channels:1.1.2"
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "core"
       description = "core"
@@ -86,10 +87,6 @@ local const examples = new CreateCrossModules {
     moduleDeps {
       core.jvm
     }
-    pomSettings = (basePomSettings) {
-      artifactId = "examples"
-      description = "examples"
-    }
   }
   testTemplate = (template.asTest()) {
     scalacOptions {
@@ -126,6 +123,7 @@ local const otel_context = new CreateScalaModules {
     moduleDeps {
       core.jvm
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "otel-context"
       description = "otel-context"
@@ -157,6 +155,7 @@ local const kafka = new CreateScalaModules {
     moduleDeps {
       core.jvm
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "kafka"
       description = "kafka"
@@ -188,6 +187,7 @@ local const flow_reactive_streams = new CreateScalaModules {
     moduleDeps {
       core.jvm
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "flow-reactive-streams"
       description = "flow-reactive-streams"
@@ -215,6 +215,7 @@ local const cron = new CreateScalaModules {
     moduleDeps {
       core.jvm
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "cron"
       description = "cron"
@@ -245,6 +246,7 @@ local const flow_json = new CreateScalaModules {
     moduleDeps {
       core.jvm
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "flow-json"
       description = "flow-json"
@@ -273,6 +275,7 @@ local const mdc_logback = new CreateScalaModules {
     moduleDeps {
       core.jvm
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "mdc-logback"
       description = "mdc-logback"
@@ -302,6 +305,7 @@ local const otel_tracing = new CreateScalaModules {
       core.jvm
       otel_context.main
     }
+    publish = true
     pomSettings = (basePomSettings) {
       artifactId = "otel-tracing"
       description = "otel-tracing"
@@ -348,10 +352,6 @@ local const doc = new CreateScalaModules {
       cron.main
       otel_context.main
       otel_tracing.main
-    }
-    pomSettings = (basePomSettings) {
-      artifactId = "ox-doc"
-      description = "doc"
     }
   }
   testTemplate = (template.asTest()) {

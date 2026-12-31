@@ -46,7 +46,8 @@ deder exec -t test
 | `nativeConfig` | `multithreading`, `gc`, `mode`, `lto` |
 | sbt-tpolecat, sbt-typelevel | the [module templates](/howtos/scalac-options.html) with their options |
 | `resolvers` | `repositories` |
-| `organization`, `version`, `licenses`, `developers`, `scmInfo`, ... | `pomSettings` |
+| `organization`, `version`, `licenses`, `developers`, `scmInfo`, ... | `publish = true` and `pomSettings`. Without a license only `pomSettings`, with `publish / skip := true` nothing |
+| `Automatic-Module-Name` in `packageOptions` | `manifest` |
 
 If something behaves differently than in sbt, see [Coming from sbt](/howtos/coming-from-sbt.html).
 
@@ -59,6 +60,9 @@ If something behaves differently than in sbt, see [Coming from sbt](/howtos/comi
   when their generator does. To generate sources in Deder, use the [Sourcegen plugin](https://sake92.github.io/deder-plugins/plugins/sourcegen.html).
 - **sbt plugins and custom tasks**: look for a [Deder plugin](/howtos/plugins.html).
 - **Projects that are sbt plugins** (`sbtPlugin := true`) are left out, with a warning: only sbt can build them.
-- **Publishing**: set `publish = true` on the modules you publish. To take the version from Git tags, like sbt-ci-release,
+- **`includeFilter` and `excludeFilter` of sources**: Deder compiles all files in the source directories, so move or delete
+  those that sbt leaves out. The import warns if the build uses these settings.
+- **OSGi headers** of sbt-osgi aren't added to the JARs. The import warns about it.
+- **Publishing**: check which modules have `publish = true`: sbt can publish every project by default. To take the version from Git tags, like sbt-ci-release,
   remove `version` from `pomSettings`, see [Release to Maven Central](/howtos/ci-release.html).
 - **Flaky tests**: Deder runs test classes in parallel by default, see [Running tests in parallel](/howtos/parallel-tests.html).

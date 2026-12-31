@@ -45,6 +45,8 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
             "resources_generated/main/scala-3"
           }
         }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "scala.util.parsing" } }
+        publish = true
         pomSettings {
           groupId = "org.scala-lang.modules"
           artifactId = "scala-parser-combinators"
