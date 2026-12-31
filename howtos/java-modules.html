@@ -58,7 +58,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-keyword">exports</span> mylib;
 }
 </code></pre>
-   <p>The <code>compile</code> task then passes the dependencies that can be Java modules to javac as <code>--module-path</code>, and <code>jar</code> contains the <code>module-info.class</code>. A dependency without a <code>module-info.class</code> can be required by its automatic name. Another Deder module must have its own <code>module-info.java</code> to be required.</p>
+   <p>The <code>compile</code> task then passes the required modules, and those that they require, to javac as <code>--module-path</code>. <code>jar</code> contains the <code>module-info.class</code>. A dependency without a <code>module-info.class</code> can be required by its automatic name. Another Deder module must have its own <code>module-info.java</code> to be required.</p>
    <ul>
     <li><strong>For Java 8</strong>, set <code>javaVersion = "8"</code> as usual: <code>module-info.java</code> is compiled for Java 9, everything else for Java 8. Java 8 ignores the <code>module-info.class</code>.</li>
     <li><strong>Tests and <code>run</code> use the classpath</strong>, where the rules of Java modules don't apply. A <code>module-info.java</code> in the sources of a test module is ignored.</li>
