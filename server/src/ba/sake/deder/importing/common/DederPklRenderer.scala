@@ -1,5 +1,6 @@
 package ba.sake.deder.importing.common
 
+import scala.annotation.tailrec
 import ba.sake.deder.config.DederProject
 import ba.sake.deder.core.DederGlobals
 
@@ -552,7 +553,11 @@ object DederPklRenderer {
       isMultiVersion: Boolean,
       isNew: Boolean
   ): Seq[String] = {
-    val common = itemsByVersion.head._2.distinct.filter(i => itemsByVersion.forall(_._2.contains(i)))
+    // the order of compiler options can change what they do, e.g. `-Wconf` and `-Xfatal-warnings` in Scala 2.12
+    val keepsOrder = name == "scalacOptions" || name == "javacOptions"
+    val common =
+      if keepsOrder then itemsByVersion.map(_._2.distinct).reduce(longestCommonSubsequence)
+      else itemsByVersion.head._2.distinct.filter(i => itemsByVersion.forall(_._2.contains(i)))
     def whens(ownByVersion: Seq[(String, Seq[Item])]): Seq[String] =
       ownByVersion.map(_._2).distinct.filter(_.nonEmpty).flatMap { own =>
         val versions = ownByVersion.collect { case (version, `own`) => version }
@@ -560,15 +565,43 @@ object DederPklRenderer {
           Seq(s"when (${versionsCondition(versions, itemsByVersion.map(_._1))}) {") ++ own.flatten.map(l => s"  $l") ++ Seq("}")
         else own.flatten
       }
-    val (first, rest) = itemsByVersion.map { (version, items) =>
-      val (before, after) =
-        if name == "deps" && common.nonEmpty then items.distinct.span(i => !common.contains(i)) else (Seq.empty, items.distinct)
-      (version -> before, version -> after.filterNot(common.contains))
-    }.unzip
-    val body = whens(first) ++ common.flatten ++ whens(rest)
+    def orderedBody: Seq[String] = {
+      val (body, rest) = common.foldLeft((Seq.empty[String], itemsByVersion.map((v, items) => v -> items.distinct))) {
+        case ((body, remaining), item) =>
+          val before = remaining.map((v, items) => v -> items.takeWhile(_ != item))
+          val after = remaining.map((v, items) => v -> items.dropWhile(_ != item).drop(1))
+          (body ++ whens(before) ++ item, after)
+      }
+      body ++ whens(rest)
+    }
+    def commonFirstBody: Seq[String] = {
+      val (first, rest) = itemsByVersion.map { (version, items) =>
+        val (before, after) =
+          if name == "deps" && common.nonEmpty then items.distinct.span(i => !common.contains(i)) else (Seq.empty, items.distinct)
+        (version -> before, version -> after.filterNot(common.contains))
+      }.unzip
+      whens(first) ++ common.flatten ++ whens(rest)
+    }
+    val body = if keepsOrder then orderedBody else commonFirstBody
     if body.isEmpty then { if isNew then Seq(s"$name = new Listing {}") else Seq.empty }
     else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++
         (if isNew then SharedListings.replacing(name, body) else body).map(l => s"  $l") ++ Seq("}")
+  }
+
+  private def longestCommonSubsequence(a: Seq[Item], b: Seq[Item]): Seq[Item] = {
+    val (as, bs) = (a.toIndexedSeq, b.toIndexedSeq)
+    // lengths for as.drop(i) and bs.drop(j)
+    val lengths = Array.ofDim[Int](as.size + 1, bs.size + 1)
+    for i <- as.indices.reverse; j <- bs.indices.reverse do
+      lengths(i)(j) =
+        if as(i) == bs(j) then lengths(i + 1)(j + 1) + 1 else lengths(i + 1)(j).max(lengths(i)(j + 1))
+    @tailrec
+    def collect(i: Int, j: Int, found: Seq[Item]): Seq[Item] =
+      if i == as.size || j == bs.size then found
+      else if as(i) == bs(j) then collect(i + 1, j + 1, found ++ Seq(as(i)))
+      else if lengths(i + 1)(j) >= lengths(i)(j + 1) then collect(i + 1, j, found)
+      else collect(i, j + 1, found)
+    collect(0, 0, Seq.empty)
   }
 
   /** True for `versions`, out of `allVersions`. */
