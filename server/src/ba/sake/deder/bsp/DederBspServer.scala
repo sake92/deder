@@ -439,7 +439,10 @@ class DederBspServer(
           val dependencies =
             tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.mandatoryDependenciesTask)(Seq.empty) ++
               tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.allDependenciesTask)(Seq.empty)
-          val fetchRes = projectStateData.dependencyResolver.fetch(dependencies)
+          val fetchRes = projectStateData.dependencyResolver.fetch(
+            dependencies,
+            replacedLibraries = tryExecuteTask(serverNotificationsLogger, moduleId, coreTasks.moduleLibrariesTask)(Seq.empty)
+          )
           val depsWithFiles = DependencyResolver.withArtifactFiles(
             fetchRes.getDependencies.asScala.toSeq,
             fetchRes.getFiles.asScala.map(f => os.Path(f.toPath)).toSeq

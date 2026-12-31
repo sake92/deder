@@ -132,13 +132,14 @@ class DependencyResolver(
       coursierDependencies: Seq[CoursierDependency],
       notifications: Option[ServerNotificationsLogger] = None,
       boms: Seq[CoursierDependency] = Seq.empty,
-      forcedVersions: Seq[CoursierDependency] = Seq.empty
+      forcedVersions: Seq[CoursierDependency] = Seq.empty,
+      replacedLibraries: Seq[String] = Seq.empty
   ): FetchResult = {
     // Coursier first looks only at local files, in all repositories: the cache and ~/.m2. So a POM in ~/.m2 wins over
     // one from Central that isn't in the cache yet, although ~/.m2 is last. Maven often leaves POMs without their JARs
     // there, so use it only when the others don't have everything, e.g. for `publishLocal` output.
     def fetchFrom(repos: Seq[CsRepository]): FetchResult =
-      fetchOnce(coursierDependencies, notifications, boms, forcedVersions, repos)
+      fetchOnce(coursierDependencies, notifications, boms, forcedVersions, replacedLibraries, repos)
     def fetchPreferringRemote(): FetchResult = {
       val withoutMavenLocal = repositories.filterNot(DependencyResolver.isMavenLocal)
       if withoutMavenLocal.isEmpty || withoutMavenLocal.size == repositories.size then fetchFrom(repositories)
@@ -169,6 +170,7 @@ class DependencyResolver(
       notifications: Option[ServerNotificationsLogger],
       boms: Seq[CoursierDependency],
       forcedVersions: Seq[CoursierDependency],
+      replacedLibraries: Seq[String],
       repositories: Seq[CsRepository]
   ): FetchResult = {
     val cache = coursierapi.Cache
@@ -179,10 +181,15 @@ class DependencyResolver(
       .withCache(cache)
       .withDependencies(coursierDependencies*)
       .withBomDependencies(boms*)
-    if forcedVersions.nonEmpty then
+    if forcedVersions.nonEmpty || replacedLibraries.nonEmpty then {
+      val exclusions = replacedLibraries.map(_.split(":", 2)).collect { case Array(org, name) => java.util.Map.entry(org, name) }
       fetch.withResolutionParams(
-        ResolutionParams.create().withForceVersions(forcedVersions.map(d => d.getModule -> d.getVersion).toMap.asJava)
+        ResolutionParams
+          .create()
+          .withForceVersions(forcedVersions.map(d => d.getModule -> d.getVersion).toMap.asJava)
+          .withExclusions(exclusions.toSet.asJava)
       )
+    }
     if repositories.nonEmpty then fetch.withRepositories(repositories*)
     // Coursier only fetches jar-like artifact types by default; explicitly declared ones like `type=zip`
     // (e.g. `...,classifier=repository,type=zip,ext=zip`) would otherwise resolve to no files.
@@ -199,27 +206,30 @@ class DependencyResolver(
 
   def fetch(
       dependencies: Seq[Dependency],
-      notifications: Option[ServerNotificationsLogger] = None
+      notifications: Option[ServerNotificationsLogger] = None,
+      replacedLibraries: Seq[String] = Seq.empty
   ): FetchResult = {
-    val coursierDeps = dependencies.map(_.applied.toCs)
+    val coursierDeps = ModuleLibrary.without(dependencies, replacedLibraries).map(_.applied.toCs)
     doFetch(
       coursierDeps,
       notifications,
       DependencyResolver.bomsOf(dependencies),
-      DependencyResolver.forcedVersionsOf(dependencies)
+      DependencyResolver.forcedVersionsOf(dependencies),
+      replacedLibraries
     )
   }
 
   def fetchFiles(
       dependencies: Seq[Dependency],
-      notifications: Option[ServerNotificationsLogger] = None
+      notifications: Option[ServerNotificationsLogger] = None,
+      replacedLibraries: Seq[String] = Seq.empty
   ): Seq[os.Path] = {
     if dependencies.isEmpty then Seq.empty
     else {
-      val coursierDeps = dependencies.map(_.applied.toCs)
+      val coursierDeps = ModuleLibrary.without(dependencies, replacedLibraries).map(_.applied.toCs)
       val boms = DependencyResolver.bomsOf(dependencies)
       val forcedVersions = DependencyResolver.forcedVersionsOf(dependencies)
-      val key = DependencyResolver.depsCacheKey(coursierDeps, boms, forcedVersions)
+      val key = DependencyResolver.depsCacheKey(coursierDeps, boms, forcedVersions, replacedLibraries)
 
       @tailrec
       def fetchOrWait(): Seq[os.Path] = fetchFilesCache.getIfPresent(key) match {
@@ -241,7 +251,9 @@ class DependencyResolver(
                   .startSpan()
                 val files =
                   try
-                    doFetch(coursierDeps, notifications, boms, forcedVersions).getFiles.asScala.map(f => os.Path(f.toPath)).toSeq
+                    doFetch(coursierDeps, notifications, boms, forcedVersions, replacedLibraries).getFiles.asScala
+                      .map(f => os.Path(f.toPath))
+                      .toSeq
                   finally span.end()
                 fetchFilesCache.put(key, files)
                 files
@@ -261,10 +273,11 @@ class DependencyResolver(
 
   def fetchSourceFiles(
       dependencies: Seq[Dependency],
-      notifications: Option[ServerNotificationsLogger] = None
+      notifications: Option[ServerNotificationsLogger] = None,
+      replacedLibraries: Seq[String] = Seq.empty
   ): Seq[os.Path] = {
     if dependencies.isEmpty then return Seq.empty
-    val fetchRes = fetch(dependencies, notifications)
+    val fetchRes = fetch(dependencies, notifications, replacedLibraries)
     val coursierDeps = fetchRes.getDependencies.asScala.toSeq
     supervised {
       val forks = coursierDeps.map { coursierDep =>
@@ -296,11 +309,12 @@ class DependencyResolver(
   // used from GraalVM tasks
   def resolveTransitiveCoordinates(
       dependencies: Seq[Dependency],
-      notifications: Option[ServerNotificationsLogger] = None
+      notifications: Option[ServerNotificationsLogger] = None,
+      replacedLibraries: Seq[String] = Seq.empty
   ): Seq[(String, String, String)] = {
     if dependencies.isEmpty then Seq.empty
     else
-      fetch(dependencies, notifications)
+      fetch(dependencies, notifications, replacedLibraries)
         .getDependencies()
         .asScala
         .toSeq
@@ -309,15 +323,16 @@ class DependencyResolver(
 
   def buildDepTree(
       dependencies: Seq[Dependency],
-      notifications: Option[ServerNotificationsLogger] = None
+      notifications: Option[ServerNotificationsLogger] = None,
+      replacedLibraries: Seq[String] = Seq.empty
   ): DepTree = {
     if dependencies.isEmpty then
       emptyDepTree()
     else {
-      val coursierDeps = dependencies.map(_.applied.toCs)
+      val coursierDeps = ModuleLibrary.without(dependencies, replacedLibraries).map(_.applied.toCs)
       val boms = DependencyResolver.bomsOf(dependencies)
       val forcedVersions = DependencyResolver.forcedVersionsOf(dependencies)
-      val fetchResult = doFetch(coursierDeps, notifications, boms, forcedVersions)
+      val fetchResult = doFetch(coursierDeps, notifications, boms, forcedVersions, replacedLibraries)
 
       // Extract resolved deps with file info
       // one entry per module: artifacts that differ only in classifier or type share their transitive dependencies
@@ -333,7 +348,7 @@ class DependencyResolver(
           s"${dep.getModule.getOrganization}:${dep.getModule.getName}:${dep.getVersion}"
         val csDep = CoursierDependency.of(dep.getModule.getOrganization, dep.getModule.getName, dep.getVersion)
         try {
-          val transitive = doFetch(Seq(csDep), boms = boms, forcedVersions = forcedVersions)
+          val transitive = doFetch(Seq(csDep), boms = boms, forcedVersions = forcedVersions, replacedLibraries = replacedLibraries)
             .getDependencies
             .asScala
             .map(d => s"${d.getModule.getOrganization}:${d.getModule.getName}:${d.getVersion}")
@@ -526,11 +541,13 @@ object DependencyResolver {
   private[deder] def depsCacheKey(
       dependencies: Seq[CoursierDependency],
       boms: Seq[CoursierDependency] = Seq.empty,
-      forcedVersions: Seq[CoursierDependency] = Seq.empty
+      forcedVersions: Seq[CoursierDependency] = Seq.empty,
+      replacedLibraries: Seq[String] = Seq.empty
   ): String =
     // the order of BOMs matters: the first one that has a library wins
     dependencies.map(_.toString).sorted.mkString(",") + boms.map(b => s"|bom:$b").mkString +
-      forcedVersions.map(f => s"|forced:$f").sorted.mkString
+      forcedVersions.map(f => s"|forced:$f").sorted.mkString +
+      replacedLibraries.map(l => s"|replaced:$l").sorted.mkString
 
   private def bomsOf(dependencies: Seq[Dependency]): Seq[CoursierDependency] =
     dependencies.flatMap(_.boms).distinct.map(parseCoordinate)
