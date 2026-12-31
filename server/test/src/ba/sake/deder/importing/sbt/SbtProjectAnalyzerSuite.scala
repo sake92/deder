@@ -132,6 +132,33 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assert(depNames.contains("jsoup"))
     }
 
+    test("the test interface is left out only if it's for tests") {
+        def dep(organization: String, name: String, configurations: Option[String]) = DependencyExport(
+            organization = organization, name = name, revision = "1.0.0",
+            extraAttributes = Map.empty, configurations = configurations, excludes = Seq.empty, crossVersion = "binary"
+        )
+        def depNames(deps: DependencyExport*) = {
+            val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(baseModule("app", os.pwd.toString, "app", externalDeps = deps)))
+            val module = build.moduleGroups.head.jvmModule
+            (module.deps ++ module.testDeps).map(_.name)
+        }
+        assertEquals(depNames(dep("org.scala-js", "scalajs-test-interface", None)), Seq("scalajs-test-interface"))
+        assertEquals(depNames(dep("org.scala-js", "scalajs-test-interface", Some("test"))), Seq.empty)
+        assertEquals(depNames(dep("org.scala-js", "scalajs-test-bridge", Some("test"))), Seq.empty)
+        assertEquals(depNames(dep("org.scala-native", "test-interface", Some("test"))), Seq.empty)
+    }
+
+    test("developers can be without an email") {
+        val module = baseModule("a", os.pwd.toString, "a")
+        val developers = Seq(DeveloperExport("jd", "John Doe", "jd@example.com", ""), DeveloperExport("before", "No Email", "", ""), DeveloperExport("", "", "", ""))
+        val withDevelopers = module.copy(payload = module.payload.copy(developers = developers))
+        val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(withDevelopers))
+        assertEquals(
+            build.moduleGroups.flatMap(_.jvmModule.publish).flatMap(_.developers),
+            Seq(DeveloperDef(Some("jd"), Some("John Doe"), Some("jd@example.com")), DeveloperDef(Some("before"), Some("No Email"), None))
+        )
+    }
+
     test("preserves scalacOptions from ProjectExport") {
         val mod = baseModule("app", os.pwd.toString, "app", scalacOptions = Seq("-deprecation", "-Xfatal-warnings"))
         val analyzer = new SbtProjectAnalyzer(noopLogger)

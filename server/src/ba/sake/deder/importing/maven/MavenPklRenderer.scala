@@ -228,7 +228,7 @@ object MavenPklRenderer {
         block("licenses", ls.map(l => s"new PomLicense { name = ${str(l.name)}; url = ${str(l.url)} }"))
       ) ++
       own(_.developers).filter(_.nonEmpty).toSeq.flatMap(ds =>
-        block("developers", ds.map(d => s"new PomDeveloper { id = ${str(d.id)}; name = ${str(d.name)}; email = ${str(d.email)} }"))
+        block("developers", ds.map(_.pkl))
       ) ++
       own(_.scmInfo).flatten.toSeq.flatMap { scm =>
         block(

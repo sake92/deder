@@ -29,7 +29,10 @@ local const commonsLang3 = new CreateJavaModules {
         new PomDeveloper { id = "scaswell"; name = "Steven Caswell"; email = "stevencaswell@apache.org" }
         new PomDeveloper { id = "rdonkin"; name = "Robert Burrell Donkin"; email = "rdonkin@apache.org" }
         new PomDeveloper { id = "ggregory"; name = "Gary Gregory"; email = "ggregory at apache.org" }
+        new PomDeveloper { id = "fredrik"; name = "Fredrik Westermarck" }
         new PomDeveloper { id = "jcarman"; name = "James Carman"; email = "jcarman@apache.org" }
+        new PomDeveloper { id = "niallp"; name = "Niall Pemberton" }
+        new PomDeveloper { id = "mbenson"; name = "Matt Benson" }
         new PomDeveloper { id = "joehni"; name = "Joerg Schaible"; email = "joerg.schaible@gmx.de" }
         new PomDeveloper { id = "oheger"; name = "Oliver Heger"; email = "oheger@apache.org" }
         new PomDeveloper { id = "pbenedict"; name = "Paul Benedict"; email = "pbenedict@apache.org" }

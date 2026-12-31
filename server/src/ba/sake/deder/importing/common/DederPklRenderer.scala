@@ -694,7 +694,7 @@ object DederPklRenderer {
     if p.version.nonEmpty then lines += s"""${inner}version = "${p.version}""""
     if (p.developers.nonEmpty) {
       val devs = p.developers
-        .map(d => s"""${inner2}new PomDeveloper { id = "${d.id}"; name = "${d.name}"; email = "${d.email}" }""")
+        .map(d => s"$inner2${d.pkl}")
         .mkString("\n")
       lines += s"${inner}developers {"
       lines += devs
@@ -742,7 +742,7 @@ object DederPklRenderer {
       p.homepage.foreach(h => lines += s"""${inner}url = "$h"""")
       if (p.developers.nonEmpty) {
         val devs = p.developers
-          .map(d => s"""${inner2}new PomDeveloper { id = "${d.id}"; name = "${d.name}"; email = "${d.email}" }""")
+          .map(d => s"$inner2${d.pkl}")
           .mkString("\n")
         lines += s"${inner}developers {"
         lines += devs

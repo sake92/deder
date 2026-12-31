@@ -88,19 +88,19 @@ local const basePomSettings = new PomSettings {
     new PomLicense { name = "Apache License 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.html" }
   }
   developers {
-    new PomDeveloper { id = "Coda Hale"; name = "Coda Hale"; email = "coda.hale@gmail.com" }
-    new PomDeveloper { id = "Nick Telford"; name = "Nick Telford"; email = "nick.telford@gmail.com" }
-    new PomDeveloper { id = "Graham O'Regan"; name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
-    new PomDeveloper { id = "Ryan Kennedy"; name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
-    new PomDeveloper { id = "Camille Fournier"; name = "Camille Fournier"; email = "camille@apache.org" }
-    new PomDeveloper { id = "Carlo Barbara"; name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
-    new PomDeveloper { id = "Matt Veitas"; name = "Matt Veitas"; email = "mveitas@gmail.com" }
-    new PomDeveloper { id = "Ryan Tenney"; name = "Ryan Tenney"; email = "ryan@10e.us" }
-    new PomDeveloper { id = "Jochen Schalanda"; name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
-    new PomDeveloper { id = "Glenn McAllister"; name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
-    new PomDeveloper { id = "Nick Babcock"; name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
-    new PomDeveloper { id = "Justin Plock"; name = "Justin Plock"; email = "jplock@gmail.com" }
-    new PomDeveloper { id = "Artem Prigoda"; name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
+    new PomDeveloper { name = "Coda Hale"; email = "coda.hale@gmail.com" }
+    new PomDeveloper { name = "Nick Telford"; email = "nick.telford@gmail.com" }
+    new PomDeveloper { name = "Graham O'Regan"; email = "graham.oregan@ellisonbrookes.com" }
+    new PomDeveloper { name = "Ryan Kennedy"; email = "rckenned@gmail.com" }
+    new PomDeveloper { name = "Camille Fournier"; email = "camille@apache.org" }
+    new PomDeveloper { name = "Carlo Barbara"; email = "carlo.barbara@gmail.com" }
+    new PomDeveloper { name = "Matt Veitas"; email = "mveitas@gmail.com" }
+    new PomDeveloper { name = "Ryan Tenney"; email = "ryan@10e.us" }
+    new PomDeveloper { name = "Jochen Schalanda"; email = "jochen@schalanda.name" }
+    new PomDeveloper { name = "Glenn McAllister"; email = "glenn.mcallister@gmail.com" }
+    new PomDeveloper { name = "Nick Babcock"; email = "nbabcock19@hotmail.com" }
+    new PomDeveloper { name = "Justin Plock"; email = "jplock@gmail.com" }
+    new PomDeveloper { name = "Artem Prigoda"; email = "prigoda.artem@ya.ru" }
   }
 }
 
