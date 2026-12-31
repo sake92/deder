@@ -137,11 +137,15 @@ deder import --from maven   # explicit
       <td><code>jvmOptions</code> of the test module. Options for the project's own Java module are changed for the classpath</td>
      </tr>
      <tr>
+      <td>Surefire's <code>environmentVariables</code></td>
+      <td><code>forkEnv</code> of the test module</td>
+     </tr>
+     <tr>
       <td>executions that compile only <code>module-info.java</code></td>
       <td>nothing, Deder <a href="https://sake92.github.io/deder/howtos/java-modules.html">compiles it</a></td>
      </tr>
      <tr>
-      <td><code>--add-exports</code>, <code>--add-opens</code>, <code>--add-reads</code> and <code>--add-modules</code> in <code>.mvn/jvm.config</code>, or with <code>-J</code> in <code>compilerArgs</code></td>
+      <td><code>--add-exports</code>, <code>--add-opens</code>, <code>--add-reads</code> and <code>--add-modules</code> in <code>.mvn/jvm.config</code>, or with <code>-J</code> in <code>compilerArgs</code>; <code>--add-exports</code> in <code>compilerArgs</code></td>
       <td><code>JAVA_OPTS</code> in <code>.deder/server.properties</code>, see <a href="#jvm-options-for-javac">below</a></td>
      </tr>
      <tr>
@@ -154,7 +158,7 @@ deder import --from maven   # explicit
      </tr>
      <tr>
       <td><code>mainClass</code> of the jar, shade, assembly, exec or Spring Boot plugin</td>
-      <td><code>mainClass</code></td>
+      <td><code>mainClass</code>, unless it belongs to another JAR (with a <code>classifier</code>) or to a program that Maven runs in a phase</td>
      </tr>
      <tr>
       <td>repositories other than Maven Central</td>
@@ -186,17 +190,24 @@ deder import --from maven   # explicit
    <p>If the build has plugins that can generate sources (from templates, grammars, <code>.proto</code> files, ...), the import runs Maven up to the <code>process-test-resources</code> phase, without compiling. It copies the sources from <code>target/generated-sources</code> and <code>target/generated-test-sources</code> to <code>src_generated/main</code> and <code>src_generated/test</code> of each module, and adds these directories to <code>sources</code>.</p>
    <p>Deder doesn't update these files when a template or grammar changes. Some generators have a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a>, e.g. for Protobuf: use it and delete the copies. Sources that a plugin puts elsewhere, and generated resources, are not copied.</p>
    <h2 id="jvm-options-for-javac">JVM options for javac<a href="#jvm-options-for-javac" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from <code>.mvn/jvm.config</code> or <code>-J</code> options. In Deder, javac runs inside the server, so the import adds these options to <code>JAVA_OPTS</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html"><code>.deder/server.properties</code></a>. Run <code>deder shutdown</code> after the import, so that the server starts with them. If you already have <code>JAVA_OPTS</code> there, the import doesn't change it, and tells you what to add.</p>
+   <p>Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from <code>.mvn/jvm.config</code> or <code>compilerArgs</code>. In Deder, javac runs inside the server, so the import adds these options to <code>JAVA_OPTS</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html"><code>.deder/server.properties</code></a>. Run <code>deder shutdown</code> after the import, so that the server starts with them. If you already have <code>JAVA_OPTS</code> there, the import doesn't change it, and tells you what to add.</p>
    <p><code>.deder</code> is usually ignored by Git, so other developers and CI need the same line in their <code>.deder/server.properties</code>.</p>
    <h2 id="differences-from-maven">Differences from Maven<a href="#differences-from-maven" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>If something behaves differently than in Maven, e.g. more tests run, see <a href="https://sake92.github.io/deder/howtos/coming-from-maven.html">Coming from Maven</a>.</p>
    <h2 id="what-is-not-mapped">What is not mapped<a href="#what-is-not-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the compiler and Surefire plugins: Deder compiles and tests a module once. Some things it leaves out without a warning:</p>
+   <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the compiler and Surefire plugins: Deder compiles and tests a module once. It also warns about:</p>
+   <ul>
+    <li><code>includes</code> and <code>excludes</code> of <code>maven-jar-plugin</code>: Deder puts all classes in the JAR</li>
+    <li>programs and scripts that <code>exec-maven-plugin</code> and <code>maven-antrun-plugin</code> run in a phase like <code>process-classes</code></li>
+    <li>integration tests that Failsafe runs (<code>*IT</code>): Deder's <code>test</code> runs them too, <code>deder exec -t test % '~%IT'</code> leaves them out</li>
+    <li>Kotlin sources</li>
+    <li>TestNG tests: Deder doesn't run them</li>
+   </ul>
+   <p>Some things it leaves out without a warning:</p>
    <ul>
     <li>other Maven plugins (Checkstyle, Enforcer, ...): look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a> or add a task</li>
     <li>resource filtering and resource <code>includes</code>/<code>excludes</code>; a module root used as a resource directory is left out</li>
     <li>profiles other than the ones active when the import runs</li>
-    <li>TestNG tests: Deder doesn't run them</li>
     <li>static nested JUnit 5 classes: Maven skips them by default, Deder <a href="https://sake92.github.io/deder/reference/testing.html#nested-junit-classes">runs them</a></li>
    </ul>
    <p>Then build and test:</p>
