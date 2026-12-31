@@ -5,7 +5,7 @@ import java.util.function.Supplier
 import xsbti.compile.CompileOrder
 import ba.sake.deder.tasks.*
 import ba.sake.deder.core.*
-import ba.sake.deder.config.DederProject.{CompileOrder as ConfigCompileOrder, ScalaJsModule}
+import ba.sake.deder.config.DederProject.{CompileOrder as ConfigCompileOrder, JavaTestModule, ScalaJsModule, ScalaTestModule}
 import ba.sake.deder.deps.{Dependency, DependencyJars}
 import ba.sake.deder.plugin.Hashable
 import ba.sake.deder.zinc.{DederZincLogger, JavacOptions, JdkUtils, ZincCompilersCache}
@@ -63,15 +63,46 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
 
     val zincCacheFile = ctx.out / "zinc" / "inc_compile.zip"
 
+    val allSources = (sourceFiles ++ allGeneratedSourceFiles).distinct.map(_.absPath)
+    val (moduleInfos, plainSources) = allSources.partition(JavaModules.isModuleInfo)
+    // tests run on the classpath, in the same packages as the main code, which two modules can't share
+    val isTest = ctx.module match {
+      case _: (JavaTestModule | ScalaTestModule) => true
+      case _                                     => false
+    }
+    if isTest then
+      moduleInfos.foreach { file =>
+        val path = file.relativeTo(DederGlobals.projectRootDir)
+        ctx.notifications.add(
+          ServerNotification.logInfo(s"Ignoring $path, tests run on the classpath", Some(ctx.module.id))
+        )
+      }
+    // for an older Java version `module-info.java` is compiled separately, like libraries for Java 8 do it
+    val (sources, separateModuleInfos) =
+      if isTest then (plainSources, Seq.empty)
+      else if JavaModules.isSupportedBy(javaVersion) then (allSources, Seq.empty)
+      else (plainSources, moduleInfos)
+    val modulePathOptions =
+      if isTest || moduleInfos.isEmpty then Seq.empty
+      else JavaModules.modulePathOptions(fullCompileClasspath.filterNot(_ == classesDir), javacOptions)
+
     // Zinc tracks the classpath JARs, but of compiler plugins and annotation processors only their paths in the
     // options. A changed SNAPSHOT or republished `.m2` JAR keeps its path, so drop Zinc's analysis and this task's
     // outputs to recompile everything.
-    val compilerPluginsHash = Hashable[(DependencyJars, DependencyJars)].hash((scalacPlugins, javacAnnotationProcessors))
+    // The same for `module-info`, of this module and of those it depends on: Zinc doesn't know that it decides which
+    // classes the other sources can see.
+    val compilerPluginsHash = {
+      val pluginsHash = Hashable[(DependencyJars, DependencyJars)].hash((scalacPlugins, javacAnnotationProcessors))
+      if isTest || moduleInfos.isEmpty then pluginsHash
+      else
+        val upstreamModuleInfos = upstreamClassesDirs.map(_ / "module-info.class").filter(os.exists)
+        Hashable[(String, Seq[os.Path])].hash((pluginsHash, (moduleInfos ++ upstreamModuleInfos).distinct))
+    }
     val compilerPluginsHashFile = ctx.out / "zinc" / "compiler-plugins.hash"
     if os.exists(compilerPluginsHashFile) && os.read(compilerPluginsHashFile) != compilerPluginsHash then {
       ctx.notifications.add(
         ServerNotification.logInfo(
-          "Compiler plugins or annotation processors changed, recompiling all sources",
+          "Compiler plugins, annotation processors or `module-info.java` changed, recompiling all sources",
           Some(ctx.module.id)
         )
       )
@@ -111,6 +142,7 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
         release.map(JavacOptions.forJavaVersion(_, options)).getOrElse(Seq.empty)
 
     val finalJavacOptions =
+      Option.when(separateModuleInfos.isEmpty)(modulePathOptions).toSeq.flatten ++
       makeJavacOptions(javacOptions, javaVersion, allJavacAnnotationProcessors, generatedSourcesDir.absPath) ++
       // https://github.com/sourcegraph/scip-java/issues/390
       Option.when(semanticdbEnabled)(
@@ -162,6 +194,12 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
     val multiReleaseDir = DederGlobals.multiReleaseDir(ctx.module.id)
     val multiReleaseClassesDir = DederGlobals.multiReleaseClassesDir(ctx.module.id)
     os.remove.all(multiReleaseDir)
+    val moduleInfoDir = ctx.out / "moduleInfo"
+    if os.exists(moduleInfoDir) then {
+      // Zinc's analysis of the other sources doesn't know about it
+      os.remove(classesDir / "module-info.class")
+      os.remove.all(moduleInfoDir)
+    }
 
     val sem = DederGlobals.compileSemaphore
     sem.acquire()
@@ -175,7 +213,7 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
             compilerJars = compilerJars.files,
             compileClasspath = fullCompileClasspath,
             zincCacheFile = zincCacheFile,
-            sources = (sourceFiles ++ allGeneratedSourceFiles).distinct.map(_.absPath),
+            sources = sources,
             classesDir = classesDir,
             scalacOptions = finalScalacOptions,
             javacOptions = finalJavacOptions,
@@ -189,6 +227,24 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
         val versionZincLogger = new DederZincLogger(ctx.notifications, ctx.module.id) {
           override def warn(msg: Supplier[String]): Unit =
             if !msg.get().startsWith("Error reading API from class file") then super.warn(msg)
+        }
+        def compileModuleInfos(notifications: ServerNotificationsLogger) = {
+          os.makeDir.all(moduleInfoDir)
+          zincCompiler.compile(
+            javaHome = javaHome.map(_.toNIO),
+            scalaVersion = scalaVersion,
+            compilerJars = compilerJars.files,
+            compileClasspath = fullCompileClasspath,
+            zincCacheFile = moduleInfoDir / "inc_compile.zip",
+            sources = separateModuleInfos,
+            classesDir = classesDir, // javac checks that the exported packages have classes
+            scalacOptions = Seq.empty,
+            javacOptions = modulePathOptions ++ Seq("--release", JavaModules.MinJavaVersion.toString),
+            compileOrder = compileOrder,
+            zincLogger = versionZincLogger,
+            moduleId = ctx.module.id,
+            notifications = notifications
+          )
         }
         // `olderVersions`: classes of older versions, newest first, like the JVM looks them up
         def compileVersion(
@@ -223,12 +279,15 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
           )
         }
 
-        if multiReleaseVersions.isEmpty then Seq(compile(ctx.notifications))
+        if multiReleaseVersions.isEmpty && separateModuleInfos.isEmpty then Seq(compile(ctx.notifications))
         else {
           val notifications = SingleCompilationNotifications(ctx.notifications, ctx.module.id)
           try {
             val baseResult = compile(notifications)
-            multiReleaseSourceFiles.foldLeft((Seq(baseResult), Seq.empty[os.Path])) {
+            val baseResults =
+              if separateModuleInfos.isEmpty || baseResult.errors > 0 then Seq(baseResult)
+              else Seq(baseResult, compileModuleInfos(notifications))
+            multiReleaseSourceFiles.foldLeft((baseResults, Seq.empty[os.Path])) {
               case ((results, olderVersions), (version, sources)) =>
                 if results.last.errors > 0 then (results, olderVersions)
                 else

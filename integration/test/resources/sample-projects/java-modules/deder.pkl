@@ -1,0 +1,35 @@
+amends "../../../../../config/resources/ba/sake/deder/config/DederProject.pkl"
+
+local const lib: JavaModule = new {
+  id = "lib"
+  javaVersion = "21"
+}
+
+local const app: JavaModule = new {
+  id = "app"
+  javaVersion = "21"
+  moduleDeps { lib }
+  deps {
+    "org.slf4j:slf4j-api:2.0.16"
+    "org.scala-lang:scala3-library_3:3.3.6" // javac can't make a module name from this file name
+  }
+}
+
+local const appTest: JavaTestModule = new {
+  id = "app-test"
+  moduleDeps { app }
+  deps { "com.github.sbt:junit-interface:0.13.3" }
+}
+
+local const java8: JavaModule = new {
+  id = "java8"
+  javaVersion = "8"
+  deps { "org.slf4j:slf4j-api:2.0.16" }
+}
+
+modules {
+  lib
+  app
+  appTest
+  java8
+}

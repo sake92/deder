@@ -3,7 +3,7 @@
 
 ## Waiting for demand
 
-- Java modules (JPMS): no module path support found
+- Java modules (JPMS): run tests as modules (`--patch-module`), `run` with a module path
 
 
 
