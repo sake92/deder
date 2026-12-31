@@ -40,8 +40,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       val (runClasspath, discoveredMainClasses, finalMainClass, jvmOptions, javaHome) = ctx.depResults
       finalMainClass match {
         case Some(mc) =>
-          val argfile = Argfile.write(ctx.out, "run", jvmOptions, Classpath(runClasspath), mainClass = mc)
-          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ RunTasks.appArgs(ctx.args)
+          val cmd = Argfile.javaCommand(javaHome, ctx.out, "run", jvmOptions, Classpath(runClasspath), mc) ++ RunTasks.appArgs(ctx.args)
           logger.debug(s"Client should run command: ${cmd}")
           val forkEnv = ctx.module match {
             case m: JavaModule => m.forkEnv.asScala.to(Map)
@@ -81,8 +80,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
       val finalMainClass = discoveredMainClasses.find(_ == selectedMainClass)
       finalMainClass match {
         case Some(mc) =>
-          val argfile = Argfile.write(ctx.out, "run", jvmOptions, Classpath(runClasspath), mainClass = mc)
-          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ RunTasks.appArgs(ctx.args.tail)
+          val cmd = Argfile.javaCommand(javaHome, ctx.out, "run", jvmOptions, Classpath(runClasspath), mc) ++ RunTasks.appArgs(ctx.args.tail)
           logger.debug(s"Client should run command: ${cmd}")
           val forkEnv = ctx.module match {
             case m: JavaModule => m.forkEnv.asScala.to(Map)
@@ -144,8 +142,7 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
           )
           val jars = ctx.dependencyResolver.fetchFiles(dependencies, Some(ctx.notifications))
           logger.info(s"Resolved jars for maven app '${mvnAppName}': ${jars.map(_.toString).mkString(", ")}")
-          val argfile = Argfile.write(ctx.out, mvnAppName, jvmOptions, Classpath(jars), mainClass = mainClass, args = args)
-          val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ RunTasks.appArgs(ctx.args.tail)
+          val cmd = Argfile.javaCommand(javaHome, ctx.out, mvnAppName, jvmOptions, Classpath(jars), mainClass, args) ++ RunTasks.appArgs(ctx.args.tail)
           logger.info(s"Running maven app '${mvnAppName}': ${cmd}")
           val forkEnv = ctx.module match {
             case m: JavaModule => m.forkEnv.asScala.to(Map)
@@ -237,9 +234,8 @@ class RunTasks(coreTasks: CoreTasks) extends StrictLogging {
           val mainClass =
             if scalaVersion.startsWith("3.") then "dotty.tools.repl.Main"
             else "scala.tools.nsc.MainGenericRunner"
-          val argfile = Argfile.write(ctx.out, "repl", jvmOptions, Classpath(replJars.files),
-            mainClass = mainClass, args = Seq("-classpath", userClasspath))
-          Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}") ++ ctx.args
+          Argfile.javaCommand(javaHome, ctx.out, "repl", jvmOptions, Classpath(replJars.files), mainClass,
+            args = Seq("-classpath", userClasspath)) ++ ctx.args
         case _ =>
           val jshellBin = JvmUtils.jshellBinary(javaHome)
           val userClasspath = runClasspath.map(_.toString).mkString(File.pathSeparator)

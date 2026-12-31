@@ -11,13 +11,13 @@ object JavacOptions {
   private val ReleaseConflicts = Set("--add-exports", "--add-reads", "--patch-module")
 
   /** Options that set the Java version: `--release`, or `-source` and `-target` like in Maven when `javacOptions` open up
-    * internals of the JDK, which `--release` hides.
+    * internals of the JDK, which `--release` hides, or when the JDK is Java 8, which doesn't have `--release`.
     */
-  def forJavaVersion(javaVersion: String, javacOptions: Seq[String]): Seq[String] = {
+  def forJavaVersion(javaVersion: String, javacOptions: Seq[String], isJava8: Boolean = false): Seq[String] = {
     val changesJdkModule = moduleOptions(javacOptions).exists { (name, value) =>
       ReleaseConflicts(name) && JdkUtils.moduleNames(value.takeWhile(c => c != '/' && c != '='))
     }
-    if changesJdkModule then Seq("-source", javaVersion, "-target", javaVersion)
+    if isJava8 || changesJdkModule then Seq("-source", javaVersion, "-target", javaVersion)
     else Seq("--release", javaVersion)
   }
 

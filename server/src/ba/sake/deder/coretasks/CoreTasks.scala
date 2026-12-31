@@ -916,9 +916,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
           scalaVersion, scalacOptions, compileClasspath, semanticdbDir.absPath, sourcePaths,
           extraArgs ++ ctx.args
         )
-        val argfile = Argfile.write(ctx.out, "scalafix", jvmOptions, Classpath(jars),
+        val cmd = Argfile.javaCommand(javaHome, ctx.out, "scalafix", jvmOptions, Classpath(jars),
           mainClass = "scalafix.cli.Cli", args = scalafixArgs)
-        val cmd = Seq(JvmUtils.javaBinary(javaHome), s"@${argfile}")
         logger.info(s"Running scalafix $name: ${cmd}")
         val forkEnv = ctx.module match {
           case m: JavaModule => m.forkEnv.asScala.to(Map)
