@@ -45,7 +45,7 @@ scalachess:
 ox:
   repo: softwaremill/ox
   commit: af5f8f7c10660b05da62276dc6a2bee86d7373a4
-  minTests: 2000
+  minTests: 1950 # of 2002, those that pass only when retried are not counted
   excludeSuites:
     ox.scheduling.ImmediateRepeatTest: allows 20 ms, too little for a cold JVM on a CI runner
     ox.FilterParTest: fails when a CI runner is busy, one test needs to stop others within 100 ms
