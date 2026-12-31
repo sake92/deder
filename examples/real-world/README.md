@@ -18,6 +18,8 @@ plugin sets isn't counted, although the imported build has it.
 | [commons-lang](commons-lang/deder.pkl) | Maven | 1041 | 88 | 113550 | 113550 |
 | [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 | 2648 | 2648 |
 | [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 1997 | 2277, without 4 suites | |
+| [Gson](gson/deder.pkl) | Maven | 1620 | 214 | 4980, without 1 suite and the Java modules test | |
+| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 | 6967, without 1 suite | |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 | 630 | 210 with one of the 3 Scala versions |
 | [scalachess](scalachess/deder.pkl) | sbt | 86 | 197 | 1154 | |
 | [Ox](ox/deder.pkl) | sbt | 202 | 369 | 2007, without 1 suite | 2018 |
@@ -40,13 +42,15 @@ The import sets up Scala.js, Scala Native and cross-building. **The other plugin
 | commons-lang | 1 of 5 | license headers (RAT) | Checkstyle, PMD, SpotBugs, source and binary archives |
 | jsoup | 1 of 3 | japicmp | Animal Sniffer, OSGi |
 | Dropwizard | 2 of 10 | JaCoCo, shading | Enforcer, CycloneDX, Coveralls, Sonar, Sphinx, PGP verification, archetypes, Invoker |
+| Gson | 5 of 12 | Protobuf, japicmp, shading, GraalVM native image, `module-info.java` (ModiTect) | OSGi, ProGuard, Animal Sniffer, Roseau, Spotless, Enforcer, source templates |
+| Jackson Databind | 1 of 6 | JaCoCo | Animal Sniffer, CycloneDX, Enforcer, Gradle module metadata, text replacement |
 | scala-parser-combinators | 4 of 5 | Scala.js, Scala Native, cross-building, MiMa | OSGi |
 | scalachess | 3 of 4 | JMH, scalafix, scalafmt | snapshot4s |
 | Ox | 4 of 4 | Scala Native, mdoc, MiMa, assembly | |
 | lila | 4 of 4 | Play routes, native packager, scalafix, scalafmt | |
 | GitBucket | 5 of 7 | Twirl, scoverage, scalafmt, assembly, PGP signing | license report, WAR packaging |
 | **sbt projects** | **20 of 24** | | |
-| **Maven projects** | **8 of 27** | | |
+| **Maven projects** | **14 of 45** | | |
 
 ## Update a build
 

@@ -1,0 +1,75 @@
+amends "@deder/DederProject.pkl"
+
+repositories {
+  new MavenRepository { url = "https://central.sonatype.com/repository/maven-snapshots" }
+}
+
+local const jacksonDatabind = new CreateJavaModules {
+  root = "."
+  id = "jackson-databind"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "21"
+    javacOptions {
+      "-parameters"
+    }
+    sources {
+      "src_generated/main"
+    }
+    bomDeps {
+      "tools.jackson:jackson-base:3.3.1"
+    }
+    forcedVersions {
+      "net.bytebuddy:byte-buddy:1.18.15"
+      "net.bytebuddy:byte-buddy-agent:1.18.15"
+    }
+    deps {
+      "com.fasterxml.jackson.core:jackson-annotations"
+      "tools.jackson.core:jackson-core"
+    }
+    publish = true
+    pomSettings {
+      groupId = "tools.jackson.core"
+      artifactId = "jackson-databind"
+      version = "3.3.1"
+      description = "General data-binding functionality for Jackson: works on core streaming API"
+      url = "https://github.com/FasterXML/jackson"
+      licenses {
+        new PomLicense { name = "The Apache Software License, Version 2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0.txt" }
+      }
+      developers {
+        new PomDeveloper { id = "cowtowncoder"; name = "Tatu Saloranta"; email = "tatu@fasterxml.com" }
+      }
+      scm {
+        url = "https://github.com/FasterXML/jackson-databind"
+        connection = "scm:git:git@github.com:FasterXML/jackson-databind.git"
+        developerConnection = "scm:git:git@github.com:FasterXML/jackson-databind.git"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions {
+      "--add-opens=java.base/java.lang=tools.jackson.databind"
+      "--add-opens=java.base/java.util=tools.jackson.databind"
+      "--add-opens=tools.jackson.databind/tools.jackson.databind.jdk21=org.junit.platform.commons"
+    }
+    sources = new Listing {
+      "src/test-jdk21/java"
+    }
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.jupiter:junit-jupiter-api"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.assertj:assertj-core:3.27.7"
+      "com.google.guava:guava-testlib:32.0.1-jre"
+      "org.mockito:mockito-core:5.24.0"
+      "com.github.sbt.junit:jupiter-interface:0.20.0"
+    }
+  }
+}.get
+
+modules {
+  jacksonDatabind.main
+  jacksonDatabind.test
+}

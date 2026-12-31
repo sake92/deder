@@ -1,0 +1,224 @@
+amends "@deder/DederProject.pkl"
+
+local const managedVersions: Listing<String> = new {
+  "junit:junit:4.13.2"
+  "com.google.truth:truth:1.4.5"
+}
+
+local const commonTemplate = new JavaModule {
+  javaVersion = "8"
+  javacOptions {
+    "-XDcompilePolicy=simple"
+    "-XDaddTypeAnnotationsToSymbol=true"
+    "--should-stop=ifError=FLOW"
+    "-Xplugin:ErrorProne\n                -XepExcludedPaths:.*/generated-test-sources/protobuf/.*\n                -Xep:NotJavadoc:OFF \n                \n                -XepAllSuggestionsAsWarnings\n                \n                -Xep:AnnotationPosition \n                -Xep:AssertFalse\n                -Xep:ClassName \n                -Xep:ClassNamedLikeTypeParameter:WARN\n                -Xep:ComparisonContractViolated\n                -Xep:ConstantField:WARN \n                -Xep:DepAnn\n                -Xep:DifferentNameButSame\n                -Xep:EmptyIf\n                -Xep:EqualsBrokenForNull\n                -Xep:ForEachIterable:WARN\n                -Xep:FunctionalInterfaceClash\n                -Xep:InitializeInline\n                -Xep:InterfaceWithOnlyStatics\n                -Xep:LambdaFunctionalInterface:WARN \n                -Xep:LongLiteralLowerCaseSuffix \n                -Xep:MemberName \n                -Xep:MissingBraces:WARN\n                -Xep:MissingDefault \n                -Xep:MixedArrayDimensions:WARN \n                -Xep:MultiVariableDeclaration:WARN \n                -Xep:MultipleTopLevelClasses:WARN \n                -Xep:NonCanonicalStaticMemberImport\n                -Xep:NonFinalStaticField\n                -Xep:PackageLocation:WARN\n                -Xep:PatternMatchingInstanceof:OFF \n                -Xep:PrimitiveArrayPassedToVarargsMethod\n                -Xep:PrivateConstructorForUtilityClass:WARN\n                -Xep:RemoveUnusedImports:WARN\n                -Xep:StatementSwitchToExpressionSwitch:OFF \n                -Xep:StaticQualifiedUsingExpression \n                -Xep:StringConcatToTextBlock:OFF \n                -Xep:SwitchDefault:WARN\n                -Xep:SystemExitOutsideMain\n                -Xep:SystemOut\n                -Xep:TestExceptionChecker\n                -Xep:ThrowSpecificExceptions:OFF \n                -Xep:TryFailRefactoring:OFF \n                -Xep:TypeParameterNaming:WARN \n                -Xep:UnescapedEntity\n                -Xep:UngroupedOverloads:WARN \n                -Xep:UnnecessarilyFullyQualified\n                -Xep:UnnecessarilyUsedValue\n                -Xep:UnnecessaryBoxedVariable:WARN\n                -Xep:UnnecessaryDefaultInEnumSwitch\n                -Xep:UnnecessaryFinal\n                -Xep:UnnecessaryStaticImport:WARN \n                -Xep:UnusedException\n                -Xep:UrlInSee\n                -Xep:UseCorrectAssertInTests\n                -Xep:UseEnumSwitch:WARN\n                -Xep:WildcardImport:WARN \n                -Xep:YodaCondition"
+  }
+  forcedVersions = managedVersions
+  javacAnnotationProcessorDeps {
+    "com.google.errorprone:error_prone_core:2.52.0"
+  }
+}
+
+local const gson = new CreateJavaModules {
+  root = "gson"
+  id = "gson"
+  layout = "maven"
+  template = (commonTemplate) {
+    sources {
+      "src_generated/main"
+    }
+    deps {
+      "com.google.errorprone:error_prone_annotations:2.52.0"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "17"
+    testParallelism = 1
+    jvmOptions {
+      "--illegal-access=deny"
+    }
+    sources = new Listing {}
+    deps {
+      "junit:junit:4.13.2"
+      "com.google.truth:truth:1.4.5"
+      "com.google.guava:guava-testlib:33.8.0-jre"
+      "com.google.guava:guava:33.8.0-jre"
+      "com.google.testparameterinjector:test-parameter-injector:1.25"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+  }
+}.get
+
+local const testJpms = new CreateJavaModules {
+  root = "test-jpms"
+  id = "test-jpms"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "11"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "-XDaddTypeAnnotationsToSymbol=true"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne\n                -XepExcludedPaths:.*/generated-test-sources/protobuf/.*\n                -Xep:NotJavadoc:OFF \n                \n                -XepAllSuggestionsAsWarnings\n                \n                -Xep:AnnotationPosition \n                -Xep:AssertFalse\n                -Xep:ClassName \n                -Xep:ClassNamedLikeTypeParameter:WARN\n                -Xep:ComparisonContractViolated\n                -Xep:ConstantField:WARN \n                -Xep:DepAnn\n                -Xep:DifferentNameButSame\n                -Xep:EmptyIf\n                -Xep:EqualsBrokenForNull\n                -Xep:ForEachIterable:WARN\n                -Xep:FunctionalInterfaceClash\n                -Xep:InitializeInline\n                -Xep:InterfaceWithOnlyStatics\n                -Xep:LambdaFunctionalInterface:WARN \n                -Xep:LongLiteralLowerCaseSuffix \n                -Xep:MemberName \n                -Xep:MissingBraces:WARN\n                -Xep:MissingDefault \n                -Xep:MixedArrayDimensions:WARN \n                -Xep:MultiVariableDeclaration:WARN \n                -Xep:MultipleTopLevelClasses:WARN \n                -Xep:NonCanonicalStaticMemberImport\n                -Xep:NonFinalStaticField\n                -Xep:PackageLocation:WARN\n                -Xep:PatternMatchingInstanceof:OFF \n                -Xep:PrimitiveArrayPassedToVarargsMethod\n                -Xep:PrivateConstructorForUtilityClass:WARN\n                -Xep:RemoveUnusedImports:WARN\n                -Xep:StatementSwitchToExpressionSwitch:OFF \n                -Xep:StaticQualifiedUsingExpression \n                -Xep:StringConcatToTextBlock:OFF \n                -Xep:SwitchDefault:WARN\n                -Xep:SystemExitOutsideMain\n                -Xep:SystemOut\n                -Xep:TestExceptionChecker\n                -Xep:ThrowSpecificExceptions:OFF \n                -Xep:TryFailRefactoring:OFF \n                -Xep:TypeParameterNaming:WARN \n                -Xep:UnescapedEntity\n                -Xep:UngroupedOverloads:WARN \n                -Xep:UnnecessarilyFullyQualified\n                -Xep:UnnecessarilyUsedValue\n                -Xep:UnnecessaryBoxedVariable:WARN\n                -Xep:UnnecessaryDefaultInEnumSwitch\n                -Xep:UnnecessaryFinal\n                -Xep:UnnecessaryStaticImport:WARN \n                -Xep:UnusedException\n                -Xep:UrlInSee\n                -Xep:UseCorrectAssertInTests\n                -Xep:UseEnumSwitch:WARN\n                -Xep:WildcardImport:WARN \n                -Xep:YodaCondition"
+    }
+    forcedVersions = managedVersions
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.52.0"
+    }
+    moduleDeps {
+      gson.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    deps {
+      "junit:junit:4.13.2"
+      "com.google.truth:truth:1.4.5"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+  }
+}.get
+
+local const testGraalNativeImage = new CreateJavaModules {
+  root = "test-graal-native-image"
+  id = "test-graal-native-image"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "-XDaddTypeAnnotationsToSymbol=true"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne\n                -XepExcludedPaths:.*/generated-test-sources/protobuf/.*\n                -Xep:NotJavadoc:OFF \n                \n                -XepAllSuggestionsAsWarnings\n                \n                -Xep:AnnotationPosition \n                -Xep:AssertFalse\n                -Xep:ClassName \n                -Xep:ClassNamedLikeTypeParameter:WARN\n                -Xep:ComparisonContractViolated\n                -Xep:ConstantField:WARN \n                -Xep:DepAnn\n                -Xep:DifferentNameButSame\n                -Xep:EmptyIf\n                -Xep:EqualsBrokenForNull\n                -Xep:ForEachIterable:WARN\n                -Xep:FunctionalInterfaceClash\n                -Xep:InitializeInline\n                -Xep:InterfaceWithOnlyStatics\n                -Xep:LambdaFunctionalInterface:WARN \n                -Xep:LongLiteralLowerCaseSuffix \n                -Xep:MemberName \n                -Xep:MissingBraces:WARN\n                -Xep:MissingDefault \n                -Xep:MixedArrayDimensions:WARN \n                -Xep:MultiVariableDeclaration:WARN \n                -Xep:MultipleTopLevelClasses:WARN \n                -Xep:NonCanonicalStaticMemberImport\n                -Xep:NonFinalStaticField\n                -Xep:PackageLocation:WARN\n                -Xep:PatternMatchingInstanceof:OFF \n                -Xep:PrimitiveArrayPassedToVarargsMethod\n                -Xep:PrivateConstructorForUtilityClass:WARN\n                -Xep:RemoveUnusedImports:WARN\n                -Xep:StatementSwitchToExpressionSwitch:OFF \n                -Xep:StaticQualifiedUsingExpression \n                -Xep:StringConcatToTextBlock:OFF \n                -Xep:SwitchDefault:WARN\n                -Xep:SystemExitOutsideMain\n                -Xep:SystemOut\n                -Xep:TestExceptionChecker\n                -Xep:ThrowSpecificExceptions:OFF \n                -Xep:TryFailRefactoring:OFF \n                -Xep:TypeParameterNaming:WARN \n                -Xep:UnescapedEntity\n                -Xep:UngroupedOverloads:WARN \n                -Xep:UnnecessarilyFullyQualified\n                -Xep:UnnecessarilyUsedValue\n                -Xep:UnnecessaryBoxedVariable:WARN\n                -Xep:UnnecessaryDefaultInEnumSwitch\n                -Xep:UnnecessaryFinal\n                -Xep:UnnecessaryStaticImport:WARN \n                -Xep:UnusedException\n                -Xep:UrlInSee\n                -Xep:UseCorrectAssertInTests\n                -Xep:UseEnumSwitch:WARN\n                -Xep:WildcardImport:WARN \n                -Xep:YodaCondition"
+    }
+    bomDeps {
+      "org.junit:junit-bom:6.1.3"
+    }
+    forcedVersions = managedVersions
+    javacAnnotationProcessorDeps {
+      "com.google.errorprone:error_prone_core:2.52.0"
+    }
+    moduleDeps {
+      gson.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "17"
+    testParallelism = 1
+    deps {
+      "org.junit.jupiter:junit-jupiter"
+      "org.junit.platform:junit-platform-launcher"
+      "com.google.truth:truth:1.4.5"
+      "com.github.sbt.junit:jupiter-interface:0.20.0"
+    }
+  }
+}.get
+
+local const testShrinker = new CreateJavaModules {
+  root = "test-shrinker"
+  id = "test-shrinker"
+  layout = "maven"
+  template = (commonTemplate) {
+    mainClass = "com.android.tools.r8.R8"
+    moduleDeps {
+      gson.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "11"
+    testParallelism = 1
+    deps {
+      "junit:junit:4.13.2"
+      "com.google.truth:truth:1.4.5"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+  }
+}.get
+
+local const gsonExtras = new CreateJavaModules {
+  root = "extras"
+  id = "gson-extras"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "javax.annotation:jsr250-api:1.0"
+    }
+    moduleDeps {
+      gson.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "11"
+    testParallelism = 1
+    deps {
+      "junit:junit:4.13.2"
+      "com.google.truth:truth:1.4.5"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+  }
+}.get
+
+local const gsonMetrics = new CreateJavaModules {
+  root = "metrics"
+  id = "gson-metrics"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.fasterxml.jackson.core:jackson-databind:2.23.0"
+      "com.google.caliper:caliper:1.0-beta-3"
+    }
+    moduleDeps {
+      gson.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "11"
+  }
+}.get
+
+local const proto = new CreateJavaModules {
+  root = "proto"
+  id = "proto"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.google.protobuf:protobuf-java:4.36.2"
+      "com.google.guava:guava:33.8.0-jre"
+    }
+    moduleDeps {
+      gson.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    javaVersion = "11"
+    testParallelism = 1
+    sources {
+      "src_generated/test"
+    }
+    deps {
+      "com.google.protobuf:protobuf-java-util:4.36.2"
+      "junit:junit:4.13.2"
+      "com.google.truth:truth:1.4.5"
+      "com.google.truth.extensions:truth-proto-extension:1.4.5"
+      "com.google.testparameterinjector:test-parameter-injector:1.25"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+  }
+}.get
+
+modules {
+  gson.main
+  gson.test
+  testJpms.main
+  testJpms.test
+  testGraalNativeImage.main
+  testGraalNativeImage.test
+  testShrinker.main
+  testShrinker.test
+  gsonExtras.main
+  gsonExtras.test
+  gsonMetrics.main
+  gsonMetrics.test
+  proto.main
+  proto.test
+}

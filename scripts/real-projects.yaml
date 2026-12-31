@@ -93,3 +93,20 @@ dropwizard:
     io.dropwizard.logging.json.LayoutIntegrationTests: fails only in Deder, reads the console output
     io.dropwizard.migrations.DbDumpCommandTest: fails only in Deder, reason unknown
     io.dropwizard.migrations.DbStatusCommandTest: fails only in Deder, reason unknown
+
+gson:
+  repo: google/gson
+  commit: e44a74aa314719656369f5f6773fe0d358f8a8cd
+  minTests: 4900
+  excludeModules:
+    test-jpms-test: checks that the tests run as a Java module, but Deder runs them on the classpath
+  excludeSuites:
+    com.google.gson.functional.EnumWithObfuscatedTest: needs ProGuard
+    "%IT": integration tests, which Maven's `test` doesn't run either
+
+jackson-databind:
+  repo: FasterXML/jackson-databind
+  commit: b9f9caa8a70a604667a27472725bf513471400f6 # 3.3.1, other commits need SNAPSHOT versions of jackson-core
+  minTests: 6900
+  excludeSuites:
+    tools.jackson.databind.util.ClassUtilTest: opens JDK packages to the Java module, but Deder runs tests on the classpath
