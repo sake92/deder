@@ -648,10 +648,12 @@ class SbtProjectAnalyzerSuite extends FunSuite {
             val pe = baseModule("core", (os.pwd / "core").toString, "core")
             val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(
                 pe.copy(payload = pe.payload.copy(testFork = fork, testJavaOptions = options))))
-            build.moduleGroups.head.jvmModule.testJvmOptions
+            val module = build.moduleGroups.head.jvmModule
+            (module.testJvmOptions, module.testsRunInProjectRoot)
         }
-        assertEquals(options(fork = true, "-Dx=1", s"-Ddir=${os.pwd / "core"}"), Seq("-Dx=1"))
-        assertEquals(options(fork = false, "-Dx=1"), Seq.empty)
+        assertEquals(options(fork = true, "-Dx=1", s"-Ddir=${os.pwd / "core"}"), (Seq("-Dx=1"), false))
+        // sbt runs them in its own JVM, in the root of the build
+        assertEquals(options(fork = false, "-Dx=1"), (Seq.empty, true))
     }
 
     test("sbt plugins are left out with a warning") {

@@ -348,6 +348,7 @@ class SbtProjectAnalyzer(
       platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
       compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
       testJvmOptions = testJvmOptions(pe),
+      testsRunInProjectRoot = !pe.testFork,
       isTestSkipped = pe.testSkip
     )
     (moduleDef, filteredCount)

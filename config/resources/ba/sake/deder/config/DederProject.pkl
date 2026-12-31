@@ -145,6 +145,9 @@ typealias ModuleType =
 ///   dependencies between Java and Scala sources in the same module.
 typealias CompileOrder = "java-then-scala" | "scala-then-java" | "mixed"
 
+/// The directory that tests start in: the root of their module, or the root of the project.
+typealias TestWorkingDir = "module" | "project"
+
 /// Controls source/resource directory layout convention.
 /// `default` — Deder's own convention: sources and resources at module root level.
 /// `maven` — Maven/SBT/Gradle convention: sources under `src/main/<lang>/` and `src/test/<lang>/`.
@@ -294,6 +297,11 @@ open class JavaModule extends DederModule {
   multiReleaseSources: Mapping<String(validMultiReleaseVersion(this)), MultiReleaseSources>
   /// Environment variables to set when running/testing the app, e.g. "ENV_VAR" -> "value".
   forkEnv: Mapping<String, String> = new Mapping {}
+  /// The directory that tests start in, relative paths in tests and `jvmOptions` are resolved from it.
+  /// `module` (default): the root of the test module, like in Maven and Gradle.
+  /// `project`: the root of the project, like in sbt when tests aren't forked.
+  /// Test modules made with `asTest()` inherit it. Not used by Scala.js and Scala Native modules.
+  testWorkingDir: TestWorkingDir = "module"
   /// Main class to run
   mainClass: String?
   /// Dependencies to include when compiling/running the app

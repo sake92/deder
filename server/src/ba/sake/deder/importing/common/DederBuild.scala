@@ -103,6 +103,8 @@ case class ModuleDef(
     // None for Deder's default
     compileOrder: Option[String] = None,
     testJvmOptions: Seq[String] = Seq.empty,
+    // instead of the module's root
+    testsRunInProjectRoot: Boolean = false,
     // the build has a test module, but skips it
     isTestSkipped: Boolean = false
 )

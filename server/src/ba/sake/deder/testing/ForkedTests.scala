@@ -3,7 +3,7 @@ package ba.sake.deder.testing
 import scala.jdk.CollectionConverters.*
 import ba.sake.deder.OutputCaptureContext
 import ba.sake.deder.core.{DederGlobals, DederPath, RequestContext, ServerNotificationsLogger}
-import ba.sake.deder.config.DederProject.{DederModule, JavaTestModule, ScalaTestModule}
+import ba.sake.deder.config.DederProject.{DederModule, JavaModule, JavaTestModule, ScalaTestModule, TestWorkingDir}
 import ba.sake.deder.testing.forked.ForkedTestOrchestrator
 
 /** Runs a test module's tests in forked JVMs. Shared by the `test` task and by plugins (`TaskContext.runTests`), which
@@ -11,11 +11,15 @@ import ba.sake.deder.testing.forked.ForkedTestOrchestrator
   */
 object ForkedTests {
 
-  /** The directory the module's test JVMs start in: the module root, like in Maven, Gradle and sbt. */
+  /** The directory the module's test JVMs start in, see `testWorkingDir` in DederProject.pkl. */
   def workingDir(module: DederModule): os.Path = {
     val moduleRoot = DederPath(module.root).absPath
+    val isInProjectRoot = module match {
+      case m: JavaModule => m.testWorkingDir == TestWorkingDir.PROJECT
+      case _             => false
+    }
     // the root doesn't have to exist, e.g. when all sources are generated or in other directories
-    if os.isDir(moduleRoot) then moduleRoot else DederGlobals.projectRootDir
+    if !isInProjectRoot && os.isDir(moduleRoot) then moduleRoot else DederGlobals.projectRootDir
   }
 
   def run(
