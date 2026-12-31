@@ -649,6 +649,35 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals("-Wconf".r.findAllIn(pkl).size, 1, pkl)
   }
 
+  test("options that don't affect others need only one block for each version") {
+    val optionsByVersion = Seq(
+      "2.13.18" -> Seq("-release", "8", "-Wconf:a", "-language:implicitConversions", "-Xlint", "-encoding", "utf8"),
+      "3.3.9" -> Seq("-encoding", "utf8", "-Wconf:a", "-new-syntax", "-release", "17", "-language:implicitConversions")
+    )
+    val group = concreteCrossGroup("lib", optionsByVersion.map(_._1),
+      slices = optionsByVersion.map((v, options) => (v, "main", emptyModule(scalaVersion = v, scalacOptions = options)))
+    )
+    val build = DederBuild(Seq(group), Seq.empty)
+    val pkl = DederPklRenderer.render(build)
+    assertEquals("when \\(".r.findAllIn(pkl).size, 2, pkl)
+    val mods = renderedModules(build)
+    val options = optionsByVersion.map((v, _) => scalaMod(findBy(s"lib-jvm-$v", mods)).scalacOptions.asScala.toSeq)
+    assertEquals(options, Seq(
+      Seq("-language:implicitConversions", "-encoding", "utf8", "-Wconf:a", "-release", "8", "-Xlint"),
+      Seq("-language:implicitConversions", "-encoding", "utf8", "-Wconf:a", "-release", "17", "-new-syntax")
+    ))
+  }
+
+  test("a repeated option stays in its place") {
+    val versions = Seq("2.13.18", "3.3.9")
+    val group = concreteCrossGroup("lib", versions, slices = Seq(
+      ("2.13.18", "main", emptyModule(scalaVersion = "2.13.18", scalacOptions = Seq("-release", "8", "-release", "11"))),
+      ("3.3.9", "main", emptyModule(scalaVersion = "3.3.9", scalacOptions = Seq("-release", "11")))
+    ))
+    val mods = renderedModules(DederBuild(Seq(group), Seq.empty))
+    assertEquals(scalaMod(findBy("lib-jvm-2.13.18", mods)).scalacOptions.asScala.toSeq, Seq("-release", "8", "-release", "11"))
+  }
+
   test("versions with the same settings share them, and other platforms only add what is different") {
     val versions = Seq("2.12.21", "2.13.18", "3.7.4")
     def options(v: String) = Seq("-deprecation") ++ Seq(if v.startsWith("2.") then "-Xlint" else "-new-syntax")

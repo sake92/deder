@@ -17,6 +17,7 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
             "-Wconf:site=scala.util.parsing.combinator.lexical.StdLexical.*&cat=other-match-analysis:i"
           }
           when (sv == "3.3.9") {
+            "-java-output-version:17"
             "-Wunused:all"
           }
           "-feature"
@@ -27,7 +28,6 @@ local const scala_parser_combinatorsModules = scala_parser_combinatorsScalaVersi
           }
           when (sv == "3.3.9") {
             "-Yfuture-lazy-vals"
-            "-java-output-version:17"
           }
         }
         sources {

@@ -13,8 +13,8 @@ local const gitbucketModules = gitbucketScalaVersions
         scalaVersion = sv
         compileOrder = "mixed"
         scalacOptions {
-          "-deprecation"
           "-language:postfixOps"
+          "-deprecation"
           "-opt:l:method"
           "-feature"
           "-Werror"

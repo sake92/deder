@@ -553,40 +553,73 @@ object DederPklRenderer {
       isMultiVersion: Boolean,
       isNew: Boolean
   ): Seq[String] = {
-    // the order of compiler options can change what they do, e.g. `-Wconf` and `-Xfatal-warnings` in Scala 2.12
-    val keepsOrder = name == "scalacOptions" || name == "javacOptions"
-    val common =
-      if keepsOrder then itemsByVersion.map(_._2.distinct).reduce(longestCommonSubsequence)
-      else itemsByVersion.head._2.distinct.filter(i => itemsByVersion.forall(_._2.contains(i)))
-    def whens(ownByVersion: Seq[(String, Seq[Item])]): Seq[String] =
-      ownByVersion.map(_._2).distinct.filter(_.nonEmpty).flatMap { own =>
-        val versions = ownByVersion.collect { case (version, `own`) => version }
-        if isMultiVersion then
-          Seq(s"when (${versionsCondition(versions, itemsByVersion.map(_._1))}) {") ++ own.flatten.map(l => s"  $l") ++ Seq("}")
-        else own.flatten
+    val body =
+      if name == "scalacOptions" || name == "javacOptions" then optionsBody(itemsByVersion, isMultiVersion)
+      else {
+        val common = itemsByVersion.head._2.distinct.filter(i => itemsByVersion.forall(_._2.contains(i)))
+        val (first, rest) = itemsByVersion.map { (version, items) =>
+          val (before, after) =
+            if name == "deps" && common.nonEmpty then items.distinct.span(i => !common.contains(i)) else (Seq.empty, items.distinct)
+          (version -> before, version -> after.filterNot(common.contains))
+        }.unzip
+        renderBlocks(versionBlocks(first) ++ Seq(VersionBlock(itemsByVersion.map(_._1), common)) ++ versionBlocks(rest), itemsByVersion, isMultiVersion)
       }
-    def orderedBody: Seq[String] = {
-      val (body, rest) = common.foldLeft((Seq.empty[String], itemsByVersion.map((v, items) => v -> items.distinct))) {
-        case ((body, remaining), item) =>
-          val before = remaining.map((v, items) => v -> items.takeWhile(_ != item))
-          val after = remaining.map((v, items) => v -> items.dropWhile(_ != item).drop(1))
-          (body ++ whens(before) ++ item, after)
-      }
-      body ++ whens(rest)
-    }
-    def commonFirstBody: Seq[String] = {
-      val (first, rest) = itemsByVersion.map { (version, items) =>
-        val (before, after) =
-          if name == "deps" && common.nonEmpty then items.distinct.span(i => !common.contains(i)) else (Seq.empty, items.distinct)
-        (version -> before, version -> after.filterNot(common.contains))
-      }.unzip
-      whens(first) ++ common.flatten ++ whens(rest)
-    }
-    val body = if keepsOrder then orderedBody else commonFirstBody
     if body.isEmpty then { if isNew then Seq(s"$name = new Listing {}") else Seq.empty }
     else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++
         (if isNew then SharedListings.replacing(name, body) else body).map(l => s"  $l") ++ Seq("}")
   }
+
+  /** Items that only `versions` have. */
+  private case class VersionBlock(versions: Seq[String], items: Seq[Item])
+
+  /** Versions with the same items share a block. */
+  private def versionBlocks(itemsByVersion: Seq[(String, Seq[Item])]): Seq[VersionBlock] =
+    itemsByVersion.map(_._2).distinct.filter(_.nonEmpty).map { items =>
+      VersionBlock(itemsByVersion.collect { case (version, `items`) => version }, items)
+    }
+
+  private def renderBlocks(blocks: Seq[VersionBlock], itemsByVersion: Seq[(String, Seq[Item])], isMultiVersion: Boolean): Seq[String] = {
+    val allVersions = itemsByVersion.map(_._1)
+    blocks.filter(_.items.nonEmpty).flatMap { block =>
+      val lines = block.items.flatten
+      if isMultiVersion && block.versions != allVersions then
+        Seq(s"when (${versionsCondition(block.versions, allVersions)}) {") ++ lines.map(l => s"  $l") ++ Seq("}")
+      else lines
+    }
+  }
+
+  /** The order of compiler options can change what they do, e.g. `-Wconf` and `-Xfatal-warnings` in Scala 2.12, so each
+    * version keeps its order. Only options that don't affect others can move, to need fewer blocks.
+    */
+  private def optionsBody(allItemsByVersion: Seq[(String, Seq[Item])], isMultiVersion: Boolean): Seq[String] = {
+    val itemsByVersion = allItemsByVersion.map((v, items) => v -> items.distinct)
+    val versions = itemsByVersion.map(_._1)
+    // the last one wins if there are more, e.g. `-release 8` and `-release 11`
+    def isRepeated(item: Item) = itemsByVersion.exists(_._2.count(_.head == item.head) > 1)
+    def canMove(item: Item) = versions.size > 1 && MovableOptions.exists(item.head.stripPrefix("\"").startsWith) && !isRepeated(item)
+    val ordered = itemsByVersion.map((v, items) => v -> items.filterNot(canMove))
+    val common = ordered.map(_._2).reduce(longestCommonSubsequence)
+    val (blocks, rest) = common.foldLeft((Seq.empty[VersionBlock], ordered)) { case ((blocks, remaining), item) =>
+      val before = remaining.map((v, items) => v -> items.takeWhile(_ != item))
+      val after = remaining.map((v, items) => v -> items.dropWhile(_ != item).drop(1))
+      (blocks ++ versionBlocks(before) ++ Seq(VersionBlock(versions, Seq(item))), after)
+    }
+    val movable = itemsByVersion.flatMap(_._2).distinct.filter(canMove)
+    val movableBlocks = movable
+      .groupBy(item => itemsByVersion.collect { case (v, items) if items.contains(item) => v })
+      .toSeq
+      .sortBy((_, items) => movable.indexOf(items.head))
+    val withMovable = movableBlocks.foldLeft(blocks ++ versionBlocks(rest)) { case (all, (vs, items)) =>
+      all.indexWhere(_.versions == vs) match {
+        case -1 => if vs == versions then Seq(VersionBlock(vs, items)) ++ all else all ++ Seq(VersionBlock(vs, items))
+        case i  => all.updated(i, VersionBlock(vs, items ++ all(i).items))
+      }
+    }
+    renderBlocks(withMovable, itemsByVersion, isMultiVersion)
+  }
+
+  // they don't enable or change warnings, and don't depend on other options
+  private val MovableOptions = Seq("-release", "-encoding", "-language:", "-java-output-version", "-target", "-source", "-Xmax-inlines")
 
   private def longestCommonSubsequence(a: Seq[Item], b: Seq[Item]): Seq[Item] = {
     val (as, bs) = (a.toIndexedSeq, b.toIndexedSeq)
