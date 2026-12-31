@@ -24,7 +24,15 @@ or in a single module. The module that others wait for needs the setting, not th
 ## When it helps
 
 It helps clean builds of projects with many modules that depend on each other, when there are idle CPU cores.
-Clean builds of [lila](https://github.com/lichess-org/lila) (172 modules) were about 18% faster.
+How much depends on the project. With a warm server, on a machine with 10 cores:
+
+| Project | Without | With | |
+|---|---|---|---|
+| [lila](https://github.com/lichess-org/lila), 172 modules, Scala 3 | 72 s | 65 s | 10% faster |
+| [http4s](https://github.com/http4s/http4s), its 52 JVM modules for Scala 2.13 | 38 s | 37 s | no clear difference |
+
+In http4s most modules depend on `core`, which has macros, so they wait for it (see [Limitations](#limitations)).
+
 Incremental builds recompile the same files with it and without it.
 
 Measure your own project, with a warm server:
