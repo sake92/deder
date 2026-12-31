@@ -141,6 +141,9 @@ netty:
     netty-common-test: fast, needs no network
     netty-buffer-test: fast, needs no network
     netty-codec%-test: fast, needs no network
+  excludeModules:
+    netty-codec-native-quic-test: needs a native library that the Maven build compiles
+    netty-codec-http3-test: needs the same library
   excludeSuites:
     "%.NativeImageHandlerMetadataTest": leaves out test classes only when they are in Maven's directory
   linuxNames:
