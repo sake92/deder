@@ -34,6 +34,12 @@ Feedback and [contributions](CONTRIBUTING.md) are very welcome! :heart:
 - **plugins** support with **automatic reloading**
 
 
+## Can it build serious projects?
+
+Yes, and `deder import` writes the build for you: [lila](https://github.com/lichess-org/lila) (the Lichess server, 172 modules), [Jackson Databind](https://github.com/FasterXML/jackson-databind), [Gson](https://github.com/google/gson), [Dropwizard](https://github.com/dropwizard/dropwizard), [Commons Lang](https://github.com/apache/commons-lang), [jsoup](https://github.com/jhy/jsoup) and [more](examples/real-world).  
+Every week [CI](https://github.com/sake92/deder/actions/workflows/real-projects.yaml) imports them from sbt or Maven, compiles them and runs their tests. A few need small edits after the import, and some build plugins have to be added by hand.
+
+
 ## Concepts
 - **project** is the root of your git repo
 - **module** is a "subproject", like `common`/`frontend`/`app`..
