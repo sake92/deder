@@ -16,7 +16,6 @@ local const jsoup = new CreateJavaModules {
         }
       }
     }
-    mainClass = "org.jsoup.examples.HtmlToPlainText"
     bomDeps {
       "io.netty:netty-bom:4.2.19.Final"
     }

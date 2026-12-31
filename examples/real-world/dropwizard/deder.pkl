@@ -280,6 +280,11 @@ local const dropwizardConfiguration = new CreateJavaModules {
   testTemplate = (template.asTest()) {
     testParallelism = 1
     jvmOptions = testJvmOptions
+    forkEnv {
+      ["TEST"] = "test_value"
+      ["TEST_SUFFIX"] = "2"
+      ["TEST2"] = "alternative"
+    }
     deps {
       ...commonTestDeps
       "org.junit.jupiter:junit-jupiter-params"
@@ -1045,7 +1050,6 @@ local const dropwizardMigrations = new CreateJavaModules {
   id = "dropwizard-migrations"
   layout = "maven"
   template = (commonTemplate) {
-    mainClass = "org.h2.tools.RunScript"
     deps {
       "io.dropwizard.metrics:metrics-core"
       "org.jspecify:jspecify:1.0.1"

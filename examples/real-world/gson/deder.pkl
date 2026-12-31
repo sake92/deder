@@ -119,7 +119,6 @@ local const testShrinker = new CreateJavaModules {
   id = "test-shrinker"
   layout = "maven"
   template = (commonTemplate) {
-    mainClass = "com.android.tools.r8.R8"
     moduleDeps {
       gson.main
     }
