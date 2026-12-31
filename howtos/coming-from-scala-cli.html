@@ -74,7 +74,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h2 id="the-project-uses-another-java-version">The project uses another Java version<a href="#the-project-uses-another-java-version" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-comment">//&gt;</span> <span class="hljs-keyword">using</span> <span class="hljs-type">jvm</span> <span class="hljs-string">temurin:17</span>
 </code></pre>
-   <p>Scala CLI downloads that Java. Deder doesn't download Java and the import leaves this out, so the code runs on the Java that runs Deder. To use another one, install it and set its path:</p>
+   <p>Scala CLI downloads that Java. Deder doesn't download Java and the import leaves this out, with a warning, so the code runs on the Java that runs Deder. To use another one, install it and set its path:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">javaHome</span> = <span class="hljs-string">"/path/to/jdk-17"</span>
 </code></pre>
    <p>Tests need Java 17 or newer.</p>

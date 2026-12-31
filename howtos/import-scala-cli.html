@@ -69,7 +69,7 @@ deder import --from scala-cli   # explicit
   Main.<span class="hljs-keyword">test</span>.<span class="hljs-keyword">scala</span> -&gt; <span class="hljs-keyword">test</span>/Main.<span class="hljs-keyword">test</span>.<span class="hljs-keyword">scala</span>
 Re-<span class="hljs-keyword">run</span> with --<span class="hljs-keyword">move</span>-files to <span class="hljs-keyword">move</span> them (with `git mv` when they are tracked <span class="hljs-keyword">by</span> git).
 </code></pre>
-   <p><code>deder import --move-files</code> moves them, keeping their paths below <code>src/</code> and <code>test/</code>. A file with only <code>//&gt; using</code> directives, like <code>project.scala</code>, stays where it is: Deder doesn't need it, and the paths in its directives are relative to its directory. If a moved file has directives with relative paths, check them.</p>
+   <p><code>deder import --move-files</code> moves them, keeping their paths below <code>src/</code> and <code>test/</code>. Tests in the Maven layout get shorter paths: <code>src/test/scala/a/FooTest.scala</code> moves to <code>test/a/FooTest.scala</code>. A file with only <code>//&gt; using</code> directives, like <code>project.scala</code>, stays where it is: Deder doesn't need it, and the paths in its directives are relative to its directory. If a moved file has directives with relative paths, check them.</p>
    <h2 id="what-is-mapped">What is mapped<a href="#what-is-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <table>
     <thead>
@@ -109,7 +109,7 @@ Re-<span class="hljs-keyword">run</span> with --<span class="hljs-keyword">move<
      </tr>
     </tbody>
    </table>
-   <p>Some directives are left out, so add them to <code>deder.pkl</code> by hand: dependency exclusions (<code>,exclude=...</code>), <code>jvm</code> (<code>javaHome</code>), <code>javaOpt</code> (<code>jvmOptions</code>), <code>buildInfo</code>, <code>publish.*</code> (<code>publish</code> and <code>pomSettings</code>), and the Scala.js and Scala Native linker settings. Scripts (<code>.sc</code>) and Markdown sources are skipped.</p>
+   <p>Some directives are left out, so add them to <code>deder.pkl</code> by hand: dependency exclusions (<code>,exclude=...</code>), <code>jvm</code> (<code>javaHome</code>), <code>javaOpt</code> (<code>jvmOptions</code>), <code>buildInfo</code>, <code>publish.*</code> (<code>publish</code> and <code>pomSettings</code>), and the Scala.js and Scala Native linker settings. The import warns about <code>jvm</code> and <code>buildInfo</code>. Scripts (<code>.sc</code>) and Markdown sources are skipped.</p>
    <p>If something behaves differently than in Scala CLI, see <a href="https://sake92.github.io/deder/howtos/coming-from-scala-cli.html">Coming from Scala CLI</a>.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/import-sbt.html">⬅️ Import an sbt project</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/import-maven.html">Import a Maven project ➡️</a>
