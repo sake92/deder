@@ -116,6 +116,10 @@ deder import --from maven   # explicit
       <td><code>javaVersion</code> (<code>1.8</code> becomes <code>8</code>), also of the test module</td>
      </tr>
      <tr>
+      <td><code>source</code> and <code>target</code> without <code>release</code>, if a module for Java 8 uses hidden packages like <code>sun.misc</code></td>
+      <td><code>-source</code> and <code>-target</code> in <code>javacOptions</code> of all modules, because <code>javaVersion</code> hides these packages</td>
+     </tr>
+     <tr>
       <td><code>compilerArgs</code>, <code>compilerArgument</code>, <code>parameters</code></td>
       <td><code>javacOptions</code></td>
      </tr>
@@ -129,10 +133,14 @@ deder import --from maven   # explicit
      </tr>
      <tr>
       <td>Surefire's <code>argLine</code> and <code>systemPropertyVariables</code> (as <code>-D</code>)</td>
-      <td><code>jvmOptions</code> of the test module</td>
+      <td><code>jvmOptions</code> of the test module. Options for the project's own Java module are changed for the classpath</td>
      </tr>
      <tr>
-      <td><code>--add-exports</code>, <code>--add-opens</code>, <code>--add-reads</code> and <code>--add-modules</code> in <code>.mvn/jvm.config</code></td>
+      <td>executions that compile only <code>module-info.java</code></td>
+      <td>nothing, Deder <a href="https://sake92.github.io/deder/howtos/java-modules.html">compiles it</a></td>
+     </tr>
+     <tr>
+      <td><code>--add-exports</code>, <code>--add-opens</code>, <code>--add-reads</code> and <code>--add-modules</code> in <code>.mvn/jvm.config</code>, or with <code>-J</code> in <code>compilerArgs</code></td>
       <td><code>JAVA_OPTS</code> in <code>.deder/server.properties</code>, see <a href="#jvm-options-for-javac">below</a></td>
      </tr>
      <tr>
@@ -177,7 +185,7 @@ deder import --from maven   # explicit
    <p>If the build has plugins that can generate sources (from templates, grammars, <code>.proto</code> files, ...), the import runs Maven up to the <code>process-test-resources</code> phase, without compiling. It copies the sources from <code>target/generated-sources</code> and <code>target/generated-test-sources</code> to <code>src_generated/main</code> and <code>src_generated/test</code> of each module, and adds these directories to <code>sources</code>.</p>
    <p>Deder doesn't update these files when a template or grammar changes. Some generators have a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a>, e.g. for Protobuf: use it and delete the copies. Sources that a plugin puts elsewhere, and generated resources, are not copied.</p>
    <h2 id="jvm-options-for-javac">JVM options for javac<a href="#jvm-options-for-javac" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from <code>.mvn/jvm.config</code>. In Deder, javac runs inside the server, so the import adds these options to <code>JAVA_OPTS</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html"><code>.deder/server.properties</code></a>. Run <code>deder shutdown</code> after the import, so that the server starts with them. If you already have <code>JAVA_OPTS</code> there, the import doesn't change it, and tells you what to add.</p>
+   <p>Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from <code>.mvn/jvm.config</code> or <code>-J</code> options. In Deder, javac runs inside the server, so the import adds these options to <code>JAVA_OPTS</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html"><code>.deder/server.properties</code></a>. Run <code>deder shutdown</code> after the import, so that the server starts with them. If you already have <code>JAVA_OPTS</code> there, the import doesn't change it, and tells you what to add.</p>
    <p><code>.deder</code> is usually ignored by Git, so other developers and CI need the same line in their <code>.deder/server.properties</code>.</p>
    <h2 id="what-is-not-mapped">What is not mapped<a href="#what-is-not-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the compiler and Surefire plugins: Deder compiles and tests a module once. Some things it leaves out without a warning:</p>
