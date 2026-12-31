@@ -486,7 +486,7 @@ class MavenImporterSuite extends FunSuite {
       )
       assertEquals(
         analyzer.warnings,
-        Seq("lib: left out src/main/java11/module-info.java: Deder doesn't support Java modules")
+        Seq("lib: left out src/main/java11/module-info.java: not supported in multi-release sources")
       )
     } finally os.remove.all(dir)
   }

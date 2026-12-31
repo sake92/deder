@@ -3,16 +3,19 @@ package ba.sake.deder.publish
 import java.io.File
 import java.lang.reflect.{InvocationTargetException, Method}
 import javax.tools.ToolProvider
+import ba.sake.deder.compilation.JavaModules
 import ba.sake.deder.core.{ClassLoaderUtils, DederException, ErrorMessages, ServerNotificationsLogger}
 import ba.sake.deder.deps.{Dependency, DependencyResolverApi}
 
 /** Runs Scaladoc (Scala 3 from `.tasty` files, Scala 2 from sources) or javadoc. Used by `javadocJar` and `docSite`. */
 object DocGenerator {
 
-  /** Files with one of `extensions` under `dirs`, skipping missing dirs. */
+  /** Files with one of `extensions` under `dirs`, skipping missing dirs. Without `module-info.java`: the docs are made with
+    * the classpath, which a Java module doesn't see.
+    */
   def filesIn(dirs: Seq[os.Path], extensions: Set[String]): Seq[os.Path] =
     dirs.filter(os.exists).flatMap { dir =>
-      os.walk(dir, skip = p => os.isFile(p) && !extensions.contains(p.ext)).filter(os.isFile)
+      os.walk(dir, skip = p => os.isFile(p) && !extensions.contains(p.ext)).filter(p => os.isFile(p) && !JavaModules.isModuleInfo(p))
     }
 
   /** Scala 3 Scaladoc, which reads the `.tasty` files (they include doc comments). */

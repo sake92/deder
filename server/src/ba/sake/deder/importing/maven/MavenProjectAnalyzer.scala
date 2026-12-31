@@ -372,13 +372,13 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       javacOptions(executionPlugin).diff(mainJavacOptions) // the effective POM merges in the plugin's configuration
     )
 
-  /** Deder can't compile the `module-info.java` of a multi-release JAR: it needs the module path, and the main classes.
+  /** Deder doesn't compile the `module-info.java` of a multi-release JAR, only the one in the main sources.
     * A source directory that has one is replaced by its subdirectories.
     */
   private def withoutModuleInfo(p: PomProject, base: os.Path, sourceDir: String): Seq[String] = {
     val dir = base / os.RelPath(sourceDir)
     if os.exists(dir / "module-info.java") then
-      warn(s"${p.artifactId}: left out $sourceDir/module-info.java: Deder doesn't support Java modules")
+      warn(s"${p.artifactId}: left out $sourceDir/module-info.java: not supported in multi-release sources")
       os.list(dir).filter(os.isDir(_)).map(d => s"$sourceDir/${d.last}")
     else Seq(sourceDir)
   }
