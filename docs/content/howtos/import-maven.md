@@ -115,6 +115,7 @@ compiler and Surefire plugins: Deder compiles and tests a module once. It also w
 - integration tests that Failsafe runs (`*IT`): Deder's `test` runs them too, `deder exec -t test % '~%IT'` leaves them out
 - Kotlin sources
 - TestNG tests: Deder doesn't run them
+- options in Surefire's `argLine` that only Maven can resolve, like `-javaagent:${settings.localRepository}/...`
 
 Some things it leaves out without a warning:
 

@@ -387,13 +387,20 @@ class MavenImporterSuite extends FunSuite {
       project(
         "lib",
         "",
-        """<properties><argLine>-Xmx1G --add-opens java.base/java.lang=ALL-UNNAMED @{argLine} "-Dx=a b"</argLine></properties>"""
+        """<properties><argLine>-Xmx1G --add-opens java.base/java.lang=ALL-UNNAMED @{argLine} "-Dx=a b" -javaagent:${settings.localRepository}/a.jar</argLine></properties>"""
       )
     )
-    val (build, _) = analyze(xml)
+    val (build, analyzer) = analyze(xml)
     assertEquals(
       build.modules.head.testJvmOptions,
       Seq("-Xmx1G", "--add-opens", "java.base/java.lang=ALL-UNNAMED", "-Dx=a b")
+    )
+    assertEquals(
+      analyzer.warnings,
+      Seq(
+        "Skipped -javaagent:${settings.localRepository}/a.jar in the argLine of maven-surefire-plugin (lib): can't resolve it. " +
+          "Tests could need it, see `jvmOptions`."
+      )
     )
   }
 

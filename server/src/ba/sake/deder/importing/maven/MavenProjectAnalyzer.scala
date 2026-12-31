@@ -1,6 +1,7 @@
 package ba.sake.deder.importing.maven
 
 import java.util.regex.Pattern
+import scala.collection.mutable
 import scala.util.matching.Regex
 import org.codehaus.plexus.util.xml.Xpp3Dom
 import ba.sake.deder.importing.common.{DeveloperDef, ImportingUtils, LicenseDef, PublishInfo, ScmDef}
@@ -65,6 +66,9 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
 
   private def warn(msg: String): Unit = warningsBuilder += msg
 
+  // the modules by argument: usually all of them get it from the parent POM
+  private val skippedTestArgs = mutable.ArrayBuffer.empty[(String, String)]
+
   /** @param readBom
     *   reads a BOM (`org:name:version`) from a repository, if possible
     */
@@ -99,6 +103,10 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       .map(_.url)
       .distinct
     warnIntegrationTests(modules)
+    skippedTestArgs.distinct.groupMap(_._1)(_._2).toSeq.sortBy(_._1).foreach { (arg, ids) =>
+      val where = if ids.size > 3 then s"${ids.size} modules" else ids.mkString(", ")
+      warn(s"Skipped $arg in the argLine of maven-surefire-plugin ($where): can't resolve it. Tests could need it, see `jvmOptions`.")
+    }
     MavenBuild(moduleDefs, repositories)
   }
 
@@ -528,12 +536,14 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     */
   private def surefireJvmOptions(p: PomProject, base: os.Path): Seq[String] = {
     val surefire = surefirePlugin(p)
-    val args = surefire
+    val (unresolvedArgs, args) = surefire
       .flatMap(_.configText("argLine"))
       .orElse(p.properties.get("argLine"))
       .toSeq
       .flatMap(splitArgs)
-      .filterNot(a => a.contains("${") || a.contains("@{"))
+      .filterNot(_.contains("@{"))
+      .partition(_.contains("${"))
+    skippedTestArgs ++= unresolvedArgs.map(_ -> p.artifactId)
     val (unresolved, properties) = surefire.toSeq
       .flatMap(_.configElements("systemPropertyVariables"))
       .flatMap(_.getChildren)

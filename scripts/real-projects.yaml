@@ -85,12 +85,28 @@ gitbucket:
 dropwizard:
   repo: dropwizard/dropwizard
   commit: d26ab5cbbb346bf599977187ea2931e994ab1c0b
-  minTests: 2250
+  minTests: 2265
+  tweaks:
+    - why: two test classes use the same database file, and Maven runs them one by one
+      file: deder.pkl
+      replace: |2
+              "org.jdbi:jdbi3-core"
+              "org.mockito:mockito-core"
+              "com.h2database:h2:2.5.252"
+              "com.github.sbt.junit:jupiter-interface:0.16.0"
+            }
+          }
+      with: |2
+              "org.jdbi:jdbi3-core"
+              "org.mockito:mockito-core"
+              "com.h2database:h2:2.5.252"
+              "com.github.sbt.junit:jupiter-interface:0.16.0"
+            }
+            maxTestForks = 1
+          }
   excludeSuites:
     com.example.health.HealthIntegrationTest: waits at most 5 seconds for a health check, fails now and then
-    io.dropwizard.logging.json.LayoutIntegrationTests: fails only in Deder, reads the console output
-    io.dropwizard.migrations.DbDumpCommandTest: fails only in Deder, reason unknown
-    io.dropwizard.migrations.DbStatusCommandTest: fails only in Deder, reason unknown
+    io.dropwizard.logging.json.LayoutIntegrationTests: needs the ByteBuddy agent from the local Maven repository, else Mockito prints to the console
 
 gson:
   repo: google/gson
