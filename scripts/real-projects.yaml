@@ -108,5 +108,3 @@ jackson-databind:
   repo: FasterXML/jackson-databind
   commit: b9f9caa8a70a604667a27472725bf513471400f6 # 3.3.1, other commits need SNAPSHOT versions of jackson-core
   minTests: 6900
-  excludeSuites:
-    tools.jackson.databind.util.ClassUtilTest: opens JDK packages to the Java module, but Deder runs tests on the classpath

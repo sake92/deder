@@ -50,9 +50,8 @@ local const jacksonDatabind = new CreateJavaModules {
   testTemplate = (template.asTest()) {
     testParallelism = 1
     jvmOptions {
-      "--add-opens=java.base/java.lang=tools.jackson.databind"
-      "--add-opens=java.base/java.util=tools.jackson.databind"
-      "--add-opens=tools.jackson.databind/tools.jackson.databind.jdk21=org.junit.platform.commons"
+      "--add-opens=java.base/java.lang=ALL-UNNAMED"
+      "--add-opens=java.base/java.util=ALL-UNNAMED"
     }
     sources = new Listing {
       "src/test-jdk21/java"

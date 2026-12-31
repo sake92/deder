@@ -54,7 +54,7 @@ Ordered by wave: small ones first, so basic problems are fixed before the big bu
 |---|---|---|---|---|
 | 21 | [Jackson Databind](https://github.com/FasterXML/jackson-databind) | Maven | 1,457 | needs two edits (F51, F52), then 5430 tests pass, 1 fails (F59) |
 | 22 | [Netty](https://github.com/netty/netty) | Maven | 3,759 | with one edit (F51) 125 of 126 modules compile. Tests of 10 modules: 25168 pass, 4 fail (F58). The others weren't run |
-| 23 | [Guava](https://github.com/google/guava) | Maven | 3,312 | needs several edits (F50, F53, F54, F55), then all but `guava-tests-test` compile: that one needs JDK 24 |
+| 23 | [Guava](https://github.com/google/guava) | Maven | 3,312 | compiles unedited on JDK 25, 952,729 tests of `guava` and `guava-tests` pass, 6 fail (F64, F65) |
 | 24 | [ZIO](https://github.com/zio/zio) | sbt 1 | 1,114 | 6 of 390 modules fail unedited (F61, F62, F63) and block others. Import 3 min, compile 18 min |
 | 25 | [http4s](https://github.com/http4s/http4s) | sbt 1 | 685 | the import takes 4 min, but `deder.pkl` is invalid (F60). Without that developer 299 of 300 modules compile in 11 min. `site` fails: `cryptobits_3:1.3` can't be downloaded, not compared with sbt. Tests not run |
 
@@ -146,18 +146,19 @@ In the order they were found. Unless a PR is linked, they are not fixed.
 | F50 | Guava | **`sources { "src" }` is dropped without a warning in every layout except `default`**: `CreateJavaModules` and `CreateScalaModules` take `"src"` for the default value. A Maven module with its code in `src` compiles 0 sources and is reported as compiled | [#238](https://github.com/sake92/deder/pull/238) |
 | F51 | Netty, Jackson | Sources that the Maven build generates are missing, without a warning: `groovy-maven-plugin` in `netty-common`, `replacer` in Jackson. Same for Gson (F29, F31) and JavaParser (F29, F40). The sbt import copies them. With that one directory added, Netty goes from 8 failed modules to 1 | [#239](https://github.com/sake92/deder/pull/239) |
 | F52 | Jackson, Netty | `module-info.java` in `src/main/java` fails with "module not found", like F8. Jackson has it for main and tests, Netty only in `testsuite-jpms` | [#241](https://github.com/sake92/deder/pull/241), tests stay on the classpath |
-| F53 | Guava | `source` and `target` become `javaVersion`, which javac gets as `--release`. That hides `sun.misc.Unsafe`, so Guava doesn't compile | Maven import |
-| F54 | Guava | `-J--add-exports` in `compilerArgs` (with `fork`) don't reach javac in the server, Error Prone needs them in `JAVA_OPTS`. Like F28, for `pom.xml` | Maven import |
-| F55 | Guava | Options of a `multiReleaseOutput` execution with `combine.self="override"` are added to those of the module, so Error Prone runs there too. `-sourcepath` is imported with the absolute path of this machine | Maven import |
+| F53 | Guava | `source` and `target` become `javaVersion`, which javac gets as `--release`. That hides `sun.misc.Unsafe`, so Guava doesn't compile | Fixed in the import |
+| F54 | Guava | `-J--add-exports` in `compilerArgs` (with `fork`) don't reach javac in the server, Error Prone needs them in `JAVA_OPTS`. Like F28, for `pom.xml` | Fixed in the import |
+| F55 | Guava | Options of a `multiReleaseOutput` execution with `combine.self="override"` are added to those of the module, so Error Prone runs there too. `-sourcepath` is imported with the absolute path of this machine | `-sourcepath` fixed. Options that an execution overrides are still added |
 | F56 | Guava | **The server runs out of memory after 518,000 tests** in `guava-testlib-test`, with a 3 GB heap. It fails while it hashes the results, about 200 MB of JSON | [#237](https://github.com/sake92/deder/pull/237) |
 | F57 | zio-json | sbt runs tests that aren't forked in the root of the build, Deder in the directory of the module. A test with a relative path fails. No option to change it | To decide |
 | F58 | Netty | 4 `NativeImageHandlerMetadataTest` fail, one per module | To check |
-| F59 | Jackson | `ClassUtilTest#testFindEnumType` fails only in Deder. It was run without `module-info.java` | Its `argLine` opens JDK packages to the Java module, but tests run on the classpath |
+| F59 | Jackson | `ClassUtilTest#testFindEnumType` fails only in Deder. It was run without `module-info.java` | Fixed in the import |
 | F60 | http4s | **A developer without an email makes the whole `deder.pkl` invalid** (`email: String(!isEmpty)`), so nothing works after the import. The Maven import skips such developers with a warning | [#240](https://github.com/sake92/deder/pull/240) |
 | F61 | ZIO | `scalajs-test-interface` is always left out, because Deder adds it to tests. `zio-test-sbt` needs it in its main code, so it doesn't compile for Scala.js | [#240](https://github.com/sake92/deder/pull/240) |
 | F62 | ZIO | `zio` on Scala 2.12 fails because of "is annotated @inline but could not be inlined" warnings. Not compared with sbt yet | To check |
 | F63 | ZIO | `scalafixOutput` has the expected output of Scalafix rules and doesn't compile. Probably not compiled in sbt either | To check |
 | F64 | Guava | Test classes without tests are reported as failed with JUnit 3's "No tests found" warning. Surefire probably doesn't run them because of their names | To decide |
+| F65 | Guava | Tests depend on Truth, which brings a released `guava` JAR. In Maven the build's own `guava` module replaces it, in Deder both are on the classpath, the module first. `WriteReplaceOverridesTest` finds a class that only the JAR has, and fails | To decide |
 
 The sections below are from the first try, on 2026-12-29, before most of the fixes. The Status column above is current.
 
