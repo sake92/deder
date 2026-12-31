@@ -65,8 +65,13 @@ private[bsp] class BspNotifications(client: () => BuildClient, targetIdOf: Strin
             client().onBuildTaskProgress(params)
           }
         case cd: ServerNotification.CompileDiagnostic =>
-        // no need to spam client with diagnostics popups
-        // issues are rendered in bulk by BspDiagnostics at compilation end anyway
+          // Issues are rendered in bulk by BspDiagnostics at compilation end, so no need to spam the client with popups.
+          // But an error without a file, e.g. of a wrong compiler option, can't be shown there.
+          val isWithoutFile = cd.problem.position.sourceFile.isEmpty
+          if moduleId.contains(cd.moduleId) && isWithoutFile && cd.problem.severity == xsbti.Severity.Error then
+            client().onBuildShowMessage(
+              new ShowMessageParams(MessageType.ERROR, s"[${cd.moduleId}] ${cd.problem.message}")
+            )
         case cf: ServerNotification.CompileFinished =>
           val targetId = targetIdOf(cf.moduleId)
           val isRelevantCompileNotification = moduleId.contains(cf.moduleId)

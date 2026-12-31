@@ -3,7 +3,7 @@ package ba.sake.deder.bsp
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.*
-import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger}
 import scala.util.Using
 import scala.util.control.NonFatal
 import scala.jdk.CollectionConverters.*
@@ -54,6 +54,10 @@ class DederBspServer(
   // Compile, test and run requests that haven't finished. A request can execute tasks of many modules, and
   // `projectState.cancelRequest` stops only the current one.
   private val activeRequests = ConcurrentHashMap.newKeySet[ActiveRequest]()
+
+  // to know when the client is done with the import
+  private val runningRequests = AtomicInteger()
+  @volatile private var lastRequestFinishedAt = System.nanoTime()
 
   private val notifications = BspNotifications(() => client, targetIdOf)
 
@@ -124,8 +128,21 @@ class DederBspServer(
       publishBuildProblems(projectState.buildProblems.all)
       // Trigger silent background compilation so compile errors appear as diagnostics
       // in the IDE without showing compile progress in the Metals status bar.
-      CompletableFuture.runAsync(ProjectContext.runnable { compileAllModulesOnInit() })
+      // It locks the tasks of the module it compiles, so the requests of the import would wait for it.
+      Thread.ofVirtual().name("bsp-compile-on-init").start(ProjectContext.runnable {
+        awaitQuietClient()
+        if running.get then compileAllModulesOnInit()
+      })
     }
+  }
+
+  /** Waits until the client sends no requests for a moment, but not forever: `run` can take hours. */
+  private def awaitQuietClient(): Unit = {
+    val quietNanos = TimeUnit.SECONDS.toNanos(2)
+    val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(2)
+    def isQuiet = runningRequests.get == 0 && System.nanoTime() - lastRequestFinishedAt > quietNanos
+    lastRequestFinishedAt = System.nanoTime()
+    while running.get && !isQuiet && System.nanoTime() < deadline do Thread.sleep(100)
   }
 
   override def workspaceReload(): CompletableFuture[Object] = javaFuture("workspaceReload") {
@@ -1159,13 +1176,19 @@ class DederBspServer(
   private def javaFuture[T](spanName: String, originId: Option[String] = None)(thunk: => T): CompletableFuture[T] = {
     // Capture W3C traceparent on the dispatch thread (ThreadLocal is lost across supplyAsync)
     val capturedTraceparent = Option(RequestContext.traceparent.get())
+    runningRequests.incrementAndGet()
     CompletableFuture.supplyAsync { () =>
-      ProjectContext.run(projectContext) {
-        // Propagate to the async worker thread so traced() can read it
-        capturedTraceparent.foreach(RequestContext.traceparent.set)
-        traced(spanName, originId) {
-          thunk
+      try
+        ProjectContext.run(projectContext) {
+          // Propagate to the async worker thread so traced() can read it
+          capturedTraceparent.foreach(RequestContext.traceparent.set)
+          traced(spanName, originId) {
+            thunk
+          }
         }
+      finally {
+        lastRequestFinishedAt = System.nanoTime()
+        runningRequests.decrementAndGet()
       }
     }
   }
