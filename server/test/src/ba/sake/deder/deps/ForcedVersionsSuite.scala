@@ -67,6 +67,18 @@ class ForcedVersionsSuite extends munit.FunSuite {
     assertEquals(resolve(resolver, Nil, Seq("org.example:lib:1.0"), "org.example:core:2.0"), Seq("core-2.0.jar"))
   }
 
+  repo.test("libraries that modules of the build replace are left out, also when another library needs them") { resolver =>
+    val dependencies = applied(resolver, Nil, Seq("org.example:lib:3.0"), "org.example:lib:2.0", "org.example:core:1.0")
+    val replaced = Seq("org.example:core", "org.example:other")
+    assertEquals(resolver.fetchFiles(dependencies, replacedLibraries = replaced).map(_.last), Seq("lib-3.0.jar"))
+    assertEquals(
+      resolver.buildDepTree(dependencies, replacedLibraries = replaced).allDeps.map(_.coordinate),
+      Seq("org.example:lib:3.0")
+    )
+    // not from the cache of the resolution above
+    assertEquals(resolver.fetchFiles(dependencies).map(_.last).toSet, Set("lib-3.0.jar", "core-3.0.jar"))
+  }
+
   repo.test("the dependency tree uses the forced versions") { resolver =>
     val tree = resolver.buildDepTree(applied(resolver, Nil, Seq("org.example:core:3.0"), "org.example:lib:2.0"))
     assertEquals(

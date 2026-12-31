@@ -1,6 +1,6 @@
 package ba.sake.deder.deps
 
-import dependency.{Module, ScalaVersion}
+import dependency.ScalaVersion
 import ba.sake.deder.config.DederProject.{DederModule, JavaModule, ScalaJsModule, ScalaModule, ScalaNativeModule}
 
 /** The library that a module is published as. */
@@ -24,22 +24,14 @@ object ModuleLibrary {
       case _             => None
     }
 
-  /** Leaves out the JARs of `libraries` (`org:name`), also when another library needs them: modules of the build replace
-    * them. A dependency with a classifier or type is kept, because a module has only the main artifact.
+  /** Leaves out dependencies on `libraries` (`org:name`): modules of the build replace them. A dependency with a
+    * classifier or type is kept, because a module has only the main artifact.
     */
-  def replaceWithModules(dependencies: Seq[Dependency], libraries: Seq[String]): Seq[Dependency] =
-    if libraries.isEmpty then dependencies
-    else {
-      val replaced = libraries.toSet
-      val exclusions = libraries.map { library =>
-        val Array(org, name) = library.split(":", 2): @unchecked
-        Module(org, name)
-      }
-      dependencies
-        .filterNot { d =>
-          val isMainArtifact = d.classifier.isEmpty && d.artifactType.forall(_ == "jar")
-          isMainArtifact && replaced(s"${d.applied.organization}:${d.applied.name}")
-        }
-        .map(_.exclude(exclusions*))
+  def without(dependencies: Seq[Dependency], libraries: Seq[String]): Seq[Dependency] = {
+    val replaced = libraries.toSet
+    dependencies.filterNot { d =>
+      val isMainArtifact = d.classifier.isEmpty && d.artifactType.forall(_ == "jar")
+      isMainArtifact && replaced(s"${d.applied.organization}:${d.applied.name}")
     }
+  }
 }

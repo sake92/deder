@@ -121,17 +121,19 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
     // v1: reachability metadata repository 1.x layout (no root index, reachability-metadata.json files)
     .withCacheVersion(1)
     .dependsOn(coreTasks.allDependenciesTask)
+    .dependsOn(coreTasks.moduleLibrariesTask)
     .dependsOn(graalvmReachabilityMetadataVersionTask)
     .build { ctx =>
-      val (allDeps, metadataVersionOpt) = ctx.depResults
+      val (allDeps, moduleLibraries, metadataVersionOpt) = ctx.depResults
       metadataVersionOpt match
         case None                  => Seq.empty
-        case Some(metadataVersion) => reachabilityMetadataOptions(ctx, allDeps, metadataVersion)
+        case Some(metadataVersion) => reachabilityMetadataOptions(ctx, allDeps, moduleLibraries, metadataVersion)
     }
 
   private def reachabilityMetadataOptions(
       ctx: TaskExecContext[?, ?],
       allDeps: Seq[Dependency],
+      moduleLibraries: Seq[String],
       metadataVersion: String
   ): Seq[String] = {
     val metadataZip = ctx.dependencyResolver.fetchFile(
@@ -140,7 +142,7 @@ class GraalVmNativeImageTasks(coreTasks: CoreTasks) extends StrictLogging {
 
     // Resolve all deps with Coursier to capture transitive coordinates too
     val resolvedCoords: Seq[(String, String, String)] =
-      ctx.dependencyResolver.resolveTransitiveCoordinates(allDeps, Some(ctx.notifications))
+      ctx.dependencyResolver.resolveTransitiveCoordinates(allDeps, Some(ctx.notifications), moduleLibraries)
 
     // Extracted dirs are keyed by snapshot version: the same library metadata-version can differ between
     // snapshots, and extraction skips existing dirs. Drop dirs of other snapshots so they don't pile up.

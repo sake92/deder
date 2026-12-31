@@ -37,7 +37,8 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
           dependencies: Seq[CoursierDependency],
           notifications: Option[ServerNotificationsLogger],
           boms: Seq[CoursierDependency],
-          forcedVersions: Seq[CoursierDependency]
+          forcedVersions: Seq[CoursierDependency],
+          replacedLibraries: Seq[String]
       ): FetchResult = {
         fetchCount.incrementAndGet()
         fetchStarted.countDown()
@@ -104,6 +105,7 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
           notifications: Option[ServerNotificationsLogger],
           boms: Seq[CoursierDependency],
           forcedVersions: Seq[CoursierDependency],
+          replacedLibraries: Seq[String],
           repositories: Seq[Repository]
       ): FetchResult =
         if attempts.incrementAndGet() == 1 then
@@ -123,6 +125,7 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
         notifications: Option[ServerNotificationsLogger],
         boms: Seq[CoursierDependency],
         forcedVersions: Seq[CoursierDependency],
+        replacedLibraries: Seq[String],
         repositories: Seq[Repository]
     ): FetchResult = {
       val hasMavenLocal = repositories.exists {
@@ -154,6 +157,7 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
           notifications: Option[ServerNotificationsLogger],
           boms: Seq[CoursierDependency],
           forcedVersions: Seq[CoursierDependency],
+          replacedLibraries: Seq[String],
           repositories: Seq[Repository]
       ): FetchResult = {
         attempts.incrementAndGet()
@@ -173,6 +177,7 @@ class DependencyResolverCacheSuite extends munit.FunSuite {
           notifications: Option[ServerNotificationsLogger],
           boms: Seq[CoursierDependency],
           forcedVersions: Seq[CoursierDependency],
+          replacedLibraries: Seq[String],
           repositories: Seq[Repository]
       ): FetchResult = {
         maxRunning.accumulateAndGet(running.incrementAndGet(), math.max)
