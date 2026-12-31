@@ -109,7 +109,8 @@ Re-<span class="hljs-keyword">run</span> with --<span class="hljs-keyword">move<
      </tr>
     </tbody>
    </table>
-   <p>Scala CLI's export leaves out some directives, so add them to <code>deder.pkl</code> by hand: dependency exclusions (<code>,exclude=...</code>), <code>javaOpt</code> (<code>jvmOptions</code>), <code>publish.*</code> (<code>publish</code> and <code>pomSettings</code>), and the Scala.js and Scala Native linker settings. Scripts (<code>.sc</code>) and Markdown sources are skipped.</p>
+   <p>Some directives are left out, so add them to <code>deder.pkl</code> by hand: dependency exclusions (<code>,exclude=...</code>), <code>jvm</code> (<code>javaHome</code>), <code>javaOpt</code> (<code>jvmOptions</code>), <code>buildInfo</code>, <code>publish.*</code> (<code>publish</code> and <code>pomSettings</code>), and the Scala.js and Scala Native linker settings. Scripts (<code>.sc</code>) and Markdown sources are skipped.</p>
+   <p>If something behaves differently than in Scala CLI, see <a href="https://sake92.github.io/deder/howtos/coming-from-scala-cli.html">Coming from Scala CLI</a>.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/import-sbt.html">⬅️ Import an sbt project</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/import-maven.html">Import a Maven project ➡️</a>
    </div>

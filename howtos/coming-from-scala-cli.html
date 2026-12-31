@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="">
+  <title> Coming from Scala CLI | Deder Documentation </title>
+  <link rel="shortcut icon" href="https://sake92.github.io/deder/images/favicon.png" type="image/png">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-dark.min.css" media="(prefers-color-scheme: dark)" rel="stylesheet">
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/styles/a11y-light.min.css" media="(prefers-color-scheme: light), (prefers-color-scheme: no-preference)" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.22/dist/katex.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.conditional.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/default.css">
+  <link rel="stylesheet" href="https://sake92.github.io/deder/styles/main.css">
+ </head>
+ <body>
+  <header class="pico container">
+   <nav aria-label="Main navigation">
+    <a href="https://sake92.github.io/deder/">Deder Documentation</a>
+    <div>
+     <a href="https://sake92.github.io/deder/tutorials">Tutorials</a> <a href="https://sake92.github.io/deder/howtos">How-Tos</a> <a href="https://sake92.github.io/deder/reference">Reference</a> <a href="https://sake92.github.io/deder/philosophy">Philosophy</a> <a href="https://sake92.github.io/deder/blog">Blog</a>
+    </div>
+    <form action="https://sake92.github.io/deder/search/results.html" method="get" role="search">
+     <input name="q" type="search" placeholder="Search" aria-label="Search this site">
+    </form>
+   </nav>
+  </header>
+  <script>
+for (const link of document.querySelectorAll('body > header > nav > div > a')) {
+    const path = new URL(link.href).pathname.replace(/\/$/, '');
+    const current = window.location.pathname;
+    if (current === path || current.startsWith(path + '/')) link.setAttribute('aria-current', 'page');
+}
+</script>
+  <main class="pico container">
+   <div class="grid">
+    <div>
+     <details open>
+      <summary>On this page</summary>
+      <nav aria-label="Table of contents">
+       <ul>
+        <li><a href="#coming-from-scala-cli">Coming from Scala CLI</a>
+         <ul>
+          <li><a href="#directives-do-nothing">Directives do nothing</a></li>
+          <li><a href="#my-tests-moved">My tests moved</a></li>
+          <li><a href="#the-project-uses-another-java-version">The project uses another Java version</a></li>
+          <li><a href="#value-cli-is-not-a-member-of-scala">value cli is not a member of scala</a></li>
+          <li><a href="#tests-fail-only-sometimes">Tests fail only sometimes</a></li>
+          <li><a href="#scripts">Scripts</a></li>
+         </ul></li>
+       </ul>
+      </nav>
+     </details>
+    </div>
+    <div></div>
+    <div></div>
+   </div>
+   <h1 id="coming-from-scala-cli">Coming from Scala CLI<a href="#coming-from-scala-cli" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h1>
+   <p>What works differently in Deder, found by importing real open source projects. To move a build to Deder, see <a href="https://sake92.github.io/deder/howtos/import-scala-cli.html">Import a Scala CLI project</a>.</p>
+   <h2 id="directives-do-nothing">Directives do nothing<a href="#directives-do-nothing" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-comment">//&gt;</span> <span class="hljs-keyword">using</span> <span class="hljs-type">dep</span> <span class="hljs-string">com.lihaoyi::os-lib:0.11.6</span>
+</code></pre>
+   <p>To Deder that's only a comment. The import copies most directives to <code>deder.pkl</code>, and from then on you change them there:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">deps</span> { <span class="hljs-string">"com.lihaoyi::os-lib:0.11.6"</span> }
+</code></pre>
+   <h2 id="my-tests-moved">My tests moved<a href="#my-tests-moved" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Scala CLI finds tests by name, so <code>Foo.test.scala</code> can be next to <code>Foo.scala</code>. In Deder, main and test code are in separate directories. <code>deder import --move-files</code> moves the files:</p>
+   <pre><code class="language- hljs language-stata" data-highlighted="yes">src/IntervalTree.<span class="hljs-keyword">test</span>.<span class="hljs-keyword">scala</span> -&gt; <span class="hljs-keyword">test</span>/IntervalTree.<span class="hljs-keyword">test</span>.<span class="hljs-keyword">scala</span>
+</code></pre>
+   <h2 id="the-project-uses-another-java-version">The project uses another Java version<a href="#the-project-uses-another-java-version" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-comment">//&gt;</span> <span class="hljs-keyword">using</span> <span class="hljs-type">jvm</span> <span class="hljs-string">temurin:17</span>
+</code></pre>
+   <p>Scala CLI downloads that Java. Deder doesn't download Java and the import leaves this out, so the code runs on the Java that runs Deder. To use another one, install it and set its path:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">javaHome</span> = <span class="hljs-string">"/path/to/jdk-17"</span>
+</code></pre>
+   <p>Tests need Java 17 or newer.</p>
+   <h2 id="value-cli-is-not-a-member-of-scala"><code>value cli is not a member of scala</code><a href="#value-cli-is-not-a-member-of-scala" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-comment">//&gt;</span> <span class="hljs-keyword">using</span> <span class="hljs-type">buildInfo</span>
+</code></pre>
+   <p>With this, Scala CLI generates the object <code>scala.cli.build.BuildInfo</code>. Deder doesn't, so code that imports it doesn't compile. Use the <a href="https://sake92.github.io/deder-plugins/plugins/build-info.html">Build Info plugin</a>, which generates a similar object, and change the code that uses it. Or write the object yourself:</p>
+   <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">package</span> scala.cli.build
+
+<span class="hljs-class"><span class="hljs-keyword">object</span> <span class="hljs-title">BuildInfo</span> </span>{
+  <span class="hljs-keyword">val</span> projectVersion: <span class="hljs-type">Option</span>[<span class="hljs-type">String</span>] = <span class="hljs-type">Some</span>(<span class="hljs-string">"0.1.0"</span>)
+}
+</code></pre>
+   <h2 id="tests-fail-only-sometimes">Tests fail only sometimes<a href="#tests-fail-only-sometimes" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Scala CLI runs test classes one by one in one JVM. Deder runs them in parallel in several JVMs. So tests that share something, like a <code>SparkSession</code>, can start failing. To run the classes of a module one by one:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">testParallelism</span> = <span class="hljs-number">1</span>
+<span class="hljs-property">maxTestForks</span> = <span class="hljs-number">1</span>
+</code></pre>
+   <p>See <a href="https://sake92.github.io/deder/howtos/parallel-tests.html">Running tests in parallel</a>.</p>
+   <h2 id="scripts">Scripts<a href="#scripts" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Deder builds only <code>.scala</code> and <code>.java</code> files. The import skips <code>.sc</code> scripts with a warning, and you can still run them with Scala CLI.</p>
+   <div role="group">
+    <a role="button" href="https://sake92.github.io/deder/howtos/coming-from-maven.html">⬅️ Coming from Maven</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/dependencies.html">Adding dependencies ➡️</a>
+   </div>
+  </main>
+  <footer class="pico container site-footer">
+   <div class="site-footer__identity">
+    <strong>Deder</strong> <span>JVM build tool for Scala and Java</span>
+   </div>
+   <nav class="site-footer__links" aria-label="Community links">
+    <a href="https://github.com/sake92/deder" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23A10.94 10.94 0 0 1 12.03 5.79c1.02 0 2.04.135 3 .405 2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57C20.595 21.795 24 17.31 24 12 24 5.37 18.63 0 12 0Z" />
+     </svg> 
+     <span>GitHub</span> 
+    </a> <a href="https://discord.gg/g9KVY3WkMG" target="_blank" rel="noopener noreferrer"> 
+     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+      <path d="M19.73 5.29a17.4 17.4 0 0 0-4.27-1.32 12.1 12.1 0 0 0-.55 1.12 16.1 16.1 0 0 0-4.82 0 12.1 12.1 0 0 0-.55-1.12 17.4 17.4 0 0 0-4.27 1.32C2.57 9.29 1.84 13.2 2.2 17.05a17.7 17.7 0 0 0 5.23 2.67c.42-.57.8-1.17 1.12-1.8a11 11 0 0 1-1.7-.82c.14-.1.27-.21.4-.32 3.28 1.54 6.83 1.54 10.07 0 .13.11.26.22.4.32-.54.32-1.11.59-1.7.82.32.63.7 1.23 1.12 1.8a17.7 17.7 0 0 0 5.24-2.67c.42-4.46-.72-8.34-3.1-11.76ZM8.94 14.68c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Zm6.12 0c-.98 0-1.78-.89-1.78-1.98 0-1.1.78-1.99 1.78-1.99s1.8.9 1.78 1.99c0 1.09-.79 1.98-1.78 1.98Z" />
+     </svg> 
+     <span>Discord</span> 
+    </a>
+   </nav>
+  </footer>
+  <script src="https://context7.com/widget.js" data-library="/sake92/deder" async></script>
+ </body>
+</html>
