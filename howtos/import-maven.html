@@ -46,7 +46,9 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
         <li><a href="#import-a-maven-project">Import a Maven project</a>
          <ul>
           <li><a href="#what-is-mapped">What is mapped</a></li>
+          <li><a href="#shared-settings">Shared settings</a></li>
           <li><a href="#managed-versions">Managed versions</a></li>
+          <li><a href="#jvm-options-for-javac">JVM options for javac</a></li>
           <li><a href="#what-is-not-mapped">What is not mapped</a></li>
          </ul></li>
        </ul>
@@ -129,6 +131,10 @@ deder import --from maven   # explicit
       <td><code>jvmOptions</code> of the test module</td>
      </tr>
      <tr>
+      <td><code>--add-exports</code>, <code>--add-opens</code>, <code>--add-reads</code> and <code>--add-modules</code> in <code>.mvn/jvm.config</code></td>
+      <td><code>JAVA_OPTS</code> in <code>.deder/server.properties</code>, see <a href="#jvm-options-for-javac">below</a></td>
+     </tr>
+     <tr>
       <td><code>scala-maven-plugin</code> <code>args</code></td>
       <td><code>scalacOptions</code></td>
      </tr>
@@ -155,6 +161,8 @@ deder import --from maven   # explicit
     </tbody>
    </table>
    <p>Test modules get the sbt test interface that lets Deder run JUnit tests (<code>jupiter-interface</code> for JUnit 5 and 6, <code>junit-interface</code> for JUnit 4), also when JUnit comes from another dependency like <code>spring-boot-starter-test</code>. They also get <code>testParallelism = 1</code> unless Surefire is configured with <code>parallel</code>: Surefire runs test classes one after another, and many Maven test suites rely on it.</p>
+   <h2 id="shared-settings">Shared settings<a href="#shared-settings" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>What several modules have in common, usually from a parent POM, is written once at the top of <code>deder.pkl</code>: a <code>commonTemplate</code> with their options and dependencies, <code>basePomSettings</code> for publishing, and lists like <code>testJvmOptions</code> and <code>commonTestDeps</code>. Only the beginning of a list can be shared, so that its order stays the same. Settings that would save just a few lines stay in the modules.</p>
    <h2 id="managed-versions">Managed versions<a href="#managed-versions" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p><code>dependencyManagement</code> also chooses the versions of transitive dependencies, so the import keeps it:</p>
    <ul>
@@ -164,6 +172,9 @@ deder import --from maven   # explicit
    </ul>
    <p>Deder runs <code>mvn help:effective-pom</code> once more for each BOM. If it can't read one, it warns and lists its versions in <code>forcedVersions</code>. Exclusions of managed dependencies apply only to dependencies that a module declares itself.</p>
    <p>Versions that nothing manages can still differ from Maven: it takes the one closest to your module in the dependency tree, Deder the highest. Compare <code>deder exec -t depsTree</code> with <code>mvn dependency:tree</code>.</p>
+   <h2 id="jvm-options-for-javac">JVM options for javac<a href="#jvm-options-for-javac" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from <code>.mvn/jvm.config</code>. In Deder, javac runs inside the server, so the import adds these options to <code>JAVA_OPTS</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html"><code>.deder/server.properties</code></a>. Run <code>deder shutdown</code> after the import, so that the server starts with them. If you already have <code>JAVA_OPTS</code> there, the import doesn't change it, and tells you what to add.</p>
+   <p><code>.deder</code> is usually ignored by Git, so other developers and CI need the same line in their <code>.deder/server.properties</code>.</p>
    <h2 id="what-is-not-mapped">What is not mapped<a href="#what-is-not-mapped" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>The import warns about what it skips, including <code>excludes</code> and <code>testExcludes</code> of <code>maven-compiler-plugin</code>: Deder compiles all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the compiler and Surefire plugins: Deder compiles and tests a module once. Some things it leaves out without a warning:</p>
    <ul>
