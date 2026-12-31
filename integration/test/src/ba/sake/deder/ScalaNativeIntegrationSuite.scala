@@ -26,6 +26,7 @@ class ScalaNativeIntegrationSuite extends BaseIntegrationSuite {
         val res = os.proc(command).call(cwd = projectPath, stderr = os.Pipe)
         val resText = res.out.text()
         assert(resText.contains("Hello from Scala Native!"))
+        assert(clue(resText).contains("Allocated 42"))
       }
     }
   }

@@ -53,13 +53,13 @@ object ZincCompiler {
   // stale macro expansions. Nothing hashes inc_compile.zip, so its bytes need not be reproducible.
   private[zinc] val ReproducibleAnalysis = false
 
-  // The whole artifact name: other libraries can start with the same word, e.g. `scalalib-core_3`. In the class loader
-  // of the Scala library they can't see their dependencies, so macros that use them fail.
+  // Only the Scala library itself. Zinc passes these JARs to scalac separately from the classpath, where macros can't
+  // load classes from them. So the libraries of Scala Native must not be here: `alloc` is a macro in its nativelib.
+  // The whole artifact name, because other libraries can start with the same word, e.g. `scala-library-extras_3`.
   private val ScalaLibraryJar = Seq(
     """scala-library(-\d.*)?""",
     """scala3-library(_sjs1|_native[\d.]+)?_3-.*""",
-    """scalajs-library_2\.\d+-.*""",
-    """(scala3lib|scalalib|javalib|nativelib|auxlib|clib|posixlib)_native[\d.]+_.*"""
+    """scalajs-library_2\.\d+-.*"""
   ).mkString("(", "|", ")\\.jar").r
 
   private[zinc] def isScalaLibraryJar(fileName: String): Boolean = ScalaLibraryJar.matches(fileName)
