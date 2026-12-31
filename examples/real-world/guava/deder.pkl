@@ -1,0 +1,230 @@
+amends "@deder/DederProject.pkl"
+
+local const managedVersions: Listing<String> = new {
+  "org.jspecify:jspecify:1.0.1"
+  "com.google.errorprone:error_prone_annotations:2.52.0"
+  "com.google.j2objc:j2objc-annotations:3.1"
+}
+
+local const testJvmOptions: Listing<String> = new {
+  "-Xmx1536M"
+  "-Duser.language=hi"
+  "-Duser.country=IN"
+  "--add-opens"
+  "java.base/java.lang=ALL-UNNAMED"
+  "--add-opens"
+  "java.base/java.util=ALL-UNNAMED"
+  "--add-opens"
+  "java.base/sun.security.jca=ALL-UNNAMED"
+}
+
+local const basePomSettings = new PomSettings {
+  groupId = "com.google.guava"
+  version = "999.0.0-HEAD-jre-SNAPSHOT"
+  licenses {
+    new PomLicense { name = "Apache License, Version 2.0"; url = "http://www.apache.org/licenses/LICENSE-2.0.txt" }
+  }
+  developers {
+    new PomDeveloper { id = "cpovirk"; name = "Chris Povirk"; email = "cpovirk@google.com" }
+  }
+}
+
+local const commonTemplate = new JavaModule {
+  javacOptions {
+    "-XDcompilePolicy=simple"
+    "--should-stop=ifError=FLOW"
+    "-Xplugin:ErrorProne -Xep:Java8ApiChecker:ERROR -XepDisableAllWarnings"
+    "-Xlint:-removal,-options"
+    "-parameters"
+    "-source"
+    "8"
+    "-target"
+    "8"
+  }
+  forcedVersions = managedVersions
+  sources {
+    "src"
+  }
+  javacAnnotationProcessorDeps {
+    "com.google.errorprone:error_prone_core:2.52.0"
+  }
+}
+
+local const guava = new CreateJavaModules {
+  root = "guava"
+  id = "guava"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "com.google.guava:failureaccess:1.0.3"
+      "com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava"
+      "org.jspecify:jspecify:1.0.1"
+      "com.google.errorprone:error_prone_annotations:2.52.0"
+      "com.google.j2objc:j2objc-annotations:3.1"
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "guava"
+      description = "Guava is a suite of core and expanded libraries that include utility classes, Google's collections, I/O classes, and much more."
+      url = "https://github.com/google/guava"
+      scm {
+        url = "https://github.com/google/guava/guava"
+        connection = "scm:git:https://github.com/google/guava.git/guava"
+        developerConnection = "scm:git:git@github.com:google/guava.git/guava"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions = testJvmOptions
+    sources = new Listing {
+      "test"
+    }
+    resources {
+      "test"
+    }
+  }
+}.get
+
+local const guavaTestlib = new CreateJavaModules {
+  root = "guava-testlib"
+  id = "guava-testlib"
+  layout = "maven"
+  template = (commonTemplate) {
+    deps {
+      "org.jspecify:jspecify:1.0.1"
+      "com.google.errorprone:error_prone_annotations:2.52.0"
+      "com.google.j2objc:j2objc-annotations:3.1"
+      "junit:junit:4.13.2"
+    }
+    moduleDeps {
+      guava.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "guava-testlib"
+      description = "Guava testlib is a set of java classes used for more convenient unit testing - particularly to assist the tests for Guava itself."
+      url = "https://github.com/google/guava/guava-testlib"
+      scm {
+        url = "https://github.com/google/guava/guava-testlib"
+        connection = "scm:git:https://github.com/google/guava.git/guava-testlib"
+        developerConnection = "scm:git:git@github.com:google/guava.git/guava-testlib"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions = testJvmOptions
+    sources = new Listing {
+      "test"
+    }
+    resources {
+      "test"
+    }
+    deps {
+      "com.google.code.findbugs:jsr305:3.0.2"
+      "com.google.testparameterinjector:test-parameter-injector:1.22"
+      "com.google.truth:truth:1.4.5,exclude=com.google.guava%guava"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+  }
+}.get
+
+local const guavaTests = new CreateJavaModules {
+  root = "guava-tests"
+  id = "guava-tests"
+  layout = "maven"
+  template = (commonTemplate) {
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions = testJvmOptions
+    sources = new Listing {
+      "test"
+      "benchmark"
+    }
+    resources {
+      "test"
+    }
+    deps {
+      "com.google.guava:failureaccess:1.0.3"
+      "org.jspecify:jspecify:1.0.1"
+      "com.google.errorprone:error_prone_annotations:2.52.0"
+      "junit:junit:4.13.2"
+      "com.google.testparameterinjector:test-parameter-injector:1.22"
+      "org.mockito:mockito-core:4.11.0"
+      "com.google.truth:truth:1.4.5"
+      "com.google.jimfs:jimfs:1.3.1"
+      "com.google.caliper:caliper:1.0-beta-3"
+      "com.github.sbt:junit-interface:0.13.3"
+    }
+    moduleDeps {
+      guava.main
+      guavaTestlib.main
+    }
+  }
+}.get
+
+local const guavaGwt = new CreateJavaModules {
+  root = "guava-gwt"
+  id = "guava-gwt"
+  layout = "maven"
+  template = (commonTemplate) {
+    resources {
+      "src"
+    }
+    deps {
+      "com.google.guava:failureaccess:1.0.3"
+      "com.google.j2objc:j2objc-annotations:3.1"
+    }
+    compileOnlyDeps {
+      "org.gwtproject:gwt-dev:2.13.1"
+      "org.gwtproject:gwt-user:2.13.1"
+    }
+    moduleDeps {
+      guava.main
+    }
+    publish = true
+    pomSettings = (basePomSettings) {
+      artifactId = "guava-gwt"
+      description = "Guava is a suite of core and expanded libraries that include utility classes, Google's collections, I/O classes, and much more. This project includes GWT-friendly sources."
+      url = "https://github.com/google/guava/guava-gwt"
+      scm {
+        url = "https://github.com/google/guava/guava-gwt"
+        connection = "scm:git:https://github.com/google/guava.git/guava-gwt"
+        developerConnection = "scm:git:git@github.com:google/guava.git/guava-gwt"
+      }
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    jvmOptions = testJvmOptions
+    sources = new Listing {
+      "test"
+    }
+    resources = new Listing {
+      "test"
+      "test-super"
+    }
+    deps {
+      "org.gwtproject:gwt-dev:2.13.1"
+      "org.gwtproject:gwt-user:2.13.1"
+      "com.google.truth:truth:1.4.5,classifier=gwt,exclude=com.google.guava%guava"
+    }
+    moduleDeps {
+      guavaTestlib.main
+      guavaTestlib.test
+      guavaTests.test
+    }
+  }
+}.get
+
+modules {
+  guava.main
+  guava.test
+  guavaTestlib.main
+  guavaTestlib.test
+  guavaTests.main
+  guavaTests.test
+  guavaGwt.main
+  guavaGwt.test
+}

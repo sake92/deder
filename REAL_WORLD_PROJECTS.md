@@ -53,8 +53,8 @@ Ordered by wave: small ones first, so basic problems are fixed before the big bu
 | # | Project | Tool | Files | Status |
 |---|---|---|---|---|
 | 21 | [Jackson Databind](https://github.com/FasterXML/jackson-databind) | Maven | 1,457 | needs two edits (F51, F52), then 5430 tests pass, 1 fails (F59) |
-| 22 | [Netty](https://github.com/netty/netty) | Maven | 3,759 | with one edit (F51) 125 of 126 modules compile. Tests of 10 modules: 25168 pass, 4 fail (F58). The others weren't run |
-| 23 | [Guava](https://github.com/google/guava) | Maven | 3,312 | compiles unedited on JDK 25, all 952,730 tests of `guava` and `guava-tests` pass |
+| 22 | [Netty](https://github.com/netty/netty) | Maven | 3,759 | in the weekly run: 125 of 126 modules compile, and 26,739 tests of `common`, `buffer` and the codecs without a native library pass. `netty-testsuite-jpms` needs module names that a Maven plugin adds. The other tests weren't run |
+| 23 | [Guava](https://github.com/google/guava) | Maven | 3,312 | in the weekly run: compiles unedited on JDK 25, all 1,471,568 tests pass |
 | 24 | [ZIO](https://github.com/zio/zio) | sbt 1 | 1,114 | 6 of 390 modules fail unedited (F61, F62, F63) and block others. Import 3 min, compile 18 min |
 | 25 | [http4s](https://github.com/http4s/http4s) | sbt 1 | 685 | the import takes 4 min, but `deder.pkl` is invalid (F60). Without that developer 299 of 300 modules compile in 11 min. `site` fails: `cryptobits_3:1.3` can't be downloaded, not compared with sbt. Tests not run |
 

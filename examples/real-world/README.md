@@ -20,6 +20,8 @@ plugin sets isn't counted, although the imported build has it.
 | [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 1997 | 2271, without 5 suites | |
 | [Gson](gson/deder.pkl) | Maven | 1620 | 214 | 4980, without 1 suite and the Java modules test | |
 | [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 | 6989 | |
+| [Guava](guava/deder.pkl) | Maven | 3294 | 221 | 1471568 | |
+| [Netty](netty/deder.pkl) | Maven | 13692 | 3853 | 26739, only of `common`, `buffer` and the codecs without a native library | |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 | 630 | 210 with one of the 3 Scala versions |
 | [scalachess](scalachess/deder.pkl) | sbt | 86 | 198 | 1155 | |
 | [Ox](ox/deder.pkl) | sbt | 202 | 372 | 2007, without 1 suite | 2018 |
@@ -44,13 +46,15 @@ The import sets up Scala.js, Scala Native and cross-building. **The other plugin
 | Dropwizard | 2 of 10 | JaCoCo, shading | Enforcer, CycloneDX, Coveralls, Sonar, Sphinx, PGP verification, archetypes, Invoker |
 | Gson | 5 of 12 | Protobuf, japicmp, shading, GraalVM native image, `module-info.java` (ModiTect) | OSGi, ProGuard, Animal Sniffer, Roseau, Spotless, Enforcer, source templates |
 | Jackson Databind | 1 of 6 | JaCoCo | Animal Sniffer, CycloneDX, Enforcer, Gradle module metadata, text replacement |
+| Guava | 1 of 4 | `module-info.java` | Animal Sniffer, OSGi, GWT |
+| Netty | 3 of 13 | JaCoCo, shading, GraalVM native image | native C code, generated `module-info`, OSGi, Checkstyle, Enforcer, Revapi, Forbidden APIs, duplicate finder, protocol test suites, Groovy scripts |
 | scala-parser-combinators | 4 of 5 | Scala.js, Scala Native, cross-building, MiMa | OSGi |
 | scalachess | 3 of 4 | JMH, scalafix, scalafmt | snapshot4s |
 | Ox | 4 of 4 | Scala Native, mdoc, MiMa, assembly | |
 | lila | 4 of 4 | Play routes, native packager, scalafix, scalafmt | |
 | GitBucket | 5 of 7 | Twirl, scoverage, scalafmt, assembly, PGP signing | license report, WAR packaging |
 | **sbt projects** | **20 of 24** | | |
-| **Maven projects** | **14 of 45** | | |
+| **Maven projects** | **18 of 62** | | |
 
 ## Update a build
 

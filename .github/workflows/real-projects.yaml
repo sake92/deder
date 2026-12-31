@@ -7,6 +7,9 @@ on:
   schedule:
     - cron: '17 4 * * 1'
   workflow_dispatch:
+    inputs:
+      projects:
+        description: 'Only these projects, separated by spaces'
   pull_request:
     paths:
       - .github/workflows/real-projects.yaml
@@ -34,7 +37,13 @@ jobs:
       - uses: ./.github/actions/setup-deder
       - name: List the projects
         id: projects
-        run: ruby -ryaml -rjson -e 'puts "names=#{YAML.load_file(ARGV[0]).keys.to_json}"' scripts/real-projects.yaml >> "$GITHUB_OUTPUT"
+        env:
+          ONLY: ${{ inputs.projects }}
+        run: |
+          ruby -ryaml -rjson -e '
+            only = ENV["ONLY"].to_s.split
+            puts "names=#{YAML.load_file(ARGV[0]).keys.select { |name| only.empty? || only.include?(name) }.to_json}"
+          ' scripts/real-projects.yaml >> "$GITHUB_OUTPUT"
       - name: Build JARs
         run: ./scripts/build-jars.sh
       - name: Upload JARs
@@ -66,7 +75,7 @@ jobs:
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
-          java-version: '21'
+          java-version: '25' # Guava needs it
       - uses: sbt/setup-sbt@v1 # for the sbt projects
         with:
           sbt-runner-version: 1.12.11
