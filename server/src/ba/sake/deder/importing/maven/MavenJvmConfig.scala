@@ -3,7 +3,7 @@ package ba.sake.deder.importing.maven
 import java.io.StringReader
 import java.util.Properties
 
-/** JVM options that javac plugins like Error Prone need, from `.mvn/jvm.config` and the `-J` options of
+/** JVM options that javac plugins like Error Prone need, from `.mvn/jvm.config` and the options of
   * `maven-compiler-plugin`. Javac runs in the Deder server, so they go to `JAVA_OPTS` in `.deder/server.properties`.
   */
 object MavenJvmConfig {
@@ -19,14 +19,18 @@ object MavenJvmConfig {
     }.distinct
   }
 
-  /** JVM options for a forked javac, e.g. `-J--add-exports=...`. */
+  /** JVM options for a forked javac, e.g. `-J--add-exports=...`, and the packages that javac opens for the code it
+    * compiles, e.g. `--add-exports=...`: Zinc loads the compiled classes into the server.
+    */
   private[maven] def compilerOptions(projects: Seq[PomProject]): Seq[String] =
     for
       project <- projects
       plugin <- project.plugin("maven-compiler-plugin").toSeq
-      arg <- plugin.configElements("compilerArgs", "arg").flatMap(PomDom.text)
-      if arg.startsWith("-J")
-      option <- moduleAccessOptions(arg.stripPrefix("-J"))
+      args = plugin.configElements("compilerArgs", "arg").flatMap(PomDom.text)
+      (jvmArgs, javacArgs) = args.partition(_.startsWith("-J"))
+      option <- jvmArgs.flatMap(a => moduleAccessOptions(a.stripPrefix("-J"))) ++
+        // the server wouldn't start with an `--add-modules` for a module that it doesn't have
+        moduleAccessOptions(javacArgs.mkString("\n")).filter(_.startsWith("--add-exports="))
     yield option
 
   /** Adds the options to `.deder/server.properties`.

@@ -179,6 +179,9 @@ object MavenPklRenderer {
       m.testJavaVersion.map(v => s"javaVersion = ${str(v)}"),
       Option.when(m.serialTests)("testParallelism = 1"),
       constListing("jvmOptions", m.testJvmOptions, shared),
+      Option.when(m.testEnv.nonEmpty)(
+        block("forkEnv", m.testEnv.map((name, value) => s"[${str(name)}] = ${str(value)}")).mkString("\n")
+      ),
       // asTest() takes these from the main module
       amendingListing("sources", m.extraTestSources, m.extraSources),
       amendingListing("resources", m.extraTestResources, m.extraResources),

@@ -428,6 +428,74 @@ class MavenImporterSuite extends FunSuite {
     )
   }
 
+  test("Surefire environment variables become the test module's forkEnv") {
+    val xml = withPlugins(
+      project("lib", "", ""),
+      """<plugin><artifactId>maven-surefire-plugin</artifactId><configuration><environmentVariables>
+        |  <TEST>a "b"</TEST><LATE>${late.value}</LATE>
+        |</environmentVariables></configuration></plugin>""".stripMargin
+    )
+    val (build, analyzer) = analyze(xml)
+    assertEquals(build.modules.head.testEnv, Seq("TEST" -> "a \"b\""))
+    assert(clue(MavenPklRenderer.render(build)).contains(
+      """  testTemplate = (template.asTest()) {
+        |    forkEnv {
+        |      ["TEST"] = "a \"b\""
+        |    }
+        |  }""".stripMargin
+    ))
+    assertEquals(
+      analyzer.warnings,
+      Seq("lib: skipped environment variable LATE of maven-surefire-plugin: can't resolve ${late.value}")
+    )
+  }
+
+  test("mainClass is the module's own, not that of another JAR or a tool of the build") {
+    def mainClass(artifactId: String, plugin: String) =
+      analyze(withPlugins(project("lib", "", ""), s"<plugin><artifactId>$artifactId</artifactId>$plugin</plugin>"))._1.modules.head.mainClass
+    def jar(classifier: String) =
+      s"""<executions><execution><id>x</id><phase>package</phase><goals><goal>jar</goal></goals><configuration>$classifier
+         |<archive><manifest><mainClass>a.Main</mainClass></manifest></archive></configuration></execution></executions>""".stripMargin
+    assertEquals(mainClass("maven-jar-plugin", jar("")), Some("a.Main"))
+    assertEquals(mainClass("maven-jar-plugin", jar("<classifier>examples</classifier>")), None)
+
+    def exec(phase: String) =
+      s"<executions><execution><id>x</id>$phase<goals><goal>java</goal></goals><configuration><mainClass>a.Main</mainClass></configuration></execution></executions>"
+    assertEquals(mainClass("exec-maven-plugin", "<configuration><mainClass>a.Main</mainClass></configuration>"), Some("a.Main"))
+    assertEquals(mainClass("exec-maven-plugin", exec("")), Some("a.Main"))
+    assertEquals(mainClass("exec-maven-plugin", exec("<phase>compile</phase>")), None)
+    val shared = "<configuration><mainClass>a.Tool</mainClass></configuration>"
+    assertEquals(mainClass("exec-maven-plugin", shared + "<executions><execution><id>x</id><phase>test</phase></execution></executions>"), None)
+  }
+
+  test("warns about JAR filters, build steps, Kotlin and integration tests") {
+    val dir = os.temp.dir()
+    os.write(dir / "src/main/kotlin/a/K.kt", "class K", createFolders = true)
+    os.write(dir / "src/test/java/a/AppIT.java", "class AppIT {}", createFolders = true)
+    def execution(id: String, phase: String, goal: String, configuration: String = "") =
+      s"<executions><execution><id>$id</id><phase>$phase</phase><goals><goal>$goal</goal></goals><configuration>$configuration</configuration></execution></executions>"
+    val xml = withPlugins(
+      project("lib", "", ""),
+      s"""<plugin><artifactId>maven-jar-plugin</artifactId>
+         |  ${execution("default-jar", "package", "jar", "<excludes><exclude>a/examples/**</exclude></excludes>")}
+         |</plugin>
+         |<plugin><artifactId>exec-maven-plugin</artifactId>${execution("codegen", "compile", "java")}</plugin>
+         |<plugin><artifactId>maven-antrun-plugin</artifactId>${execution("off", "none", "run")}</plugin>
+         |<plugin><artifactId>maven-failsafe-plugin</artifactId>${execution("it", "integration-test", "integration-test")}</plugin>""".stripMargin
+    ).replace(root.toString, dir.toString)
+    val analyzer = new MavenProjectAnalyzer(dir)
+    analyzer.analyze(EffectivePom.parse(xml))
+    assertEquals(
+      analyzer.warnings,
+      Seq(
+        "lib: ignored excludes of maven-jar-plugin (a/examples/**): Deder puts all classes in the JAR",
+        "lib: left out Kotlin sources: Deder compiles only Java and Scala",
+        "lib: skipped execution 'codegen' of exec-maven-plugin, which Maven runs in the phase compile",
+        "The `test` task also runs the integration tests (`*IT`) of lib. To leave them out, like `mvn test`: deder exec -t test % '~%IT'"
+      )
+    )
+  }
+
   test("additional executions of the compiler and Surefire are skipped") {
     def execution(id: String, goal: String, configuration: String) =
       s"<execution><id>$id</id><goals><goal>$goal</goal></goals><configuration>$configuration</configuration></execution>"

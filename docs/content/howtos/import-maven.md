@@ -40,11 +40,12 @@ children inherit.
 | executions of `maven-compiler-plugin` with `multiReleaseOutput`         | `multiReleaseSources`, see [multi-release JARs](/howtos/multi-release-jars.html). A `module-info.java` there is left out, with a warning |
 | `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build |
 | Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module. Options for the project's own Java module are changed for the classpath |
+| Surefire's `environmentVariables`                                      | `forkEnv` of the test module                                 |
 | executions that compile only `module-info.java`                        | nothing, Deder [compiles it](/howtos/java-modules.html)      |
-| `--add-exports`, `--add-opens`, `--add-reads` and `--add-modules` in `.mvn/jvm.config`, or with `-J` in `compilerArgs` | `JAVA_OPTS` in `.deder/server.properties`, see [below](#jvm-options-for-javac) |
+| `--add-exports`, `--add-opens`, `--add-reads` and `--add-modules` in `.mvn/jvm.config`, or with `-J` in `compilerArgs`; `--add-exports` in `compilerArgs` | `JAVA_OPTS` in `.deder/server.properties`, see [below](#jvm-options-for-javac) |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
 | extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |
-| `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`                                                  |
+| `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`, unless it belongs to another JAR (with a `classifier`) or to a program that Maven runs in a phase |
 | repositories other than Maven Central                                  | `repositories`                                               |
 | licenses, developers, SCM, URL, description                            | `publish = true` and `pomSettings`                           |
 | `distributionManagement` repository (other than Sonatype)              | `publishTo = new MavenRepo { ... }`                          |
@@ -91,8 +92,8 @@ elsewhere, and generated resources, are not copied.
 
 ## JVM options for javac
 
-Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from `.mvn/jvm.config` or `-J` options. In Deder, javac
-runs inside the server, so the import adds these options to `JAVA_OPTS` in
+Javac plugins like Error Prone need access to the JDK's internals, which Maven gets from `.mvn/jvm.config` or `compilerArgs`.
+In Deder, javac runs inside the server, so the import adds these options to `JAVA_OPTS` in
 [`.deder/server.properties`](/reference/server-properties.html). Run `deder shutdown` after the import, so that the server
 starts with them. If you already have `JAVA_OPTS` there, the import doesn't change it, and tells you what to add.
 
@@ -107,12 +108,19 @@ If something behaves differently than in Maven, e.g. more tests run, see
 
 The import warns about what it skips, including `excludes` and `testExcludes` of `maven-compiler-plugin`: Deder compiles
 all files in the source directories, so move or delete the excluded ones. It also skips other additional executions of the
-compiler and Surefire plugins: Deder compiles and tests a module once. Some things it leaves out without a warning:
+compiler and Surefire plugins: Deder compiles and tests a module once. It also warns about:
+
+- `includes` and `excludes` of `maven-jar-plugin`: Deder puts all classes in the JAR
+- programs and scripts that `exec-maven-plugin` and `maven-antrun-plugin` run in a phase like `process-classes`
+- integration tests that Failsafe runs (`*IT`): Deder's `test` runs them too, `deder exec -t test % '~%IT'` leaves them out
+- Kotlin sources
+- TestNG tests: Deder doesn't run them
+
+Some things it leaves out without a warning:
 
 - other Maven plugins (Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html) or add a task
 - resource filtering and resource `includes`/`excludes`; a module root used as a resource directory is left out
 - profiles other than the ones active when the import runs
-- TestNG tests: Deder doesn't run them
 - static nested JUnit 5 classes: Maven skips them by default, Deder [runs them](/reference/testing.html#nested-junit-classes)
 
 Then build and test:

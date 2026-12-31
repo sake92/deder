@@ -34,6 +34,7 @@ case class MavenModuleDef(
     testModuleDeps: Seq[String],
     serialTests: Boolean,
     testJvmOptions: Seq[String],
+    testEnv: Seq[(String, String)],
     extraSources: Seq[String],
     extraTestSources: Seq[String],
     extraResources: Seq[String],
@@ -97,6 +98,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       .filterNot(r => r.id == "central" || CentralUrls.contains(r.url.stripSuffix("/")))
       .map(_.url)
       .distinct
+    warnIntegrationTests(modules)
     MavenBuild(moduleDefs, repositories)
   }
 
@@ -256,6 +258,9 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       if configuredProcessors.nonEmpty || processorModules.nonEmpty then (configuredProcessors, Seq.empty)
       else (classpathProcessors.result(), testClasspathProcessors.result())
     compiler.foreach(warnSourceFilters(p, _))
+    warnJarFilters(p)
+    warnKotlin(p, base)
+    warnBuildSteps(p)
 
     MavenModuleDef(
       varName = varName,
@@ -281,6 +286,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       // Surefire runs test classes one after another unless `parallel` is set; many Maven test suites rely on that
       serialTests = p.dependencies.exists(_.scope == "test") && surefirePlugin(p).flatMap(_.configText("parallel")).isEmpty,
       testJvmOptions = surefireJvmOptions(p, base),
+      testEnv = surefireEnv(p),
       extraSources = extraSources,
       extraTestSources = extraTestSources,
       extraResources = extraDirs(p.resources, base, buildDir, Set(base / "src/main/resources")),
@@ -433,6 +439,55 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
           )
       }
 
+  /** What goes into the module's JAR, not into others that the plugin makes, which have a classifier. */
+  private def mainJarConfigurations(p: PomProject): Seq[Xpp3Dom] =
+    p.plugin("maven-jar-plugin").toSeq.flatMap { plugin =>
+      plugin.configuration.toSeq ++ plugin.executions
+        .filter(e => !e.phase.contains("none") && !e.goals.contains("test-jar"))
+        .flatMap(_.configuration)
+        .filter(PomDom.childText(_, "classifier").isEmpty)
+    }
+
+  private def warnJarFilters(p: PomProject): Unit =
+    Seq("includes" -> "include", "excludes" -> "exclude").foreach { (listName, elementName) =>
+      val patterns = mainJarConfigurations(p).flatMap(PomDom.pathAll(_, Seq(listName, elementName))).flatMap(PomDom.text).distinct
+      if patterns.nonEmpty then
+        warn(s"${p.artifactId}: ignored $listName of maven-jar-plugin (${patterns.mkString(", ")}): Deder puts all classes in the JAR")
+    }
+
+  private def warnKotlin(p: PomProject, base: os.Path): Unit = {
+    val dirs = Seq(base / "src/main", base / "src/test") ++ (p.sourceDirectory ++ p.testSourceDirectory).map(os.Path(_, base))
+    if dirs.distinct.exists(d => os.exists(d) && os.walk.stream(d).exists(_.ext == "kt")) then
+      warn(s"${p.artifactId}: left out Kotlin sources: Deder compiles only Java and Scala")
+  }
+
+  /** Programs and scripts that Maven runs in a phase. What they generate before compiling is copied, see
+    * [[MavenGeneratedSources]].
+    */
+  private def warnBuildSteps(p: PomProject): Unit =
+    for
+      artifactId <- Seq("exec-maven-plugin", "maven-antrun-plugin")
+      execution <- p.plugin(artifactId).toSeq.flatMap(_.executions)
+      phase <- execution.phase
+      if BuildStepPhases(phase)
+    do warn(s"${p.artifactId}: skipped execution '${execution.id}' of $artifactId, which Maven runs in the phase $phase")
+
+  /** `test` runs all test classes, Maven's leaves integration tests to Failsafe. */
+  private def warnIntegrationTests(projects: Seq[PomProject]): Unit = {
+    val ids = for
+      p <- projects
+      plugin <- p.plugin("maven-failsafe-plugin")
+      if plugin.executions.exists(e => e.goals.contains("integration-test") && !e.phase.contains("none"))
+      base <- p.baseDir
+      if os.exists(base / "src/test") && os.walk.stream(base / "src/test").exists(_.last.matches(".*IT\\.(java|scala)"))
+    yield p.artifactId
+    if ids.nonEmpty then
+      warn(
+        s"The `test` task also runs the integration tests (`*IT`) of ${ids.mkString(", ")}. " +
+          "To leave them out, like `mvn test`: deder exec -t test % '~%IT'"
+      )
+  }
+
   private def processorId(path: Xpp3Dom): (String, String) =
     (PomDom.childText(path, "groupId").getOrElse(""), PomDom.childText(path, "artifactId").getOrElse(""))
 
@@ -491,6 +546,19 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     (TestModuleOptions.forClasspath(args) ++ properties.map((name, value) => s"-D$name=$value")).map(relativePaths(_, base))
   }
 
+  private def surefireEnv(p: PomProject): Seq[(String, String)] = {
+    val (unresolved, variables) = surefirePlugin(p).toSeq
+      .flatMap(_.configElements("environmentVariables"))
+      .flatMap(_.getChildren)
+      .distinctBy(_.getName)
+      .map(e => e.getName -> PomDom.text(e).getOrElse(""))
+      .partition(_._2.contains("${"))
+    unresolved.foreach { (name, value) =>
+      warn(s"${p.artifactId}: skipped environment variable $name of maven-surefire-plugin: can't resolve $value")
+    }
+    variables
+  }
+
   /** The effective POM has absolute paths. Tests start in the root of their module, so make those inside the project
     * relative to it, to work on other machines too.
     */
@@ -505,12 +573,19 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     )
   }
 
-  private def detectMainClass(p: PomProject): Option[String] =
+  /** The module's own main class. Executions of `exec-maven-plugin` in a phase run tools of the build. */
+  private def detectMainClass(p: PomProject): Option[String] = {
+    def configurations(artifactId: String) = artifactId match {
+      case "maven-jar-plugin"  => mainJarConfigurations(p)
+      case "exec-maven-plugin" =>
+        p.plugin(artifactId).filter(_.executions.forall(_.phase.isEmpty)).toSeq.flatMap(_.configurations)
+      case _ => p.plugin(artifactId).toSeq.flatMap(_.configurations)
+    }
     MainClassPlugins.iterator
-      .flatMap(p.plugin)
-      .flatMap(_.deepConfigText("mainClass"))
+      .flatMap(configurations(_).flatMap(PomDom.descendants(_, "mainClass")).flatMap(PomDom.text).headOption)
       .find(!_.contains("${"))
       .orElse(p.properties.get("exec.mainClass"))
+  }
 
   private def detectPublish(p: PomProject): Option[MavenPublish] = {
     val deploySkipped = p.properties.get("maven.deploy.skip").contains("true") ||
@@ -612,6 +687,11 @@ object MavenProjectAnalyzer {
     "maven-assembly-plugin",
     "exec-maven-plugin",
     "spring-boot-maven-plugin"
+  )
+
+  // after sources are generated, up to the JAR and the tests
+  private val BuildStepPhases = Set(
+    "compile", "process-classes", "test-compile", "process-test-classes", "test", "prepare-package", "package"
   )
 
   // Pkl keywords and names that a local const can't use
