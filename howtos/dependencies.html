@@ -55,6 +55,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
           <li><a href="#how-to-use-a-bom">How to use a BOM?</a></li>
           <li><a href="#how-to-force-the-version-of-a-library">How to force the version of a library?</a></li>
           <li><a href="#how-to-add-a-local-jar">How to add a local JAR?</a></li>
+          <li><a href="#what-if-a-dependency-needs-a-library-that-is-a-module-in-my-build">What if a dependency needs a library that is a module in my build?</a></li>
           <li><a href="#advanced-declarations">Advanced declarations</a></li>
           <li><a href="#how-to-see-the-dependency-tree">How to see the dependency tree?</a></li>
           <li><a href="#how-to-check-for-dependency-updates">How to check for dependency updates?</a></li>
@@ -179,6 +180,19 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li>Deder hashes the JAR's contents, so replacing it with a new version recompiles the modules that use it, also in watch mode.</li>
     <li>It is not published: the POM of a published module can't refer to a local file. Publish the JAR to a repository (see <a href="https://sake92.github.io/deder/reference/repositories.html">Custom Repositories</a>) if consumers need it.</li>
    </ul>
+   <h2 id="what-if-a-dependency-needs-a-library-that-is-a-module-in-my-build">What if a dependency needs a library that is a module in my build?<a href="#what-if-a-dependency-needs-a-library-that-is-a-module-in-my-build" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
+   <p>Then only the module is used, like in Maven and sbt. For example, <code>jimfs</code> needs a released <code>guava</code>, but this build has its own:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">guava</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">JavaModule</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"guava"</span>
+  <span class="hljs-property">pomSettings</span> { <span class="hljs-property">groupId</span> = <span class="hljs-string">"com.google.guava"</span>; <span class="hljs-property">artifactId</span> = <span class="hljs-string">"guava"</span> <span class="hljs-comment">/* ... */</span> }
+}
+<span class="hljs-keyword">local</span> <span class="hljs-keyword">const</span> <span class="hljs-property">guavaTests</span> = <span class="hljs-keyword">new</span> <span class="hljs-property">JavaTestModule</span> {
+  <span class="hljs-property">id</span> = <span class="hljs-string">"guava-tests"</span>
+  <span class="hljs-property">moduleDeps</span> { guava }
+  <span class="hljs-property">deps</span> { <span class="hljs-string">"com.google.jimfs:jimfs:1.3.1"</span> }
+}
+</code></pre>
+   <p>The released <code>guava</code> JAR isn't on the classpath of <code>guava-tests</code>, whatever its version. Deder compares the published name: <code>groupId</code> and <code>artifactId</code> in <code>pomSettings</code>, with the Scala version and platform suffix. Modules that don't depend on <code>guava</code> still get the JAR.</p>
    <h2 id="advanced-declarations">Advanced declarations<a href="#advanced-declarations" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Deder passes dependency strings to Coursier's parser (<code>DependencyParser.parse</code>), so you can use advanced declarations like:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">deps</span> {
