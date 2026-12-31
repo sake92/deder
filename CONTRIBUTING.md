@@ -80,7 +80,8 @@ Without arguments, it runs everything. Two environment variables narrow it down:
 `CI Full` (`.github/workflows/ci-full.yaml`) runs the same workflow with the `Slow` tests, daily at 03:17 UTC or manually.
 
 `Real projects` (`.github/workflows/real-projects.yaml`) imports a few open source projects at fixed commits, then
-compiles and tests them, weekly or manually. The projects are listed in `scripts/real-projects.yaml`, with the number of
+compiles and tests them, weekly or manually, and in pull requests that change the import: only the projects affected by
+the change, see `scripts/select-real-projects.rb`. The projects are listed in `scripts/real-projects.yaml`, with the number of
 tests that must pass at least (`minTests`), and small edits (`tweaks`) for what the import can't do yet. To run one locally
 (needs `jq`, `ruby`, and `mvn` or `sbt`):
 
