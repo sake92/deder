@@ -1839,11 +1839,9 @@ local const exampleGettingStarted = new CreateJavaModules {
   id = "example-getting-started"
   layout = "maven"
   template = (commonTemplate) {
-    javacOptions = new Listing {
-    }
+    javacOptions = new Listing {}
     mainClass = "com.example.helloworld.HelloWorldApplication"
-    javacAnnotationProcessorDeps = new Listing {
-    }
+    javacAnnotationProcessorDeps = new Listing {}
     moduleDeps {
       dropwizardCore.main
     }
@@ -1858,10 +1856,8 @@ local const examplesViews = new CreateJavaModules {
   id = "examples-views"
   layout = "maven"
   template = (commonTemplate) {
-    javacOptions = new Listing {
-    }
-    javacAnnotationProcessorDeps = new Listing {
-    }
+    javacOptions = new Listing {}
+    javacAnnotationProcessorDeps = new Listing {}
     moduleDeps {
       dropwizardCore.main
       dropwizardViews.main
