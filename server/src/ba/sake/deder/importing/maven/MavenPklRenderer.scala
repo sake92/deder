@@ -147,12 +147,8 @@ object MavenPklRenderer {
     val listings = templateListings(m).toMap
 
     /** What the template doesn't have, or the whole listing if it starts with something else. */
-    def ownListing(name: String): Option[String] = {
-      val inherited = template.fold(Seq.empty)(_.listings.getOrElse(name, Seq.empty))
-      val values = listings(name)
-      if values.startsWith(inherited) then listing(name, values.drop(inherited.size))
-      else Some(block(s"$name = new Listing", values.map(str)).mkString("\n"))
-    }
+    def ownListing(name: String): Option[String] =
+      amendingListing(name, listings(name), template.fold(Seq.empty)(_.listings.getOrElse(name, Seq.empty)))
 
     val base = templateBase(m)
     val templateProps =
@@ -183,8 +179,9 @@ object MavenPklRenderer {
       m.testJavaVersion.map(v => s"javaVersion = ${str(v)}"),
       Option.when(m.serialTests)("testParallelism = 1"),
       constListing("jvmOptions", m.testJvmOptions, shared),
-      listing("sources", m.extraTestSources),
-      listing("resources", m.extraTestResources),
+      // asTest() takes these from the main module
+      amendingListing("sources", m.extraTestSources, m.extraSources),
+      amendingListing("resources", m.extraTestResources, m.extraResources),
       testDeps,
       listing("javacAnnotationProcessorDeps", m.testAnnotationProcessorDeps),
       refListing("moduleDeps", m.testModuleDeps)
@@ -241,6 +238,12 @@ object MavenPklRenderer {
         )
       }
   }
+
+  /** What `inherited` doesn't have, or the whole listing if it starts with something else. */
+  private def amendingListing(name: String, values: Seq[String], inherited: Seq[String]): Option[String] =
+    if values.startsWith(inherited) then listing(name, values.drop(inherited.size))
+    else if values.isEmpty then Some(s"$name = new Listing {}")
+    else Some(block(s"$name = new Listing", SharedListings.replacing(name, values.map(str))).mkString("\n"))
 
   private def listing(name: String, values: Seq[String]): Option[String] =
     Option.when(values.nonEmpty)(block(name, values.map(str)).mkString("\n"))

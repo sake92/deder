@@ -96,6 +96,23 @@ Key differences from `default`:
 - For Scala modules, `src/main/java` is automatically added as an extra source directory (Java modules only get `src/main/java`)
 - Resources live under `src/main/resources` and `src/test/resources`
 
+### Additional directories
+
+`sources` and `resources` in a template are added to the directories of the layout. A directory can also be named `src`,
+like the default one:
+
+```pkl
+template = new JavaModule {
+  sources { "src" }  // compiles my-module/src/main/java and my-module/src
+}
+```
+
+`template.asTest()` keeps the added directories. If tests have others, replace them:
+`sources = new Listing { "test" }`.
+
+A listing made with `new Listing` must not start with `"src"` (`"resources"` for `resources`): layouts other than `default`
+take that for the default value, and leave it out.
+
 ## Version-specific source directories
 
 Scala modules can use version-specific source directories to share code across Scala versions.

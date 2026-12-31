@@ -312,6 +312,30 @@ facts {
     && result.test.sources.toList().contains("src") == false
   }
 
+  // "src" and "resources" are the defaults, but can be added too, for modules that have their code right there
+  ["added src and resources are kept (maven layout)"] {
+    local java = new DederProject.JavaModule { sources { "src" }; resources { "resources" } }
+    local own = (java.asTest()) { sources = new Listing { "test" }; resources = new Listing {} }
+    local result = DederProject.javaModules(java, own, "mylib", "maven", null)
+    result.main.sources.toList() == List("src/main/java", "src")
+    && result.main.resources.toList() == List("src/main/resources", "resources")
+    && result.test.sources.toList() == List("src/test/java", "test")
+    && result.test.resources.toList() == List("src/test/resources")
+  }
+
+  ["added src is not duplicated (default layout)"] {
+    local java = new DederProject.JavaModule { sources { "src" }; resources { "resources" } }
+    local result = DederProject.javaModules(java, java.asTest(), "mylib", "default", null)
+    result.main.sources.toList() == List("src") && result.main.resources.toList() == List("resources")
+    && result.test.sources.toList() == List("src") && result.test.resources.toList() == List("resources")
+  }
+
+  ["added src is kept (sbt cross layout)"] {
+    local scala = new DederProject.ScalaModule { scalaVersion = "3.7.4"; sources { "src" } }
+    local result = (new DederProject.CreateCrossModules { root = "mylib"; template = scala; layout = "sbt-cross-pure"; jsTemplate { scalaJsVersion = "1.22.0" }; nativeTemplate { scalaNativeVersion = "0.5.13" } }).get
+    result.jvm.sources.toList().contains("src") && result.js.sources.toList().contains("src") && result.native.sources.toList().contains("src")
+  }
+
   // Template custom resources
   ["scalaModules custom template resources added (maven layout)"] {
     local mod = new DederProject.ScalaModule { scalaVersion = "3.7.4"; id = "x"; resources { "conf" } }

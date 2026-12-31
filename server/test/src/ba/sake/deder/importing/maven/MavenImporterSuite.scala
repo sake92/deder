@@ -200,6 +200,23 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(analyzer.dependenciesMapped, 5)
   }
 
+  test("directories named like the defaults are kept, and tests don't get those of the main module") {
+    def imported(main: String, tests: String) = {
+      val xml = noPlugins(project("app", "app", "")).replace("/src/main/java<", s"/$main<").replace("/src/test/java<", s"/$tests<")
+      MavenPklRenderer.render(analyze(projects(xml))._1)
+    }
+    val flat = imported("src", "test")
+    assert(flat.contains("    sources {\n      \"src\"\n    }"), flat)
+    assert(flat.contains("    sources = new Listing {\n      \"test\"\n    }"), flat)
+
+    val testsInSrc = imported("code", "src")
+    // the first "src" is the default one, which the layout replaces
+    assert(testsInSrc.contains("    sources = new Listing {\n      \"src\"\n      \"src\"\n    }"), testsInSrc)
+
+    val standardTests = imported("src", "src/test/java")
+    assert(standardTests.contains("    sources = new Listing {}"), standardTests)
+  }
+
   test("settings that modules have in common are written once") {
     def dependency(name: String, scope: String = "compile") =
       s"<dependency><groupId>org.example</groupId><artifactId>$name</artifactId><version>1</version><scope>$scope</scope></dependency>"
