@@ -52,6 +52,9 @@ object PomGenerator {
       model.setScm(scm)
     }
 
+    // sbt and Coursier read it from there
+    Option(pomSettings.versionScheme).foreach(scheme => model.addProperty("info.versionScheme", scheme.toString))
+
     val mavenDependencies = new java.util.ArrayList[org.apache.maven.model.Dependency]()
     def addDependency(dep: Dependency, defaultScope: Option[String]): Unit = {
       val coursierDep = dep.applied

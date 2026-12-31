@@ -54,6 +54,31 @@ modules {
 All this information is necessary for publishing to Maven Central.
 See the official [Sonatype Central Repository documentation](https://central.sonatype.org/publish/requirements/#required-pom-metadata/) for more details.
 
+### Version scheme
+
+A library can also say which of its versions are binary compatible:
+
+```pkl
+pomSettings {
+  // ...
+  versionScheme = "early-semver"
+}
+```
+
+sbt reads this from the POM. Say that an app uses two libraries, one needs `mylibrary` 1.2.0 and the other 2.0.0.
+Then sbt stops with an error, instead of silently using 2.0.0, which can fail at runtime with `NoSuchMethodError`.
+
+| `versionScheme` | Not compatible |
+|---|---|
+| `early-semver`, [recommended](https://docs.scala-lang.org/overviews/core/binary-compatibility-for-library-authors.html) for Scala libraries | 1.x and 2.x, 0.1.x and 0.2.x |
+| `semver-spec` | 1.x and 2.x, all 0.x versions |
+| `pvp` | 1.1.x and 1.2.x |
+| `strict` | all versions |
+| `always` | none |
+
+Set it only if you keep to it. The [MiMa plugin](https://sake92.github.io/deder-plugins/plugins/mima.html) can check that.
+sbt is the only build tool known to use it, Deder itself doesn't check the versions of dependencies.
+
 ### Git driven versioning
 
 You can also use git driven versioning to automatically set the version based on your git tags.

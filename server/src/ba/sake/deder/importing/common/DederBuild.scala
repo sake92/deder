@@ -140,7 +140,8 @@ case class PublishInfo(
     homepage: Option[String],
     developers: Seq[DeveloperDef],
     licenses: Seq[LicenseDef],
-    scmInfo: Option[ScmDef]
+    scmInfo: Option[ScmDef],
+    versionScheme: Option[String] = None
 )
 
 case class DeveloperDef(id: Option[String], name: Option[String], email: Option[String]) {

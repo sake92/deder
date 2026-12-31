@@ -17,7 +17,8 @@ class PublishValidatorSuite extends munit.FunSuite {
       "https://example.com",
       java.util.List.of(new PomLicense("MIT", "https://opensource.org/licenses/MIT")),
       java.util.List.of(new PomDeveloper("dev1", "Developer One", "dev1@example.com")),
-      new PomScm("https://github.com/example/repo", "scm:git:github.com:example/repo.git", null, null)
+      new PomScm("https://github.com/example/repo", "scm:git:github.com:example/repo.git", null, null),
+      null
     )
 
   test("valid pomSettings should not throw") {
@@ -79,7 +80,8 @@ class PublishValidatorSuite extends munit.FunSuite {
       "https://example.com",
       java.util.List.of(new PomLicense("MIT", "https://opensource.org/licenses/MIT")),
       java.util.List.of(new PomDeveloper("dev1", "Developer One", "dev1@example.com")),
-      new PomScm("https://github.com/example/repo", "scm:git:github.com:example/repo.git", null, null)
+      new PomScm("https://github.com/example/repo", "scm:git:github.com:example/repo.git", null, null),
+      null
     )
     val ex = intercept[RuntimeException] {
       PublishValidator.validateForSonatypeCentral("my-module", pom, "1.0.0")
@@ -210,6 +212,7 @@ class PublishValidatorSuite extends munit.FunSuite {
       null, null,
       java.util.List.of(),
       java.util.List.of(),
+      null,
       null
     )
     val ex = intercept[RuntimeException] {

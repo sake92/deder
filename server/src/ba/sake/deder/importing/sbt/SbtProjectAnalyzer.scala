@@ -298,7 +298,8 @@ class SbtProjectAnalyzer(
           homepage = pe.homepage,
           developers = pe.developers.flatMap(d => DeveloperDef.of(Some(d.id), Some(d.name), Some(d.email))),
           licenses = pe.licenses.map(l => LicenseDef(l.name, l.url)),
-          scmInfo = pe.scmInfo.map(s => ScmDef(s.browseUrl, s.connection, s.devConnection))
+          scmInfo = pe.scmInfo.map(s => ScmDef(s.browseUrl, s.connection, s.devConnection)),
+          versionScheme = pe.versionScheme
         )
       )
     } else None
