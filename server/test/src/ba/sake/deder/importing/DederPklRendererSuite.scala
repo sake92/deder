@@ -287,6 +287,22 @@ class DederPklRendererSuite extends FunSuite {
     assert(renderedModules(build).forall(m => scalaMod(m).semanticdbEnabled))
   }
 
+  test("pipelining is rendered once in the shared template, if all of its modules have it") {
+    val options = Seq("-deprecation", "-feature", "-unchecked", "-Wunused:all", "-Xfatal-warnings", "-Wvalue-discard")
+    def rendered(pipelining: Boolean*) = {
+      val groups = pipelining.zipWithIndex.map { (isPipelined, i) =>
+        singleModuleBuild(s"m$i", emptyModule(scalacOptions = options).copy(pipelining = isPipelined)).moduleGroups.head
+      }
+      val build = singleModuleBuild().copy(moduleGroups = groups)
+      val lines = DederPklRenderer.render(build).linesIterator.count(_.contains("zincOptions"))
+      val isPipelined = renderedModules(build).map(m => m.id -> scalaMod(m).zincOptions.pipelining).toMap
+      (lines, pipelining.indices.map(i => isPipelined(s"m$i")))
+    }
+    assertEquals(rendered(true, true, true), (1, Seq(true, true, true)))
+    assertEquals(rendered(true, false, true), (2, Seq(true, false, true)))
+    assertEquals(rendered(false, false, false), (0, Seq(false, false, false)))
+  }
+
   test("testWorkingDir is rendered where it differs from Deder's default, or from the shared template") {
     val options = Seq("-deprecation", "-feature", "-unchecked", "-Wunused:all", "-Xfatal-warnings", "-Wvalue-discard")
     def group(name: String, inProjectRoot: Boolean, root: String = "") = {
