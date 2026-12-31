@@ -16,6 +16,7 @@ local const basePomSettings = new PomSettings {
 
 local const commonTemplate = (DederTpolecat.tpolecatScala3Dev) {
   scalaVersion = "3.9.0"
+  testWorkingDir = "project"
   scalacOptions {
     "-Ycheck-all-patmat"
     "-Wunused:patvars"
@@ -29,6 +30,7 @@ local const core = new CreateCrossModules {
   id = "core"
   layout = "sbt"
   template = (commonTemplate) {
+    testWorkingDir = "module"
     sources {
       "src/main/scalajvm"
     }
@@ -292,6 +294,7 @@ local const otel_tracing = new CreateScalaModules {
   id = "otel_tracing"
   layout = "sbt"
   template = (commonTemplate) {
+    testWorkingDir = "module"
     deps {
       "io.opentelemetry:opentelemetry-api:1.69.1"
     }

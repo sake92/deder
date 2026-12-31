@@ -287,6 +287,29 @@ class DederPklRendererSuite extends FunSuite {
     assert(renderedModules(build).forall(m => scalaMod(m).semanticdbEnabled))
   }
 
+  test("testWorkingDir is rendered where it differs from Deder's default, or from the shared template") {
+    val options = Seq("-deprecation", "-feature", "-unchecked", "-Wunused:all", "-Xfatal-warnings", "-Wvalue-discard")
+    def group(name: String, inProjectRoot: Boolean, root: String = "") = {
+      val module = emptyModule(scalacOptions = options).copy(testsRunInProjectRoot = inProjectRoot)
+      val g = singleModuleBuild(name, module).moduleGroups.head
+      g.copy(root = if root.isEmpty then name else root)
+    }
+    def rendered(groups: ModuleGroup*) = {
+      val build = singleModuleBuild().copy(moduleGroups = groups)
+      val lines = DederPklRenderer.render(build).linesIterator.count(_.contains("testWorkingDir"))
+      val dirs = renderedModules(build).map(m => m.id -> scalaMod(m).testWorkingDir.toString).toMap
+      (lines, groups.map(g => dirs(s"${g.builderVarName}-test")))
+    }
+    assertEquals(rendered(group("a", false)), (0, Seq("module")))
+    assertEquals(rendered(group("a", true)), (1, Seq("project")))
+    // the same directory
+    assertEquals(rendered(group("a", true, root = ".")), (0, Seq("module")))
+    assertEquals(
+      rendered(group("a", true), group("b", true), group("c", true), group("d", false)),
+      (2, Seq("project", "project", "project", "module"))
+    )
+  }
+
   test("javacOptions are present on rendered module") {
     val mod = emptyModule(javacOptions = Seq("-Xlint:unchecked"))
     val build = singleModuleBuild(jvmMod = mod)

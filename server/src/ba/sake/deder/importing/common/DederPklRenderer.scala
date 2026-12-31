@@ -343,6 +343,13 @@ object DederPklRenderer {
       case _            => Seq.empty
     }
     val semanticdbLine = Option.when(mainModules.values.exists(_.semanticdbEnabled))("semanticdbEnabled = true")
+    // both are the same directory for a module in the project root
+    val testWorkingDirLine =
+      if g.root == "." || !platformsOf(g).contains("jvm") then None
+      else {
+        val isInProjectRoot = testsRunInProjectRoot(g)
+        Option.when(isInProjectRoot != sharedTemplate.exists(_.testsRunInProjectRoot))(renderTestWorkingDir(isInProjectRoot))
+      }
     val compileOrderLine = Option
       .when(mainModules.values.exists(_.compileOrder.nonEmpty)) {
         perVersion("compileOrder", versions.map(v => v -> s"\"${mainModules(v).compileOrder.getOrElse("java-then-scala")}\""))
@@ -356,7 +363,7 @@ object DederPklRenderer {
     val mainBase = sharedTemplate.fold(templateBase(g))(t => s"(${t.name})")
     val mainTemplate = Seq(s"template = $mainBase {") ++
       (Option.when(sharedTemplate.isEmpty)(scalaVersionLine) ++ platformLines ++
-        semanticdbLine.filterNot(_ => sharedTemplate.exists(_.semanticdbEnabled)) ++ compileOrderLine ++
+        semanticdbLine.filterNot(_ => sharedTemplate.exists(_.semanticdbEnabled)) ++ compileOrderLine ++ testWorkingDirLine ++
         listingNames.flatMap { name =>
           val items = versions.map(v => v -> main(v)(name))
           val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))
@@ -418,6 +425,12 @@ object DederPklRenderer {
     "jvmOptions" -> Seq.empty
   )
 
+  private def testsRunInProjectRoot(g: ModuleGroup): Boolean =
+    g.concreteModules.filter(cm => normalizedPlatform(cm.platform) == "jvm").forall(_.module.testsRunInProjectRoot)
+
+  private def renderTestWorkingDir(isInProjectRoot: Boolean): String =
+    s"""testWorkingDir = "${if isInProjectRoot then "project" else "module"}""""
+
   private def presetOf(g: ModuleGroup): Option[Preset] =
     Option.when(g.usesTypelevel || g.usesTpolecat)(Preset(g.usesTypelevel))
 
@@ -442,6 +455,7 @@ object DederPklRenderer {
       base: String,
       scalaVersion: String,
       semanticdbEnabled: Boolean,
+      testsRunInProjectRoot: Boolean,
       listings: Listings,
       groupNames: Set[String]
   )
@@ -459,6 +473,7 @@ object DederPklRenderer {
     def render: String = {
       val renderedTemplates = templates.map { t =>
         val body = Seq(s"""scalaVersion = "${t.scalaVersion}"""") ++ Option.when(t.semanticdbEnabled)("semanticdbEnabled = true") ++
+          Option.when(t.testsRunInProjectRoot)(renderTestWorkingDir(isInProjectRoot = true)) ++
           listingNames.flatMap(name =>
             renderListing(name, Seq(t.scalaVersion -> t.listings.getOrElse(name, Seq.empty)), isMultiVersion = false, isNew = false)
           )
@@ -503,6 +518,12 @@ object DederPklRenderer {
           base,
           scalaVersion,
           semanticdbEnabled = gs.forall(mainModule(_).semanticdbEnabled),
+          // what most of them have
+          testsRunInProjectRoot = {
+            val (inProjectRoot, inModuleRoot) =
+              gs.filter(g => g.root != "." && platformsOf(g).contains("jvm")).partition(testsRunInProjectRoot)
+            inProjectRoot.size > inModuleRoot.size
+          },
           listings,
           gs.map(_.builderVarName).toSet
         )

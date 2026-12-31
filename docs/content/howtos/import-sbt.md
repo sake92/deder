@@ -40,6 +40,7 @@ deder exec -t test
 | `semanticdbEnabled := true` | `semanticdbEnabled` |
 | `compileOrder` | `compileOrder`, in modules with both Java and Scala sources |
 | `Test / javaOptions`, if the tests are forked | `jvmOptions` of the test module |
+| tests that aren't forked, which is the default | `testWorkingDir = "project"`, because sbt runs them in the root of the build |
 | `Test / skip := true` | the test module is left out, unless other modules depend on it |
 | `scalaJSLinkerConfig` | `moduleKind` |
 | `nativeConfig` | `multithreading`, `gc`, `mode`, `lto` |

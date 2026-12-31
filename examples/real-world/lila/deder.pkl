@@ -15,6 +15,7 @@ repositories {
 local const commonTemplate = new ScalaModule {
   scalaVersion = "3.10.1"
   semanticdbEnabled = true
+  testWorkingDir = "project"
   scalacOptions {
     "-unchecked"
     "-deprecation"
