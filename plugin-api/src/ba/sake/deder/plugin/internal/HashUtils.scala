@@ -38,6 +38,18 @@ private[deder] object HashUtils {
   def hashStr(data: String): String =
     hashStr(data.getBytes(StandardCharsets.UTF_8))
 
+  /** Hashes what `write` writes, without keeping it in memory. */
+  def hashWritten(write: java.io.OutputStream => Unit): String = {
+    val hasher = Blake3.initHash()
+    write(new java.io.OutputStream {
+      override def write(b: Int): Unit = hasher.update(Array(b.toByte))
+      override def write(bytes: Array[Byte], offset: Int, length: Int): Unit = { hasher.update(bytes, offset, length); () }
+    })
+    val hashBytes = Array.ofDim[Byte](32)
+    hasher.doFinalize(hashBytes)
+    HexFormat.of().formatHex(hashBytes)
+  }
+
   /** Hashes the contents of a file, or of a directory recursively. The path itself is not part of the hash, so moving
     * the project keeps caches valid. Missing paths hash to "".
     */

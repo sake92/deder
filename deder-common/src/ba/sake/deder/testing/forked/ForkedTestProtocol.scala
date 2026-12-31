@@ -31,7 +31,8 @@ enum ForkedTestEnvelope derives JsonRW {
   case SuiteProgress(suiteName: String, output: String)
   case SuiteCompleted(suiteName: String, threadId: Long, capturedOutput: String)
   case UnattributedOutput(text: String)
-  case ForkCompleted(forkId: Int, totals: DederTestResults)
+  // the results themselves are in the results file, they can be huge
+  case ForkCompleted(forkId: Int, total: Int, passed: Int, failed: Int)
 }
 
 object ForkedTestEnvelope {
