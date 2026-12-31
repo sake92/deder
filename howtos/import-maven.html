@@ -202,6 +202,7 @@ deder import --from maven   # explicit
     <li>integration tests that Failsafe runs (<code>*IT</code>): Deder's <code>test</code> runs them too, <code>deder exec -t test % '~%IT'</code> leaves them out</li>
     <li>Kotlin sources</li>
     <li>TestNG tests: Deder doesn't run them</li>
+    <li>options in Surefire's <code>argLine</code> that only Maven can resolve, like <code>-javaagent:${settings.localRepository}/...</code></li>
    </ul>
    <p>Some things it leaves out without a warning:</p>
    <ul>
