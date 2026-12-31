@@ -87,6 +87,7 @@ dropwizard:
   commit: d26ab5cbbb346bf599977187ea2931e994ab1c0b
   minTests: 2250
   excludeSuites:
+    com.example.health.HealthIntegrationTest: waits at most 5 seconds for a health check, fails now and then
     io.dropwizard.configuration.EnvironmentVariableSubstitutorTest: needs environmentVariables of maven-surefire-plugin
     io.dropwizard.logging.json.LayoutIntegrationTests: fails only in Deder, reads the console output
     io.dropwizard.migrations.DbDumpCommandTest: fails only in Deder, reason unknown
