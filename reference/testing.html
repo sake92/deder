@@ -223,7 +223,30 @@ deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">tes
    <p>Example: <code>maxTestForks=4</code>, <code>testParallelism=8</code>, <code>maxConcurrentTestForks=16</code> — up to 4 JVMs for the module, each running 8 class threads, server allows at most 16 forks total across all modules.</p>
    <hr>
    <h2 id="working-directory">Working directory<a href="#working-directory" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>Tests run by the <code>test</code> task start in the <code>root</code> of their test module, like in Maven, Gradle and sbt. So <code>Path.of("src/test/resources/data.json")</code> works in a module with the <code>maven</code> layout. With the default layout the root of the test module is its <code>test</code> folder, e.g. <code>common/test</code>.</p>
+   <p>Tests run by the <code>test</code> task start in the <code>root</code> of their test module, like in Maven and Gradle. So <code>Path.of("src/test/resources/data.json")</code> works in a module with the <code>maven</code> layout. With the default layout the root of the test module is its <code>test</code> folder, e.g. <code>common/test</code>.</p>
+   <p>To start them in the root of the project, like sbt does when tests aren't forked, set <code>testWorkingDir</code>:</p>
+   <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">testWorkingDir</span> = <span class="hljs-string">"project"</span> <span class="hljs-comment">// default is "module"</span>
+</code></pre>
+   <p>For a test in <code>common/test</code>, the path <code>data/input.json</code> then means:</p>
+   <table>
+    <thead>
+     <tr>
+      <th><code>testWorkingDir</code></th>
+      <th>File</th>
+     </tr>
+    </thead>
+    <tbody>
+     <tr>
+      <td><code>"module"</code></td>
+      <td><code>common/test/data/input.json</code></td>
+     </tr>
+     <tr>
+      <td><code>"project"</code></td>
+      <td><code>data/input.json</code></td>
+     </tr>
+    </tbody>
+   </table>
+   <p>It can be set in the main module too, test modules made with <code>asTest()</code> inherit it.</p>
    <p>Relative paths in <code>jvmOptions</code> (e.g. <code>-javaagent:lib/agent.jar</code>) start from the same directory. <code>testInMemory</code> runs in the server's JVM, so it uses the server's working directory.</p>
    <hr>
    <h2 id="test-history">Test history<a href="#test-history" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>

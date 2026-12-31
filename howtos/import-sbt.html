@@ -120,6 +120,10 @@ deder exec -t test
       <td><code>jvmOptions</code> of the test module</td>
      </tr>
      <tr>
+      <td>tests that aren't forked, which is the default</td>
+      <td><code>testWorkingDir = "project"</code>, because sbt runs them in the root of the build</td>
+     </tr>
+     <tr>
       <td><code>Test / skip := true</code></td>
       <td>the test module is left out, unless other modules depend on it</td>
      </tr>
