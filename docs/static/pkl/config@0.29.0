@@ -1,0 +1,15 @@
+{
+  "name": "config",
+  "packageUri": "package://sake92.github.io/deder/pkl/config@0.29.0",
+  "version": "0.29.0",
+  "packageZipUrl": "https://github.com/sake92/deder/releases/download/config@0.29.0/config@0.29.0.zip",
+  "packageZipChecksums": {
+    "sha256": "74d589618f9b1ad2cb88808c7ba8fb7ff333ce46ed1746f0da479e583c626337"
+  },
+  "dependencies": {},
+  "sourceCodeUrlScheme": "https://github.com/sake92/deder/blob/v0.29.0/config/resources/ba/sake/deder/config%{path}#L%{line}-L%{endLine}",
+  "sourceCode": "https://github.com/sake92/deder/tree/v0.29.0/config/resources/ba/sake/deder/config",
+  "license": "Apache-2.0",
+  "authors": [],
+  "description": "Deder build tool config schema"
+}
