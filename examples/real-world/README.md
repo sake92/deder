@@ -22,12 +22,14 @@ plugin sets isn't counted, although the imported build has it.
 | [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 73 |
 | [Guava](guava/deder.pkl) | Maven | 3294 | 221 |
 | [Netty](netty/deder.pkl) | Maven | 13692 | 3853 |
+| [JavaParser](javaparser/deder.pkl) | Maven | 1163 | 204 |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 |
 | [scalachess](scalachess/deder.pkl) | sbt | 86 | 198 |
 | [Ox](ox/deder.pkl) | sbt | 202 | 372 |
 | [lila](lila/deder.pkl) | sbt | 641 | 2224 |
 | [Pekko](pekko/deder.pkl) | sbt | 3808 | 5073 |
 | [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 107 |
+| [Cats Effect](cats-effect/deder.pkl) | sbt | 1223 | 1965 |
 
 ## Tests
 
@@ -43,12 +45,14 @@ How many tests pass in Deder, and in the original build on the same commit, both
 | Jackson Databind | 6989 | 7906 | 88.4% | `CLHMTestlibTests`: 925 JUnit 3 tests, which the import doesn't set up in a JUnit 5 project |
 | Guava | 1474876 | 1474321 | 100% | 4 nested classes with 6 tests, Deder runs JUnit 4 ones only as a part of their outer class |
 | Netty | 26739 | 54267 | 49.3% | 11942 tests are `netty-buffer` run a second time with other JVM options; the rest are modules that test sockets, native libraries or JARs. In the modules that Deder tests, all pass |
+| JavaParser | 6502 | 7055 | 92.2% | 625 JBehave tests, which Deder doesn't find; 8 suites that need Maven's directories. Deder also runs some tests that Maven doesn't |
 | scala-parser-combinators | 630 | 630 | 100% | |
 | scalachess | 1155 | 1155 | 100% | |
 | Ox | 1974 | 2018 | 97.8% | 3 suites that are sensitive to timing |
 | lila | 606 | 606 | 100% | |
 | Pekko | 2188 | not counted | | only the tests of `actor-tests` run, on Scala 2.13, without a suite that needs Docker. All modules are compiled |
 | GitBucket | 292 | 440 | 66.4% | suites that need Docker or the packaged web app |
+| Cats Effect | 4700 | 4725 | 99.5% | the 25 tests of `ioapp-tests`: the import leaves out their directory, which is outside of the module. Only the JVM tests on Scala 3 run, all modules are compiled |
 
 The suites and modules that are left out on purpose, and why, are in `real-projects.yaml`. Maven can run the same tests more
 than once with other options, and the import sets up only the first run. In a few projects Deder also runs some tests
@@ -80,14 +84,16 @@ The import sets up Scala.js, Scala Native and cross-building. **The other plugin
 | Jackson Databind | 1 of 6 | JaCoCo | Animal Sniffer, CycloneDX, Enforcer, Gradle module metadata, text replacement |
 | Guava | 1 of 4 | `module-info.java` | Animal Sniffer, OSGi, GWT |
 | Netty | 3 of 13 | JaCoCo, shading, GraalVM native image | native C code, generated `module-info`, OSGi, Checkstyle, Enforcer, Revapi, Forbidden APIs, duplicate finder, protocol test suites, Groovy scripts |
+| JavaParser | 1 of 6 | JaCoCo | JavaCC, OSGi, Checkstyle, Spotless, source templates |
 | scala-parser-combinators | 4 of 5 | Scala.js, Scala Native, cross-building, MiMa | OSGi |
 | scalachess | 3 of 4 | JMH, scalafix, scalafmt | snapshot4s |
 | Ox | 4 of 4 | Scala Native, mdoc, MiMa, assembly | |
 | lila | 4 of 4 | Play routes, native packager, scalafix, scalafmt | |
 | Pekko | 8 of 17 | JMH, scalafix, scalafmt, Java formatter, license headers, MiMa, assembly, API docs of all modules | OSGi, Paradox, Boilerplate, multi-JVM tests, license report, SBOM, BOM, source archives, dependency check (`sbt-depend-walker`) |
 | GitBucket | 5 of 7 | Twirl, scoverage, scalafmt, assembly, PGP signing | license report, WAR packaging |
-| **sbt projects** | **28 of 41** | | |
-| **Maven projects** | **18 of 62** | | |
+| Cats Effect | 12 of 13 | Scala.js, Scala Native, cross-building, MiMa, JMH, mdoc, build info, license headers, scalafix, scalafmt, Java formatter, GraalVM native image | tests in browsers (Selenium) |
+| **sbt projects** | **40 of 54** | | |
+| **Maven projects** | **19 of 68** | | |
 
 ## Update a build
 

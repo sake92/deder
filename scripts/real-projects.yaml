@@ -207,3 +207,29 @@ netty:
           nettyTestsuiteJpms.main
           nettyTestsuiteJpms.test
       with: ""
+
+javaparser:
+  repo: javaparser/javaparser
+  buildTool: maven
+  commit: 7b16c70a24505932a1d887f818af6e82674a286f
+  minTests: 6400
+  excludeSuites:
+    # they look for the sources two directories above the classes, which are in target/classes in Maven
+    com.github.javaparser.TokenTypesTest: needs Maven's directories
+    com.github.javaparser.ast.CompilationUnitTest: needs Maven's directories
+    com.github.javaparser.manual.BulkParseTest: needs Maven's directories
+    com.github.javaparser.printer.ConcreteSyntaxModelAcceptanceTest: needs Maven's directories
+    com.github.javaparser.symbolsolver.utils.SymbolSolverCollectionStrategyTest: needs Maven's directories
+    com.github.javaparser.utils.ParserCollectionStrategyTest: needs Maven's directories
+    com.github.javaparser.utils.SourceRootTest: needs Maven's directories
+    com.github.javaparser.utils.SourceZipTest: needs Maven's directories
+  retryFailed: Issue3038Test has a limit of 2.5 seconds
+
+cats-effect:
+  repo: typelevel/cats-effect
+  buildTool: sbt
+  commit: ddf3ad3b9e8df9892d707335f0cd777927ffa6d7
+  minTests: 4600
+  originalTest: ["++3.3.9 rootJVM/test"]
+  testModules:
+    "%-jvm-test-3%": the tests of the other Scala versions and platforms take too long
