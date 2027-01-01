@@ -261,12 +261,14 @@ class SbtProjectAnalyzer(
       .filter(d => SbtProjectAnalyzer.isTestPluginDependency(d) && !isIgnoredDep(d))
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
-    val providedDeps = SbtProjectAnalyzer.providedDependencies(pe, exports)
+    // sbt doesn't pass optional dependencies on to other projects, and neither does Deder with compileOnlyDeps
+    val providedDeps = (SbtProjectAnalyzer.providedDependencies(pe, exports) ++
+      pe.externalDependencies.filter(d => SbtProjectAnalyzer.isOptionalDependency(d) && !isIgnoredDep(d))).distinct
     val annotationProcessors = pe.externalDependencies.filter { d =>
       val isMainDep = d.configurations.forall(c => !c.contains("test") && !c.contains("plugin"))
       isMainDep && ImportingUtils.isAnnotationProcessor(d.organization, d.name)
     }
-    // sbt has provided dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
+    // sbt has provided and optional dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
     val providedTestDeps =
       if testDeps.isEmpty then Seq.empty else providedDeps.filterNot(annotationProcessors.contains).map(toDepDef(_, pe.scalaVersion))
     pe.interProjectDependencies
@@ -388,7 +390,7 @@ class SbtProjectAnalyzer(
     val compileDeps = pe.externalDependencies
       .filterNot(isIgnoredDep)
       .filterNot(d => d.configurations.exists(c => c.contains("plugin") || c.contains("test")))
-      .filterNot(SbtProjectAnalyzer.isProvidedDependency)
+      .filterNot(d => SbtProjectAnalyzer.isProvidedDependency(d) || SbtProjectAnalyzer.isOptionalDependency(d))
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
     val pluginDeps = pe.externalDependencies
@@ -714,6 +716,13 @@ object SbtProjectAnalyzer {
   /** Whether the dependency is in the `Provided` configuration, e.g. `provided` or `provided->default;test`. */
   def isProvidedDependency(dep: DependencyExport): Boolean =
     dep.configurations.exists(_.split("[;,]").exists(_.split("->").head.trim == "provided"))
+
+  /** Whether the dependency is only in the `Optional` configuration, e.g. `optional` or `optional;test`. */
+  def isOptionalDependency(dep: DependencyExport): Boolean =
+    dep.configurations.exists { configurations =>
+      val names = configurations.split("[;,]").map(_.split("->").head.trim).toSet
+      names.contains("optional") && !names.exists(Set("compile", "runtime", "default", "*").contains)
+    }
 
   /** Also those of the projects that `pe` depends on with `provided->provided`, which sbt passes on. */
   def providedDependencies(pe: ExportedProjectExportFile, exports: Seq[ExportedProjectExportFile]): Seq[DependencyExport] = {

@@ -771,6 +771,22 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(compileOnly, Map("a" -> Seq("annotations"), "b" -> Seq("annotations"), "c" -> Seq("annotations"), "d" -> Seq.empty))
     }
 
+    test("optional dependencies are not passed on") {
+        def library(name: String, configurations: String) =
+            DependencyExport("org.example", name, "1.0.0", Map.empty, Some(configurations), Seq.empty, crossVersion = "none")
+        val deps = Seq(library("integration", "optional"), library("both", "compile;optional"), library("testlib", "test"))
+        val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(
+            baseModule("a", (os.pwd / "a").toString, "a", externalDeps = deps),
+            baseModule("b", (os.pwd / "b").toString, "b",
+                interProjectDeps = Seq(InterProjectDependencyExport("a", "compile->compile;provided->provided")))
+        ))
+        val modules = build.moduleGroups.map(g => g.builderVarName -> g.jvmModule).toMap
+        assertEquals(modules("a").deps.map(_.name), Seq("both"))
+        assertEquals(modules("a").compileOnlyDeps.map(_.name), Seq("integration"))
+        assertEquals(modules("a").testDeps.map(_.name), Seq("testlib", "integration"))
+        assertEquals(modules("b").compileOnlyDeps, Seq.empty)
+    }
+
     test("generated resources of any type are copied to their own directory") {
         val root = os.temp.dir()
         val managed = root / "target/resource_managed/main"
