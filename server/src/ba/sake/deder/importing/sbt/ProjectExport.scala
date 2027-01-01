@@ -50,6 +50,7 @@ case class ProjectExport(
     // sbt only uses the options if it forks the tests
     testFork: Boolean = false,
     testJavaOptions: Seq[String] = Seq.empty,
+    testBaseDirectory: Option[String] = None, // where sbt starts the forked tests
     testSkip: Boolean = false,
     publishSkip: Boolean = false,
     automaticModuleName: Option[String] = None
