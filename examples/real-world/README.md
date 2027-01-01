@@ -47,6 +47,7 @@ How many tests pass in Deder, and in the original build on the same commit, both
 | scalachess | 1155 | 1155 | 100% | |
 | Ox | 1974 | 2018 | 97.8% | 3 suites that are sensitive to timing |
 | lila | 606 | 606 | 100% | |
+| Pekko | 2188 | not counted | | only the tests of `actor-tests` run, on Scala 2.13, without a suite that needs Docker. All modules are compiled |
 | GitBucket | 292 | 440 | 66.4% | suites that need Docker or the packaged web app |
 
 The suites and modules that are left out on purpose, and why, are in `real-projects.yaml`. Maven can run the same tests more

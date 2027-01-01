@@ -77,10 +77,12 @@ pekko:
   repo: apache/pekko
   buildTool: sbt
   commit: eae1a655b75d054f9c7c5aae4f9a874a0131fa4b
-  minTests: 1
+  minTests: 2150 # of 2188, those that pass only when retried are not counted
   testModules:
     # all modules are compiled, but the tests of the others take long, and many are sensitive to timing
     pekko_actor_tests-jvm-test-2.13.18: the tests of the core module, on one Scala version
+  excludeSuites:
+    org.apache.pekko.io.dns.AsyncDnsResolverIntegrationSpec: needs Docker, and mounts files relative to the root of the build
   retryFailed: some tests are sensitive to timing
   tweaks:
     - why: sbt makes this module's JAR with sbt-assembly, from a shaded protobuf-java. The published one has the same version of it
