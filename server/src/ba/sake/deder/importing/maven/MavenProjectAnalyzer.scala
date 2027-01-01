@@ -422,10 +422,11 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
 
   /** Deder compiles all sources in the source directories. */
   private def warnSourceFilters(p: PomProject, compiler: PomPlugin): Unit =
-    Seq("includes" -> "include", "excludes" -> "exclude", "testIncludes" -> "testInclude", "testExcludes" -> "testExclude")
-      .foreach { (listName, elementName) =>
+    Seq("includes", "excludes", "testIncludes", "testExcludes")
+      .foreach { listName =>
         val patterns = compiler
-          .configElements(listName, elementName)
+          .configElements(listName)
+          .flatMap(_.getChildren) // Maven takes any element name in a list, e.g. `<testExcludes><exclude>`
           .flatMap(PomDom.text)
           .distinct
           .filterNot(p => p.endsWith("package-info.java") || p.endsWith("module-info.java"))
