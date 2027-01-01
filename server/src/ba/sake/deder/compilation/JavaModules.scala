@@ -1,8 +1,13 @@
 package ba.sake.deder.compilation
 
 import java.lang.module.{FindException, ModuleDescriptor, ModuleFinder}
+import java.nio.charset.StandardCharsets
+import javax.tools.{DiagnosticListener, JavaFileObject, ToolProvider}
 import scala.annotation.tailrec
 import scala.jdk.CollectionConverters.*
+import com.sun.source.tree.{IdentifierTree, MemberSelectTree, RequiresTree, Tree}
+import com.sun.source.util.JavacTask
+import ba.sake.deder.core.DederException
 import ba.sake.deder.zinc.JdkUtils
 
 /** Support for Java modules, i.e. sources with a `module-info.java`. */
@@ -32,7 +37,7 @@ object JavaModules {
     */
   def modulePathOptions(classpath: Seq[os.Path], javacOptions: Seq[String], moduleInfos: Seq[os.Path]): Seq[String] = {
     val isConfigured = javacOptions.exists(o => ModulePathOptions.contains(o) || o.startsWith("--module-path="))
-    val required = moduleInfos.flatMap(f => requiredModules(os.read(f))) ++ addedModules(javacOptions)
+    val required = moduleInfos.flatMap(parse(_)).flatMap(_.requires) ++ addedModules(javacOptions)
     val modules =
       if isConfigured then Seq.empty
       else {
@@ -51,22 +56,42 @@ object JavaModules {
       moduleInfos: Seq[os.Path],
       moduleClassesDirs: Seq[os.Path]
   ): Seq[String] =
-    moduleInfos.flatMap(f => moduleName(os.read(f))).headOption.toSeq.flatMap { name =>
+    moduleInfos.flatMap(parse(_)).headOption.toSeq.flatMap { case ModuleInfo(name, _) =>
       modulePathOptions(classpath, javacOptions, moduleInfos) ++
         Seq("--patch-module", s"$name=${moduleClassesDirs.mkString(java.io.File.pathSeparator)}")
     }
 
   private val AllModules = "ALL-MODULE-PATH"
-  private val CommentRegex = """(?s)/\*.*?\*/|//[^\n]*""".r
-  private val RequiresRegex = """\brequires\s+(?:(?:static|transitive)\s+)*([\w.]+)\s*;""".r
 
-  private val ModuleNameRegex = """\bmodule\s+([\w.]+)\s*\{""".r
+  /** The name and the required modules of a `module-info.java`. */
+  private[compilation] case class ModuleInfo(name: String, requires: Seq[String])
 
-  private[compilation] def moduleName(moduleInfo: String): Option[String] =
-    ModuleNameRegex.findFirstMatchIn(CommentRegex.replaceAllIn(moduleInfo, " ")).map(_.group(1))
+  /** Only parses the file, so the required modules don't have to exist. Syntax errors are ignored here, the compilation
+    * reports them. None if there's no module declaration.
+    */
+  private[compilation] def parse(moduleInfo: os.Path): Option[ModuleInfo] = {
+    val compiler = Option(ToolProvider.getSystemJavaCompiler)
+      .getOrElse(throw DederException("No Java compiler found, Deder server must run on a JDK, not a JRE"))
+    val fileManager = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8)
+    try {
+      val ignoreErrors: DiagnosticListener[JavaFileObject] = _ => ()
+      val files = fileManager.getJavaFileObjects(moduleInfo.toNIO)
+      val task = compiler
+        .getTask(null, fileManager, ignoreErrors, java.util.List.of("-proc:none"), null, files)
+        .asInstanceOf[JavacTask]
+      task.parse().asScala.headOption.flatMap(unit => Option(unit.getModule)).map { module =>
+        val requires = module.getDirectives.asScala.collect { case r: RequiresTree => qualifiedName(r.getModuleName) }
+        ModuleInfo(qualifiedName(module.getName), requires.toSeq)
+      }
+    } finally fileManager.close()
+  }
 
-  private[compilation] def requiredModules(moduleInfo: String): Seq[String] =
-    RequiresRegex.findAllMatchIn(CommentRegex.replaceAllIn(moduleInfo, " ")).map(_.group(1)).toSeq
+  /** Not just `tree.toString`, which escapes non-ASCII letters. */
+  private def qualifiedName(tree: Tree): String = tree match {
+    case select: MemberSelectTree   => s"${qualifiedName(select.getExpression)}.${select.getIdentifier}"
+    case identifier: IdentifierTree => identifier.getName.toString
+    case other                      => other.toString // a syntax error
+  }
 
   /** The modules in `--add-modules a,b` or `--add-modules=a,b`. */
   private def addedModules(javacOptions: Seq[String]): Seq[String] =

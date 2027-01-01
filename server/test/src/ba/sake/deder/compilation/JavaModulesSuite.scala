@@ -20,8 +20,14 @@ class JavaModulesSuite extends FunSuite {
     file
   }
 
-  private def moduleInfo(content: String): os.Path =
-    os.temp(content, prefix = "module-info", suffix = ".java")
+  private def moduleInfo(content: String): os.Path = {
+    val file = os.temp.dir() / "module-info.java"
+    os.write(file, content)
+    file
+  }
+
+  private def parse(content: String): Option[(String, Seq[String])] =
+    JavaModules.parse(moduleInfo(content)).map(info => (info.name, info.requires))
 
   /** The classes of a module that requires another one. */
   private def moduleDir(name: String, required: String, requiredJar: os.Path): os.Path = {
@@ -40,7 +46,7 @@ class JavaModulesSuite extends FunSuite {
   private def paths(options: Seq[String]): Seq[os.Path] =
     options.drop(1).flatMap(_.split(java.io.File.pathSeparator)).map(os.Path(_))
 
-  test("required modules are found, comments are ignored") {
+  test("the name and required modules are found, comments are ignored") {
     val content = """/* requires a; */
                     |@Deprecated
                     |open module x.y { // requires b;
@@ -49,7 +55,7 @@ class JavaModulesSuite extends FunSuite {
                     |    e_1;
                     |  exports requires.x;
                     |}""".stripMargin
-    assertEquals(JavaModules.requiredModules(content), Seq("java.sql", "c.d", "e_1"))
+    assertEquals(parse(content), Some(("x.y", Seq("java.sql", "c.d", "e_1"))))
   }
 
   test("only required modules are on the module path") {
@@ -76,8 +82,24 @@ class JavaModulesSuite extends FunSuite {
     )
   }
 
-  test("the module's name is found") {
-    assertEquals(JavaModules.moduleName("/* module a { */\n@Deprecated open module b.c {\n}"), Some("b.c"))
-    assertEquals(JavaModules.moduleName("module d{}"), Some("d"))
+  test("comment characters in annotations are not comments") {
+    assertEquals(parse("""@Deprecated(since="http://x") module a { requires b; }"""), Some(("a", Seq("b"))))
+    assertEquals(
+      parse("""@SuppressWarnings("/*") module a { requires b; /* c */ requires d; }"""),
+      Some(("a", Seq("b", "d")))
+    )
+  }
+
+  test("all valid module names are found") {
+    assertEquals(
+      parse("module a . b{ requires c . d; requires e$f; requires g.\u010d; requires transitive; }"),
+      Some(("a.b", Seq("c.d", "e$f", "g.\u010d", "transitive")))
+    )
+  }
+
+  test("syntax errors are left to the compilation") {
+    assertEquals(parse("module a { requires b; requires }").map(_._2.head), Some("b"))
+    assertEquals(parse("class A {}"), None)
+    assertEquals(parse(""), None)
   }
 }
