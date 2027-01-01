@@ -40,7 +40,7 @@ How many tests pass in Deder, and in the original build on the same commit, both
 | Dropwizard | 2289 | 2301 | 99.5% | 2 suites: one is sensitive to timing, one needs an agent from the local Maven repository |
 | Gson | 4980 | 5011 | 99.4% | a suite that Maven runs twice, with other JVM options; the Java modules test; the suite that needs ProGuard |
 | Jackson Databind | 6989 | 7906 | 88.4% | `CLHMTestlibTests`: 925 JUnit 3 tests, which the import doesn't set up in a JUnit 5 project |
-| Guava | 1471568 | 1474321 | 99.8% | about 75 test classes that Deder doesn't run, the cause isn't known yet |
+| Guava | 1474876 | 1474321 | 100% | 4 nested classes with 6 tests, Deder runs JUnit 4 ones only as a part of their outer class |
 | Netty | 26739 | 54267 | 49.3% | 11942 tests are `netty-buffer` run a second time with other JVM options; the rest are modules that test sockets, native libraries or JARs. In the modules that Deder tests, all pass |
 | scala-parser-combinators | 630 | 630 | 100% | |
 | scalachess | 1155 | 1155 | 100% | |
@@ -50,7 +50,8 @@ How many tests pass in Deder, and in the original build on the same commit, both
 
 The suites and modules that are left out on purpose, and why, are in `real-projects.yaml`. Maven can run the same tests more
 than once with other options, and the import sets up only the first run. In a few projects Deder also runs some tests
-that the original build doesn't, e.g. 8 in Jackson Databind, whose class name Maven doesn't recognize as a test.
+that the original build doesn't, e.g. 8 in Jackson Databind, whose class name Maven doesn't recognize as a test,
+and 14 classes in Guava that its POM excludes.
 
 To count the tests of an original build again, e.g. after changing its `commit`, start the
 [Original tests](https://github.com/sake92/deder/actions/workflows/original-tests.yaml) workflow, or run:
