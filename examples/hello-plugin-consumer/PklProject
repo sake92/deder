@@ -1,7 +1,7 @@
 amends "pkl:Project"
 
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.28.0" }
+  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.29.0" }
   ["hello-plugin"] = import("../hello-plugin/pkl/PklProject")
   ["hello-plugin2"] = import("../hello-plugin2/pkl/PklProject")
 }

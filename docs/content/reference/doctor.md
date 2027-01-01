@@ -35,10 +35,10 @@ Example output:
 
 ```
 Client checks:
-[INFO] Client: 0.28.0 (Mac OS X aarch64)
+[INFO] Client: 0.29.0 (Mac OS X aarch64)
 [ OK ] Java: openjdk version "21.0.5" 2024-10-15
 [INFO] Cache: /Users/me/Library/Caches/Deder
-[ OK ] Project: deder.pkl found, server version: 0.28.0 (PklProject)
+[ OK ] Project: deder.pkl found, server version: 0.29.0 (PklProject)
 [WARN] server.properties: Unknown property 'logLvl', it is ignored
        -> Did you mean 'logLevel'?
 [INFO] Server: not running, it will be started for the server-side checks
