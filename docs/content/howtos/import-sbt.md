@@ -41,6 +41,9 @@ deder exec -t test
 | `semanticdbEnabled := true` | `semanticdbEnabled` |
 | `usePipelining`, `exportPipelining` | [`zincOptions.pipelining`](/howtos/pipelining.html) |
 | `compileOrder` | `compileOrder`, in modules with both Java and Scala sources |
+| `IntegrationTest`, `config("benchmark")` and other configurations with their own sources | a module for each, e.g. `app-it`. A test module, if the build adds the settings of tests to the configuration |
+| `Compile / mainClass` | `mainClass` |
+| `run / javaOptions`, if `run` is forked: `run / fork := true` | `jvmOptions` of the main module |
 | `Test / javaOptions`, if the tests are forked | `jvmOptions` of the test module |
 | tests that aren't forked, which is the default | `testWorkingDir = "project"`, because sbt runs them in the root of the build |
 | `Test / baseDirectory` set to the root of the build, for forked tests | `testWorkingDir = "project"` |
@@ -56,9 +59,8 @@ If something behaves differently than in sbt, see [Coming from sbt](/howtos/comi
 
 ## What to do yourself
 
-- **`mainClass`, and `javaOptions` for running the app** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.
-- **Other configurations than `Compile` and `Test`**, e.g. `IntegrationTest` or `config("benchmark")`: add a module for their sources.
-  The import warns about those that have a directory like `src/it` or `src/benchmark`.
+- **Integration tests**: unlike `sbt test`, `deder exec -t test` also runs those of `IntegrationTest`. To leave them out, exclude their modules, e.g. `-m ~app-it`.
+- **Tests of sbt-multi-jvm** (`src/multi-jvm`) can't be imported, Deder doesn't run tests in more JVMs that talk to each other. The import warns about them.
 - **Other Scala.js and Scala Native options**, e.g. `withESFeatures` or `withLinkingOptions`: set them in the module's template.
   The import warns about those of `nativeConfig`.
 - **Generated sources and resources** are copied to `src_generated` and `resources_generated` directories, and won't change

@@ -269,8 +269,8 @@ class SbtProjectAnalyzer(
       isMainDep && ImportingUtils.isAnnotationProcessor(d.organization, d.name)
     }
     // sbt has provided and optional dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
-    val providedTestDeps =
-      if testDeps.isEmpty then Seq.empty else providedDeps.filterNot(annotationProcessors.contains).map(toDepDef(_, pe.scalaVersion))
+    val providedTestDepDefs = providedDeps.filterNot(annotationProcessors.contains).map(toDepDef(_, pe.scalaVersion))
+    val providedTestDeps = if testDeps.isEmpty then Seq.empty else providedTestDepDefs
     pe.interProjectDependencies
       .map(_.project)
       .distinct
@@ -281,9 +281,10 @@ class SbtProjectAnalyzer(
       }
     def moduleDepsOf(from: String) = (for
       ipde <- pe.interProjectDependencies
-      to <- SbtProjectAnalyzer.targetConfigurations(ipde.configuration, from)
+      to <- SbtProjectAnalyzer.targetConfigurations(ipde.configuration, from.toLowerCase)
       ref <- resolveInterProjectRef(ipde.project, dependerScalaVersion, idMap, refsByProject)
-    yield refToModuleDepRef(ref, isTest = to == "test")).distinct
+      extraModule = exports.find(_.id == ipde.project).flatMap(_.extraConfigurations.find(_.name.toLowerCase == to)).map(_.name)
+    yield refToModuleDepRef(ref, isTest = to == "test").copy(extraModule = extraModule)).distinct
     val moduleDeps = moduleDepsOf("compile")
     val testModuleDeps = moduleDepsOf("test")
 
@@ -327,14 +328,51 @@ class SbtProjectAnalyzer(
     // only existing ones: sbt lists many directories that could exist, for each platform and Scala version
     def nonStandardDirs(dirs: Seq[String]) =
       SbtProjectAnalyzer.dirsMissingInLayout(dirs, layout, pe.scalaVersion).filter(d => os.exists(sourceRelBase / os.RelPath(d)))
-    def generatedDir(isTest: Boolean, isResource: Boolean = false) = SbtProjectAnalyzer.relativizeTo(
+    def generatedDir(configuration: ConfigurationExport, isResource: Boolean = false) = SbtProjectAnalyzer.relativizeTo(
       sourceRelBase,
-      generatedSourceDirs.get(GeneratedSources.Key(pe.id, pe.scalaVersion, isTest, isResource)).map(_.toString).toSeq
+      generatedSourceDirs.get(GeneratedSources.Key(pe.id, pe.scalaVersion, configuration.name, isResource)).map(_.toString).toSeq
     )
-    val finalSourceDirs = nonStandardDirs(relSourceDirs) ++ generatedDir(isTest = false)
-    val finalTestSourceDirs = nonStandardDirs(relTestSourceDirs) ++ generatedDir(isTest = true)
-    val finalResourceDirs = nonStandardDirs(relResourceDirs) ++ generatedDir(isTest = false, isResource = true)
-    val finalTestResourceDirs = nonStandardDirs(relTestResourceDirs) ++ generatedDir(isTest = true, isResource = true)
+    val finalSourceDirs = nonStandardDirs(relSourceDirs) ++ generatedDir(pe.main)
+    val finalTestSourceDirs = nonStandardDirs(relTestSourceDirs) ++ generatedDir(pe.test)
+    val finalResourceDirs = nonStandardDirs(relResourceDirs) ++ generatedDir(pe.main, isResource = true)
+    val finalTestResourceDirs = nonStandardDirs(relTestResourceDirs) ++ generatedDir(pe.test, isResource = true)
+
+    def runsInProjectRoot(configuration: ConfigurationExport) =
+      !configuration.fork || configuration.baseDirectory.exists(os.Path(_) == os.pwd)
+
+    // pe has only the dependencies of main and test
+    val allDependencies =
+      exports.find(e => e.id == pe.id && e.scalaVersion == pe.scalaVersion).fold(pe.externalDependencies)(_.externalDependencies)
+    val extraModules = pe.extraConfigurations.map { configuration =>
+      def ownDirs(dirsOf: ConfigurationExport => Seq[String]) = {
+        val inherited = dirsOf(pe.main) ++ (if configuration.extendsTest then dirsOf(pe.test) else Seq.empty)
+        SbtProjectAnalyzer
+          .relativizeTo(sourceRelBase, SbtProjectAnalyzer.filterManagedDirs(dirsOf(configuration).diff(inherited)))
+          .filter(d => os.exists(sourceRelBase / os.RelPath(d)))
+      }
+      val ownDeps = allDependencies
+        .filter(d => SbtProjectAnalyzer.isDependencyOf(d, configuration.name) && !isIgnoredDep(d))
+        .map(toDepDef(_, pe.scalaVersion))
+      val own = refOf(pe, idMap)
+      val extended = pe.extraConfigurations.filter(c => configuration.`extends`.contains(c.name)).map(_.name)
+      ExtraModule(
+        name = configuration.name,
+        isTest = configuration.isTest,
+        scalacOptions = SbtProjectAnalyzer.importedScalacOptions(configuration.scalacOptions),
+        javacOptions = configuration.javacOptions,
+        sources = ownDirs(_.sourceDirs) ++ generatedDir(configuration),
+        resources = ownDirs(_.resourceDirs) ++ generatedDir(configuration, isResource = true),
+        // the test module passes on the provided ones
+        deps = (ownDeps ++ (if configuration.isTest && !configuration.extendsTest then providedTestDepDefs else Seq.empty)).distinct,
+        moduleDeps = (own.map(refToModuleDepRef(_, isTest = false)) ++
+          own.filter(_ => configuration.extendsTest).map(refToModuleDepRef(_, isTest = true)) ++
+          extended.flatMap(name => own.map(refToModuleDepRef(_, isTest = false).copy(extraModule = Some(name)))) ++
+          moduleDepsOf(configuration.name)).distinct,
+        jvmOptions = if isJs || isNative then Seq.empty else jvmOptions(pe, configuration, configuration.name),
+        mainClass = if configuration.isTest then None else configuration.mainClass,
+        testsRunInProjectRoot = runsInProjectRoot(configuration)
+      )
+    }
 
     val moduleDef = ModuleDef(
       scalaVersion = pe.scalaVersion,
@@ -362,25 +400,36 @@ class SbtProjectAnalyzer(
       testJavacOptions = Some(pe.test.javacOptions),
       platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
       compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
-      testJvmOptions = testJvmOptions(pe),
-      testsRunInProjectRoot = !pe.test.fork || pe.test.baseDirectory.exists(os.Path(_) == os.pwd),
+      testJvmOptions = jvmOptions(pe, pe.test, "Test"),
+      testsRunInProjectRoot = runsInProjectRoot(pe.test),
       isTestSkipped = pe.test.skip,
       // sbt can publish every project by default, also applications. Maven Central needs a license.
       isPublished = publish.exists(_.licenses.nonEmpty),
-      automaticModuleName = pe.automaticModuleName
+      automaticModuleName = pe.automaticModuleName,
+      mainClass = pe.main.mainClass,
+      jvmOptions = if isJs || isNative || hasOptionsOfApp(pe, exports) then Seq.empty else jvmOptions(pe, pe.main, "run"),
+      extraModules = extraModules
     )
     (moduleDef, filteredCount)
   }
 
-  /** sbt ignores `javaOptions` if it doesn't fork the tests. Paths in this checkout would only work on this machine. */
-  private def testJvmOptions(pe: ExportedProjectExportFile): Seq[String] = {
-    val options = if pe.test.fork then pe.test.javaOptions else Seq.empty
+  /** Builds often set `run / javaOptions` for all projects, but only the app needs them. Without a main class in any of
+    * the projects, they can be for each of them.
+    */
+  private def hasOptionsOfApp(pe: ExportedProjectExportFile, exports: Seq[ExportedProjectExportFile]): Boolean =
+    pe.main.mainClass.isEmpty && exports.exists { app =>
+      app.main.mainClass.nonEmpty && app.main.fork && app.main.javaOptions == pe.main.javaOptions
+    }
+
+  /** sbt ignores `javaOptions` if it doesn't fork. Paths in this checkout would only work on this machine. */
+  private def jvmOptions(pe: ExportedProjectExportFile, configuration: ConfigurationExport, scope: String): Seq[String] = {
+    val options = if configuration.fork then configuration.javaOptions.distinct else Seq.empty
     // can be a whole classpath
     def shortened(option: String) = if option.length > 80 then s"${option.take(80)}..." else option
     val (local, portable) = options.partition(_.contains(os.pwd.toString))
     if local.nonEmpty then
       warnOnce(
-        s"Left out `Test / javaOptions` of ${pe.id} that have paths of this machine, set them in deder.pkl yourself: ${local.map(shortened).mkString(" ")}"
+        s"Left out `$scope / javaOptions` of ${pe.id} that have paths of this machine, set them in deder.pkl yourself: ${local.map(shortened).mkString(" ")}"
       )
     portable
   }
@@ -427,6 +476,10 @@ class SbtProjectAnalyzer(
     name = d.name
   )
 
+  /** The module of the project itself. */
+  private def refOf(pe: ExportedProjectExportFile, idMap: Map[(String, String), ResolvedModuleRef]): Seq[ResolvedModuleRef] =
+    idMap.get((pe.id, pe.exportedScalaVersion)).toSeq
+
   private def refToModuleDepRef(ref: ResolvedModuleRef, isTest: Boolean): ModuleDepRef =
     ModuleDepRef(
       targetGroup = ref.targetGroup,
@@ -444,7 +497,7 @@ class SbtProjectAnalyzer(
     val concreteModules = groups.flatMap(_.concreteModules)
     val allDeps = concreteModules.flatMap(cm => cm.module.deps ++ cm.module.compileOnlyDeps ++ cm.module.scalacPluginDeps ++ cm.module.testDeps)
     ImportSummary(
-      modulesImported = concreteModules.size * 2,
+      modulesImported = concreteModules.map(_.module.extraModules.size + 2).sum,
       moduleGroups = groups.size,
       dependenciesMapped = allDeps.size,
       depsFiltered = filteredDepCount,
@@ -718,6 +771,12 @@ object SbtProjectAnalyzer {
       .distinct
 
   private val CompileClasspathConfigurations = Set("default", "optional", "provided")
+
+  /** Whether the dependency is in a custom configuration, e.g. `it,test` or `it->default`. */
+  private def isDependencyOf(dep: DependencyExport, configuration: String): Boolean =
+    dep.configurations.exists { configurations =>
+      !configurations.contains("plugin") && configurations.split("[;,]").exists(_.split("->").head.trim.equalsIgnoreCase(configuration))
+    }
 
   /** Whether the dependency is in the `Provided` configuration, e.g. `provided` or `provided->default;test`. */
   def isProvidedDependency(dep: DependencyExport): Boolean =

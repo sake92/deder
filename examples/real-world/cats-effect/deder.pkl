@@ -1376,6 +1376,7 @@ local const cats_effect_testsModules = projectScalaVersions
       }
       jsTemplate = (template.asJs()) {
         scalaJsVersion = "1.22.0"
+        mainClass = "catseffect.examples.JSRunner"
         sources = new Listing {}
         deps = new Listing {
           "org.scalacheck::scalacheck::1.20.0"
@@ -1411,6 +1412,7 @@ local const cats_effect_testsModules = projectScalaVersions
       }
       nativeTemplate = (template.asNative()) {
         scalaNativeVersion = "0.5.14"
+        mainClass = "catseffect.examples.NativeRunner"
         deps = new Listing {
           "org.scalacheck::scalacheck::1.20.0"
         }
@@ -1949,6 +1951,10 @@ local const cats_effect_benchmarksModules = projectScalaVersions
         compileOnlyDeps {
           "org.typelevel::scalac-compat-annotation:0.1.4"
         }
+        jvmOptions {
+          "-Dcats.effect.tracing.mode=none"
+          "-Dcats.effect.tracing.exceptions.enhanced=false"
+        }
         moduleDeps {
           cats_effectModules.find((m) -> m.id == "cats_effect-jvm-\(sv)")
           cats_effect_stdModules.find((m) -> m.id == "cats_effect_std-jvm-\(sv)")
@@ -1962,10 +1968,6 @@ local const cats_effect_benchmarksModules = projectScalaVersions
         }
         deps {
           "org.scalameta::munit:1.3.6"
-        }
-        jvmOptions {
-          "-Dcats.effect.tracing.mode=none"
-          "-Dcats.effect.tracing.exceptions.enhanced=false"
         }
       }
     }.get.all

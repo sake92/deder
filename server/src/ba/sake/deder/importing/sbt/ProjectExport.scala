@@ -34,6 +34,14 @@ case class ProjectExport(
   def main: ConfigurationExport = configuration("compile")
   def test: ConfigurationExport = configuration("test")
 
+  /** Other configurations that become modules of their own. */
+  def extraConfigurations: Seq[ConfigurationExport] = configurations.filter(c => c.isExtra && c.canBeImported && !c.skip)
+
+  /** Other configurations that Deder can't run or build. */
+  def unsupportedConfigurations: Seq[ConfigurationExport] = configurations.filter(c => c.isExtra && !c.canBeImported && !c.skip)
+
+  def importedConfigurations: Seq[ConfigurationExport] = Seq(main, test) ++ extraConfigurations
+
   private def configuration(name: String): ConfigurationExport =
     configurations
       .find(_.name == name)
@@ -62,7 +70,15 @@ case class ConfigurationExport(
     // made by resourceGenerators
     managedResourceDirs: Seq[String] = Seq.empty,
     managedResources: Seq[String] = Seq.empty
-) derives JsonRW
+) derives JsonRW:
+  def isExtra: Boolean = name != "compile" && name != "test"
+
+  def extendsTest: Boolean = `extends`.contains("test")
+
+  /** sbt-multi-jvm runs the tests of `multi-jvm` in more JVMs at once, each with a different main class. Configurations
+    * that don't extend the usual ones don't see the code of the project, so they are for something else.
+    */
+  def canBeImported: Boolean = name != "multi-jvm" && `extends`.exists(Set("compile", "runtime", "test").contains)
 
 case class ScalaJsExport(moduleKind: String) derives JsonRW
 

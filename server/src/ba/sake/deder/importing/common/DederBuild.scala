@@ -111,7 +111,32 @@ case class ModuleDef(
     // otherwise `publish` is only the metadata
     isPublished: Boolean = false,
     // in the manifest of the JAR
-    automaticModuleName: Option[String] = None
+    automaticModuleName: Option[String] = None,
+    mainClass: Option[String] = None,
+    jvmOptions: Seq[String] = Seq.empty,
+    // in addition to main and test, e.g. integration tests
+    extraModules: Seq[ExtraModule] = Seq.empty
+)
+
+/** A module made from the main or test one of the same project, with its own sources.
+  *
+  * @param name
+  *   added to the id of the main module, e.g. `it` for `app-it`
+  * @param moduleDeps
+  *   all of them, also those of the same project
+  */
+case class ExtraModule(
+    name: String,
+    isTest: Boolean,
+    scalacOptions: Seq[String],
+    javacOptions: Seq[String],
+    sources: Seq[String],
+    resources: Seq[String],
+    deps: Seq[DepDef],
+    moduleDeps: Seq[ModuleDepRef],
+    jvmOptions: Seq[String],
+    mainClass: Option[String],
+    testsRunInProjectRoot: Boolean
 )
 
 /** A property with a rendered Pkl value, and its default in Deder. */
@@ -129,7 +154,9 @@ case class ModuleDepRef(
     targetGroup: String,
     targetPlatform: String,
     targetScalaVersion: Option[String] = None,
-    isTest: Boolean
+    isTest: Boolean,
+    // name of the ExtraModule, None for main and test
+    extraModule: Option[String] = None
 )
 
 /** Publish metadata (maps to DederProject pomSettings / publishTo). */

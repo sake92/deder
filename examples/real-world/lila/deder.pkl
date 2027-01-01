@@ -2168,6 +2168,7 @@ local const lila = new CreateScalaModules {
   id = "lila"
   layout = "sbt"
   template = (commonTemplate) {
+    mainClass = "lila.app.Lila"
     sources = new Listing {
       "app"
       "src_generated/main"
@@ -2208,6 +2209,11 @@ local const lila = new CreateScalaModules {
       "io.netty:netty-transport-native-epoll:4.2.22.Final,classifier=linux-x86_64"
       "org.typelevel::cats-mtl:1.7.0"
     }
+    jvmOptions {
+      "-Xms64m"
+      "-Xmx512m"
+      "-Dlogger.file=conf/logger.dev.xml"
+    }
     moduleDeps {
       api.main
     }
@@ -2222,6 +2228,7 @@ local const lila = new CreateScalaModules {
     deps {
       ...commonTestDeps
     }
+    jvmOptions = new Listing {}
   }
 }.get
 

@@ -15,7 +15,7 @@ case class GeneratedSources(
 
 object GeneratedSources {
 
-  case class Key(projectId: String, scalaVersion: String, isTest: Boolean, isResource: Boolean = false)
+  case class Key(projectId: String, scalaVersion: String, configuration: String, isResource: Boolean = false)
 
   private case class Generated(key: Key, platform: String, files: Map[os.SubPath, os.Path], contents: Map[os.SubPath, Seq[Byte]])
 
@@ -27,13 +27,13 @@ object GeneratedSources {
       Group(name, root, exports) <- groups
       // e.g. more matrices in the same directory, their files can be different
       isRootShared = groups.count(_.root == root) > 1
-      isTest <- Seq(false, true)
+      configuration <- exports.flatMap(_.importedConfigurations).map(_.name).distinct
       isResource <- Seq(false, true)
-      generated = exports.map(pe => generatedBy(pe, isTest, isResource)).filter(_.files.nonEmpty)
+      generated = exports.flatMap(pe => generatedBy(pe, configuration, isResource)).filter(_.files.nonEmpty)
       (g, dirName) <- withDirNames(generated)
     } yield {
       val generatedRoot = root / (if isResource then "resources_generated" else "src_generated")
-      val dir = (if isRootShared then generatedRoot / name else generatedRoot) / (if isTest then "test" else "main") / dirName
+      val dir = (if isRootShared then generatedRoot / name else generatedRoot) / (if configuration == "compile" then "main" else configuration) / dirName
       (g.key -> dir, g.files.toSeq.map((relPath, file) => (dir / relPath) -> file))
     }
     GeneratedSources(
@@ -43,8 +43,11 @@ object GeneratedSources {
     )
   }
 
-  private def generatedBy(pe: ExportedProjectExportFile, isTest: Boolean, isResource: Boolean): Generated = {
-    val configuration = if isTest then pe.test else pe.main
+  /** None if the project doesn't have the configuration. */
+  private def generatedBy(pe: ExportedProjectExportFile, name: String, isResource: Boolean): Option[Generated] =
+    pe.importedConfigurations.find(_.name == name).map(generatedBy(pe, _, isResource))
+
+  private def generatedBy(pe: ExportedProjectExportFile, configuration: ConfigurationExport, isResource: Boolean): Generated = {
     val (exportedDirs, exportedFiles) =
       if isResource then (configuration.managedResourceDirs, configuration.managedResources)
       else (configuration.managedSourceDirs, configuration.managedSources)
@@ -58,7 +61,7 @@ object GeneratedSources {
       }
       .toMap
     Generated(
-      Key(pe.id, pe.scalaVersion, isTest, isResource),
+      Key(pe.id, pe.scalaVersion, configuration.name, isResource),
       if !pe.isFromMatrix then os.Path(pe.base).last.stripPrefix(".")
       else if SbtPlatforms.isScalaJs(pe) then "js"
       else if SbtPlatforms.isScalaNative(pe) then "native" else "jvm",

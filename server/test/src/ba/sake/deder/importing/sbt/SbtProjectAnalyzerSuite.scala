@@ -718,6 +718,93 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(options(fork = false, "-Dx=1"), (Seq.empty, true))
     }
 
+    test("mainClass and javaOptions of run are imported, tests don't inherit them") {
+        def rendered(fork: Boolean) = {
+            val pe = baseModule("core", (os.pwd / "core").toString, "core")
+            DederPklRenderer.render(SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(
+                pe.withMain(_.copy(mainClass = Some("x.Main"), fork = fork, javaOptions = Seq("-Dx=1", "-Dx=1"))))))
+        }
+        val forked = rendered(fork = true)
+        assert(clue(forked).contains("    mainClass = \"x.Main\"\n    jvmOptions {\n      \"-Dx=1\"\n    }\n"))
+        assert(forked.contains("    jvmOptions = new Listing {}\n"))
+        // sbt ignores them too
+        assert(!clue(rendered(fork = false)).contains("jvmOptions"))
+    }
+
+    test("javaOptions of run for the whole build are imported only in the app") {
+        def imported(mainClass: Option[String]) = {
+            def project(name: String) = baseModule(name, (os.pwd / name).toString, name)
+                .withMain(_.copy(fork = true, javaOptions = Seq("-Xmx1g")))
+            val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(project("app").withMain(_.copy(mainClass = mainClass)), project("lib")))
+            build.moduleGroups.map(g => g.builderVarName -> g.jvmModule.jvmOptions).toMap
+        }
+        assertEquals(imported(Some("x.Main")), Map("app" -> Seq("-Xmx1g"), "lib" -> Seq.empty))
+        assertEquals(imported(None), Map("app" -> Seq("-Xmx1g"), "lib" -> Seq("-Xmx1g")))
+    }
+
+    test("configurations with their own sources become modules") {
+        val root = os.pwd / "tmp" / "sbt-project-analyzer-suite" / "configurations"
+        def dir(path: String) = (root / os.SubPath(path)).toString
+        def dependency(name: String, configurations: String) = scalajsLib.copy(
+            organization = "org.example", name = name, configurations = Some(configurations))
+        withDirs(Seq(root / "app/src/it/scala", root / "app/src/it/resources", root / "app/src/benchmark/scala")) {
+            val app = baseModule("app", dir("app"), "app",
+                externalDeps = Seq(dependency("both", "it,test"), dependency("only-it", "it"), dependency("only-test", "test")),
+                interProjectDeps = Seq(InterProjectDependencyExport("core", "compile->compile;it->test")))
+            val it = app.test.copy(name = "it", `extends` = Seq("runtime", "compile"), fork = true, javaOptions = Seq("-Din=it"),
+                sourceDirs = Seq(dir("app/src/it/scala"), dir("app/src/it/scala-3")), resourceDirs = Seq(dir("app/src/it/resources")))
+            val benchmark = app.main.copy(name = "benchmark", `extends` = Seq("test", "runtime", "compile"), scalacOptions = Seq("-deprecation"),
+                mainClass = Some("x.Bench"), sourceDirs = Seq(dir("app/src/benchmark/scala"), dir("app/src/test/scala")))
+            val project = app.withTest(_.copy(sourceDirs = Seq(dir("app/src/test/scala"))))
+            val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(
+                baseModule("core", dir("core"), "core"),
+                project.copy(payload = project.payload.copy(configurations = project.configurations ++ Seq(it, benchmark)))))
+            val modules = build.moduleGroups.find(_.builderVarName == "app").get.jvmModule
+            // dependencies of other configurations aren't in the usual modules
+            assertEquals((modules.deps.map(_.name), modules.testDeps.map(_.name)), (Seq.empty, Seq("both", "only-test")))
+            val pkl = DederPklRenderer.render(build)
+            assert(clue(pkl).contains("""local const app_it = (app.test) {
+                |  id = "app-it"
+                |  testWorkingDir = "module"
+                |  sources = new Listing {
+                |    "src/it/scala"
+                |  }
+                |  resources = new Listing {
+                |    "src/it/resources"
+                |  }
+                |  deps = new Listing {
+                |    "org.example:both:1.0.0"
+                |    "org.example:only-it:1.0.0"
+                |  }
+                |  jvmOptions {
+                |    "-Din=it"
+                |  }
+                |  moduleDeps = new Listing {
+                |    app.main
+                |    core.test
+                |  }
+                |}""".stripMargin))
+            assert(pkl.contains("""local const app_benchmark = (app.main) {
+                |  id = "app-benchmark"
+                |  mainClass = "x.Bench"
+                |  scalacOptions {
+                |    "-deprecation"
+                |  }
+                |  sources = new Listing {
+                |    "src/benchmark/scala"
+                |  }
+                |  resources = new Listing {}
+                |  deps = new Listing {}
+                |  moduleDeps = new Listing {
+                |    app.main
+                |    app.test
+                |  }
+                |  pomSettings = null
+                |}""".stripMargin))
+            assert(pkl.contains("  ...app.all\n  app_it\n  app_benchmark\n"))
+        }
+    }
+
     test("forked tests run in the directory that the build sets") {
         def runInProjectRoot(directory: Option[os.Path]) = {
             val pe = baseModule("core", (os.pwd / "core").toString, "core")
@@ -808,7 +895,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         val plan = GeneratedSources.plan(Seq(GeneratedSources.Group("core", root, Seq(pe.withMain(_.copy(
             managedResourceDirs = Seq(managed.toString), managedResources = Seq((managed / "i18n/en.ser").toString)))))))
         val dir = root / "resources_generated/main"
-        assertEquals(plan.dirs, Map(GeneratedSources.Key("core", "3.3.5", isTest = false, isResource = true) -> dir))
+        assertEquals(plan.dirs, Map(GeneratedSources.Key("core", "3.3.5", "compile", isResource = true) -> dir))
         assertEquals(plan.copies, Map(dir / "i18n/en.ser" -> managed / "i18n/en.ser"))
     }
 
