@@ -169,6 +169,7 @@ deder exec -t test
    <h2 id="what-to-do-yourself">What to do yourself<a href="#what-to-do-yourself" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
     <li><strong><code>mainClass</code>, and <code>javaOptions</code> for running the app</strong> can't be imported: set <code>mainClass</code> and <code>jvmOptions</code>. The import warns if the build uses them.</li>
+    <li><strong>Other configurations than <code>Compile</code> and <code>Test</code></strong>, e.g. <code>IntegrationTest</code> or <code>config("benchmark")</code>: add a module for their sources. The import warns about those that have a directory like <code>src/it</code> or <code>src/benchmark</code>.</li>
     <li><strong>Other Scala.js and Scala Native options</strong>, e.g. <code>withESFeatures</code> or <code>withLinkingOptions</code>: set them in the module's template. The import warns about those of <code>nativeConfig</code>.</li>
     <li><strong>Generated sources and resources</strong> are copied to <code>src_generated</code> and <code>resources_generated</code> directories, and won't change when their generator does. To generate sources in Deder, use the <a href="https://sake92.github.io/deder-plugins/plugins/sourcegen.html">Sourcegen plugin</a>.</li>
     <li><strong>sbt plugins and custom tasks</strong>: look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a>.</li>
