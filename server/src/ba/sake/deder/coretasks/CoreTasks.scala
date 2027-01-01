@@ -928,7 +928,8 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
     // 1: finds JUnit tests on Scala.js and Scala Native
     // 2: leaves out nested JUnit 4 classes
     // 3: leaves out JUnit 3 classes that only a suite can create
-    .withCacheVersion(3)
+    // 4: JUnit 3 classes that also have `@Test` methods run
+    .withCacheVersion(4)
     .dependsOn(compileTask)
     .dependsOn(runClasspathTask)
     .dependsOn(testFrameworksTask)
