@@ -22,11 +22,13 @@ plugin sets isn't counted, although the imported build has it.
 | [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 73 |
 | [Guava](guava/deder.pkl) | Maven | 3294 | 221 |
 | [Netty](netty/deder.pkl) | Maven | 13692 | 3853 |
+| [JavaParser](javaparser/deder.pkl) | Maven | 1163 | 204 |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 |
 | [scalachess](scalachess/deder.pkl) | sbt | 86 | 198 |
 | [Ox](ox/deder.pkl) | sbt | 202 | 372 |
 | [lila](lila/deder.pkl) | sbt | 641 | 2224 |
 | [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 107 |
+| [Cats Effect](cats-effect/deder.pkl) | sbt | 1223 | 1930 |
 
 ## Tests
 
@@ -78,13 +80,15 @@ The import sets up Scala.js, Scala Native and cross-building. **The other plugin
 | Jackson Databind | 1 of 6 | JaCoCo | Animal Sniffer, CycloneDX, Enforcer, Gradle module metadata, text replacement |
 | Guava | 1 of 4 | `module-info.java` | Animal Sniffer, OSGi, GWT |
 | Netty | 3 of 13 | JaCoCo, shading, GraalVM native image | native C code, generated `module-info`, OSGi, Checkstyle, Enforcer, Revapi, Forbidden APIs, duplicate finder, protocol test suites, Groovy scripts |
+| JavaParser | 1 of 6 | JaCoCo | JavaCC, OSGi, Checkstyle, Spotless, source templates |
 | scala-parser-combinators | 4 of 5 | Scala.js, Scala Native, cross-building, MiMa | OSGi |
 | scalachess | 3 of 4 | JMH, scalafix, scalafmt | snapshot4s |
 | Ox | 4 of 4 | Scala Native, mdoc, MiMa, assembly | |
 | lila | 4 of 4 | Play routes, native packager, scalafix, scalafmt | |
 | GitBucket | 5 of 7 | Twirl, scoverage, scalafmt, assembly, PGP signing | license report, WAR packaging |
-| **sbt projects** | **20 of 24** | | |
-| **Maven projects** | **18 of 62** | | |
+| Cats Effect | 12 of 13 | Scala.js, Scala Native, cross-building, MiMa, JMH, mdoc, build info, license headers, scalafix, scalafmt, Java formatter, GraalVM native image | tests in browsers (Selenium) |
+| **sbt projects** | **32 of 37** | | |
+| **Maven projects** | **19 of 68** | | |
 
 ## Update a build
 

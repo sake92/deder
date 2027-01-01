@@ -41,6 +41,8 @@ git init -q "$project_dir"
 cd "$project_dir"
 git fetch -q --depth 1 "https://github.com/$repo.git" "$commit"
 git checkout -q FETCH_HEAD
+# builds can add the current time to their version when there are untracked files, like those added below
+echo '*' >> .git/info/exclude
 
 mkdir .deder
 cat > .deder/server.properties <<EOF
