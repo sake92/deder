@@ -6,29 +6,58 @@ each project is in [`real-projects.yaml`](../../scripts/real-projects.yaml), wit
 Every week, and for every change of the import, the [Real projects](https://github.com/sake92/deder/actions/workflows/real-projects.yaml)
 workflow imports them again, checks that the build is the same as here, then compiles and tests them.
 
-## Size and tests
+## Size
 
 Lines without blank ones and comments. The original build is every `pom.xml`, or `*.sbt` and `project/*.scala`.
 The comparison is rough: a `pom.xml` also configures plugins that the import leaves out, and what a parent POM or an sbt
 plugin sets isn't counted, although the imported build has it.
 
-| Project | Build tool | Original | `deder.pkl` | Tests passed in Deder | In the original build |
-|---|---|---|---|---|---|
-| [spring-petclinic](spring-petclinic/deder.pkl) | Maven | 384 | 66 | 80 | 80 |
-| [commons-lang](commons-lang/deder.pkl) | Maven | 1041 | 88 | 113550 | 113550 |
-| [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 | 2648 | 2648 |
-| [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 1997 | 2271, without 5 suites | |
-| [Gson](gson/deder.pkl) | Maven | 1620 | 214 | 4980, without 1 suite and the Java modules test | |
-| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 | 6989 | |
-| [Guava](guava/deder.pkl) | Maven | 3294 | 221 | 1471568 | |
-| [Netty](netty/deder.pkl) | Maven | 13692 | 3853 | 26739, only of `common`, `buffer` and the codecs without a native library | |
-| [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 | 630 | 210 with one of the 3 Scala versions |
-| [scalachess](scalachess/deder.pkl) | sbt | 86 | 198 | 1155 | |
-| [Ox](ox/deder.pkl) | sbt | 202 | 372 | 2007, without 1 suite | 2018 |
-| [lila](lila/deder.pkl) | sbt | 641 | 2224 | 606 | |
-| [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 107 | 292, without the suites that need Docker or the packaged web app | |
+| Project | Build tool | Original | `deder.pkl` |
+|---|---|---|---|
+| [spring-petclinic](spring-petclinic/deder.pkl) | Maven | 384 | 66 |
+| [commons-lang](commons-lang/deder.pkl) | Maven | 1041 | 88 |
+| [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 |
+| [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 1997 |
+| [Gson](gson/deder.pkl) | Maven | 1620 | 214 |
+| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 |
+| [Guava](guava/deder.pkl) | Maven | 3294 | 221 |
+| [Netty](netty/deder.pkl) | Maven | 13692 | 3853 |
+| [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 |
+| [scalachess](scalachess/deder.pkl) | sbt | 86 | 198 |
+| [Ox](ox/deder.pkl) | sbt | 202 | 372 |
+| [lila](lila/deder.pkl) | sbt | 641 | 2224 |
+| [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 107 |
 
-An empty cell wasn't counted. Tests that need Docker don't run on either side in spring-petclinic.
+## Tests
+
+How many tests pass in Deder, and in the original build on the same commit, both on Linux with JDK 25.
+
+| Project | In Deder | In the original build | % | Missing in Deder |
+|---|---|---|---|---|
+| spring-petclinic | 80 | 84 | 95.2% | 2 suites that need Docker |
+| commons-lang | 120123 | 120123 | 100% | |
+| jsoup | 2648 | 2648 | 100% | |
+| Dropwizard | 2289 | 2301 | 99.5% | 2 suites: one is sensitive to timing, one needs an agent from the local Maven repository |
+| Gson | 4980 | 5011 | 99.4% | a suite that Maven runs twice, with other JVM options; the Java modules test; the suite that needs ProGuard |
+| Jackson Databind | 6989 | 7906 | 88.4% | `CLHMTestlibTests`: 925 JUnit 3 tests, which the import doesn't set up in a JUnit 5 project |
+| Guava | 1471568 | 1474321 | 99.8% | about 75 test classes that Deder doesn't run, the cause isn't known yet |
+| Netty | 26739 | 54267 | 49.3% | 11942 tests are `netty-buffer` run a second time with other JVM options; the rest are modules that test sockets, native libraries or JARs. In the modules that Deder tests, all pass |
+| scala-parser-combinators | 630 | 630 | 100% | |
+| scalachess | 1155 | 1155 | 100% | |
+| Ox | 1974 | 2018 | 97.8% | 3 suites that are sensitive to timing |
+| lila | 606 | 606 | 100% | |
+| GitBucket | 292 | 440 | 66.4% | suites that need Docker or the packaged web app |
+
+The suites and modules that are left out on purpose, and why, are in `real-projects.yaml`. Maven can run the same tests more
+than once with other options, and the import sets up only the first run. In a few projects Deder also runs some tests
+that the original build doesn't, e.g. 8 in Jackson Databind, whose class name Maven doesn't recognize as a test.
+
+To count the tests of an original build again, e.g. after changing its `commit`, start the
+[Original tests](https://github.com/sake92/deder/actions/workflows/original-tests.yaml) workflow, or run:
+
+```shell
+ruby scripts/count-original-tests.rb jsoup
+```
 
 ## Plugins
 
