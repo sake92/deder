@@ -1,0 +1,58 @@
+{
+  "knownUsages": [
+    {
+      "text": "BomModule",
+      "href": "BomModule.html"
+    },
+    {
+      "text": "CreateJavaModules",
+      "href": "CreateJavaModules.html"
+    },
+    {
+      "text": "DederProject",
+      "href": "index.html"
+    },
+    {
+      "text": "JavaModules",
+      "href": "JavaModules.html"
+    },
+    {
+      "text": "ScalaModule",
+      "href": "ScalaModule.html"
+    }
+  ],
+  "knownSubtypes": [
+    {
+      "text": "BomModule",
+      "href": "BomModule.html"
+    },
+    {
+      "text": "JavaTestModule",
+      "href": "JavaTestModule.html"
+    },
+    {
+      "text": "ScalaJsModule",
+      "href": "ScalaJsModule.html"
+    },
+    {
+      "text": "ScalaJsTestModule",
+      "href": "ScalaJsTestModule.html"
+    },
+    {
+      "text": "ScalaModule",
+      "href": "ScalaModule.html"
+    },
+    {
+      "text": "ScalaNativeModule",
+      "href": "ScalaNativeModule.html"
+    },
+    {
+      "text": "ScalaNativeTestModule",
+      "href": "ScalaNativeTestModule.html"
+    },
+    {
+      "text": "ScalaTestModule",
+      "href": "ScalaTestModule.html"
+    }
+  ]
+}

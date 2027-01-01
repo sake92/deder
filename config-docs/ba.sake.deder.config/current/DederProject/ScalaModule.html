@@ -2,13 +2,13 @@
 <html lang="en-US">
   <head>
     <meta charset="UTF-8">
-    <title>ScalaModule (ba.sake.deder.config/DederProject:0.28.0) • Pkldoc</title>
+    <title>ScalaModule (ba.sake.deder.config/DederProject:0.29.0) • Pkldoc</title>
     <script src="../../../scripts/pkldoc.js" defer="defer"></script>
     <script type="module">
       import perPackageData from "../../../data/ba.sake.deder.config/_/DederProject/ScalaModule.json" with { type: "json" }
-      import perPackageVersionData from "../../../data/ba.sake.deder.config/0.28.0/DederProject/ScalaModule.json" with { type: "json" }
+      import perPackageVersionData from "../../../data/ba.sake.deder.config/0.29.0/DederProject/ScalaModule.json" with { type: "json" }
 
-      runtimeData.knownVersions(perPackageData.knownVersions, "0.28.0");
+      runtimeData.knownVersions(perPackageData.knownVersions, "0.29.0");
       runtimeData.knownUsagesOrSubtypes("known-subtypes", perPackageVersionData.knownSubtypes);
       runtimeData.knownUsagesOrSubtypes("known-usages", perPackageVersionData.knownUsages);
             </script>
@@ -21,10 +21,10 @@
   </head>
   <body onload="onLoad()">
     <header>
-      <div id="search"><label for="search-input"><i id="search-icon" class="material-icons">search</i></label><input id="search-input" type="search" placeholder="Click or press 'S' to search this package" autocomplete="off" data-package-name="ba.sake.deder.config" data-package-version="0.28.0" data-package-url-prefix="../" data-module-name="ba.sake.deder.config.DederProject" data-class-name="ScalaModule" data-root-url-prefix="../../../"></div>
+      <div id="search"><label for="search-input"><i id="search-icon" class="material-icons">search</i></label><input id="search-input" type="search" placeholder="Click or press 'S' to search this package" autocomplete="off" data-package-name="ba.sake.deder.config" data-package-version="0.29.0" data-package-url-prefix="../" data-module-name="ba.sake.deder.config.DederProject" data-class-name="ScalaModule" data-root-url-prefix="../../../"></div>
     </header>
     <main><a class="declaration-parent-link" href="../index.html">ba.sake.deder.config</a> &gt; <a class="declaration-parent-link" href="index.html">ba.sake.deder.config.DederProject</a>
-      <h1 id="declaration-title">ScalaModule<span id="declaration-version">0.28.0</span></h1>
+      <h1 id="declaration-title">ScalaModule<span id="declaration-version">0.29.0</span></h1>
       <ul class="member-group-links">
         <li><a href="#_properties">Properties</a></li>
         <li><a href="#_methods">Methods</a></li>
@@ -77,7 +77,9 @@
               </div>
               <div class="member-main">
                 <div class="member-signature"><span class="context"><a href="DederModule.html" class="name-ref">DederModule</a>.</span><span class="name-decl">sources</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
-                <div class="doc-comment"><p>Source directories, relative to module root. Defaults to <code>src</code>.</p></div>
+                <div class="doc-comment"><p>Source directories, relative to module root. Defaults to <code>src</code>.
+Other layouts than <code>default</code> replace that <code>src</code> with their own directories. To add one named <code>src</code>, write
+<code>sources { &quot;src&quot; }</code>, not <code>sources = new Listing { &quot;src&quot; }</code>. Same for <code>resources</code>.</p></div>
               </div>
             </div>
           </li>
@@ -159,7 +161,7 @@ When unset, Deder uses IDE-friendly defaults for generated cross/versioned famil
               </div>
               <div class="member-main">
                 <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">javaHome</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
-                <div class="doc-comment"><p>Path to the JDK used for compilation and running. Deder doesn't download JDKs: install them yourself (e.g. with SDKMAN or coursier). If not provided, Deder uses the JDK running the Deder server.</p></div>
+                <div class="doc-comment"><p>Path to the JDK used for compilation and running. Deder doesn't download JDKs: install them yourself (e.g. with SDKMAN or coursier). If not provided, Deder uses the JDK running the Deder server. Compiling and running work with Java 8 or newer, tests need Java 17 or newer.</p></div>
               </div>
             </div>
           </li>
@@ -183,7 +185,7 @@ When unset, Deder uses IDE-friendly defaults for generated cross/versioned famil
               </div>
               <div class="member-main">
                 <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">javaVersion</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
-                <div class="doc-comment"><p>Java version target for compilation, e.g. &quot;1.8&quot;, &quot;11&quot;, &quot;17&quot;. This sets the <code>--release</code> flag; runtime selection is controlled separately by <code>javaHome</code>.</p></div>
+                <div class="doc-comment"><p>Java version target for compilation, e.g. &quot;1.8&quot;, &quot;11&quot;, &quot;17&quot;. This sets the <code>--release</code> flag, or <code>-source</code> and <code>-target</code> if <code>javacOptions</code> have <code>--add-exports</code> of a JDK module, which <code>--release</code> doesn't allow; runtime selection is controlled separately by <code>javaHome</code>.</p></div>
               </div>
             </div>
           </li>
@@ -214,6 +216,22 @@ When unset, Deder uses IDE-friendly defaults for generated cross/versioned famil
             </div>
           </li>
           <li>
+            <div id="multiReleaseSources" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#multiReleaseSources">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">multiReleaseSources</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Mapping.html" class="name-ref">Mapping</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>(validMultiReleaseVersion(this)), <a href="MultiReleaseSources.html" class="name-ref">MultiReleaseSources</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
+                <div class="doc-comment"><p>Sources of a multi-release JAR, by Java version: classes that replace those from <code>sources</code> on that Java version and newer.
+Each version is compiled with its own <code>--release</code>, into <code>META-INF/versions/&lt;version&gt;</code> of the JAR, e.g.
+<code>multiReleaseSources { [&quot;22&quot;] {} }</code> for the sources in <code>src-java22</code>.
+Versions must be newer than <code>javaVersion</code>, and need a JDK (see <code>javaHome</code>) that can compile for them.
+Tests and <code>run</code> use the classes for the Java version they run on. Not used by Scala.js and Scala Native modules.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
             <div id="forkEnv" class="anchor"> </div>
             <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#forkEnv">link</a>
               <div class="member-left">
@@ -222,6 +240,21 @@ When unset, Deder uses IDE-friendly defaults for generated cross/versioned famil
               <div class="member-main">
                 <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">forkEnv</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Mapping.html" class="name-ref">Mapping</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
                 <div class="doc-comment"><p>Environment variables to set when running/testing the app, e.g. &quot;ENV_VAR&quot; -&gt; &quot;value&quot;.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="testWorkingDir" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#testWorkingDir">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">testWorkingDir</span>: <a href="index.html#TestWorkingDir" class="name-ref">TestWorkingDir</a><span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
+                <div class="doc-comment"><p>The directory that tests start in, relative paths in tests and <code>jvmOptions</code> are resolved from it.
+<code>module</code> (default): the root of the test module, like in Maven and Gradle.
+<code>project</code>: the root of the project, like in sbt when tests aren't forked.
+Test modules made with <code>asTest()</code> inherit it. Not used by Scala.js and Scala Native modules.</p></div>
               </div>
             </div>
           </li>
@@ -246,6 +279,36 @@ When unset, Deder uses IDE-friendly defaults for generated cross/versioned famil
               <div class="member-main">
                 <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">deps</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
                 <div class="doc-comment"><p>Dependencies to include when compiling/running the app</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="bomDeps" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#bomDeps">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">bomDeps</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
+                <div class="doc-comment"><p>BOMs (Maven &quot;bills of materials&quot;): lists of library versions that work together,
+e.g. &quot;org.springframework.boot:spring-boot-dependencies:3.5.0&quot;.
+Dependencies of this module can then leave out their version, and transitive dependencies get the BOM's version too.
+A version declared in <code>deps</code> wins over the BOM. If several BOMs list the same library, the first one wins.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="forcedVersions" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#forcedVersions">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">forcedVersions</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
+                <div class="doc-comment"><p>Library versions to use no matter what <code>deps</code>, <code>bomDeps</code> or other libraries ask for, e.g. &quot;org.yaml:snakeyaml:2.4&quot;.
+Useful to fix a vulnerable transitive dependency. They don't add the library to the classpath.
+They also apply to the modules that depend on this one; a module's own forced versions win.
+If a library is listed twice, the last one wins.</p></div>
               </div>
             </div>
           </li>
@@ -284,6 +347,19 @@ Deder hashes their contents, so replacing a JAR triggers a recompile. They are n
               </div>
               <div class="member-main">
                 <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">javacAnnotationProcessorDeps</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="javacAnnotationProcessorModuleDeps" class="anchor"> </div>
+            <div class="member inherited expandable hidden collapsed"><a class="member-selflink material-icons" href="#javacAnnotationProcessorModuleDeps">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="context"><a href="JavaModule.html" class="name-ref">JavaModule</a>.</span><span class="name-decl">javacAnnotationProcessorModuleDeps</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="JavaModule.html" class="name-ref">JavaModule</a>&gt;<span class="context"> (<a href="index.html" class="name-ref">ba.sake.deder.config.DederProject</a>)</span></div>
+                <div class="doc-comment"><p>Modules of this project to use as Java annotation processors or javac plugins, e.g. your own ErrorProne checks.
+Their dependencies are included. They are only used by the compiler: they don't go on the classpath of this module.</p></div>
               </div>
             </div>
           </li>
@@ -464,6 +540,20 @@ Server auto-provides <code>fmt</code>, <code>fmtCheck</code> (scalafmt) etc for 
             </div>
           </li>
           <li>
+            <div id="scalacPluginModuleDeps" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#scalacPluginModuleDeps">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">scalacPluginModuleDeps</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Listing.html" class="name-ref">Listing</a>&lt;<a href="JavaModule.html" class="name-ref">JavaModule</a>&gt;</div>
+                <div class="doc-comment"><p>Modules of this project to use as Scala compiler plugins. Their dependencies are included.
+They must have the same <code>scalaVersion</code> as this module, and the compiler in <code>compileOnlyDeps</code>.
+They are only used by the compiler: they don't go on the classpath of this module.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
             <div id="scalaSemanticdbVersion" class="anchor"> </div>
             <div class="member"><a class="member-selflink material-icons" href="#scalaSemanticdbVersion">link</a>
               <div class="member-left">
@@ -471,6 +561,18 @@ Server auto-provides <code>fmt</code>, <code>fmtCheck</code> (scalafmt) etc for 
               </div>
               <div class="member-main">
                 <div class="member-signature"><span class="name-decl">scalaSemanticdbVersion</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>?</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="zincOptions" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#zincOptions">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">zincOptions</span>: <a href="ZincOptions.html" class="name-ref">ZincOptions</a></div>
+                <div class="doc-comment"><p>Options for Zinc, the incremental compiler, e.g. <code>zincOptions { pipelining = true }</code>.</p></div>
               </div>
             </div>
           </li>

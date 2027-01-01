@@ -2,13 +2,13 @@
 <html lang="en-US">
   <head>
     <meta charset="UTF-8">
-    <title>PomSettings (ba.sake.deder.config/DederProject:0.28.0) • Pkldoc</title>
+    <title>PomSettings (ba.sake.deder.config/DederProject:0.29.0) • Pkldoc</title>
     <script src="../../../scripts/pkldoc.js" defer="defer"></script>
     <script type="module">
       import perPackageData from "../../../data/ba.sake.deder.config/_/DederProject/PomSettings.json" with { type: "json" }
-      import perPackageVersionData from "../../../data/ba.sake.deder.config/0.28.0/DederProject/PomSettings.json" with { type: "json" }
+      import perPackageVersionData from "../../../data/ba.sake.deder.config/0.29.0/DederProject/PomSettings.json" with { type: "json" }
 
-      runtimeData.knownVersions(perPackageData.knownVersions, "0.28.0");
+      runtimeData.knownVersions(perPackageData.knownVersions, "0.29.0");
       runtimeData.knownUsagesOrSubtypes("known-subtypes", perPackageVersionData.knownSubtypes);
       runtimeData.knownUsagesOrSubtypes("known-usages", perPackageVersionData.knownUsages);
             </script>
@@ -21,10 +21,10 @@
   </head>
   <body onload="onLoad()">
     <header>
-      <div id="search"><label for="search-input"><i id="search-icon" class="material-icons">search</i></label><input id="search-input" type="search" placeholder="Click or press 'S' to search this package" autocomplete="off" data-package-name="ba.sake.deder.config" data-package-version="0.28.0" data-package-url-prefix="../" data-module-name="ba.sake.deder.config.DederProject" data-class-name="PomSettings" data-root-url-prefix="../../../"></div>
+      <div id="search"><label for="search-input"><i id="search-icon" class="material-icons">search</i></label><input id="search-input" type="search" placeholder="Click or press 'S' to search this package" autocomplete="off" data-package-name="ba.sake.deder.config" data-package-version="0.29.0" data-package-url-prefix="../" data-module-name="ba.sake.deder.config.DederProject" data-class-name="PomSettings" data-root-url-prefix="../../../"></div>
     </header>
     <main><a class="declaration-parent-link" href="../index.html">ba.sake.deder.config</a> &gt; <a class="declaration-parent-link" href="index.html">ba.sake.deder.config.DederProject</a>
-      <h1 id="declaration-title">PomSettings<span id="declaration-version">0.28.0</span></h1>
+      <h1 id="declaration-title">PomSettings<span id="declaration-version">0.29.0</span></h1>
       <ul class="member-group-links">
         <li><a href="#_properties">Properties</a></li>
         <li><a href="#_methods">Methods</a></li>
@@ -145,6 +145,19 @@ If not provided, Deder will use a default semver versioning scheme based on git 
               </div>
               <div class="member-main">
                 <div class="member-signature"><span class="name-decl">scm</span>: <a href="PomScm.html" class="name-ref">PomScm</a>?</div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="versionScheme" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#versionScheme">link</a>
+              <div class="member-left">
+                <div class="member-modifiers"></div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">versionScheme</span>: <a href="index.html#VersionScheme" class="name-ref">VersionScheme</a>?</div>
+                <div class="doc-comment"><p>Which versions of this library are binary compatible, e.g. &quot;early-semver&quot;: 1.2.0 can replace 1.1.0, but 2.0.0 can't.
+sbt reads it from the POM, and fails when a build would get a version that isn't compatible with the one that a library needs.</p></div>
               </div>
             </div>
           </li>

@@ -2,13 +2,13 @@
 <html lang="en-US">
   <head>
     <meta charset="UTF-8">
-    <title>DederProject (ba.sake.deder.config:0.28.0) • Pkldoc</title>
+    <title>DederProject (ba.sake.deder.config:0.29.0) • Pkldoc</title>
     <script src="../../../scripts/pkldoc.js" defer="defer"></script>
     <script type="module">
       import perPackageData from "../../../data/ba.sake.deder.config/_/DederProject/index.json" with { type: "json" }
-      import perPackageVersionData from "../../../data/ba.sake.deder.config/0.28.0/DederProject/index.json" with { type: "json" }
+      import perPackageVersionData from "../../../data/ba.sake.deder.config/0.29.0/DederProject/index.json" with { type: "json" }
 
-      runtimeData.knownVersions(perPackageData.knownVersions, "0.28.0");
+      runtimeData.knownVersions(perPackageData.knownVersions, "0.29.0");
       runtimeData.knownUsagesOrSubtypes("known-subtypes", perPackageVersionData.knownSubtypes);
       runtimeData.knownUsagesOrSubtypes("known-usages", perPackageVersionData.knownUsages);
             </script>
@@ -21,10 +21,10 @@
   </head>
   <body onload="onLoad()">
     <header>
-      <div id="search"><label for="search-input"><i id="search-icon" class="material-icons">search</i></label><input id="search-input" type="search" placeholder="Click or press 'S' to search this package" autocomplete="off" data-package-name="ba.sake.deder.config" data-package-version="0.28.0" data-package-url-prefix="../" data-module-name="ba.sake.deder.config.DederProject" data-root-url-prefix="../../../"></div>
+      <div id="search"><label for="search-input"><i id="search-icon" class="material-icons">search</i></label><input id="search-input" type="search" placeholder="Click or press 'S' to search this package" autocomplete="off" data-package-name="ba.sake.deder.config" data-package-version="0.29.0" data-package-url-prefix="../" data-module-name="ba.sake.deder.config.DederProject" data-root-url-prefix="../../../"></div>
     </header>
     <main><a class="declaration-parent-link" href="../index.html">ba.sake.deder.config</a>
-      <h1 id="declaration-title">ba.sake.deder.config.DederProject<span id="declaration-version">0.28.0</span></h1>
+      <h1 id="declaration-title">ba.sake.deder.config.DederProject<span id="declaration-version">0.29.0</span></h1>
       <ul class="member-group-links">
         <li><a href="#_properties">Properties</a></li>
         <li><a href="#_methods">Methods</a></li>
@@ -36,7 +36,7 @@
         <div class="member-signature">module <span class="name-decl">ba.sake.deder.config.DederProject</span></div>
         <dl class="member-info">
           <dt class="">Module URI:</dt>
-          <dd><span class="import-uri">package://sake92.github.io/deder/pkl/config@0.28.0#/DederProject.pkl</span><i class="copy-uri-button material-icons">content_copy</i></dd>
+          <dd><span class="import-uri">package://sake92.github.io/deder/pkl/config@0.29.0#/DederProject.pkl</span><i class="copy-uri-button material-icons">content_copy</i></dd>
           <dt class="runtime-data hidden">Known subtypes in package:</dt>
           <dd id="known-subtypes" class="runtime-data hidden"></dd>
           <dt class="runtime-data hidden">Known usages in package:</dt>
@@ -198,12 +198,12 @@ Per-module <code>maxTestForks</code> is capped by this value.</p></div>
                 <div class="member-modifiers"></div>
               </div>
               <div class="member-main">
-                <div class="member-signature"><span class="name-decl">tools</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Mapping.html" class="name-ref">Mapping</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <a href="ServerTool.html" class="name-ref">ServerTool</a>&gt;</div>
+                <div class="member-signature"><span class="name-decl">tools</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Mapping.html" class="name-ref">Mapping</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>(validToolName(this)), <a href="ServerTool.html" class="name-ref">ServerTool</a>&gt;</div>
                 <div class="doc-comment"><p>Server-wide tools that can be launched via <code>deder tool &lt;name&gt; [args...]</code>.
 Tools run as long-lived subprocesses, independent of any module.
 Deder has built-in <code>tui</code> (terminal dashboard) and <code>webui</code> (web dashboard, <code>deder tool webui -- --port 8080</code>) tools,
 which ship in the server and read it over the Deder Tooling Protocol. A tool defined here with the same name
-replaces the built-in one.</p></div>
+replaces the built-in one. Names can't contain <code>/</code> or <code>\</code>.</p></div>
               </div>
             </div>
           </li>
@@ -357,6 +357,19 @@ path = rootModule.relativePathTo(module)
             </div>
           </li>
           <li>
+            <div id="validToolName()" class="anchor"> </div>
+            <div id="validToolName().value" class="anchor-param1"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#validToolName()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">validToolName</span>(<span class="param1">value</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Boolean.html" class="name-ref">Boolean</a></div>
+                <div class="doc-comment"><p>Validates a tool name: it is also used as a folder name.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
             <div id="validScalaVersion()" class="anchor"> </div>
             <div id="validScalaVersion().value" class="anchor-param1"> </div>
             <div class="member"><a class="member-selflink material-icons" href="#validScalaVersion()">link</a>
@@ -370,6 +383,19 @@ path = rootModule.relativePathTo(module)
             </div>
           </li>
           <li>
+            <div id="validMultiReleaseVersion()" class="anchor"> </div>
+            <div id="validMultiReleaseVersion().value" class="anchor-param1"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#validMultiReleaseVersion()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">validMultiReleaseVersion</span>(<span class="param1">value</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Boolean.html" class="name-ref">Boolean</a></div>
+                <div class="doc-comment"><p>Validates a Java version in <code>multiReleaseSources</code>: the JVM supports multi-release JARs since Java 9.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
             <div id="resolveLayout()" class="anchor"> </div>
             <div id="resolveLayout().layout" class="anchor-param1"> </div>
             <div id="resolveLayout().lang" class="anchor-param2"> </div>
@@ -379,6 +405,20 @@ path = rootModule.relativePathTo(module)
               </div>
               <div class="member-main">
                 <div class="member-signature"><span class="name-decl">resolveLayout</span>(<span class="param1">layout</span>: <a href="index.html#DirLayout" class="name-ref">DirLayout</a>, <span class="param2">lang</span>: <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>): <span class="name-ref">LayoutConfig</span></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="multiReleaseSourcesOf()" class="anchor"> </div>
+            <div id="multiReleaseSourcesOf()._template" class="anchor-param1"> </div>
+            <div id="multiReleaseSourcesOf().cfg" class="anchor-param2"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#multiReleaseSourcesOf()">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">function </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><span class="name-decl">multiReleaseSourcesOf</span>(<span class="param1">_template</span>: <a href="JavaModule.html" class="name-ref">JavaModule</a>, <span class="param2">cfg</span>: <span class="name-ref">LayoutConfig</span>): <a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/Mapping.html" class="name-ref">Mapping</a>&lt;<a href="https://pkl-lang.org/package-docs/pkl/0.33.2/base/String.html" class="name-ref">String</a>, <a href="MultiReleaseSources.html" class="name-ref">MultiReleaseSources</a>&gt;</div>
+                <div class="doc-comment"><p>Fills in the layout's directories for the Java versions that don't set their <code>sources</code>.</p></div>
               </div>
             </div>
           </li>
@@ -585,6 +625,7 @@ Requires <code>BasicAuthCredentials</code> (username, password) in <code>~/.dede
               </div>
               <div class="member-main">
                 <div class="member-signature"><a href="PomDeveloper.html" class="name-decl">PomDeveloper</a></div>
+                <div class="doc-comment"><p>All properties are optional, like in Maven.</p></div>
               </div>
             </div>
           </li>
@@ -644,6 +685,30 @@ Requires <code>BasicAuthCredentials</code> (username, password) in <code>~/.dede
             </div>
           </li>
           <li>
+            <div id="ZincOptions" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#ZincOptions">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="ZincOptions.html" class="name-decl">ZincOptions</a></div>
+                <div class="doc-comment"><p>Options for Zinc, the incremental compiler.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="MultiReleaseSources" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#MultiReleaseSources">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="MultiReleaseSources.html" class="name-decl">MultiReleaseSources</a></div>
+                <div class="doc-comment"><p>Java sources of a multi-release JAR for one Java version.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
             <div id="MvnApp" class="anchor"> </div>
             <div class="member with-page-link"><a class="member-selflink material-icons" href="#MvnApp">link</a>
               <div class="member-left">
@@ -684,6 +749,21 @@ Requires <code>BasicAuthCredentials</code> (username, password) in <code>~/.dede
               </div>
               <div class="member-main">
                 <div class="member-signature"><a href="JavaTestModule.html" class="name-decl">JavaTestModule</a> extends <a href="JavaModule.html" class="name-ref">JavaModule</a></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="BomModule" class="anchor"> </div>
+            <div class="member with-page-link"><a class="member-selflink material-icons" href="#BomModule">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">class </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="BomModule.html" class="name-decl">BomModule</a> extends <a href="JavaModule.html" class="name-ref">JavaModule</a></div>
+                <div class="doc-comment"><p>A BOM (Maven &quot;bill of materials&quot;) to publish: a POM with the versions of this project's modules.
+Users add it to their <code>bomDeps</code> (or import it in Maven and Gradle) and leave out the versions of the modules it lists.
+It has no code, so it publishes only a POM. <code>deps</code> and <code>moduleDeps</code> are not allowed.
+<code>forcedVersions</code> adds versions of other libraries to it, and <code>bomDeps</code> imports other BOMs.</p></div>
               </div>
             </div>
           </li>
@@ -908,6 +988,18 @@ dependencies between Java and Scala sources in the same module.</p></div>
             </div>
           </li>
           <li>
+            <div id="TestWorkingDir" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#TestWorkingDir">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#TestWorkingDir" class="name-decl">TestWorkingDir</a> = &quot;module&quot;|&quot;project&quot;</div>
+                <div class="doc-comment"><p>The directory that tests start in: the root of their module, or the root of the project.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
             <div id="DirLayout" class="anchor"> </div>
             <div class="member"><a class="member-selflink material-icons" href="#DirLayout">link</a>
               <div class="member-left">
@@ -918,6 +1010,18 @@ dependencies between Java and Scala sources in the same module.</p></div>
                 <div class="doc-comment"><p>Controls source/resource directory layout convention.
 <code>default</code> — Deder's own convention: sources and resources at module root level.
 <code>maven</code> — Maven/SBT/Gradle convention: sources under <code>src/main/&lt;lang&gt;/</code> and <code>src/test/&lt;lang&gt;/</code>.</p></div>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div id="VersionScheme" class="anchor"> </div>
+            <div class="member"><a class="member-selflink material-icons" href="#VersionScheme">link</a>
+              <div class="member-left">
+                <div class="member-modifiers">typealias </div>
+              </div>
+              <div class="member-main">
+                <div class="member-signature"><a href="index.html#VersionScheme" class="name-decl">VersionScheme</a> = &quot;early-semver&quot;|&quot;semver-spec&quot;|&quot;pvp&quot;|&quot;strict&quot;|&quot;always&quot;</div>
+                <div class="doc-comment"><p>How the versions of a library say if they are binary compatible, <code>versionScheme</code> in sbt.</p></div>
               </div>
             </div>
           </li>
