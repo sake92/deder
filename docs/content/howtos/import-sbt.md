@@ -42,6 +42,7 @@ deder exec -t test
 | `compileOrder` | `compileOrder`, in modules with both Java and Scala sources |
 | `Test / javaOptions`, if the tests are forked | `jvmOptions` of the test module |
 | tests that aren't forked, which is the default | `testWorkingDir = "project"`, because sbt runs them in the root of the build |
+| `Test / baseDirectory` set to the root of the build, for forked tests | `testWorkingDir = "project"` |
 | `Test / skip := true` | the test module is left out, unless other modules depend on it |
 | `scalaJSLinkerConfig` | `moduleKind` |
 | `nativeConfig` | `multithreading`, `gc`, `mode`, `lto` |

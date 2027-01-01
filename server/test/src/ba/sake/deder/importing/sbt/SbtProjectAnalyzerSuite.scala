@@ -705,6 +705,18 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(options(fork = false, "-Dx=1"), (Seq.empty, true))
     }
 
+    test("forked tests run in the directory that the build sets") {
+        def runInProjectRoot(directory: Option[os.Path]) = {
+            val pe = baseModule("core", (os.pwd / "core").toString, "core")
+            val payload = pe.payload.copy(testFork = true, testBaseDirectory = directory.map(_.toString))
+            val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(pe.copy(payload = payload)))
+            build.moduleGroups.head.jvmModule.testsRunInProjectRoot
+        }
+        assertEquals(runInProjectRoot(Some(os.pwd)), true)
+        assertEquals(runInProjectRoot(Some(os.pwd / "core")), false)
+        assertEquals(runInProjectRoot(None), false)
+    }
+
     test("sbt plugins are left out with a warning") {
         val warnings = Seq.newBuilder[String]
         val logger = ServerNotificationsLogger {

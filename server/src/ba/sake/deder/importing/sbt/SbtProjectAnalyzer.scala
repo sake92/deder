@@ -355,7 +355,7 @@ class SbtProjectAnalyzer(
       platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
       compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
       testJvmOptions = testJvmOptions(pe),
-      testsRunInProjectRoot = !pe.testFork,
+      testsRunInProjectRoot = !pe.testFork || pe.testBaseDirectory.exists(os.Path(_) == os.pwd),
       isTestSkipped = pe.testSkip,
       // sbt can publish every project by default, also applications. Maven Central needs a license.
       isPublished = publish.exists(_.licenses.nonEmpty),
