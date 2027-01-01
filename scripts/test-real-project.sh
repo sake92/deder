@@ -62,8 +62,9 @@ deder() { java -jar "$client" "$@"; }
 trap 'deder shutdown > /dev/null 2>&1 || true' EXIT
 
 echo "=== Import"
-# the same build on every machine: some sbt builds use the number of CPUs in compiler options,
-# or make warnings errors on GitHub Actions
+# Some builds have other options in CI (Pekko, Cats Effect), or use the number of CPUs in them (Cats Effect), but the
+# stored build should be the one that users get, and the same on every machine.
+# The server runs the original build tool, and this command starts it. Later ones start it again, with CI.
 (
     unset CI GITHUB_ACTIONS
     export SBT_OPTS="${SBT_OPTS:-} -XX:ActiveProcessorCount=4"

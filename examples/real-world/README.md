@@ -27,6 +27,7 @@ plugin sets isn't counted, although the imported build has it.
 | [scalachess](scalachess/deder.pkl) | sbt | 86 | 198 |
 | [Ox](ox/deder.pkl) | sbt | 202 | 372 |
 | [lila](lila/deder.pkl) | sbt | 641 | 2224 |
+| [Pekko](pekko/deder.pkl) | sbt | 3808 | 5073 |
 | [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 107 |
 | [Cats Effect](cats-effect/deder.pkl) | sbt | 1223 | 1965 |
 
@@ -49,7 +50,9 @@ How many tests pass in Deder, and in the original build on the same commit, both
 | scalachess | 1155 | 1155 | 100% | |
 | Ox | 1974 | 2018 | 97.8% | 3 suites that are sensitive to timing |
 | lila | 606 | 606 | 100% | |
+| Pekko | 2188 | not counted | | only the tests of `actor-tests` run, on Scala 2.13, without a suite that needs Docker. All modules are compiled |
 | GitBucket | 292 | 440 | 66.4% | suites that need Docker or the packaged web app |
+| Cats Effect | 4700 | 4725 | 99.5% | the 25 tests of `ioapp-tests`: the import leaves out their directory, which is outside of the module. Only the JVM tests on Scala 3 run, all modules are compiled |
 
 The suites and modules that are left out on purpose, and why, are in `real-projects.yaml`. Maven can run the same tests more
 than once with other options, and the import sets up only the first run. In a few projects Deder also runs some tests
@@ -86,9 +89,10 @@ The import sets up Scala.js, Scala Native and cross-building. **The other plugin
 | scalachess | 3 of 4 | JMH, scalafix, scalafmt | snapshot4s |
 | Ox | 4 of 4 | Scala Native, mdoc, MiMa, assembly | |
 | lila | 4 of 4 | Play routes, native packager, scalafix, scalafmt | |
+| Pekko | 8 of 17 | JMH, scalafix, scalafmt, Java formatter, license headers, MiMa, assembly, API docs of all modules | OSGi, Paradox, Boilerplate, multi-JVM tests, license report, SBOM, BOM, source archives, dependency check (`sbt-depend-walker`) |
 | GitBucket | 5 of 7 | Twirl, scoverage, scalafmt, assembly, PGP signing | license report, WAR packaging |
 | Cats Effect | 12 of 13 | Scala.js, Scala Native, cross-building, MiMa, JMH, mdoc, build info, license headers, scalafix, scalafmt, Java formatter, GraalVM native image | tests in browsers (Selenium) |
-| **sbt projects** | **32 of 37** | | |
+| **sbt projects** | **40 of 54** | | |
 | **Maven projects** | **19 of 68** | | |
 
 ## Update a build
