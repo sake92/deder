@@ -47,16 +47,16 @@ class SbtProjectAnalyzerSuite extends FunSuite {
             id = id,
             base = base,
             name = name,
-            javacOptions = javacOptions,
             scalaVersion = scalaVersion,
-            scalacOptions = scalacOptions,
+            configurations = Seq(
+                ConfigurationExport("compile", javacOptions = javacOptions, scalacOptions = scalacOptions,
+                    sourceDirs = sourceDirs, resourceDirs = resourceDirs),
+                ConfigurationExport("test", isTest = true, javacOptions = javacOptions, scalacOptions = scalacOptions,
+                    sourceDirs = testSourceDirs, resourceDirs = testResourceDirs),
+            ),
             interProjectDependencies = interProjectDeps,
             externalDependencies = externalDeps,
             repositories = repositories,
-            sourceDirs = sourceDirs,
-            testSourceDirs = testSourceDirs,
-            resourceDirs = resourceDirs,
-            testResourceDirs = testResourceDirs,
             plugins = plugins,
             organization = "com.example",
             artifactName = name,
@@ -636,8 +636,8 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         withDirs(Seq(root / "app/one", root / "app/src/main/scala", root / "app/src/test/scala")) {
             val pe = baseModule("app", (root / "app/one").toString, "app",
                 sourceDirs = Seq("app/one/src/main/scala", "app/src/main/scala", "app/missing/src").map(d => (root / os.SubPath(d)).toString))
-            val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(pe.copy(payload = pe.payload.copy(
-                testSourceDirs = Seq((root / "app/src/test/scala").toString)))))
+            val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(pe.withTest(_.copy(
+                sourceDirs = Seq((root / "app/src/test/scala").toString)))))
             val module = build.moduleGroups.head.jvmModule
             assertEquals(module.sources, Seq("../src/main/scala"))
             assertEquals(module.testSources, Seq("../src/test/scala"))
@@ -682,7 +682,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
             files.foreach(f => os.write.over(root / name / os.SubPath(f), "", createFolders = true))
             def dirs(scope: String) = Seq("scala", "java").map(d => (root / name / "src" / scope / d).toString)
             val pe = baseModule(name, (root / name).toString, name, sourceDirs = dirs("main"), testSourceDirs = dirs("test"))
-            SbtProjectAnalyzer.compileOrder(pe.payload.copy(compileOrder = compileOrder))
+            SbtProjectAnalyzer.compileOrder(pe.withMain(_.copy(compileOrder = compileOrder)).payload)
         }
         assertEquals(order("scala", "Mixed", "src/main/scala/A.scala", "src/test/java/B.java"), None)
         assertEquals(order("both", "Mixed", "src/main/scala/A.scala", "src/main/java/B.java"), Some("mixed"))
@@ -695,7 +695,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         def imported(options: Seq[String], testOptions: Seq[String]) = {
             val pe = baseModule("core", (os.pwd / "core").toString, "core")
             val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(
-                pe.copy(payload = pe.payload.copy(scalacOptions = options, testScalacOptions = Some(testOptions)))))
+                pe.withMain(_.copy(scalacOptions = options)).withTest(_.copy(scalacOptions = testOptions))))
             val module = build.moduleGroups.head.jvmModule
             (module.pipelining, module.scalacOptions, module.testScalacOptions.getOrElse(module.scalacOptions))
         }
@@ -709,7 +709,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         def options(fork: Boolean, options: String*) = {
             val pe = baseModule("core", (os.pwd / "core").toString, "core")
             val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(
-                pe.copy(payload = pe.payload.copy(testFork = fork, testJavaOptions = options))))
+                pe.withTest(_.copy(fork = fork, javaOptions = options))))
             val module = build.moduleGroups.head.jvmModule
             (module.testJvmOptions, module.testsRunInProjectRoot)
         }
@@ -721,8 +721,8 @@ class SbtProjectAnalyzerSuite extends FunSuite {
     test("forked tests run in the directory that the build sets") {
         def runInProjectRoot(directory: Option[os.Path]) = {
             val pe = baseModule("core", (os.pwd / "core").toString, "core")
-            val payload = pe.payload.copy(testFork = true, testBaseDirectory = directory.map(_.toString))
-            val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(pe.copy(payload = payload)))
+            val forked = pe.withTest(_.copy(fork = true, baseDirectory = directory.map(_.toString)))
+            val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(forked))
             build.moduleGroups.head.jvmModule.testsRunInProjectRoot
         }
         assertEquals(runInProjectRoot(Some(os.pwd)), true)
@@ -750,7 +750,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
             val managed = root / "target" / name / os.SubPath(dir)
             os.write(managed / "Gen.scala", name, createFolders = true)
             val pe = baseModule(name, root.toString, name)
-            GeneratedSources.Group(name, root, Seq(pe.copy(payload = pe.payload.copy(
+            GeneratedSources.Group(name, root, Seq(pe.withMain(_.copy(
                 managedSourceDirs = Seq(managed.toString), managedSources = Seq((managed / "Gen.scala").toString)))))
         }
         def targets(groups: GeneratedSources.Group*) =
@@ -805,7 +805,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         val managed = root / "target/resource_managed/main"
         os.write(managed / "i18n/en.ser", Array[Byte](-1, 0, 1), createFolders = true)
         val pe = baseModule("core", root.toString, "core")
-        val plan = GeneratedSources.plan(Seq(GeneratedSources.Group("core", root, Seq(pe.copy(payload = pe.payload.copy(
+        val plan = GeneratedSources.plan(Seq(GeneratedSources.Group("core", root, Seq(pe.withMain(_.copy(
             managedResourceDirs = Seq(managed.toString), managedResources = Seq((managed / "i18n/en.ser").toString)))))))
         val dir = root / "resources_generated/main"
         assertEquals(plan.dirs, Map(GeneratedSources.Key("core", "3.3.5", isTest = false, isResource = true) -> dir))
@@ -819,7 +819,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
                 val managed = root / s"p$i" / "target/resource_managed/main"
                 os.write(managed / "app.properties", content, createFolders = true)
                 val pe = baseModule(s"p$i", (root / s"p$i").toString, "app")
-                pe.copy(payload = pe.payload.copy(managedResourceDirs = Seq(managed.toString),
+                pe.withMain(_.copy(managedResourceDirs = Seq(managed.toString),
                     managedResources = Seq((managed / "app.properties").toString)))
             }
             GeneratedSources.plan(Seq(GeneratedSources.Group("app", root, exports))).dirs.values.toSet.size
@@ -920,7 +920,7 @@ class SbtProjectAnalyzerSuite extends FunSuite {
             val managed = base / "target" / version / "src_managed/main"
             os.write(managed / "x/Gen.scala", content, createFolders = true)
             val pe = baseModule(s"core$platform", base.toString, "core", version)
-            pe.copy(payload = pe.payload.copy(
+            pe.withMain(_.copy(
                 managedSourceDirs = Seq(managed.toString), managedSources = Seq((managed / "x/Gen.scala").toString)))
         }
         def plan(projects: ExportedProjectExportFile*) = GeneratedSources.plan(Seq(GeneratedSources.Group("core", root / "core", projects)))

@@ -308,10 +308,10 @@ class SbtProjectAnalyzer(
 
     val sourceRelBase = SbtProjectAnalyzer.sourceBase(layout, os.Path(pe.base))
 
-    val filteredSources = SbtProjectAnalyzer.filterManagedDirs(pe.sourceDirs)
-    val filteredTestSources = SbtProjectAnalyzer.filterManagedDirs(pe.testSourceDirs)
-    val filteredResources = SbtProjectAnalyzer.filterManagedDirs(pe.resourceDirs)
-    val filteredTestResources = SbtProjectAnalyzer.filterManagedDirs(pe.testResourceDirs)
+    val filteredSources = SbtProjectAnalyzer.filterManagedDirs(pe.main.sourceDirs)
+    val filteredTestSources = SbtProjectAnalyzer.filterManagedDirs(pe.test.sourceDirs)
+    val filteredResources = SbtProjectAnalyzer.filterManagedDirs(pe.main.resourceDirs)
+    val filteredTestResources = SbtProjectAnalyzer.filterManagedDirs(pe.test.resourceDirs)
 
     val outsideDirs = (filteredSources ++ filteredTestSources ++ filteredResources ++ filteredTestResources)
       .map(os.Path(_, os.Path(pe.base)))
@@ -338,8 +338,8 @@ class SbtProjectAnalyzer(
 
     val moduleDef = ModuleDef(
       scalaVersion = pe.scalaVersion,
-      scalacOptions = SbtProjectAnalyzer.importedScalacOptions(pe.scalacOptions),
-      javacOptions = pe.javacOptions,
+      scalacOptions = SbtProjectAnalyzer.importedScalacOptions(pe.main.scalacOptions),
+      javacOptions = pe.main.javacOptions,
       deps = compileDeps,
       scalacPluginDeps = pluginDeps,
       testScalacPluginDeps = testPluginDeps,
@@ -355,16 +355,16 @@ class SbtProjectAnalyzer(
       testResources = finalTestResourceDirs,
       compileOnlyDeps = providedDeps.map(toDepDef(_, pe.scalaVersion)).distinct,
       annotationProcessorDeps = annotationProcessors.map(toDepDef(_, pe.scalaVersion)).distinct,
-      semanticdbEnabled = pe.semanticdbEnabled,
+      semanticdbEnabled = pe.main.semanticdbEnabled,
       // sbt adds it to projects with `exportPipelining`, by default those with `usePipelining`
-      pipelining = pe.scalacOptions.contains(SbtProjectAnalyzer.PickleWriteOption),
-      testScalacOptions = pe.testScalacOptions.map(SbtProjectAnalyzer.importedScalacOptions),
-      testJavacOptions = pe.testJavacOptions,
+      pipelining = pe.main.scalacOptions.contains(SbtProjectAnalyzer.PickleWriteOption),
+      testScalacOptions = Some(SbtProjectAnalyzer.importedScalacOptions(pe.test.scalacOptions)),
+      testJavacOptions = Some(pe.test.javacOptions),
       platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
       compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
       testJvmOptions = testJvmOptions(pe),
-      testsRunInProjectRoot = !pe.testFork || pe.testBaseDirectory.exists(os.Path(_) == os.pwd),
-      isTestSkipped = pe.testSkip,
+      testsRunInProjectRoot = !pe.test.fork || pe.test.baseDirectory.exists(os.Path(_) == os.pwd),
+      isTestSkipped = pe.test.skip,
       // sbt can publish every project by default, also applications. Maven Central needs a license.
       isPublished = publish.exists(_.licenses.nonEmpty),
       automaticModuleName = pe.automaticModuleName
@@ -374,7 +374,7 @@ class SbtProjectAnalyzer(
 
   /** sbt ignores `javaOptions` if it doesn't fork the tests. Paths in this checkout would only work on this machine. */
   private def testJvmOptions(pe: ExportedProjectExportFile): Seq[String] = {
-    val options = if pe.testFork then pe.testJavaOptions else Seq.empty
+    val options = if pe.test.fork then pe.test.javaOptions else Seq.empty
     // can be a whole classpath
     def shortened(option: String) = if option.length > 80 then s"${option.take(80)}..." else option
     val (local, portable) = options.partition(_.contains(os.pwd.toString))
@@ -592,8 +592,8 @@ class SbtProjectAnalyzer(
     def dirContainsAnyFile(dir: os.Path, filePredicate: os.Path => Boolean): Boolean =
       os.walk.stream(dir).exists(path => os.isFile(path) && filePredicate(path))
 
-    val sourceLikeDirs = (pe.sourceDirs ++ pe.testSourceDirs).flatMap(resolveDir)
-    val resourceDirs = (pe.resourceDirs ++ pe.testResourceDirs).flatMap(resolveDir)
+    val sourceLikeDirs = (pe.main.sourceDirs ++ pe.test.sourceDirs).flatMap(resolveDir)
+    val resourceDirs = (pe.main.resourceDirs ++ pe.test.resourceDirs).flatMap(resolveDir)
 
     val hasSourceFile = sourceLikeDirs.exists(dir =>
       dirContainsAnyFile(dir, path => path.ext == "scala" || path.ext == "java")
@@ -847,15 +847,15 @@ object SbtProjectAnalyzer {
   }
 
   private[sbt] def compileOrder(pe: ProjectExport): Option[String] = {
-    def hasBoth(dirs: Seq[String], managed: Seq[String]) = {
-      val files = dirs.map(os.Path(_)).filter(os.isDir(_)).iterator.flatMap(os.walk(_)).map(_.ext) ++
-        managed.iterator.map(os.Path(_).ext)
+    def hasBoth(configuration: ConfigurationExport) = {
+      val files = configuration.sourceDirs.map(os.Path(_)).filter(os.isDir(_)).iterator.flatMap(os.walk(_)).map(_.ext) ++
+        configuration.managedSources.iterator.map(os.Path(_).ext)
       val extensions = files.filter(Set("java", "scala").contains).toSet
       extensions.size == 2
     }
     Map("Mixed" -> "mixed", "ScalaThenJava" -> "scala-then-java")
-      .get(pe.compileOrder)
-      .filter(_ => hasBoth(pe.sourceDirs, pe.managedSources) || hasBoth(pe.testSourceDirs, pe.testManagedSources))
+      .get(pe.main.compileOrder)
+      .filter(_ => hasBoth(pe.main) || hasBoth(pe.test))
   }
 
   def shouldRelativizeToCrossRoot(layout: DederProject.DirLayout, moduleBaseLastSegment: String): Boolean = {
