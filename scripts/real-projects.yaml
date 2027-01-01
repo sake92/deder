@@ -148,7 +148,7 @@ guava:
   repo: google/guava
   buildTool: maven
   commit: 99277fa333cc151bdb03a66b27da27ed53a3ecb7
-  minTests: 1450000
+  minTests: 1474000
   originalTest: [package -Dmaven.javadoc.skip=true] # guava-gwt needs the source JARs of the others
 
 netty:
