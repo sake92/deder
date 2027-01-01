@@ -57,6 +57,8 @@ If something behaves differently than in sbt, see [Coming from sbt](/howtos/comi
 ## What to do yourself
 
 - **`mainClass`, and `javaOptions` for running the app** can't be imported: set `mainClass` and `jvmOptions`. The import warns if the build uses them.
+- **Other configurations than `Compile` and `Test`**, e.g. `IntegrationTest` or `config("benchmark")`: add a module for their sources.
+  The import warns about those that have a directory like `src/it` or `src/benchmark`.
 - **Other Scala.js and Scala Native options**, e.g. `withESFeatures` or `withLinkingOptions`: set them in the module's template.
   The import warns about those of `nativeConfig`.
 - **Generated sources and resources** are copied to `src_generated` and `resources_generated` directories, and won't change

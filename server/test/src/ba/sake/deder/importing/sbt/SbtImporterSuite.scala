@@ -1,6 +1,7 @@
 package ba.sake.deder.importing.sbt
 
 import ba.sake.deder.core.ServerNotificationsLogger
+import ba.sake.tupson.parseJson
 import munit.FunSuite
 
 class SbtImporterSuite extends FunSuite {
@@ -344,7 +345,7 @@ class SbtImporterSuite extends FunSuite {
     os.write.append(root / "build.sbt", "Test / javaOptions += \"-Dx=1\"\n")
     assertEquals(SbtImporter.unmappedSettingsWarning(root), None)
     os.write.append(root / "build.sbt", "run / javaOptions ++= Seq(\"-Xmx1g\")\n")
-    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`javaOptions`")))
+    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("sets `run / javaOptions`, which")))
     assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("mainClass")))
     os.write(root / "project/Build.scala", "Compile / mainClass := Some(\"x.Main\")\n", createFolders = true)
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`mainClass` and `jvmOptions`")))
@@ -352,6 +353,36 @@ class SbtImporterSuite extends FunSuite {
     assert(!clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("ultithreading")))
     os.write.append(root / "build.sbt", "nativeConfig ~= {\n  _.withLinkingOptions(Seq(\"-lz\"))\n}\n")
     assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`nativeLinkingOptions`")))
+  }
+
+  test("warns about configurations whose sources aren't imported, instead of about their settings") {
+    val root = os.temp.dir()
+    os.write(
+      root / "build.sbt",
+      """lazy val Benchmark = config("benchmark") extend Test
+        |lazy val Docs = config("docs")
+        |lazy val app = project.configs(Benchmark, IntegrationTest).settings(
+        |  Test / javaOptions ++= opts,
+        |  Benchmark / javaOptions ++= opts
+        |)
+        |""".stripMargin
+    )
+    os.write(root / "app/src/benchmark/scala/B.scala", "object B", createFolders = true)
+    os.write(root / "app/src/it/scala/I.scala", "object I", createFolders = true)
+    def warnings(testSourceDirs: String*) = {
+      val project = projectExportJson("app", (root / "app").toString, "3.3.4").parseJson[ProjectExport].copy(sourceDirs = Seq.empty, testSourceDirs = testSourceDirs.map(d => (root / os.SubPath(d)).toString))
+      val configurations = SbtImporter.unmappedConfigurations(root, Seq(project))
+      SbtImporter.unmappedSettingsWarning(root, configurations).toSeq ++
+        configurations.map(SbtImporter.unmappedConfigurationWarning(root, _))
+    }
+    def warning(name: String) =
+      s"The sbt configuration `$name` can't be imported, so `app/src/$name` isn't in the build. Add a module for it in deder.pkl yourself."
+    assertEquals(warnings("app/src/test/scala"), Seq(warning("benchmark"), warning("it")))
+    // the build adds the directory to its tests
+    assertEquals(warnings("app/src/test/scala", "app/src/it/scala"), Seq(warning("benchmark")))
+    // without own sources
+    os.remove.all(root / "app/src/benchmark")
+    assert(clue(warnings("app/src/test/scala")).exists(_.contains("sets `Benchmark / javaOptions`, which")))
   }
 
   test("warns about filters of source files, not of others") {
