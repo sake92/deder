@@ -7,6 +7,8 @@
 # excludeModules: modules whose tests to leave out, and why
 # retryFailed:    why to run the failed tests again
 # linuxNames:     what the build chooses by operating system, and its name on Linux, which the stored build has
+# originalTest:   arguments of Maven or sbt that run the tests in the original build, if not `test`. One run for each,
+#                 for ./scripts/count-original-tests.rb
 # tweaks:         edits after the import, for what it can't do (yet). Each has a `file` and `why`, and either
 #                 `replace` and `with`, or `append`. The run fails when the text to replace isn't there exactly once,
 #                 so that tweaks which aren't needed anymore are removed.
@@ -42,6 +44,7 @@ scala-parser-combinators:
   buildTool: sbt
   commit: c76c27e9578f6383d59ff781e43c565b537c4b8c
   minTests: 630
+  originalTest: ["++2.12.21 test", "++2.13.18 test", "++3.3.9 test"]
 
 scalachess:
   repo: lichess-org/scalachess
@@ -128,6 +131,7 @@ gson:
   buildTool: maven
   commit: e44a74aa314719656369f5f6773fe0d358f8a8cd
   minTests: 4900
+  originalTest: [package] # test-jpms needs the JAR of gson
   excludeModules:
     test-jpms-test: checks that the tests run as a Java module, but Deder runs them on the classpath
   excludeSuites:
@@ -145,12 +149,15 @@ guava:
   buildTool: maven
   commit: 99277fa333cc151bdb03a66b27da27ed53a3ecb7
   minTests: 1450000
+  originalTest: [package -Dmaven.javadoc.skip=true] # guava-gwt needs the source JARs of the others
 
 netty:
   repo: netty/netty
   buildTool: maven
   commit: 715c7f8642ee1ba1093f313abec27813b4fb77f7
   minTests: 25000
+  # `package` because modules use each other's JARs. The skipped ones are external programs, not JUnit tests.
+  originalTest: ["package -DskipH3Spec=true -DskipAutobahnTestsuite=true -DskipHttp2Testsuite=true"]
   testModules:
     # the others test sockets, native libraries or JAR contents
     netty-common-test: fast, needs no network

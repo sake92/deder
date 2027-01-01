@@ -1,0 +1,57 @@
+name: Original tests
+
+# Counts the tests that real projects run with their own Maven or sbt build, for examples/real-world/README.md.
+# Started manually, after changing a `commit` in real-projects.yaml.
+
+on:
+  workflow_dispatch:
+    inputs:
+      projects:
+        description: 'Only these projects, separated by spaces'
+
+permissions:
+  contents: read
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    outputs:
+      projects: ${{ steps.projects.outputs.names }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select the projects
+        id: projects
+        env:
+          ONLY: ${{ inputs.projects }}
+        run: |
+          if [[ -n "$ONLY" ]]; then
+            names=$(ruby scripts/select-real-projects.rb --only "$ONLY")
+          else
+            names=$(ruby scripts/select-real-projects.rb)
+          fi
+          echo "names=$names" | tee -a "$GITHUB_OUTPUT"
+
+  count:
+    name: ${{ matrix.project }}
+    needs: [select]
+    runs-on: ubuntu-latest
+    timeout-minutes: 180 # Netty's tests are slow
+    strategy:
+      fail-fast: false
+      matrix:
+        project: ${{ fromJSON(needs.select.outputs.projects) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: '25' # the same as in real-projects.yaml
+      - uses: sbt/setup-sbt@v1
+        with:
+          sbt-runner-version: 1.12.11
+          disk-cache: false # the tests must run, not come from a cache
+      - name: Install what Netty's native code needs
+        if: matrix.project == 'netty'
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool make cmake ninja-build cargo
+      - name: Count the tests
+        run: ruby scripts/count-original-tests.rb ${{ matrix.project }}
