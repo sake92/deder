@@ -84,6 +84,7 @@ local const examples = new CreateCrossModules {
   id = "examples"
   layout = "sbt"
   template = (commonTemplate) {
+    mainClass = "VirtualThreadsNativeJvmBenchmark"
     moduleDeps {
       core.jvm
     }

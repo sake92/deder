@@ -1680,6 +1680,70 @@ local const pekko_actor_testsModules = projectScalaVersions
     }.get.all
   ).flatten()
 
+local const pekko_actor_tests_TestJdk21_2_13_18 = (pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-2.13.18")) {
+  id = "pekko_actor_tests-jvm-TestJdk21-2.13.18"
+  scalacOptions = new Listing {
+    "-encoding"
+    "UTF-8"
+    "-feature"
+    "-unchecked"
+    "-Xlog-reflective-calls"
+    "-language:higherKinds"
+    "-Wunused:imports"
+    "-release"
+    "25"
+  }
+  javacOptions = new Listing {
+    "-encoding"
+    "UTF-8"
+    "-Xlint:unchecked"
+    "--release"
+    "25"
+  }
+  sources = new Listing {
+    "src/test/scala-jdk21-only"
+    "src/test/java-jdk21-only"
+  }
+  resources = new Listing {}
+  deps = new Listing {}
+  moduleDeps = new Listing {
+    pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-2.13.18")
+    pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-2.13.18")
+  }
+}
+
+local const pekko_actor_tests_TestJdk21_3_3_9 = (pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-3.3.9")) {
+  id = "pekko_actor_tests-jvm-TestJdk21-3.3.9"
+  scalacOptions = new Listing {
+    "-encoding"
+    "UTF-8"
+    "-feature"
+    "-unchecked"
+    "-language:higherKinds"
+    "-Wunused:imports"
+    "-Yfuture-lazy-vals"
+    "-release"
+    "25"
+  }
+  javacOptions = new Listing {
+    "-encoding"
+    "UTF-8"
+    "-Xlint:unchecked"
+    "--release"
+    "25"
+  }
+  sources = new Listing {
+    "src/test/scala-jdk21-only"
+    "src/test/java-jdk21-only"
+  }
+  resources = new Listing {}
+  deps = new Listing {}
+  moduleDeps = new Listing {
+    pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-3.3.9")
+    pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-3.3.9")
+  }
+}
+
 local const pekko_persistenceModules = projectScalaVersions
   .map((sv) ->
     new CreateScalaModules {
@@ -5088,6 +5152,8 @@ modules {
   ...pekko_streamModules
   ...pekko_actor_typedModules
   ...pekko_actor_testsModules
+  pekko_actor_tests_TestJdk21_2_13_18
+  pekko_actor_tests_TestJdk21_3_3_9
   ...pekko_persistenceModules
   ...pekko_stream_tests_tckModules
   ...pekko_stream_testsModules

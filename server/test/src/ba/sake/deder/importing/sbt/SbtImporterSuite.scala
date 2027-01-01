@@ -340,53 +340,34 @@ class SbtImporterSuite extends FunSuite {
 
   test("warns about settings that can't be imported") {
     val root = os.temp.dir()
-    os.write(root / "build.sbt", "name := \"mainClass\"\n// mainClass := None\n")
+    def warning(hasMainClass: Boolean = false) = SbtImporter.unmappedSettingsWarning(root, hasMainClass)
+    os.write(root / "build.sbt", "// assembly / mainClass := None\nCompile / mainClass := Some(\"x.Main\")\n")
     // sbt 2 makes this directory
     os.makeDir(root / ".sbt")
-    assertEquals(SbtImporter.unmappedSettingsWarning(root), None)
-    os.write.append(root / "build.sbt", "Test / javaOptions += \"-Dx=1\"\n")
-    assertEquals(SbtImporter.unmappedSettingsWarning(root), None)
-    os.write.append(root / "build.sbt", "run / javaOptions ++= Seq(\"-Xmx1g\")\n")
-    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("sets `run / javaOptions`, which")))
-    assert(!SbtImporter.unmappedSettingsWarning(root).exists(_.contains("mainClass")))
-    os.write(root / "project/Build.scala", "Compile / mainClass := Some(\"x.Main\")\n", createFolders = true)
-    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`mainClass` and `jvmOptions`")))
+    assertEquals(warning(), None)
+    os.write(root / "project/Build.scala", "assembly / mainClass := Some(\"x.Main\")\n", createFolders = true)
+    assert(clue(warning()).exists(_.contains("sets `assembly / mainClass`, which")))
+    assertEquals(warning(hasMainClass = true), None)
     os.write.append(root / "build.sbt", "nativeConfig ~= { _.withMultithreading(true) }\n")
-    assert(!clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("ultithreading")))
+    assertEquals(warning(hasMainClass = true), None)
     os.write.append(root / "build.sbt", "nativeConfig ~= {\n  _.withLinkingOptions(Seq(\"-lz\"))\n}\n")
-    assert(clue(SbtImporter.unmappedSettingsWarning(root)).exists(_.contains("`nativeLinkingOptions`")))
+    assert(clue(warning()).exists(_.contains("`mainClass` and `nativeLinkingOptions`")))
   }
 
-  test("warns about configurations whose sources aren't imported, instead of about their settings") {
+  test("warns about configurations that can't be imported") {
     val root = os.temp.dir()
-    os.write(
-      root / "build.sbt",
-      """lazy val Benchmark = config("benchmark") extend Test
-        |lazy val Docs = config("docs")
-        |lazy val app = project.configs(Benchmark, IntegrationTest).settings(
-        |  Test / javaOptions ++= opts,
-        |  Benchmark / javaOptions ++= opts
-        |)
-        |""".stripMargin
-    )
-    os.write(root / "app/src/benchmark/scala/B.scala", "object B", createFolders = true)
-    os.write(root / "app/src/it/scala/I.scala", "object I", createFolders = true)
-    def warnings(testSourceDirs: String*) = {
-      val project = projectExportJson("app", (root / "app").toString, "3.3.4").parseJson[ProjectExport]
-        .withConfiguration("compile")(_.copy(sourceDirs = Seq.empty))
-        .withConfiguration("test")(_.copy(sourceDirs = testSourceDirs.map(d => (root / os.SubPath(d)).toString)))
-      val configurations = SbtImporter.unmappedConfigurations(root, Seq(project))
-      SbtImporter.unmappedSettingsWarning(root, configurations).toSeq ++
-        configurations.map(SbtImporter.unmappedConfigurationWarning(root, _))
-    }
-    def warning(name: String) =
-      s"The sbt configuration `$name` can't be imported, so `app/src/$name` isn't in the build. Add a module for it in deder.pkl yourself."
-    assertEquals(warnings("app/src/test/scala"), Seq(warning("benchmark"), warning("it")))
-    // the build adds the directory to its tests
-    assertEquals(warnings("app/src/test/scala", "app/src/it/scala"), Seq(warning("benchmark")))
-    // without own sources
-    os.remove.all(root / "app/src/benchmark")
-    assert(clue(warnings("app/src/test/scala")).exists(_.contains("sets `Benchmark / javaOptions`, which")))
+    os.write(root / "app/src/multi-jvm/scala/M.scala", "object M", createFolders = true)
+    def configuration(name: String, parents: String*) =
+      ConfigurationExport(name, `extends` = parents, sourceDirs = Seq((root / "app/src" / name / "scala").toString))
+    val app = projectExportJson("app", (root / "app").toString, "3.3.4").parseJson[ProjectExport]
+    val project = app.copy(configurations = app.configurations ++ Seq(
+      configuration("it", "runtime", "compile"), configuration("multi-jvm", "test", "runtime", "compile"),
+      configuration("off", "test").copy(skip = true)))
+    assertEquals(project.extraConfigurations.map(_.name), Seq("it"))
+    // cross-built projects have the same directory more than once
+    assertEquals(SbtImporter.unsupportedConfigurationWarnings(root, Seq(project, project)), Seq(
+      "The sbt configuration `multi-jvm` can't be imported, so `app/src/multi-jvm/scala` isn't in the build. " +
+        "Add a module for it in deder.pkl yourself."))
   }
 
   test("warns about filters of source files, not of others") {

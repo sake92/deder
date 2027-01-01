@@ -114,16 +114,17 @@ object DederPklRenderer {
     val builders = build.moduleGroups
       .map { g =>
         val isCross = g.crossScalaVersions.nonEmpty
-        renderGroup(
+        val group = renderGroup(
           g,
           groupLookup,
           if (isCross) sharedVersionListName else None,
           pomBase,
           shared
         )
+        (Seq(group) ++ renderExtraModules(g, groupLookup)).mkString("\n\n")
       }
       .mkString("\n\n")
-    val modulesBlock = renderModulesBlock(build.moduleGroups)
+    val modulesBlock = renderModulesBlock(build.moduleGroups, groupLookup)
 
     List(
       Some(header),
@@ -146,11 +147,13 @@ object DederPklRenderer {
       s"""repositories {\n$entries\n}"""
     }
 
-  private def renderModulesBlock(groups: Seq[ModuleGroup]): String = {
+  private def renderModulesBlock(groups: Seq[ModuleGroup], groupLookup: Map[String, ModuleGroup]): String = {
     val refs = groups.flatMap { g =>
-      if g.crossScalaVersions.nonEmpty then Seq(s"...${g.builderVarName}Modules")
+      val extraModules = extraModulesOf(g).map((cm, extra) => extraModuleName(g, cm.platform, cm.scalaVersion, extra.name, groupLookup))
+      val modules = if g.crossScalaVersions.nonEmpty then Seq(s"...${g.builderVarName}Modules")
       else if hasAllModules(g) then Seq(s"...${g.builderVarName}.all")
       else versionsFor(g).flatMap(accessors(g, _)).map(a => s"${g.builderVarName}.$a")
+      modules ++ extraModules
     }
     s"""modules {\n${refs.map(r => s"  $r").mkString("\n")}\n}"""
   }
@@ -176,7 +179,12 @@ object DederPklRenderer {
   /** Test modules that other modules depend on can't be left out. */
   private def withNeededTests(build: DederBuild): DederBuild = {
     val modules = build.moduleGroups.flatMap(_.concreteModules).map(_.module)
-    val needed = modules.flatMap(m => m.moduleDeps ++ m.testModuleDeps).filter(_.isTest).map(_.targetGroup).toSet
+    val neededByDeps = modules
+      .flatMap(m => m.moduleDeps ++ m.testModuleDeps ++ m.extraModules.flatMap(_.moduleDeps))
+      .filter(_.isTest)
+      .map(_.targetGroup)
+    val neededByExtras = build.moduleGroups.filter(extraModulesOf(_).exists(_._2.isTest)).map(_.builderVarName)
+    val needed = (neededByDeps ++ neededByExtras).toSet
     build.copy(moduleGroups = build.moduleGroups.map { g =>
       if needed.contains(g.builderVarName) then
         g.copy(concreteModules = g.concreteModules.map(cm => cm.copy(module = cm.module.copy(isTestSkipped = false))))
@@ -252,6 +260,70 @@ object DederPklRenderer {
          |  ).flatten()""".stripMargin
     } else s"local const $name = ${lines.mkString("\n")}\n}.get"
   }
+
+  // ---- extra modules ----
+
+  private def extraModulesOf(g: ModuleGroup): Seq[(ConcreteModule, ExtraModule)] =
+    g.concreteModules.flatMap(cm => cm.module.extraModules.map(cm -> _))
+
+  /** One for each platform and Scala version, groups with more of them are rare here. */
+  private def extraModuleName(
+      g: ModuleGroup,
+      platform: String,
+      scalaVersion: String,
+      name: String,
+      groupLookup: Map[String, ModuleGroup]
+  ): String = {
+    val suffix = Seq(name) ++ Option.when(builderFor(g) == Builder.Cross)(normalizedPlatform(platform)) ++
+      Option.when(g.crossScalaVersions.nonEmpty)(scalaVersion)
+    val fullName = (Seq(g.builderVarName) ++ suffix).mkString("_").replaceAll("[^a-zA-Z0-9_]", "_")
+    if groupLookup.contains(fullName) then s"${fullName}_module" else fullName
+  }
+
+  /** Each is made from the main or test module of its project, and only has what is different there. */
+  private def renderExtraModules(g: ModuleGroup, groupLookup: Map[String, ModuleGroup]): Seq[String] =
+    extraModulesOf(g).map { (cm, extra) =>
+      val m = cm.module
+      val name = extraModuleName(g, cm.platform, cm.scalaVersion, extra.name, groupLookup)
+      def refTo(isTest: Boolean) = ModuleDepRef(g.builderVarName, cm.platform, Some(cm.scalaVersion), isTest)
+      // like the ids of the other modules, see renderGroup
+      val id = (Seq(g.builderVarName) ++
+        Option.when(builderFor(g) == Builder.Cross || g.crossScalaVersions.nonEmpty)(normalizedPlatform(cm.platform)) ++ Seq(extra.name) ++
+        Option.when(g.crossScalaVersions.nonEmpty)(cm.scalaVersion)).mkString("-")
+
+      /** Replaces a listing of the base module, or adds to it. */
+      def listing(name: String, own: Seq[Item], inherited: Seq[Item]): Seq[String] =
+        if own == inherited then Seq.empty
+        else {
+          val isNew = !own.startsWith(inherited)
+          renderListing(name, Seq(cm.scalaVersion -> (if isNew then own else own.drop(inherited.size))), isMultiVersion = false, isNew)
+        }
+      def replaced(name: String, items: Seq[Item]) =
+        renderListing(name, Seq(cm.scalaVersion -> items), isMultiVersion = false, isNew = true)
+      def moduleDeps(refs: Seq[ModuleDepRef]) = refs.map(ref => Seq(renderModuleDep(ref, None, groupLookup))).distinct
+      val (scalacOptions, javacOptions, jvmOptions) =
+        if extra.isTest then (m.testScalacOptions.getOrElse(m.scalacOptions), m.testJavacOptions.getOrElse(m.javacOptions), m.testJvmOptions)
+        else (m.scalacOptions, m.javacOptions, m.jvmOptions)
+      val inheritedMainClass = if extra.isTest then None else m.mainClass
+      val body = Seq(s"id = ${PklStrings.literal(id)}") ++
+        Option.when(extra.mainClass != inheritedMainClass)(s"mainClass = ${mainClassValue(extra.mainClass)}") ++
+        Option.when(extra.isTest && g.root != "." && normalizedPlatform(cm.platform) == "jvm" && extra.testsRunInProjectRoot != testsRunInProjectRoot(g))(
+          renderTestWorkingDir(extra.testsRunInProjectRoot)
+        ) ++
+        listing("scalacOptions", optionItems(extra.scalacOptions), optionItems(scalacOptions)) ++
+        listing("javacOptions", optionItems(extra.javacOptions), optionItems(javacOptions)) ++
+        replaced("sources", extra.sources.map(quoted)) ++
+        replaced("resources", extra.resources.map(quoted)) ++
+        replaced("deps", extra.deps.map(d => quoted(d.formatted)).distinct) ++
+        listing("jvmOptions", optionItems(extra.jvmOptions), optionItems(jvmOptions)) ++
+        replaced("moduleDeps", moduleDeps(extra.moduleDeps)) ++
+        Option.when(!extra.isTest && m.isPublished)("publish = false") ++
+        Option.when(!extra.isTest && m.publish.nonEmpty)("pomSettings = null")
+      (Seq(s"local const $name = (${renderModuleDep(refTo(extra.isTest), None, groupLookup)}) {") ++ body.map(l => s"  $l") ++ Seq("}"))
+        .mkString("\n")
+    }
+
+  private def mainClassValue(mainClass: Option[String]): String = mainClass.fold("null")(PklStrings.literal)
 
   /** The main template has everything, or what is missing in the convention preset. The other templates are made from it
     * (`asTest()`, `asJs()`...) and only override what is different in them, for any of the Scala versions.
@@ -336,6 +408,11 @@ object DederPklRenderer {
       }
     }
 
+    /** In `inherited`, modules have the main class of the template that this one is made from. */
+    def mainClassLine(own: Seq[(String, ModuleDef)], inherited: String => Option[String]): Option[String] =
+      Option.when(own.exists((v, m) => m.mainClass != inherited(v)))(own.map((v, m) => v -> mainClassValue(m.mainClass)))
+        .flatMap(perVersion("mainClass", _))
+
     val main = versions.map(v => v -> mainListings(mainModules(v), mainModules(v).moduleDeps, v)).toMap
     val preset = presetOf(g)
     val sharedTemplate = shared.templateOf(g)
@@ -374,6 +451,7 @@ object DederPklRenderer {
       (Option.when(sharedTemplate.isEmpty)(scalaVersionLine) ++ platformLines ++
         semanticdbLine.filterNot(_ => sharedTemplate.exists(_.semanticdbEnabled)) ++
         zincOptionsLine.filterNot(_ => sharedTemplate.exists(_.pipelining)) ++ compileOrderLine ++ testWorkingDirLine ++
+        mainClassLine(versions.map(v => v -> mainModules(v)), _ => None) ++
         listingNames.flatMap { name =>
           val items = versions.map(v => v -> main(v)(name))
           val conflicts = preset.exists(p => name == "scalacOptions" && items.exists((v, is) => p.conflictsWith(v, is)))
@@ -411,7 +489,9 @@ object DederPklRenderer {
       renderTemplate(
         s"${platform}Template",
         s"template.$conversion",
-        platformProperties(platform) ++ renderOverrides(platformMain, main)
+        platformProperties(platform) ++
+          mainClassLine(versions.map(v => v -> moduleOf(v, platform).getOrElse(mainModules(v))), v => mainModules(v).mainClass) ++
+          renderOverrides(platformMain, main)
       ) ++ renderTemplate(
         s"${platform}TestTemplate",
         s"${platform}Template.asTest()",
@@ -432,7 +512,7 @@ object DederPklRenderer {
     "compileOnlyDeps" -> m.compileOnlyDeps.map(d => quoted(d.formatted)),
     "javacAnnotationProcessorDeps" -> m.annotationProcessorDeps.map(d => quoted(d.formatted)),
     "scalacPluginDeps" -> m.scalacPluginDeps.map(d => quoted(d.formatted)),
-    "jvmOptions" -> Seq.empty
+    "jvmOptions" -> optionItems(m.jvmOptions)
   )
 
   private def testsRunInProjectRoot(g: ModuleGroup): Boolean =
@@ -763,7 +843,13 @@ object DederPklRenderer {
     // unknown targets are treated as if they had one Scala version
     val target = groupLookup.get(name)
     val builder = target.fold(Builder.Jvm)(builderFor)
-    if target.forall(_.crossScalaVersions.isEmpty) then {
+    val extraModule = for
+      extra <- ref.extraModule
+      group <- target
+      version <- ref.targetScalaVersion.orElse(ownerVersion).orElse(versionsFor(group).headOption)
+    yield extraModuleName(group, platform, version, extra, groupLookup)
+    if extraModule.nonEmpty then extraModule.mkString
+    else if target.forall(_.crossScalaVersions.isEmpty) then {
       if builder == Builder.Cross then s"$name.$platform${if ref.isTest then "_test" else ""}"
       else s"$name.${if ref.isTest then "test" else "main"}"
     } else {
