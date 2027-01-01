@@ -33,6 +33,13 @@ class DederGlobalsSuite extends munit.FunSuite {
     assertEquals(sem.availablePermits(), 1)
   }
 
+  test("the number of concurrent links depends on the heap, and is at least 1") {
+    val gb = 1024L * 1024 * 1024
+    assertEquals(DederGlobals.maxConcurrentLinks(maxHeapBytes = gb / 2, cpus = 10), 1)
+    assertEquals(DederGlobals.maxConcurrentLinks(maxHeapBytes = 4 * gb, cpus = 10), 4)
+    assertEquals(DederGlobals.maxConcurrentLinks(maxHeapBytes = 32 * gb, cpus = 10), 10)
+  }
+
   test("allClassesDirs: own dir first, then deps in given order (no dedup — that's Classpath's job)") {
     ProjectContext.run(ProjectContext(os.pwd)) {
       // a -> {b, c}, b -> d, c -> d : tree flatten is [b, c, d], d is the shared foundation (last)

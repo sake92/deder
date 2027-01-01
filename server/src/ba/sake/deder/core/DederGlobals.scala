@@ -99,6 +99,23 @@ object DederGlobals {
 
   def compileSemaphore: Semaphore = _compileSemaphore
 
+  /** Caps the number of Scala.js and Scala Native modules linked at the same time. A linker reads the whole program into
+    * the server's heap, so many of them at once run out of memory.
+    */
+  private val linkSemaphore: Semaphore =
+    new Semaphore(maxConcurrentLinks(Runtime.getRuntime.maxMemory(), Runtime.getRuntime.availableProcessors()), true)
+
+  private[deder] def maxConcurrentLinks(maxHeapBytes: Long, cpus: Int): Int = {
+    val heapPerLink = 1024L * 1024 * 1024
+    (maxHeapBytes / heapPerLink).min(cpus).max(1).toInt
+  }
+
+  def withLinkPermit[T](link: => T): T = {
+    linkSemaphore.acquire()
+    try link
+    finally linkSemaphore.release()
+  }
+
   /** Interval in milliseconds for periodic flushing of suite output from forked test JVMs. Set to 0 to disable (output
     * only appears when each suite completes). Initialized once in ServerMain from the `forkTestFlushIntervalMs` server
     * property.
