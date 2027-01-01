@@ -19,7 +19,7 @@ plugin sets isn't counted, although the imported build has it.
 | [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 |
 | [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 1997 |
 | [Gson](gson/deder.pkl) | Maven | 1620 | 214 |
-| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 |
+| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 73 |
 | [Guava](guava/deder.pkl) | Maven | 3294 | 221 |
 | [Netty](netty/deder.pkl) | Maven | 13692 | 3853 |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 |
@@ -39,7 +39,7 @@ How many tests pass in Deder, and in the original build on the same commit, both
 | jsoup | 2648 | 2648 | 100% | |
 | Dropwizard | 2289 | 2301 | 99.5% | 2 suites: one is sensitive to timing, one needs an agent from the local Maven repository |
 | Gson | 4980 | 5011 | 99.4% | a suite that Maven runs twice, with other JVM options; the Java modules test; the suite that needs ProGuard |
-| Jackson Databind | 6989 | 7906 | 88.4% | `CLHMTestlibTests`: 925 JUnit 3 tests, which the import doesn't set up in a JUnit 5 project |
+| Jackson Databind | 7914 | 7906 | 100% | |
 | Guava | 1471568 | 1474321 | 99.8% | about 75 test classes that Deder doesn't run, the cause isn't known yet |
 | Netty | 26739 | 54267 | 49.3% | 11942 tests are `netty-buffer` run a second time with other JVM options; the rest are modules that test sockets, native libraries or JARs. In the modules that Deder tests, all pass |
 | scala-parser-combinators | 630 | 630 | 100% | |

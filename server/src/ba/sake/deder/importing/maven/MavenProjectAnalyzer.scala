@@ -631,18 +631,39 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       val v = if version.exists(_.startsWith("6.")) then "0.20.0" else "0.16.0"
       s"com.github.sbt.junit:jupiter-interface:$v"
     }
-    if jupiter.isDefined then Seq(jupiterInterface(jupiter.flatMap(_.version)))
-    else if junit4 then Seq(junit4Interface)
-    else {
-      // JUnit can come from another dependency, e.g. `spring-boot-starter-test`, so look at what the tests use
-      val imports = testImports(p, base)
-      if imports.exists(_.startsWith("org.junit.jupiter.")) then {
-        val managed = p.managedDependencies.find(d => d.groupId == "org.junit.jupiter" && d.version.isDefined)
-        Seq(jupiterInterface(managed.flatMap(_.version)))
-      } else if imports.exists(MavenProjectAnalyzer.JUnit4Imports.contains) then Seq(junit4Interface)
-      else Seq.empty
-    }
+    lazy val imports = testImports(p, base)
+    if jupiter.isDefined then {
+      val version = jupiter.flatMap(_.version)
+      Seq(jupiterInterface(version)) ++ vintageEngine(p, version, imports)
+    } else if junit4 then Seq(junit4Interface)
+    // JUnit can come from another dependency, e.g. `spring-boot-starter-test`, so look at what the tests use
+    else if imports.exists(_.startsWith("org.junit.jupiter.")) then {
+      val managed = p.managedDependencies.find(d => d.groupId == "org.junit.jupiter" && d.version.isDefined)
+      val version = managed.flatMap(_.version)
+      Seq(jupiterInterface(version)) ++ vintageEngine(p, version, imports)
+    } else if imports.exists(MavenProjectAnalyzer.JUnit4Imports.contains) then Seq(junit4Interface)
+    else Seq.empty
   }
+
+  /** The engine that runs JUnit 3 and 4 tests next to JUnit 5 ones, in the cases when Surefire adds it by itself: always
+    * since 3.6, before that only if the Jupiter engine isn't a dependency either.
+    */
+  private def vintageEngine(p: PomProject, jupiterVersion: Option[String], imports: Set[String]): Option[String] = {
+    val jupiterArtifacts = p.dependencies.filter(_.groupId == "org.junit.jupiter").map(_.artifactId).toSet
+    val onlyJupiterApi = jupiterArtifacts("junit-jupiter-api") && !jupiterArtifacts("junit-jupiter") && !jupiterArtifacts("junit-jupiter-engine")
+    val addedBySurefire = onlyJupiterApi || surefirePlugin(p).flatMap(_.version).exists(isSince(_, 3, 6))
+    val declared = p.dependencies.exists(_.groupId == "org.junit.vintage")
+    val usesOldJUnit = imports.exists(i => i.startsWith("junit.framework.") || MavenProjectAnalyzer.JUnit4Imports.contains(i))
+    jupiterVersion
+      .filter(_ => usesOldJUnit && addedBySurefire && !declared)
+      .map(v => s"org.junit.vintage:junit-vintage-engine:$v")
+  }
+
+  private def isSince(version: String, major: Int, minor: Int): Boolean =
+    version.split("[.-]").take(2).map(_.toIntOption) match {
+      case Array(Some(a), Some(b)) => a > major || (a == major && b >= minor)
+      case _                       => false
+    }
 
   private def testImports(p: PomProject, base: os.Path): Set[String] = {
     val dirs = p.testSourceDirectory.map(os.Path(_)).toSeq ++ Seq(base / "src/test/java", base / "src/test/scala")
