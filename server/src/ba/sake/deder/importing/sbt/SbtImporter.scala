@@ -11,7 +11,7 @@ class SbtImporter(
   def this(serverNotificationsLogger: ServerNotificationsLogger) =
     this(serverNotificationsLogger, SbtImporter.runSbtExportCommand(serverNotificationsLogger))
 
-  private val sbtExportBuildVersion = "0.2.0+2-6bf9b644-SNAPSHOT"
+  private val sbtExportBuildVersion = "0.2.0+5-3c907a5c-SNAPSHOT"
 
   def doImport(): String = {
     dumpSbtBuild()
@@ -132,7 +132,7 @@ object SbtImporter {
     */
   private[sbt] case class UnmappedConfiguration(id: String, name: String, sourceDirs: Seq[os.Path])
 
-  /** sbt-build-extract exports only `Compile` and `Test`. Configurations without own sources are ignored. */
+  /** Only `Compile` and `Test` are imported. Configurations without own sources are ignored. */
   private[sbt] def unmappedConfigurations(
       projectRoot: os.Path,
       projects: Seq[ProjectExport]
@@ -141,7 +141,7 @@ object SbtImporter {
     val definition = """\bval\s+`?(\w+)`?\s*(?::\s*\w+\s*)?=\s*\(?\s*config\(\s*"([^"]+)"\s*\)""".r
     val defined = definition.findAllMatchIn(buildCode).map(m => m.group(1) -> m.group(2)).toSeq
     val integrationTest = Option.when("\\bIntegrationTest\\b".r.findFirstIn(buildCode).nonEmpty)("IntegrationTest" -> "it")
-    val importedDirs = projects.flatMap(p => p.sourceDirs ++ p.testSourceDirs).map(os.Path(_)).distinct
+    val importedDirs = projects.flatMap(p => p.main.sourceDirs ++ p.test.sourceDirs).map(os.Path(_)).distinct
     // the `src` directories, also the shared ones of cross projects
     val srcDirs = importedDirs.flatMap { dir =>
       Iterator.iterate(dir)(_ / os.up).takeWhile(_.segmentCount > 1).find(d => d.last == "test" && (d / os.up).last == "src").map(_ / os.up)

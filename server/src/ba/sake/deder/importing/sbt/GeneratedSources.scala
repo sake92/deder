@@ -44,12 +44,10 @@ object GeneratedSources {
   }
 
   private def generatedBy(pe: ExportedProjectExportFile, isTest: Boolean, isResource: Boolean): Generated = {
-    val (exportedDirs, exportedFiles) = (isResource, isTest) match {
-      case (false, false) => (pe.managedSourceDirs, pe.managedSources)
-      case (false, true)  => (pe.testManagedSourceDirs, pe.testManagedSources)
-      case (true, false)  => (pe.managedResourceDirs, pe.managedResources)
-      case (true, true)   => (pe.testManagedResourceDirs, pe.testManagedResources)
-    }
+    val configuration = if isTest then pe.test else pe.main
+    val (exportedDirs, exportedFiles) =
+      if isResource then (configuration.managedResourceDirs, configuration.managedResources)
+      else (configuration.managedSourceDirs, configuration.managedSources)
     val dirs = exportedDirs.map(os.Path(_))
     val files = exportedFiles
       .map(os.Path(_))

@@ -13,16 +13,14 @@ class SbtImporterSuite extends FunSuite {
        |  "id": "$id",
        |  "base": "$base",
        |  "name": "$id",
-       |  "javacOptions": [],
        |  "scalaVersion": "$scalaVersion",
-       |  "scalacOptions": [],
+       |  "configurations": [
+       |    { "name": "compile", "sourceDirs": ["src/main/scala"] },
+       |    { "name": "test", "extends": ["runtime", "compile"], "isTest": true, "sourceDirs": ["src/test/scala"] }
+       |  ],
        |  "interProjectDependencies": [],
        |  "externalDependencies": [],
        |  "repositories": [],
-       |  "sourceDirs": ["src/main/scala"],
-       |  "testSourceDirs": ["src/test/scala"],
-       |  "resourceDirs": [],
-       |  "testResourceDirs": [],
        |  "plugins": [],
        |  "organization": "com.example",
        |  "artifactName": "$id",
@@ -92,16 +90,16 @@ class SbtImporterSuite extends FunSuite {
         |  "id": "myproject",
         |  "base": "/workspace/myproject",
         |  "name": "myproject",
-        |  "javacOptions": ["-Xlint:unchecked"],
         |  "scalaVersion": "3.3.4",
-        |  "scalacOptions": ["-deprecation"],
+        |  "configurations": [
+        |    { "name": "compile", "javacOptions": ["-Xlint:unchecked"], "scalacOptions": ["-deprecation"],
+        |      "sourceDirs": ["src/main/scala"], "resourceDirs": ["src/main/resources"] },
+        |    { "name": "test", "extends": ["runtime", "compile"], "isTest": true,
+        |      "sourceDirs": ["src/test/scala"], "resourceDirs": ["src/test/resources"] }
+        |  ],
         |  "interProjectDependencies": [],
         |  "externalDependencies": [],
         |  "repositories": ["https://repo1.maven.org/maven2"],
-        |  "sourceDirs": ["src/main/scala"],
-        |  "testSourceDirs": ["src/test/scala"],
-        |  "resourceDirs": ["src/main/resources"],
-        |  "testResourceDirs": ["src/test/resources"],
         |  "plugins": [],
         |  "organization": "com.example",
         |  "artifactName": "myproject",
@@ -121,6 +119,10 @@ class SbtImporterSuite extends FunSuite {
     assertEquals(exportedFile.platform, ExportedPlatform.Jvm)
     assertEquals(exportedFile.payload.id, "myproject")
     assertEquals(exportedFile.payload.scalaVersion, "3.3.4")
+    assertEquals(exportedFile.main.scalacOptions, Seq("-deprecation"))
+    assertEquals(exportedFile.main.sourceDirs, Seq("src/main/scala"))
+    assertEquals(exportedFile.test.`extends`, Seq("runtime", "compile"))
+    assertEquals(exportedFile.test.sourceDirs, Seq("src/test/scala"))
   }
 
   test("rejects exported filename metadata that disagrees with payload metadata") {
@@ -370,7 +372,9 @@ class SbtImporterSuite extends FunSuite {
     os.write(root / "app/src/benchmark/scala/B.scala", "object B", createFolders = true)
     os.write(root / "app/src/it/scala/I.scala", "object I", createFolders = true)
     def warnings(testSourceDirs: String*) = {
-      val project = projectExportJson("app", (root / "app").toString, "3.3.4").parseJson[ProjectExport].copy(sourceDirs = Seq.empty, testSourceDirs = testSourceDirs.map(d => (root / os.SubPath(d)).toString))
+      val project = projectExportJson("app", (root / "app").toString, "3.3.4").parseJson[ProjectExport]
+        .withConfiguration("compile")(_.copy(sourceDirs = Seq.empty))
+        .withConfiguration("test")(_.copy(sourceDirs = testSourceDirs.map(d => (root / os.SubPath(d)).toString)))
       val configurations = SbtImporter.unmappedConfigurations(root, Seq(project))
       SbtImporter.unmappedSettingsWarning(root, configurations).toSeq ++
         configurations.map(SbtImporter.unmappedConfigurationWarning(root, _))
