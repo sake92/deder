@@ -124,6 +124,18 @@ deder exec -t test
       <td><code>compileOrder</code>, in modules with both Java and Scala sources</td>
      </tr>
      <tr>
+      <td><code>IntegrationTest</code>, <code>config("benchmark")</code> and other configurations with their own sources</td>
+      <td>a module for each, e.g. <code>app-it</code>. A test module, if the build adds the settings of tests to the configuration</td>
+     </tr>
+     <tr>
+      <td><code>Compile / mainClass</code></td>
+      <td><code>mainClass</code></td>
+     </tr>
+     <tr>
+      <td><code>run / javaOptions</code>, if <code>run</code> is forked: <code>run / fork := true</code></td>
+      <td><code>jvmOptions</code> of the main module</td>
+     </tr>
+     <tr>
       <td><code>Test / javaOptions</code>, if the tests are forked</td>
       <td><code>jvmOptions</code> of the test module</td>
      </tr>
@@ -168,8 +180,8 @@ deder exec -t test
    <p>If something behaves differently than in sbt, see <a href="https://sake92.github.io/deder/howtos/coming-from-sbt.html">Coming from sbt</a>.</p>
    <h2 id="what-to-do-yourself">What to do yourself<a href="#what-to-do-yourself" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
-    <li><strong><code>mainClass</code>, and <code>javaOptions</code> for running the app</strong> can't be imported: set <code>mainClass</code> and <code>jvmOptions</code>. The import warns if the build uses them.</li>
-    <li><strong>Other configurations than <code>Compile</code> and <code>Test</code></strong>, e.g. <code>IntegrationTest</code> or <code>config("benchmark")</code>: add a module for their sources. The import warns about those that have a directory like <code>src/it</code> or <code>src/benchmark</code>.</li>
+    <li><strong>Integration tests</strong>: unlike <code>sbt test</code>, <code>deder exec -t test</code> also runs those of <code>IntegrationTest</code>. To leave them out, exclude their modules, e.g. <code>-m ~app-it</code>.</li>
+    <li><strong>Tests of sbt-multi-jvm</strong> (<code>src/multi-jvm</code>) can't be imported, Deder doesn't run tests in more JVMs that talk to each other. The import warns about them.</li>
     <li><strong>Other Scala.js and Scala Native options</strong>, e.g. <code>withESFeatures</code> or <code>withLinkingOptions</code>: set them in the module's template. The import warns about those of <code>nativeConfig</code>.</li>
     <li><strong>Generated sources and resources</strong> are copied to <code>src_generated</code> and <code>resources_generated</code> directories, and won't change when their generator does. To generate sources in Deder, use the <a href="https://sake92.github.io/deder-plugins/plugins/sourcegen.html">Sourcegen plugin</a>.</li>
     <li><strong>sbt plugins and custom tasks</strong>: look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a>.</li>
