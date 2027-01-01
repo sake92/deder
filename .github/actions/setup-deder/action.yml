@@ -29,7 +29,7 @@ runs:
     # Google's mirror first: Maven Central rate-limits GitHub runners (HTTP 429). Applies to the test projects too.
     # Set for every job, because coursier caches files by host and jobs share caches.
     - shell: bash
-      run: echo 'COURSIER_REPOSITORIES=ivy2Local|https://maven-central.storage-download.googleapis.com/maven2|central' >> "$GITHUB_ENV"
+      run: echo 'COURSIER_REPOSITORIES=https://maven-central.storage-download.googleapis.com/maven2|central' >> "$GITHUB_ENV"
     - uses: coursier/cache-action@v7
       with:
         job: ${{ inputs.cache-name }}

@@ -80,7 +80,7 @@ jobs:
     env:
       # Google's mirror first, as in setup-deder: Maven Central rate-limits GitHub runners.
       # No setup-deder here: it restores a coursier cache, and these builds should start with an empty one.
-      COURSIER_REPOSITORIES: ivy2Local|https://maven-central.storage-download.googleapis.com/maven2|central
+      COURSIER_REPOSITORIES: https://maven-central.storage-download.googleapis.com/maven2|central
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5

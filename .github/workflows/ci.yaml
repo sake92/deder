@@ -200,7 +200,7 @@ jobs:
     continue-on-error: true # Report Windows failures without blocking CI or early-access.
     runs-on: windows-2025
     env:
-      COURSIER_REPOSITORIES: ivy2Local|https://maven-central.storage-download.googleapis.com/maven2|central # same as in setup-deder
+      COURSIER_REPOSITORIES: https://maven-central.storage-download.googleapis.com/maven2|central # same as in setup-deder
     defaults:
       run:
         shell: bash
