@@ -281,7 +281,9 @@ local const ioAppTestsJSModules = projectScalaVersions
             "-Yrangepos"
           }
         }
-        sources = new Listing {}
+        sources = new Listing {
+          "../src/test/scala"
+        }
         deps {
           "org.scalameta::munit:1.1.0"
           "org.typelevel::scalac-compat-annotation:0.1.4"
@@ -376,7 +378,9 @@ local const ioAppTestsNativeModules = projectScalaVersions
             "-Yrangepos"
           }
         }
-        sources = new Listing {}
+        sources = new Listing {
+          "../src/test/scala"
+        }
         deps {
           "org.scalameta::munit:1.1.0"
           "org.typelevel::scalac-compat-annotation:0.1.4"
@@ -552,7 +556,9 @@ local const ioAppTestsJVMModules = projectScalaVersions
             "-Yrangepos"
           }
         }
-        sources = new Listing {}
+        sources = new Listing {
+          "../src/test/scala"
+        }
         deps {
           "org.scalameta::munit:1.1.0"
           "org.typelevel::scalac-compat-annotation:0.1.4"

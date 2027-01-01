@@ -313,6 +313,12 @@ class SbtProjectAnalyzer(
     val filteredResources = SbtProjectAnalyzer.filterManagedDirs(pe.resourceDirs)
     val filteredTestResources = SbtProjectAnalyzer.filterManagedDirs(pe.testResourceDirs)
 
+    val outsideDirs = (filteredSources ++ filteredTestSources ++ filteredResources ++ filteredTestResources)
+      .map(os.Path(_, os.Path(pe.base)))
+      .filter(dir => !dir.startsWith(os.pwd) && os.exists(dir))
+    if outsideDirs.nonEmpty then
+      warnOnce(s"Left out source directories of ${pe.id} that are outside of this build: ${outsideDirs.distinct.mkString(" ")}")
+
     val relSourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredSources)
     val relTestSourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredTestSources)
     val relResourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredResources)
@@ -320,7 +326,7 @@ class SbtProjectAnalyzer(
 
     // only existing ones: sbt lists many directories that could exist, for each platform and Scala version
     def nonStandardDirs(dirs: Seq[String]) =
-      SbtProjectAnalyzer.dirsMissingInLayout(dirs, layout, pe.scalaVersion).filter(d => os.exists(sourceRelBase / os.SubPath(d)))
+      SbtProjectAnalyzer.dirsMissingInLayout(dirs, layout, pe.scalaVersion).filter(d => os.exists(sourceRelBase / os.RelPath(d)))
     def generatedDir(isTest: Boolean, isResource: Boolean = false) = SbtProjectAnalyzer.relativizeTo(
       sourceRelBase,
       generatedSourceDirs.get(GeneratedSources.Key(pe.id, pe.scalaVersion, isTest, isResource)).map(_.toString).toSeq
@@ -786,11 +792,12 @@ object SbtProjectAnalyzer {
       d.contains("/target/")
     }
 
+  /** Modules can also use directories of the build that are outside of them, e.g. `../src/test/scala`. */
   def relativizeTo(base: os.Path, paths: Seq[String]): Seq[String] =
     paths.flatMap { p =>
       try {
-        val rel = os.Path(p).relativeTo(base).toString
-        if rel.startsWith("..") then None else Some(rel)
+        val path = os.Path(p)
+        Option.when(path.startsWith(base) || path.startsWith(os.pwd))(path.relativeTo(base).toString)
       } catch case _: IllegalArgumentException => None
     }
 

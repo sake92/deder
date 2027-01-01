@@ -45,14 +45,14 @@ How many tests pass in Deder, and in the original build on the same commit, both
 | Jackson Databind | 6989 | 7906 | 88.4% | `CLHMTestlibTests`: 925 JUnit 3 tests, which the import doesn't set up in a JUnit 5 project |
 | Guava | 1474876 | 1474321 | 100% | 4 nested classes with 6 tests, Deder runs JUnit 4 ones only as a part of their outer class |
 | Netty | 26739 | 54267 | 49.3% | 11942 tests are `netty-buffer` run a second time with other JVM options; the rest are modules that test sockets, native libraries or JARs. In the modules that Deder tests, all pass |
-| JavaParser | 6502 | 7055 | 92.2% | 625 JBehave tests, which Deder doesn't find; 8 suites that need Maven's directories. Deder also runs some tests that Maven doesn't |
+| JavaParser | 6502 | 7055 | 92.2% | 611 JBehave tests, which look for their stories next to the classes, but Deder keeps resources in their own directory; 8 suites that need Maven's directories. Deder also runs some tests that Maven doesn't |
 | scala-parser-combinators | 630 | 630 | 100% | |
 | scalachess | 1155 | 1155 | 100% | |
 | Ox | 1974 | 2018 | 97.8% | 3 suites that are sensitive to timing |
 | lila | 606 | 606 | 100% | |
 | Pekko | 2188 | not counted | | only the tests of `actor-tests` run, on Scala 2.13, without a suite that needs Docker. All modules are compiled |
 | GitBucket | 292 | 440 | 66.4% | suites that need Docker or the packaged web app |
-| Cats Effect | 4700 | 4725 | 99.5% | the 25 tests of `ioapp-tests`: the import leaves out their directory, which is outside of the module. Only the JVM tests on Scala 3 run, all modules are compiled |
+| Cats Effect | 4700 | 4725 | 99.5% | the 25 tests of `ioapp-tests`, which need the classpath of another module in a system property. Only the JVM tests on Scala 3 run, all modules are compiled |
 
 The suites and modules that are left out on purpose, and why, are in `real-projects.yaml`. Maven can run the same tests more
 than once with other options, and the import sets up only the first run. In a few projects Deder also runs some tests
