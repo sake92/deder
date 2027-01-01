@@ -51,7 +51,9 @@ children inherit.
 | `distributionManagement` repository (other than Sonatype)              | `publishTo = new MavenRepo { ... }`                          |
 
 Test modules get the sbt test interface that lets Deder run JUnit tests (`jupiter-interface` for JUnit 5 and 6,
-`junit-interface` for JUnit 4), also when JUnit comes from another dependency like `spring-boot-starter-test`. They also
+`junit-interface` for JUnit 4), also when JUnit comes from another dependency like `spring-boot-starter-test`.
+JUnit 3 and 4 tests next to JUnit 5 ones also get `junit-vintage-engine`, if Surefire would run them: always since 3.6,
+before that only if the Jupiter engine isn't a dependency. Test modules also
 get `testParallelism = 1` unless Surefire is configured with `parallel`: Surefire runs test classes one after another,
 and many Maven test suites rely on it.
 

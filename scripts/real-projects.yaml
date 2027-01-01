@@ -142,7 +142,7 @@ jackson-databind:
   repo: FasterXML/jackson-databind
   buildTool: maven
   commit: b9f9caa8a70a604667a27472725bf513471400f6 # 3.3.1, other commits need SNAPSHOT versions of jackson-core
-  minTests: 6900
+  minTests: 7800
 
 guava:
   repo: google/guava
