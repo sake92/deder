@@ -28,7 +28,7 @@ plugin sets isn't counted, although the imported build has it.
 | [Ox](ox/deder.pkl) | sbt | 202 | 372 |
 | [lila](lila/deder.pkl) | sbt | 641 | 2224 |
 | [GitBucket](gitbucket/deder.pkl) | sbt | 306 | 107 |
-| [Cats Effect](cats-effect/deder.pkl) | sbt | 1223 | 1930 |
+| [Cats Effect](cats-effect/deder.pkl) | sbt | 1223 | 1965 |
 
 ## Tests
 
@@ -44,6 +44,7 @@ How many tests pass in Deder, and in the original build on the same commit, both
 | Jackson Databind | 6989 | 7906 | 88.4% | `CLHMTestlibTests`: 925 JUnit 3 tests, which the import doesn't set up in a JUnit 5 project |
 | Guava | 1474876 | 1474321 | 100% | 4 nested classes with 6 tests, Deder runs JUnit 4 ones only as a part of their outer class |
 | Netty | 26739 | 54267 | 49.3% | 11942 tests are `netty-buffer` run a second time with other JVM options; the rest are modules that test sockets, native libraries or JARs. In the modules that Deder tests, all pass |
+| JavaParser | 6502 | 7055 | 92.2% | 625 JBehave tests, which Deder doesn't find; 8 suites that need Maven's directories. Deder also runs some tests that Maven doesn't |
 | scala-parser-combinators | 630 | 630 | 100% | |
 | scalachess | 1155 | 1155 | 100% | |
 | Ox | 1974 | 2018 | 97.8% | 3 suites that are sensitive to timing |

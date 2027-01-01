@@ -199,6 +199,6 @@ cats-effect:
   buildTool: sbt
   commit: ddf3ad3b9e8df9892d707335f0cd777927ffa6d7
   minTests: 4600
-  originalTest: ["++3 rootJVM/test"]
+  originalTest: ["++3.3.9 rootJVM/test"]
   testModules:
     "%-jvm-test-3%": the tests of the other Scala versions and platforms take too long

@@ -56,7 +56,7 @@ local const rootJSModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -68,7 +68,7 @@ local const rootJSModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -138,7 +138,7 @@ local const rootJVMModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -150,7 +150,7 @@ local const rootJVMModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -220,7 +220,7 @@ local const ioAppTestsJSModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -232,7 +232,7 @@ local const ioAppTestsJSModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -315,7 +315,7 @@ local const ioAppTestsNativeModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -327,7 +327,7 @@ local const ioAppTestsNativeModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -410,7 +410,7 @@ local const rootNativeModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -422,7 +422,7 @@ local const rootNativeModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -491,7 +491,7 @@ local const ioAppTestsJVMModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -503,7 +503,7 @@ local const ioAppTestsJVMModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -585,7 +585,7 @@ local const cats_effect_kernelModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -597,7 +597,7 @@ local const cats_effect_kernelModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -720,7 +720,7 @@ local const cats_effect_kernel_testkitModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
           }
           when (sv == "2.13.18") {
             "-Wdead-code"
@@ -731,7 +731,7 @@ local const cats_effect_kernel_testkitModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
           when (sv == "3.3.9") {
@@ -848,7 +848,7 @@ local const cats_effect_lawsModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -860,7 +860,7 @@ local const cats_effect_lawsModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -993,7 +993,7 @@ local const cats_effect_stdModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1005,7 +1005,7 @@ local const cats_effect_stdModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
             "-Xlint:-overload"
@@ -1132,7 +1132,7 @@ local const cats_effectModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1144,7 +1144,7 @@ local const cats_effectModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
             "-Xlint:-overload"
@@ -1283,7 +1283,7 @@ local const cats_effect_testsModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1295,7 +1295,7 @@ local const cats_effect_testsModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -1466,7 +1466,7 @@ local const cats_effect_graalvm_exampleModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1478,7 +1478,7 @@ local const cats_effect_graalvm_exampleModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -1554,7 +1554,7 @@ local const docsModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1566,7 +1566,7 @@ local const docsModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -1658,7 +1658,7 @@ local const cats_effect_testkitModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1670,7 +1670,7 @@ local const cats_effect_testkitModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -1785,7 +1785,7 @@ local const cats_effect_exampleModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1797,7 +1797,7 @@ local const cats_effect_exampleModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }
@@ -1895,7 +1895,7 @@ local const cats_effect_benchmarksModules = projectScalaVersions
             "-Ywarn-dead-code"
             "-Ypartial-unification"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
           }
           when (sv == "2.13.18") {
@@ -1907,7 +1907,7 @@ local const cats_effect_benchmarksModules = projectScalaVersions
             "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
             "-Wconf:cat=scala3-migration:s"
             "-Ybackend-parallelism"
-            "10"
+            "4"
             "-Xsource:3"
             "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
           }

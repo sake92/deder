@@ -62,7 +62,13 @@ deder() { java -jar "$client" "$@"; }
 trap 'deder shutdown > /dev/null 2>&1 || true' EXIT
 
 echo "=== Import"
-deder import
+# the same build on every machine: some sbt builds use the number of CPUs in compiler options,
+# or make warnings errors on GitHub Actions
+(
+    unset CI GITHUB_ACTIONS
+    export SBT_OPTS="${SBT_OPTS:-} -XX:ActiveProcessorCount=4"
+    deder import
+)
 
 # the build as it was imported, before the tweaks
 stored_build="$deder_repo/examples/real-world/$project/deder.pkl"
