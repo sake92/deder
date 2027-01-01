@@ -19,7 +19,7 @@ plugin sets isn't counted, although the imported build has it.
 | [jsoup](jsoup/deder.pkl) | Maven | 604 | 69 |
 | [Dropwizard](dropwizard/deder.pkl) | Maven | 5721 | 1997 |
 | [Gson](gson/deder.pkl) | Maven | 1620 | 214 |
-| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 72 |
+| [Jackson Databind](jackson-databind/deder.pkl) | Maven | 320 | 73 |
 | [Guava](guava/deder.pkl) | Maven | 3294 | 221 |
 | [Netty](netty/deder.pkl) | Maven | 13692 | 3853 |
 | [scala-parser-combinators](scala-parser-combinators/deder.pkl) | sbt | 106 | 174 |
