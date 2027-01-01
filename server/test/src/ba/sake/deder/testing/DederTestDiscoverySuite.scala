@@ -2,7 +2,7 @@ package ba.sake.deder.testing
 
 import junit.framework.{TestCase, TestSuite}
 import sbt.testing.{AnnotatedFingerprint, Fingerprint, Framework, Runner, SubclassFingerprint}
-import ba.sake.deder.core.ServerNotificationsLogger
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 class DederTestDiscoverySuite extends munit.FunSuite {
 
@@ -33,6 +33,33 @@ class DederTestDiscoverySuite extends munit.FunSuite {
     )
     val discovered = discover(classOf[DiscoveryJUnit3Framework], runnable ++ Seq(classOf[DiscoveryJUnit3WithArguments]))
     assertEquals(discovered.toSet, runnable.map(_.getName).toSet)
+  }
+
+  test("a class that can't be loaded is reported once, and the others are still found") {
+    val classesDir = os.temp.dir()
+    val classLoader = java.net.URLClassLoader(Array(classesDir.toNIO.toUri.toURL), getClass.getClassLoader)
+    try {
+      os.write(classesDir / "Broken.class", "not a class file")
+      val name = classOf[DiscoveryOuter].getName
+      os.write(classesDir / os.SubPath(name.replace('.', '/') + ".class"), "", createFolders = true) // loaded from the parent
+      val warnings = Seq.newBuilder[String]
+      val notifications = ServerNotificationsLogger {
+        case l: ServerNotification.Log if l.level == ServerNotification.LogLevel.WARNING => warnings += l.message
+        case _                                                                           => ()
+      }
+      val discovered = DederTestDiscovery(
+        classLoader = classLoader,
+        testClassesDir = classesDir,
+        testClasspath = Seq(classesDir),
+        frameworkClassNames = Seq(classOf[DiscoveryOtherFramework].getName, classOf[DiscoveryJUnitFramework].getName),
+        logger = DederTestLogger(notifications, "test")
+      ).discover()
+      assertEquals(discovered.map(_.testClasses.map(_.className)), Seq(Seq(name), Seq(name)))
+      assertEquals(warnings.result().map(_.takeWhile(_ != ':')), Seq("Can't look for tests in class Broken"))
+    } finally {
+      classLoader.close()
+      os.remove.all(classesDir)
+    }
   }
 
   private def discover(
