@@ -452,6 +452,24 @@ class DederPklRendererSuite extends FunSuite {
     assertEquals(pom.description, "A test app")
   }
 
+  test("descriptions and license names can have line breaks and quotes") {
+    val text = "A \"test\" app\n  with a \\ and \\(more)"
+    def group(name: String, description: String) = singleModuleBuild(
+      name,
+      emptyModule(publish =
+        Some(PublishInfo("org.example", name, "1.0.0", Some(description), None, Seq.empty, Seq(LicenseDef(text, "https://example.org")), None))
+      )
+    ).moduleGroups.head.copy(root = name)
+    // alone, with a shared description, and with its own one
+    for groups <- Seq(Seq("one" -> text), Seq("one" -> text, "two" -> text), Seq("one" -> text, "two" -> "Two")) do {
+      val mods = renderedModules(DederBuild(groups.map(group(_, _)), Seq.empty))
+      for (name, description) <- groups do {
+        val pom = findModule(name, mods).asInstanceOf[JavaModule].pomSettings
+        assertEquals((pom.description, pom.licenses.get(0).name), (description, text))
+      }
+    }
+  }
+
   // ---- cross-version .map() rendering ----
 
   test("cross-version single module renders correct module IDs per version") {

@@ -652,8 +652,7 @@ object DederPklRenderer {
     else versions.map(v => s"""sv == "$v"""").mkString(" || ")
   }
 
-  private def quoted(value: String): Item =
-    Seq("\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
+  private def quoted(value: String): Item = Seq(PklStrings.literal(value))
 
   /** Compiler options, together with their arguments, e.g. `-release` and `8`. */
   private def optionItems(options: Seq[String]): Seq[Item] =
@@ -790,7 +789,7 @@ object DederPklRenderer {
     val lines = Seq.newBuilder[String]
     lines += "local const basePomSettings = new PomSettings {"
     lines += s"${inner}groupId = \"${p.organization}\""
-    p.description.foreach(d => lines += s"""${inner}description = "$d"""")
+    p.description.foreach(d => lines += s"${inner}description = ${PklStrings.literal(d)}")
     p.homepage.foreach(h => lines += s"""${inner}url = "$h"""")
     if p.version.nonEmpty then lines += s"""${inner}version = "${p.version}""""
     p.versionScheme.foreach(v => lines += s"""${inner}versionScheme = "$v"""")
@@ -804,7 +803,7 @@ object DederPklRenderer {
     }
     if (p.licenses.nonEmpty) {
       val lics =
-        p.licenses.map(l => s"""${inner2}new PomLicense { name = "${l.name}"; url = "${l.url}" }""").mkString("\n")
+        p.licenses.map(l => s"""${inner2}new PomLicense { name = ${PklStrings.literal(l.name)}; url = "${l.url}" }""").mkString("\n")
       lines += s"${inner}licenses {"
       lines += lics
       lines += s"${inner}}"
@@ -830,7 +829,7 @@ object DederPklRenderer {
       if (p.version.nonEmpty && !base.exists(_.version == p.version)) {
         lines += s"${inner}version = \"${p.version}\""
       }
-      p.description.filterNot(d => base.exists(_.description.contains(d))).foreach(d => lines += s"""${inner}description = "$d"""")
+      p.description.filterNot(d => base.exists(_.description.contains(d))).foreach(d => lines += s"${inner}description = ${PklStrings.literal(d)}")
       p.homepage.filterNot(h => base.exists(_.homepage.contains(h))).foreach(h => lines += s"""${inner}url = "$h"""")
       p.versionScheme
         .filterNot(v => base.exists(_.versionScheme.contains(v)))
@@ -843,7 +842,7 @@ object DederPklRenderer {
       lines += s"${spaces}pomSettings {"
       lines += s"${inner}groupId = \"${p.organization}\""
       lines += s"${inner}artifactId = \"${p.artifactName}\""
-      p.description.foreach(d => lines += s"""${inner}description = "$d"""")
+      p.description.foreach(d => lines += s"${inner}description = ${PklStrings.literal(d)}")
       p.homepage.foreach(h => lines += s"""${inner}url = "$h"""")
       if (p.developers.nonEmpty) {
         val devs = p.developers
@@ -855,7 +854,7 @@ object DederPklRenderer {
       }
       if (p.licenses.nonEmpty) {
         val lics =
-          p.licenses.map(l => s"""${inner2}new PomLicense { name = "${l.name}"; url = "${l.url}" }""").mkString("\n")
+          p.licenses.map(l => s"""${inner2}new PomLicense { name = ${PklStrings.literal(l.name)}; url = "${l.url}" }""").mkString("\n")
         lines += s"${inner}licenses {"
         lines += lics
         lines += s"${inner}}"
