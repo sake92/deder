@@ -92,6 +92,7 @@ tests that must pass at least (`minTests`), and small edits (`tweaks`) for what 
 
 It fails when the import makes a different build than the one stored in [`examples/real-world`](examples/real-world).
 After an intended change, update it with `./scripts/test-real-project.sh --update-build spring-petclinic`.
+Use JDK 25 for that, like CI: some builds have other options on newer JDKs.
 
 `ruby scripts/count-original-tests.rb spring-petclinic` counts the tests that the project's own build runs, for the table in
 [`examples/real-world`](examples/real-world/README.md). The `Original tests` workflow does it for all projects, manually.

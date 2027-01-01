@@ -1691,14 +1691,14 @@ local const pekko_actor_tests_TestJdk21_2_13_18 = (pekko_actor_testsModules.find
     "-language:higherKinds"
     "-Wunused:imports"
     "-release"
-    "21"
+    "25"
   }
   javacOptions = new Listing {
     "-encoding"
     "UTF-8"
     "-Xlint:unchecked"
     "--release"
-    "21"
+    "25"
   }
   sources = new Listing {
     "src/test/scala-jdk21-only"
@@ -1723,14 +1723,14 @@ local const pekko_actor_tests_TestJdk21_3_3_9 = (pekko_actor_testsModules.find((
     "-Wunused:imports"
     "-Yfuture-lazy-vals"
     "-release"
-    "21"
+    "25"
   }
   javacOptions = new Listing {
     "-encoding"
     "UTF-8"
     "-Xlint:unchecked"
     "--release"
-    "21"
+    "25"
   }
   sources = new Listing {
     "src/test/scala-jdk21-only"

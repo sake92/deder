@@ -2213,6 +2213,7 @@ local const lila = new CreateScalaModules {
       "-Xms64m"
       "-Xmx512m"
       "-Dlogger.file=conf/logger.dev.xml"
+      "--enable-native-access=ALL-UNNAMED"
     }
     moduleDeps {
       api.main
