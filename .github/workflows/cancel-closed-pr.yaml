@@ -1,9 +1,8 @@
 name: Cancel closed PR runs
 
-# _target: the token of a pull request from a fork can't cancel runs otherwise.
-# Safe here, because no code from the pull request is checked out or run.
+# Not pull_request_target: GitHub blocks it on public repositories by default.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
 
 permissions:
@@ -11,6 +10,8 @@ permissions:
 
 jobs:
   cancel:
+    # The token of a pull request from a fork is read-only, it can't cancel runs
+    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -24,6 +25,7 @@ jobs:
           # After a merge CI runs again on main, but "Real projects" doesn't: let it finish.
           runs=$(gh run list --commit "$HEAD_SHA" --event pull_request --json databaseId,status,workflowName --jq '
             .[] | select(.status != "completed")
+                | select(.workflowName != env.GITHUB_WORKFLOW) # this run
                 | select(env.MERGED != "true" or .workflowName == "CI")
                 | .databaseId')
           for run in $runs; do
