@@ -60,7 +60,9 @@ deder() { java -jar "$client" "$@"; }
 trap 'deder shutdown > /dev/null 2>&1 || true' EXIT
 
 echo "=== Import"
-deder import
+# Some builds have other options in CI (e.g. Pekko), but the stored build should be the one that users get.
+# The server runs the original build tool, and this command starts it. Later ones start it again, with CI.
+(unset CI; deder import)
 
 # the build as it was imported, before the tweaks
 stored_build="$deder_repo/examples/real-world/$project/deder.pkl"
