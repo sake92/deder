@@ -12,6 +12,9 @@ class DederTestDiscovery(
     logger: DederTestLogger
 ) {
 
+  // each class is checked for every framework and fingerprint, but reported once
+  private val unloadableClasses = scala.collection.mutable.Set.empty[String]
+
   def discover(): Seq[DiscoveredFrameworkTests] =
     discoverTests(discoverFrameworks()).map { case (framework, tests) =>
       DiscoveredFrameworkTests(
@@ -135,6 +138,10 @@ class DederTestDiscovery(
     } catch {
       case e: Exception =>
         logger.debug(s"Failed to match fingerprint for class $className: ${e.getMessage}")
+        false
+      // e.g. a class in the signature of one of its methods is missing
+      case e: LinkageError =>
+        if unloadableClasses.add(className) then logger.warn(s"Can't look for tests in class $className: $e")
         false
     }
   }
