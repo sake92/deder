@@ -1,9 +1,12 @@
-- release new prerelease
-- then plugins!
 
 ## Waiting for demand
 
 - Java modules (JPMS): run tests as modules (`--patch-module`), `run` with a module path
+- Opt-in parallel javac for big Java modules, like [Compilateral](https://github.com/moditect/compilateral): Turbine
+  extracts the signatures of all sources, then several javac instances compile them in parallel. A prototype made clean
+  compiles with a warm server faster (10-core M1 Pro): Guava 3.1 s → 2.3 s, Lucene 3.4 s → 2.3 s, `trino-main` (2,721
+  files) 8.8 s → 5.2 s. Probably no help for incremental compiles, which are usually only a few files. Problems: needs
+  JDK 24+ and javac internals (`--add-opens`), and must work with Zinc's class file manager
 
 
 
