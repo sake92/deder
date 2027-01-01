@@ -631,6 +631,19 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(result, Seq("src/main/scala", "src/main/resources"))
     }
 
+    test("source directories outside of the module are kept") {
+        val root = os.pwd / "tmp" / "sbt-project-analyzer-suite" / "outside-dirs"
+        withDirs(Seq(root / "app/one", root / "app/src/main/scala", root / "app/src/test/scala")) {
+            val pe = baseModule("app", (root / "app/one").toString, "app",
+                sourceDirs = Seq("app/one/src/main/scala", "app/src/main/scala", "app/missing/src").map(d => (root / os.SubPath(d)).toString))
+            val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(pe.copy(payload = pe.payload.copy(
+                testSourceDirs = Seq((root / "app/src/test/scala").toString)))))
+            val module = build.moduleGroups.head.jvmModule
+            assertEquals(module.sources, Seq("../src/main/scala"))
+            assertEquals(module.testSources, Seq("../src/test/scala"))
+        }
+    }
+
     test("filterManagedDirs handles empty input") {
         val result = SbtProjectAnalyzer.filterManagedDirs(Seq.empty)
         assertEquals(result, Seq.empty)

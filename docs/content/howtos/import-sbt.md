@@ -34,6 +34,7 @@ deder exec -t test
 | `crossScalaVersions`, `projectMatrix` | modules for each Scala version |
 | `crossProject` (JVM, Scala.js, Scala Native) | modules for each platform, with a cross-platform layout |
 | `libraryDependencies` | `deps`; `Provided` and `Optional` ones go to `compileOnlyDeps` and the test module, `Test` ones to the test module. An app that uses an `Optional` one when it runs needs it in `deps`. A `classifier` is kept |
+| `unmanagedSourceDirectories` | `sources`, if the layout doesn't have them already. They can be outside of the module, e.g. `"../src/test/scala"` |
 | compiler plugins | `scalacPluginDeps` |
 | `dependsOn` | `moduleDeps`, also for `optional` and `provided` ones. With `provided->provided`, the `provided` dependencies of the other project are in `compileOnlyDeps` |
 | `scalacOptions`, `javacOptions` | the same names, for main and test modules |

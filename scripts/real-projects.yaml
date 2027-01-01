@@ -233,3 +233,5 @@ cats-effect:
   originalTest: ["++3.3.9 rootJVM/test"]
   testModules:
     "%-jvm-test-3%": the tests of the other Scala versions and platforms take too long
+  excludeModules:
+    ioAppTestsJVM-jvm-test-3.3.9: needs the classpath of another module in a system property, which the import leaves out
