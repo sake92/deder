@@ -96,6 +96,10 @@ deder exec -t test
       <td><code>deps</code>; <code>Provided</code> and <code>Optional</code> ones go to <code>compileOnlyDeps</code> and the test module, <code>Test</code> ones to the test module. An app that uses an <code>Optional</code> one when it runs needs it in <code>deps</code>. A <code>classifier</code> is kept</td>
      </tr>
      <tr>
+      <td><code>unmanagedSourceDirectories</code></td>
+      <td><code>sources</code>, if the layout doesn't have them already. They can be outside of the module, e.g. <code>"../src/test/scala"</code></td>
+     </tr>
+     <tr>
       <td>compiler plugins</td>
       <td><code>scalacPluginDeps</code></td>
      </tr>
