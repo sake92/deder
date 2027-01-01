@@ -631,6 +631,19 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(result, Seq("src/main/scala", "src/main/resources"))
     }
 
+    test("source directories outside of the module are kept") {
+        val root = os.pwd / "tmp" / "sbt-project-analyzer-suite" / "outside-dirs"
+        withDirs(Seq(root / "app/one", root / "app/src/main/scala", root / "app/src/test/scala")) {
+            val pe = baseModule("app", (root / "app/one").toString, "app",
+                sourceDirs = Seq("app/one/src/main/scala", "app/src/main/scala", "app/missing/src").map(d => (root / os.SubPath(d)).toString))
+            val build = SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(pe.copy(payload = pe.payload.copy(
+                testSourceDirs = Seq((root / "app/src/test/scala").toString)))))
+            val module = build.moduleGroups.head.jvmModule
+            assertEquals(module.sources, Seq("../src/main/scala"))
+            assertEquals(module.testSources, Seq("../src/test/scala"))
+        }
+    }
+
     test("filterManagedDirs handles empty input") {
         val result = SbtProjectAnalyzer.filterManagedDirs(Seq.empty)
         assertEquals(result, Seq.empty)
@@ -705,6 +718,18 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(options(fork = false, "-Dx=1"), (Seq.empty, true))
     }
 
+    test("forked tests run in the directory that the build sets") {
+        def runInProjectRoot(directory: Option[os.Path]) = {
+            val pe = baseModule("core", (os.pwd / "core").toString, "core")
+            val payload = pe.payload.copy(testFork = true, testBaseDirectory = directory.map(_.toString))
+            val build = SbtProjectAnalyzer(ServerNotificationsLogger(_ => ())).analyze(IndexedSeq(pe.copy(payload = payload)))
+            build.moduleGroups.head.jvmModule.testsRunInProjectRoot
+        }
+        assertEquals(runInProjectRoot(Some(os.pwd)), true)
+        assertEquals(runInProjectRoot(Some(os.pwd / "core")), false)
+        assertEquals(runInProjectRoot(None), false)
+    }
+
     test("sbt plugins are left out with a warning") {
         val warnings = Seq.newBuilder[String]
         val logger = ServerNotificationsLogger {
@@ -757,6 +782,22 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         ))
         val compileOnly = build.moduleGroups.map(g => g.builderVarName -> g.jvmModule.compileOnlyDeps.map(_.name)).toMap
         assertEquals(compileOnly, Map("a" -> Seq("annotations"), "b" -> Seq("annotations"), "c" -> Seq("annotations"), "d" -> Seq.empty))
+    }
+
+    test("optional dependencies are not passed on") {
+        def library(name: String, configurations: String) =
+            DependencyExport("org.example", name, "1.0.0", Map.empty, Some(configurations), Seq.empty, crossVersion = "none")
+        val deps = Seq(library("integration", "optional"), library("both", "compile;optional"), library("testlib", "test"))
+        val build = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(
+            baseModule("a", (os.pwd / "a").toString, "a", externalDeps = deps),
+            baseModule("b", (os.pwd / "b").toString, "b",
+                interProjectDeps = Seq(InterProjectDependencyExport("a", "compile->compile;provided->provided")))
+        ))
+        val modules = build.moduleGroups.map(g => g.builderVarName -> g.jvmModule).toMap
+        assertEquals(modules("a").deps.map(_.name), Seq("both"))
+        assertEquals(modules("a").compileOnlyDeps.map(_.name), Seq("integration"))
+        assertEquals(modules("a").testDeps.map(_.name), Seq("testlib", "integration"))
+        assertEquals(modules("b").compileOnlyDeps, Seq.empty)
     }
 
     test("generated resources of any type are copied to their own directory") {

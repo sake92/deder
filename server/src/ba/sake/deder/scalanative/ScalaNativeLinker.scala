@@ -1,6 +1,6 @@
 package ba.sake.deder.scalanative
 
-import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 
 import java.util.Optional
 import scala.jdk.CollectionConverters.*
@@ -121,7 +121,7 @@ private[scalanative] class ScalaNativeLinker(
       resourceIncludePatterns: Seq[String],
       resourceExcludePatterns: Seq[String],
       label: String
-  ): os.Path = {
+  ): os.Path = DederGlobals.withLinkPermit {
     notifications.add(ServerNotification.logInfo(s"$label scala-native binary...", Some(moduleId), source = Some("scalanative")))
 
     val request = NativeLinkRequest(

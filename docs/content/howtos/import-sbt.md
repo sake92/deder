@@ -33,7 +33,8 @@ deder exec -t test
 | root project that only aggregates others | left out |
 | `crossScalaVersions`, `projectMatrix` | modules for each Scala version |
 | `crossProject` (JVM, Scala.js, Scala Native) | modules for each platform, with a cross-platform layout |
-| `libraryDependencies` | `deps`; `Provided` ones go to `compileOnlyDeps`, `Test` ones to the test module. A `classifier` is kept |
+| `libraryDependencies` | `deps`; `Provided` and `Optional` ones go to `compileOnlyDeps` and the test module, `Test` ones to the test module. An app that uses an `Optional` one when it runs needs it in `deps`. A `classifier` is kept |
+| `unmanagedSourceDirectories` | `sources`, if the layout doesn't have them already. They can be outside of the module, e.g. `"../src/test/scala"` |
 | compiler plugins | `scalacPluginDeps` |
 | `dependsOn` | `moduleDeps`, also for `optional` and `provided` ones. With `provided->provided`, the `provided` dependencies of the other project are in `compileOnlyDeps` |
 | `scalacOptions`, `javacOptions` | the same names, for main and test modules |
@@ -42,6 +43,7 @@ deder exec -t test
 | `compileOrder` | `compileOrder`, in modules with both Java and Scala sources |
 | `Test / javaOptions`, if the tests are forked | `jvmOptions` of the test module |
 | tests that aren't forked, which is the default | `testWorkingDir = "project"`, because sbt runs them in the root of the build |
+| `Test / baseDirectory` set to the root of the build, for forked tests | `testWorkingDir = "project"` |
 | `Test / skip := true` | the test module is left out, unless other modules depend on it |
 | `scalaJSLinkerConfig` | `moduleKind` |
 | `nativeConfig` | `multithreading`, `gc`, `mode`, `lto` |

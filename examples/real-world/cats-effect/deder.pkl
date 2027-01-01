@@ -1,0 +1,1992 @@
+amends "@deder/DederProject.pkl"
+
+import "@deder/DederTypelevel.pkl"
+
+local const projectScalaVersions = List("2.12.21", "2.13.18", "3.3.9")
+
+local const basePomSettings = new PomSettings {
+  groupId = "org.typelevel"
+  url = "https://github.com/typelevel/cats-effect"
+  version = "3.7-ddf3ad3"
+  versionScheme = "early-semver"
+  developers {
+    new PomDeveloper { id = "djspiewak"; name = "Daniel Spiewak"; email = "djspiewak@gmail.com" }
+    new PomDeveloper { id = "SystemFw"; name = "Fabio Labella"; email = "fabio.labella2@gmail.com" }
+    new PomDeveloper { id = "RaasAhsan"; name = "Raas Ahsan"; email = "raas.ahsan@gmail.com" }
+    new PomDeveloper { id = "TimWSpence"; name = "Tim Spence"; email = "timothywspence@gmail.com" }
+    new PomDeveloper { id = "kubukoz"; name = "Jakub Kozłowski"; email = "kubukoz@gmail.com" }
+    new PomDeveloper { id = "mpilquist"; name = "Michael Pilquist"; email = "mpilquist@gmail.com" }
+    new PomDeveloper { id = "vasilmkd"; name = "Vasil Vasilev"; email = "vasil@vasilev.io" }
+    new PomDeveloper { id = "bplommer"; name = "Ben Plommer"; email = "ben.plommer@gmail.com" }
+    new PomDeveloper { id = "wemrysi"; name = "Emrys Ingersoll"; email = "ingersoll@gmail.com" }
+    new PomDeveloper { id = "armanbilge"; name = "Arman Bilge"; email = "armanbilge@gmail.com" }
+    new PomDeveloper { id = "gvolpe"; name = "Gabriel Volpe"; email = "volpegabriel@gmail.com" }
+  }
+  licenses {
+    new PomLicense { name = "Apache-2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0.txt" }
+  }
+  scm {
+    url = "https://github.com/typelevel/cats-effect"
+    connection = "git@github.com:typelevel/cats-effect.git"
+  }
+}
+
+local const rootJSModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "rootJS"
+      id = "rootJS-jvm-\(sv)"
+      testId = "rootJS-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const rootJVMModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "rootJVM"
+      id = "rootJVM-jvm-\(sv)"
+      testId = "rootJVM-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const ioAppTestsJSModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "ioapp-tests/.js"
+      id = "ioAppTestsJS-jvm-\(sv)"
+      testId = "ioAppTestsJS-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        sources {
+          when (sv == "2.12.21") {
+            "src_generated/main/scala-2.12"
+          }
+          when (sv == "2.13.18") {
+            "src_generated/main/scala-2.13"
+          }
+          when (sv == "3.3.9") {
+            "src_generated/main/scala-3"
+          }
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {
+          "../src/test/scala"
+        }
+        deps {
+          "org.scalameta::munit:1.1.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const ioAppTestsNativeModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "ioapp-tests/.native"
+      id = "ioAppTestsNative-jvm-\(sv)"
+      testId = "ioAppTestsNative-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        sources {
+          when (sv == "2.12.21") {
+            "src_generated/main/scala-2.12"
+          }
+          when (sv == "2.13.18") {
+            "src_generated/main/scala-2.13"
+          }
+          when (sv == "3.3.9") {
+            "src_generated/main/scala-3"
+          }
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {
+          "../src/test/scala"
+        }
+        deps {
+          "org.scalameta::munit:1.1.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const rootNativeModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "rootNative"
+      id = "rootNative-jvm-\(sv)"
+      testId = "rootNative-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const ioAppTestsJVMModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "ioapp-tests/.jvm"
+      id = "ioAppTestsJVM-jvm-\(sv)"
+      testId = "ioAppTestsJVM-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        sources {
+          when (sv == "2.12.21") {
+            "src_generated/main/scala-2.12"
+          }
+          when (sv == "2.13.18") {
+            "src_generated/main/scala-2.13"
+          }
+          when (sv == "3.3.9") {
+            "src_generated/main/scala-3"
+          }
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {
+          "../src/test/scala"
+        }
+        deps {
+          "org.scalameta::munit:1.1.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_kernelModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "kernel"
+      id = "cats_effect_kernel"
+      layout = "sbt-cross-full"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        sources {
+          "jvm-native/src/main/scala"
+        }
+        deps {
+          "org.typelevel::cats-core:2.13.0"
+          "org.typelevel::cats-mtl:1.7.0"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "cats-effect-kernel"
+          description = "cats-effect-kernel"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+        deps {
+          "org.scalameta::munit:1.1.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        sources = new Listing {}
+        deps = new Listing {
+          "org.typelevel::cats-core::2.13.0"
+          "org.typelevel::cats-mtl::1.7.0"
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit::1.1.0"
+          "org.scala-js::scala-js-macrotask-executor::1.1.1"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        deps = new Listing {
+          "org.typelevel::cats-core::2.13.0"
+          "org.typelevel::cats-mtl::1.7.0"
+          "io.github.cquiroz::scala-java-time::2.7.0"
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+        deps {
+          "org.scalameta::munit::1.1.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_kernel_testkitModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "kernel-testkit"
+      id = "cats_effect_kernel_testkit"
+      layout = "sbt-cross-full"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        deps {
+          "org.typelevel::cats-free:2.13.0"
+          "org.scalacheck::scalacheck:1.20.0"
+          "org.typelevel::coop:1.3.0"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-jvm-\(sv)")
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "cats-effect-kernel-testkit"
+          description = "cats-effect-kernel-testkit"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        deps = new Listing {
+          "org.typelevel::cats-free::2.13.0"
+          "org.scalacheck::scalacheck::1.20.0"
+          "org.typelevel::coop::1.3.0"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-js-\(sv)")
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        deps = new Listing {
+          "org.typelevel::cats-free::2.13.0"
+          "org.scalacheck::scalacheck::1.20.0"
+          "org.typelevel::coop::1.3.0"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-native-\(sv)")
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_lawsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "laws"
+      id = "cats_effect_laws"
+      layout = "sbt-cross-full"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        deps {
+          "org.typelevel::cats-laws:2.13.0"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-jvm-\(sv)")
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "cats-effect-laws"
+          description = "cats-effect-laws"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.typelevel::cats-mtl-laws:1.7.0"
+          "org.typelevel::discipline-munit:2.0.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-jvm-\(sv)")
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        deps = new Listing {
+          "org.typelevel::cats-laws::2.13.0"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-js-\(sv)")
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.typelevel::cats-mtl-laws::1.7.0"
+          "org.typelevel::discipline-munit::2.0.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-js-\(sv)")
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        deps = new Listing {
+          "org.typelevel::cats-laws::2.13.0"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-native-\(sv)")
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.typelevel::cats-mtl-laws::1.7.0"
+          "org.typelevel::discipline-munit::2.0.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-native-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_stdModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "std"
+      id = "cats_effect_std"
+      layout = "sbt-cross-full"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+            "-Xlint:-overload"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        sources {
+          "jvm-native/src/main/scala"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-jvm-\(sv)")
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "cats-effect-std"
+          description = "cats-effect-std"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+        deps {
+          "org.scalameta::munit:1.1.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        sources = new Listing {
+          "js-native/src/main/scala"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-js-\(sv)")
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+        deps {
+          "org.scalameta::munit::1.1.0"
+          "org.scala-js::scala-js-macrotask-executor::1.1.1"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        sources {
+          "js-native/src/main/scala"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-native-\(sv)")
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+        deps {
+          "org.scalameta::munit::1.1.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effectModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "core"
+      id = "cats_effect"
+      layout = "sbt-cross-full"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        compileOrder = "mixed"
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+            "-Xlint:-overload"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        sources {
+          "jvm/src/main/java"
+          "jvm-native/src/main/scala"
+        }
+        resources {
+          "jvm/src/main/resources"
+        }
+        deps {
+          "org.typelevel::cats-mtl:1.7.0"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-jvm-\(sv)")
+          cats_effect_stdModules.find((m) -> m.id == "cats_effect_std-jvm-\(sv)")
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "cats-effect"
+          description = "cats-effect"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+        resources = new Listing {}
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        sources = new Listing {
+          "js-native/src/main/scala"
+        }
+        resources = new Listing {}
+        deps = new Listing {
+          "org.typelevel::cats-mtl::1.7.0"
+          "org.scala-js::scala-js-macrotask-executor::1.1.1"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-js-\(sv)")
+          cats_effect_stdModules.find((m) -> m.id == "cats_effect_std-js-\(sv)")
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        sources = new Listing {
+          "js-native/src/main/scala"
+          "jvm-native/src/main/scala"
+        }
+        resources = new Listing {
+          "native/src/main/resources"
+        }
+        deps = new Listing {
+          "org.typelevel::cats-mtl::1.7.0"
+        }
+        moduleDeps = new Listing {
+          cats_effect_kernelModules.find((m) -> m.id == "cats_effect_kernel-native-\(sv)")
+          cats_effect_stdModules.find((m) -> m.id == "cats_effect_std-native-\(sv)")
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {}
+        resources = new Listing {}
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_testsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "tests"
+      id = "cats_effect_tests"
+      layout = "sbt-cross-full"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        sources {
+          "jvm-native/src/main/scala"
+        }
+        deps {
+          "org.scalacheck::scalacheck:1.20.0"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effectModules.find((m) -> m.id == "cats_effect-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {
+          "jvm-native/src/test/scala"
+          when (sv == "3.3.9") {
+            "shared/src/test/scala-2.13+"
+          }
+        }
+        resources {
+          "jvm/src/test/resources"
+        }
+        deps {
+          "org.scalameta::munit:1.1.0"
+          "org.scalameta::munit-scalacheck:1.3.1"
+          "org.typelevel::discipline-munit:2.0.0"
+          "org.typelevel::cats-kernel-laws:2.13.0"
+          "org.typelevel::cats-mtl-laws:1.7.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        jvmOptions {
+          "-Dcats.effect.trackFiberContext=true"
+        }
+        moduleDeps {
+          cats_effect_lawsModules.find((m) -> m.id == "cats_effect_laws-jvm-\(sv)")
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-jvm-\(sv)")
+          cats_effect_testkitModules.find((m) -> m.id == "cats_effect_testkit-jvm-\(sv)")
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        sources = new Listing {}
+        deps = new Listing {
+          "org.scalacheck::scalacheck::1.20.0"
+        }
+        moduleDeps = new Listing {
+          cats_effectModules.find((m) -> m.id == "cats_effect-js-\(sv)")
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources {
+          when (sv == "3.3.9") {
+            "shared/src/test/scala-2.13+"
+          }
+        }
+        deps {
+          "org.scalameta::munit::1.1.0"
+          "org.scalameta::munit-scalacheck::1.3.1"
+          "org.typelevel::discipline-munit::2.0.0"
+          "org.typelevel::cats-kernel-laws::2.13.0"
+          "org.typelevel::cats-mtl-laws::1.7.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_lawsModules.find((m) -> m.id == "cats_effect_laws-js-\(sv)")
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-js-\(sv)")
+          cats_effect_testkitModules.find((m) -> m.id == "cats_effect_testkit-js-\(sv)")
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        deps = new Listing {
+          "org.scalacheck::scalacheck::1.20.0"
+        }
+        moduleDeps = new Listing {
+          cats_effectModules.find((m) -> m.id == "cats_effect-native-\(sv)")
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        sources = new Listing {
+          "jvm-native/src/test/scala"
+          when (sv == "3.3.9") {
+            "shared/src/test/scala-2.13+"
+          }
+        }
+        deps {
+          "org.scalameta::munit::1.1.0"
+          "org.scalameta::munit-scalacheck::1.3.1"
+          "org.typelevel::discipline-munit::2.0.0"
+          "org.typelevel::cats-kernel-laws::2.13.0"
+          "org.typelevel::cats-mtl-laws::1.7.0"
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effect_lawsModules.find((m) -> m.id == "cats_effect_laws-native-\(sv)")
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-native-\(sv)")
+          cats_effect_testkitModules.find((m) -> m.id == "cats_effect_testkit-native-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_graalvm_exampleModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "graalvm-example"
+      id = "cats_effect_graalvm_example-jvm-\(sv)"
+      testId = "cats_effect_graalvm_example-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        deps {
+          "org.scalameta:svm-subs:101.0.0"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effectModules.find((m) -> m.id == "cats_effect-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const docsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "site-docs"
+      id = "docs-jvm-\(sv)"
+      testId = "docs-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        resources {
+          when (sv == "2.12.21") {
+            "resources_generated/main/scala-2.12"
+          }
+          when (sv == "2.13.18") {
+            "resources_generated/main/scala-2.13"
+          }
+          when (sv == "3.3.9") {
+            "resources_generated/main/scala-3"
+          }
+        }
+        deps {
+          "org.scalameta::mdoc:2.9.2"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effectModules.find((m) -> m.id == "cats_effect-jvm-\(sv)")
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "docs"
+          description = "docs"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        resources = new Listing {}
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_testkitModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "testkit"
+      id = "cats_effect_testkit"
+      layout = "sbt-cross-full"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        deps {
+          "org.scalacheck::scalacheck:1.20.0"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effectModules.find((m) -> m.id == "cats_effect-jvm-\(sv)")
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-jvm-\(sv)")
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "cats-effect-testkit"
+          description = "cats-effect-testkit"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        deps = new Listing {
+          "org.scalacheck::scalacheck::1.20.0"
+        }
+        moduleDeps = new Listing {
+          cats_effectModules.find((m) -> m.id == "cats_effect-js-\(sv)")
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-js-\(sv)")
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        deps = new Listing {
+          "org.scalacheck::scalacheck::1.20.0"
+        }
+        moduleDeps = new Listing {
+          cats_effectModules.find((m) -> m.id == "cats_effect-native-\(sv)")
+          cats_effect_kernel_testkitModules.find((m) -> m.id == "cats_effect_kernel_testkit-native-\(sv)")
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_exampleModules = projectScalaVersions
+  .map((sv) ->
+    new CreateCrossModules {
+      root = "example"
+      id = "cats_effect_example"
+      layout = "sbt-cross-dummy"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        testWorkingDir = "project"
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effectModules.find((m) -> m.id == "cats_effect-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+      }
+      jsTemplate = (template.asJs()) {
+        scalaJsVersion = "1.22.0"
+        moduleDeps = new Listing {
+          cats_effectModules.find((m) -> m.id == "cats_effect-js-\(sv)")
+        }
+      }
+      jsTestTemplate = (jsTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+      }
+      nativeTemplate = (template.asNative()) {
+        scalaNativeVersion = "0.5.14"
+        moduleDeps = new Listing {
+          cats_effectModules.find((m) -> m.id == "cats_effect-native-\(sv)")
+        }
+      }
+      nativeTestTemplate = (nativeTemplate.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const cats_effect_benchmarksModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "benchmarks"
+      id = "cats_effect_benchmarks-jvm-\(sv)"
+      testId = "cats_effect_benchmarks-jvm-test-\(sv)"
+      layout = "sbt"
+      template = (DederTypelevel.forVersion(sv)) {
+        scalaVersion = sv
+        semanticdbEnabled = true
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-deprecation"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.12.21") {
+            "-target:jvm-1.8"
+            "-Ywarn-numeric-widen"
+            "-Xlint:_,-unused"
+            "-Ywarn-unused:_,-nowarn,-privates"
+            "-Ywarn-dead-code"
+            "-Ypartial-unification"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+          }
+          when (sv == "2.13.18") {
+            "-Wdead-code"
+            "-Wextra-implicit"
+            "-Wnumeric-widen"
+            "-Wunused"
+            "-Wvalue-discard"
+            "-Xlint:_,-implicit-recursion,-recurse-with-default,-unused,-byname-implicit"
+            "-Wconf:cat=scala3-migration:s"
+            "-Ybackend-parallelism"
+            "4"
+            "-Xsource:3"
+            "-Wconf:cat=lint-infer-any&msg=kind-polymorphic:s"
+          }
+          when (sv == "3.3.9") {
+            "-language:implicitConversions"
+            "-java-output-version"
+            "8"
+            "-Wunused:implicits"
+            "-Wunused:explicits"
+            "-Wunused:imports"
+            "-Wunused:locals"
+            "-Wunused:params"
+            "-Wunused:privates"
+            "-Wvalue-discard"
+            "-Ykind-projector"
+          }
+          when (sv.startsWith("2.")) {
+            "-language:_"
+            "-release"
+            "8"
+          }
+        }
+        javacOptions {
+          "-Xlint:-options"
+          "--release"
+          "8"
+        }
+        deps {
+          "org.openjdk.jmh:jmh-core:1.37"
+          "org.openjdk.jmh:jmh-generator-bytecode:1.37"
+          "org.openjdk.jmh:jmh-generator-reflection:1.37"
+        }
+        compileOnlyDeps {
+          "org.typelevel::scalac-compat-annotation:0.1.4"
+        }
+        moduleDeps {
+          cats_effectModules.find((m) -> m.id == "cats_effect-jvm-\(sv)")
+          cats_effect_stdModules.find((m) -> m.id == "cats_effect_std-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions {
+          when (sv.startsWith("2.")) {
+            "-Yrangepos"
+          }
+        }
+        deps {
+          "org.scalameta::munit:1.3.6"
+        }
+        jvmOptions {
+          "-Dcats.effect.tracing.mode=none"
+          "-Dcats.effect.tracing.exceptions.enhanced=false"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+modules {
+  ...rootJSModules
+  ...rootJVMModules
+  ...ioAppTestsJSModules
+  ...ioAppTestsNativeModules
+  ...rootNativeModules
+  ...ioAppTestsJVMModules
+  ...cats_effect_kernelModules
+  ...cats_effect_kernel_testkitModules
+  ...cats_effect_lawsModules
+  ...cats_effect_stdModules
+  ...cats_effectModules
+  ...cats_effect_testsModules
+  ...cats_effect_graalvm_exampleModules
+  ...docsModules
+  ...cats_effect_testkitModules
+  ...cats_effect_exampleModules
+  ...cats_effect_benchmarksModules
+}

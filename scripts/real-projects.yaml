@@ -7,6 +7,8 @@
 # excludeModules: modules whose tests to leave out, and why
 # retryFailed:    why to run the failed tests again
 # linuxNames:     what the build chooses by operating system, and its name on Linux, which the stored build has
+# originalTest:   arguments of Maven or sbt that run the tests in the original build, if not `test`. One run for each,
+#                 for ./scripts/count-original-tests.rb
 # tweaks:         edits after the import, for what it can't do (yet). Each has a `file` and `why`, and either
 #                 `replace` and `with`, or `append`. The run fails when the text to replace isn't there exactly once,
 #                 so that tweaks which aren't needed anymore are removed.
@@ -42,6 +44,7 @@ scala-parser-combinators:
   buildTool: sbt
   commit: c76c27e9578f6383d59ff781e43c565b537c4b8c
   minTests: 630
+  originalTest: ["++2.12.21 test", "++2.13.18 test", "++3.3.9 test"]
 
 scalachess:
   repo: lichess-org/scalachess
@@ -69,6 +72,37 @@ lila:
     netty-transport-native-kqueue: netty-transport-native-epoll
     classifier=osx-aarch_64: classifier=linux-x86_64
     classifier=osx-x86_64: classifier=linux-x86_64
+
+pekko:
+  repo: apache/pekko
+  buildTool: sbt
+  commit: eae1a655b75d054f9c7c5aae4f9a874a0131fa4b
+  minTests: 2150 # of 2188, those that pass only when retried are not counted
+  testModules:
+    # all modules are compiled, but the tests of the others take long, and many are sensitive to timing
+    pekko_actor_tests-jvm-test-2.13.18: the tests of the core module, on one Scala version
+  excludeSuites:
+    org.apache.pekko.io.dns.AsyncDnsResolverIntegrationSpec: needs Docker, and mounts files relative to the root of the build
+  retryFailed: some tests are sensitive to timing
+  tweaks:
+    - why: sbt makes this module's JAR with sbt-assembly, from a shaded protobuf-java. The published one has the same version of it
+      file: deder.pkl
+      replace: |2
+                compileOnlyDeps {
+                  "com.google.protobuf:protobuf-java:4.37.1"
+                }
+                manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.protobuf.v3" } }
+                publish = true
+                pomSettings = (basePomSettings) {
+                  artifactId = "pekko-protobuf-v3"
+                  description = "Apache Pekko Protobuf V3 is a shaded version of the protobuf runtime. Original POM: https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/4.37.1/protobuf-java-4.37.1.pom"
+                }
+      with: |2
+                // without pomSettings, otherwise this module replaces the JAR
+                deps {
+                  "org.apache.pekko::pekko-protobuf-v3:2.1.0"
+                }
+                manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.protobuf.v3" } }
 
 gitbucket:
   repo: gitbucket/gitbucket
@@ -128,6 +162,7 @@ gson:
   buildTool: maven
   commit: e44a74aa314719656369f5f6773fe0d358f8a8cd
   minTests: 4900
+  originalTest: [package] # test-jpms needs the JAR of gson
   excludeModules:
     test-jpms-test: checks that the tests run as a Java module, but Deder runs them on the classpath
   excludeSuites:
@@ -138,19 +173,22 @@ jackson-databind:
   repo: FasterXML/jackson-databind
   buildTool: maven
   commit: b9f9caa8a70a604667a27472725bf513471400f6 # 3.3.1, other commits need SNAPSHOT versions of jackson-core
-  minTests: 6900
+  minTests: 7800
 
 guava:
   repo: google/guava
   buildTool: maven
   commit: 99277fa333cc151bdb03a66b27da27ed53a3ecb7
-  minTests: 1450000
+  minTests: 1474000
+  originalTest: [package -Dmaven.javadoc.skip=true] # guava-gwt needs the source JARs of the others
 
 netty:
   repo: netty/netty
   buildTool: maven
   commit: 715c7f8642ee1ba1093f313abec27813b4fb77f7
   minTests: 25000
+  # `package` because modules use each other's JARs. The skipped ones are external programs, not JUnit tests.
+  originalTest: ["package -DskipH3Spec=true -DskipAutobahnTestsuite=true -DskipHttp2Testsuite=true"]
   testModules:
     # the others test sockets, native libraries or JAR contents
     netty-common-test: fast, needs no network
@@ -169,3 +207,31 @@ netty:
           nettyTestsuiteJpms.main
           nettyTestsuiteJpms.test
       with: ""
+
+javaparser:
+  repo: javaparser/javaparser
+  buildTool: maven
+  commit: 7b16c70a24505932a1d887f818af6e82674a286f
+  minTests: 6400
+  excludeSuites:
+    # they look for the sources two directories above the classes, which are in target/classes in Maven
+    com.github.javaparser.TokenTypesTest: needs Maven's directories
+    com.github.javaparser.ast.CompilationUnitTest: needs Maven's directories
+    com.github.javaparser.manual.BulkParseTest: needs Maven's directories
+    com.github.javaparser.printer.ConcreteSyntaxModelAcceptanceTest: needs Maven's directories
+    com.github.javaparser.symbolsolver.utils.SymbolSolverCollectionStrategyTest: needs Maven's directories
+    com.github.javaparser.utils.ParserCollectionStrategyTest: needs Maven's directories
+    com.github.javaparser.utils.SourceRootTest: needs Maven's directories
+    com.github.javaparser.utils.SourceZipTest: needs Maven's directories
+  retryFailed: Issue3038Test has a limit of 2.5 seconds
+
+cats-effect:
+  repo: typelevel/cats-effect
+  buildTool: sbt
+  commit: ddf3ad3b9e8df9892d707335f0cd777927ffa6d7
+  minTests: 4600
+  originalTest: ["++3.3.9 rootJVM/test"]
+  testModules:
+    "%-jvm-test-3%": the tests of the other Scala versions and platforms take too long
+  excludeModules:
+    ioAppTestsJVM-jvm-test-3.3.9: needs the classpath of another module in a system property, which the import leaves out

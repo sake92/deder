@@ -33,7 +33,7 @@ repositories {
 }
 ```
 
-and depend on the snapshot version, e.g. `"ba.sake::deder-plugin-api:0.28.1-SNAPSHOT"`.
+and depend on the snapshot version, e.g. `"ba.sake::deder-plugin-api:0.29.1-SNAPSHOT"`.
 For the next patch version after the latest release, check the
 [snapshots repository](https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml).
 Run the consumer project on the early-access server, so it matches the API your plugin was built against.
@@ -196,7 +196,7 @@ package {
 
 dependencies {
   // the oldest Deder version the plugin supports: projects on a newer one use theirs
-  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.28.0" }
+  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.29.0" }
 }
 ```
 
@@ -237,8 +237,8 @@ at your plugin project's root. Add it to the root `PklProject`:
 
 ```pkl
 dependencies {
-  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.28.0" }
-  ["pkl"] { uri = "package://sake92.github.io/deder-plugins/pkl/pkl@0.9.0" }
+  ["deder"] { uri = "package://sake92.github.io/deder/pkl/config@0.29.0" }
+  ["pkl"] { uri = "package://sake92.github.io/deder-plugins/pkl/pkl@0.10.0" }
 }
 ```
 

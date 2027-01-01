@@ -2,7 +2,7 @@ package ba.sake.deder.scalajs
 
 import java.util.Optional
 import scala.jdk.CollectionConverters.*
-import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
+import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.config.DederProject.ScalaJsModuleKind
 import ba.sake.deder.scalajs.workerapi.*
 
@@ -50,7 +50,7 @@ private[scalajs] class ScalaJsLinker(worker: ScalaJsWorker, notifications: Serve
       mainClass: Option[String],
       jsModuleKind: ScalaJsModuleKind,
       cfg: ScalaJsLinkerSettings
-  ): Seq[os.Path] = {
+  ): Seq[os.Path] = DederGlobals.withLinkPermit {
     notifications.add(ServerNotification.logInfo(s"$label scalajs module...", Some(moduleId), source = Some("scalajs")))
     val request = JsLinkRequest(
       irContainers.map(_.toNIO).asJava,

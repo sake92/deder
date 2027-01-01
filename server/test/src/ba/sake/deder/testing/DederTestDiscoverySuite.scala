@@ -2,7 +2,7 @@ package ba.sake.deder.testing
 
 import junit.framework.{TestCase, TestSuite}
 import sbt.testing.{AnnotatedFingerprint, Fingerprint, Framework, Runner, SubclassFingerprint}
-import ba.sake.deder.core.ServerNotificationsLogger
+import ba.sake.deder.core.{ServerNotification, ServerNotificationsLogger}
 
 class DederTestDiscoverySuite extends munit.FunSuite {
 
@@ -35,11 +35,57 @@ class DederTestDiscoverySuite extends munit.FunSuite {
     assertEquals(discovered.toSet, runnable.map(_.getName).toSet)
   }
 
+  test("JUnit 3 classes with @Test methods are JUnit 3 ones, otherwise junit-interface doesn't run them") {
+    val classes = Seq(classOf[DiscoveryJUnit3Annotated], classOf[DiscoveryJUnit4Tests])
+    val discovered = discoverTests(classOf[DiscoveryJUnitInterfaceFramework], classes)
+    assertEquals(
+      discovered.map(t => t.className -> t.fingerprint).toMap,
+      Map(
+        classOf[DiscoveryJUnit3Annotated].getName ->
+          JsonableFingerprint.Subclass(classOf[TestCase].getName, isModule = false, requireNoArgConstructor = false),
+        classOf[DiscoveryJUnit4Tests].getName -> JsonableFingerprint.Annotated("org.junit.Test", isModule = false)
+      )
+    )
+  }
+
+  test("a class that can't be loaded is reported once, and the others are still found") {
+    val classesDir = os.temp.dir()
+    val classLoader = java.net.URLClassLoader(Array(classesDir.toNIO.toUri.toURL), getClass.getClassLoader)
+    try {
+      os.write(classesDir / "Broken.class", "not a class file")
+      val name = classOf[DiscoveryOuter].getName
+      os.write(classesDir / os.SubPath(name.replace('.', '/') + ".class"), "", createFolders = true) // loaded from the parent
+      val warnings = Seq.newBuilder[String]
+      val notifications = ServerNotificationsLogger {
+        case l: ServerNotification.Log if l.level == ServerNotification.LogLevel.WARNING => warnings += l.message
+        case _                                                                           => ()
+      }
+      val discovered = DederTestDiscovery(
+        classLoader = classLoader,
+        testClassesDir = classesDir,
+        testClasspath = Seq(classesDir),
+        frameworkClassNames = Seq(classOf[DiscoveryOtherFramework].getName, classOf[DiscoveryJUnitFramework].getName),
+        logger = DederTestLogger(notifications, "test")
+      ).discover()
+      assertEquals(discovered.map(_.testClasses.map(_.className)), Seq(Seq(name), Seq(name)))
+      assertEquals(warnings.result().map(_.takeWhile(_ != ':')), Seq("Can't look for tests in class Broken"))
+    } finally {
+      classLoader.close()
+      os.remove.all(classesDir)
+    }
+  }
+
   private def discover(
       framework: Class[? <: Framework],
       classes: Seq[Class[?]],
       emptyClasses: Seq[String] = Seq.empty
-  ): Seq[String] = {
+  ): Seq[String] = discoverTests(framework, classes, emptyClasses).map(_.className)
+
+  private def discoverTests(
+      framework: Class[? <: Framework],
+      classes: Seq[Class[?]],
+      emptyClasses: Seq[String] = Seq.empty
+  ): Seq[DiscoveredFrameworkTest] = {
     def file(className: String) = os.SubPath(className.replace('.', '/') + ".class")
     val classesDir = os.temp.dir()
     try {
@@ -56,7 +102,7 @@ class DederTestDiscoverySuite extends munit.FunSuite {
         testClasspath = Seq(classesDir),
         frameworkClassNames = Seq(framework.getName),
         logger = DederTestLogger(ServerNotificationsLogger(_ => ()), "test")
-      ).discover().flatMap(_.testClasses.map(_.className))
+      ).discover().flatMap(_.testClasses)
     } finally os.remove.all(classesDir)
   }
 }
@@ -79,6 +125,13 @@ class DiscoveryJUnit3WithArguments(name: String, size: Int) extends TestCase(nam
 class DiscoveryJUnit3Suite(size: Int) extends TestCase
 object DiscoveryJUnit3Suite {
   def suite(): junit.framework.Test = new TestSuite()
+}
+
+class DiscoveryJUnit3Annotated extends TestCase {
+  @org.junit.Test def testWorks(): Unit = ()
+}
+class DiscoveryJUnit4Tests {
+  @org.junit.Test def works(): Unit = ()
 }
 
 class DiscoveryJUnitFramework extends DiscoverySubclassFramework("JUnit", classOf[DiscoveryBase])
@@ -109,5 +162,24 @@ class DiscoveryScalaAnnotationFramework extends Framework {
     override def isModule(): Boolean = false
     override def annotationName(): String = classOf[DiscoveryScalaAnnotation].getName
   })
+  override def runner(args: Array[String], remoteArgs: Array[String], testClassLoader: ClassLoader): Runner = ???
+}
+
+/** The same fingerprints as junit-interface, in the same order. */
+class DiscoveryJUnitInterfaceFramework extends Framework {
+  override def name(): String = "JUnit"
+  override def fingerprints(): Array[Fingerprint] = Array(
+    annotated("org.junit.runner.RunWith"),
+    annotated("org.junit.Test"),
+    new SubclassFingerprint {
+      override def isModule(): Boolean = false
+      override def superclassName(): String = classOf[TestCase].getName
+      override def requireNoArgConstructor(): Boolean = false
+    }
+  )
+  private def annotated(name: String): Fingerprint = new AnnotatedFingerprint {
+    override def isModule(): Boolean = false
+    override def annotationName(): String = name
+  }
   override def runner(args: Array[String], remoteArgs: Array[String], testClassLoader: ClassLoader): Runner = ???
 }

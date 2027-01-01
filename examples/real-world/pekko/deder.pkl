@@ -1,0 +1,5118 @@
+amends "@deder/DederProject.pkl"
+
+local const projectScalaVersions = List("2.13.18", "3.3.9")
+
+local const basePomSettings = new PomSettings {
+  groupId = "org.apache.pekko"
+  url = "https://pekko.apache.org/"
+  version = "0.0.0+1-eae1a655-SNAPSHOT"
+  versionScheme = "semver-spec"
+  developers {
+    new PomDeveloper { id = "pekko-contributors"; name = "Apache Pekko Contributors"; email = "dev@pekko.apache.org" }
+  }
+  licenses {
+    new PomLicense { name = "Apache-2.0"; url = "https://www.apache.org/licenses/LICENSE-2.0.html" }
+  }
+  scm {
+    url = "https://github.com/apache/pekko"
+    connection = "scm:git:https://github.com/apache/pekko.git"
+    developerConnection = "scm:git:git@github.com:apache/pekko.git"
+  }
+}
+
+local const pekko_actorModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "actor"
+      id = "pekko_actor-jvm-\(sv)"
+      testId = "pekko_actor-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        sources {
+          "src_generated/main"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "com.typesafe:config:1.4.10"
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.actor" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-actor"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        sources = new Listing {}
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_protobuf_v3Modules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "protobuf-v3"
+      id = "pekko_protobuf_v3-jvm-\(sv)"
+      testId = "pekko_protobuf_v3-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "com.google.protobuf:protobuf-java:4.37.1"
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.protobuf.v3" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-protobuf-v3"
+          description = "Apache Pekko Protobuf V3 is a shaded version of the protobuf runtime. Original POM: https://repo.maven.apache.org/maven2/com/google/protobuf/protobuf-java/4.37.1/protobuf-java-4.37.1.pom"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "com.google.protobuf:protobuf-java:4.37.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_scala_nightlyModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "scala-nightly"
+      id = "pekko_scala_nightly-jvm-\(sv)"
+      testId = "pekko_scala_nightly-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-scala-nightly"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_persistence_sharedModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "persistence-shared"
+      id = "pekko_persistence_shared-jvm-\(sv)"
+      testId = "pekko_persistence_shared-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.persistence.shared" } }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_root = new CreateScalaModules {
+  root = "."
+  id = "pekko_root"
+  layout = "sbt"
+  template = new ScalaModule {
+    scalaVersion = "2.13.18"
+    scalacOptions {
+      "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+      "-Xfatal-warnings"
+      "-Ywarn-numeric-widen"
+      "-Xlint:-infer-any"
+      "-Ywarn-extra-implicit"
+      "-Ywarn-unused:_"
+      "-Xlint"
+      "-deprecation"
+      "-Ywarn-dead-code"
+    }
+    resources {
+      "resources_generated/main"
+    }
+  }
+  testTemplate = (template.asTest()) {
+    scalacOptions = new Listing {
+      "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+      "-Xfatal-warnings"
+      "-Ywarn-numeric-widen"
+      "-Xlint:-infer-any"
+      "-Ywarn-extra-implicit"
+      "-Ywarn-unused:_"
+      "-Xlint"
+      "-deprecation"
+    }
+    resources = new Listing {}
+    deps {
+      "com.github.sbt.junit:jupiter-interface:0.20.0"
+    }
+  }
+}.get
+
+local const pekko_bomModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "bill-of-materials"
+      id = "pekko_bom-jvm-\(sv)"
+      testId = "pekko_bom-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_discoveryModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "discovery"
+      id = "pekko_discovery-jvm-\(sv)"
+      testId = "pekko_discovery-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.discovery" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-discovery"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+          pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_slf4jModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "slf4j"
+      id = "pekko_slf4j-jvm-\(sv)"
+      testId = "pekko_slf4j-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.slf4j:slf4j-api:2.0.20"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.slf4j" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-slf4j"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "ch.qos.logback:logback-classic:1.6.10"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_coordinationModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "coordination"
+      id = "pekko_coordination-jvm-\(sv)"
+      testId = "pekko_coordination-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.coordination" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-coordination"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+          pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_testkitModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "testkit"
+      id = "pekko_testkit-jvm-\(sv)"
+      testId = "pekko_testkit-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.actor.testkit" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-testkit"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.junit.jupiter:junit-jupiter-engine:6.1.3"
+          "org.junit.platform:junit-platform-launcher:6.1.3"
+          "org.scalatest::scalatest:3.2.20"
+          "io.dropwizard.metrics:metrics-core:4.2.40"
+          "io.dropwizard.metrics:metrics-jvm:4.2.40"
+          "org.latencyutils:LatencyUtils:2.0.3"
+          "org.hdrhistogram:HdrHistogram:2.2.2"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_osgiModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "osgi"
+      id = "pekko_osgi-jvm-\(sv)"
+      testId = "pekko_osgi-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.osgi:org.osgi.core:6.0.0"
+          "org.osgi:org.osgi.compendium:5.0.0"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.osgi" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-osgi"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "commons-io:commons-io:2.22.0"
+          "com.googlecode.pojosr:de.kalpatec.pojosr.framework:0.2.1"
+          "org.ops4j.pax.tinybundles:tinybundles:4.0.1"
+          "biz.aQute.bnd:biz.aQute.bndlib:7.5.0"
+          "org.ops4j.pax.exam:pax-exam:4.14.0"
+          "org.ops4j.pax.exam:pax-exam-cm:4.14.0"
+          "org.ops4j.pax.exam:pax-exam-container-forked:4.14.0"
+          "org.scalatest::scalatest:3.2.20"
+          "junit:junit:4.13.2"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_pkiModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "pki"
+      id = "pekko_pki-jvm-\(sv)"
+      testId = "pekko_pki-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "com.hierynomus:asn-one:0.8.0,exclude=org.slf4j%slf4j-api"
+          "org.slf4j:slf4j-api:2.0.20"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.pki" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-pki"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_streamModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "stream"
+      id = "pekko_stream-jvm-\(sv)"
+      testId = "pekko_stream-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        sources {
+          "src_generated/main"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.reactivestreams:reactive-streams:1.0.4"
+        }
+        compileOnlyDeps {
+          "org.jspecify:jspecify:1.0.1"
+          "com.github.luben:zstd-jni:1.6.0-3"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_protobuf_v3Modules.find((m) -> m.id == "pekko_protobuf_v3-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.stream" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-stream"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        sources = new Listing {}
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "org.jspecify:jspecify:1.0.1"
+          "com.github.luben:zstd-jni:1.6.0-3"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_actor_typedModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "actor-typed"
+      id = "pekko_actor_typed-jvm-\(sv)"
+      testId = "pekko_actor_typed-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.slf4j:slf4j-api:2.0.20"
+        }
+        compileOnlyDeps {
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_slf4jModules.find((m) -> m.id == "pekko_slf4j-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.actor.typed" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-actor-typed"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_actor_testsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "actor-tests"
+      id = "pekko_actor_tests-jvm-\(sv)"
+      testId = "pekko_actor_tests-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+          "org.scalatestplus::junit-4-13:3.2.20.0"
+          "org.scalatestplus::scalacheck-1-19:3.2.20.0"
+          "commons-codec:commons-codec:1.23.0"
+          "com.google.jimfs:jimfs:1.3.2"
+          "com.fasterxml.jackson.core:jackson-core:2.23.1"
+          "com.fasterxml.jackson.core:jackson-annotations:2.23"
+          "com.fasterxml.jackson.core:jackson-databind:2.23.1"
+          "com.fasterxml.jackson.jaxrs:jackson-jaxrs-base:2.23.1"
+          "com.fasterxml.jackson.jaxrs:jackson-jaxrs-json-provider:2.23.1"
+          "com.fasterxml.jackson.datatype:jackson-datatype-guava:2.23.1"
+          "com.github.docker-java:docker-java-core:3.7.1"
+          "com.github.docker-java:docker-java-transport-httpclient5:3.7.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_persistenceModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "persistence"
+      id = "pekko_persistence-jvm-\(sv)"
+      testId = "pekko_persistence-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.persistence" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-persistence"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "org.scalatestplus::junit-4-13:3.2.20.0"
+          "junit:junit:4.13.2"
+          "commons-io:commons-io:2.22.0"
+          "commons-codec:commons-codec:1.23.0"
+          "org.rocksdb:rocksdbjni:11.14.0"
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_stream_tests_tckModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "stream-tests-tck"
+      id = "pekko_stream_tests_tck-jvm-\(sv)"
+      testId = "pekko_stream_tests_tck-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "org.scalatestplus::testng-7-12:3.2.20.0"
+          "org.scalatestplus::scalacheck-1-19:3.2.20.0"
+          "junit:junit:4.13.2"
+          "org.reactivestreams:reactive-streams-tck:1.0.4,exclude=org.testng%testng"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_stream_testsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "stream-tests"
+      id = "pekko_stream_tests-jvm-\(sv)"
+      testId = "pekko_stream_tests-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "com.github.luben:zstd-jni:1.6.0-3"
+          "org.scalatest::scalatest:3.2.20"
+          "org.scalatestplus::scalacheck-1-19:3.2.20.0"
+          "junit:junit:4.13.2"
+          "commons-io:commons-io:2.22.0"
+          "com.google.jimfs:jimfs:1.3.2"
+          "org.bouncycastle:bcprov-jdk18on:1.87"
+          "org.bouncycastle:bctls-jdk18on:1.87"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-test-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_stream_testkitModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "stream-testkit"
+      id = "pekko_stream_testkit-jvm-\(sv)"
+      testId = "pekko_stream_testkit-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.stream.testkit" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-stream-testkit"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "org.scalatestplus::scalacheck-1-19:3.2.20.0"
+          "junit:junit:4.13.2"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_remoteModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "remote"
+      id = "pekko_remote-jvm-\(sv)"
+      testId = "pekko_remote-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.agrona:agrona:2.7.2"
+        }
+        compileOnlyDeps {
+          "io.netty:netty-transport:4.2.22.Final"
+          "io.netty:netty-handler:4.2.22.Final"
+          "io.aeron:aeron-driver:1.54.4"
+          "io.aeron:aeron-client:1.54.4"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+          pekko_pkiModules.find((m) -> m.id == "pekko_pki-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.remote" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-remote"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+          "com.google.jimfs:jimfs:1.3.2"
+          "com.google.protobuf:protobuf-java:4.37.1"
+          "com.thesamet.scalapb::scalapb-runtime:1.0.0"
+          "io.netty:netty-transport:4.2.22.Final"
+          "io.netty:netty-handler:4.2.22.Final"
+          "io.aeron:aeron-driver:1.54.4"
+          "io.aeron:aeron-client:1.54.4"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_serialization_jackson3Modules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "serialization-jackson3"
+      id = "pekko_serialization_jackson3-jvm-\(sv)"
+      testId = "pekko_serialization_jackson3-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-parameters"
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "tools.jackson.core:jackson-core:3.3.1"
+          "com.fasterxml.jackson.core:jackson-annotations:2.23"
+          "tools.jackson.core:jackson-databind:3.3.1"
+          "tools.jackson.dataformat:jackson-dataformat-cbor:3.3.1"
+          "tools.jackson.module::jackson-module-scala:3.3.1,exclude=org.scala-lang%*"
+          "at.yawk.lz4:lz4-java:1.17.1"
+        }
+        compileOnlyDeps {
+          "com.github.luben:zstd-jni:1.6.0-3"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.serialization.jackson3" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-serialization-jackson3"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+          "com.github.luben:zstd-jni:1.6.0-3"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_stream_typedModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "stream-typed"
+      id = "pekko_stream_typed-jvm-\(sv)"
+      testId = "pekko_stream_typed-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.stream.typed" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-stream-typed"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-test-\(sv)")
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-test-\(sv)")
+          pekko_actor_typed_testsModules.find((m) -> m.id == "pekko_actor_typed_tests-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_serialization_jacksonModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "serialization-jackson"
+      id = "pekko_serialization_jackson-jvm-\(sv)"
+      testId = "pekko_serialization_jackson-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-parameters"
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "com.fasterxml.jackson.core:jackson-core:2.23.1"
+          "com.fasterxml.jackson.core:jackson-annotations:2.23"
+          "com.fasterxml.jackson.core:jackson-databind:2.23.1"
+          "com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.23.1"
+          "com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.23.1"
+          "com.fasterxml.jackson.module:jackson-module-parameter-names:2.23.1"
+          "com.fasterxml.jackson.dataformat:jackson-dataformat-cbor:2.23.1"
+          "com.fasterxml.jackson.module::jackson-module-scala:2.23.1,exclude=org.scala-lang%*"
+          "at.yawk.lz4:lz4-java:1.17.1"
+        }
+        compileOnlyDeps {
+          "com.github.luben:zstd-jni:1.6.0-3"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.serialization.jackson" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-serialization-jackson"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+          "com.github.luben:zstd-jni:1.6.0-3"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_actor_testkit_typedModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "actor-testkit-typed"
+      id = "pekko_actor_testkit_typed-jvm-\(sv)"
+      testId = "pekko_actor_testkit_typed-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "ch.qos.logback:logback-classic:1.6.10"
+          "junit:junit:4.13.2"
+          "org.junit.jupiter:junit-jupiter-engine:6.1.3"
+          "org.scalatest::scalatest:3.2.20"
+        }
+        moduleDeps {
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_slf4jModules.find((m) -> m.id == "pekko_slf4j-jvm-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.actor.testkit.typed" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-actor-testkit-typed"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "junit:junit:4.13.2"
+          "org.junit.jupiter:junit-jupiter-engine:6.1.3"
+          "org.junit.platform:junit-platform-launcher:6.1.3"
+          "com.github.sbt:junit-interface:0.13.3"
+          "org.scalatest::scalatest:3.2.20"
+          "org.scalatestplus::junit-4-13:3.2.20.0"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_persistence_tckModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "persistence-tck"
+      id = "pekko_persistence_tck-jvm-\(sv)"
+      testId = "pekko_persistence_tck-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.scalatest::scalatest:3.2.20"
+          "junit:junit:4.13.2"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+        }
+        moduleDeps {
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.persistence.tck" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-persistence-tck"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_multi_node_testkitModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "multi-node-testkit"
+      id = "pekko_multi_node_testkit-jvm-\(sv)"
+      testId = "pekko_multi_node_testkit-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "io.netty:netty-transport:4.2.22.Final"
+          "io.netty:netty-handler:4.2.22.Final"
+        }
+        moduleDeps {
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.remote.testkit" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-multi-node-testkit"
+          description = "This module of Apache Pekko is marked as\n'may change', which means that it is in early\naccess mode. A module marked 'may change' doesn't\nhave to obey the rule of staying binary compatible\nbetween minor releases. Breaking API changes may be\nintroduced in minor releases without notice as we\nrefine and simplify based on your feedback. Additionally\nsuch a module may be dropped in major releases\nwithout prior deprecation.\n"
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_clusterModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "cluster"
+      id = "pekko_cluster-jvm-\(sv)"
+      testId = "pekko_cluster-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-\(sv)")
+          pekko_coordinationModules.find((m) -> m.id == "pekko_coordination-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.cluster" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-cluster"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+          "ch.qos.logback:logback-classic:1.6.10"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_coordinationModules.find((m) -> m.id == "pekko_coordination-jvm-test-\(sv)")
+          pekko_remote_testsModules.find((m) -> m.id == "pekko_remote_tests-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_persistence_queryModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "persistence-query"
+      id = "pekko_persistence_query-jvm-\(sv)"
+      testId = "pekko_persistence_query-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-\(sv)")
+          pekko_protobuf_v3Modules.find((m) -> m.id == "pekko_protobuf_v3-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.persistence.query" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-persistence-query"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "junit:junit:4.13.2"
+          "commons-io:commons-io:2.22.0"
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_stream_typed_testsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "stream-typed-tests"
+      id = "pekko_stream_typed_tests-jvm-\(sv)"
+      testId = "pekko_stream_typed_tests-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_stream_typedModules.find((m) -> m.id == "pekko_stream_typed-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "com.github.luben:zstd-jni:1.6.0-3"
+          "org.scalatest::scalatest:3.2.20"
+          "org.scalatestplus::scalacheck-1-19:3.2.20.0"
+          "junit:junit:4.13.2"
+          "commons-io:commons-io:2.22.0"
+          "com.google.jimfs:jimfs:1.3.2"
+          "org.bouncycastle:bcprov-jdk18on:1.87"
+          "org.bouncycastle:bctls-jdk18on:1.87"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_actor_typed_testsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "actor-typed-tests"
+      id = "pekko_actor_typed_tests-jvm-\(sv)"
+      testId = "pekko_actor_typed_tests-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-\(sv)")
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_remote_testsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "remote-tests"
+      id = "pekko_remote_tests-jvm-\(sv)"
+      testId = "pekko_remote_tests-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "io.netty:netty-transport:4.2.22.Final"
+          "io.netty:netty-handler:4.2.22.Final"
+          "io.aeron:aeron-driver:1.54.4"
+          "io.aeron:aeron-client:1.54.4"
+        }
+        moduleDeps {
+          pekko_multi_node_testkitModules.find((m) -> m.id == "pekko_multi_node_testkit-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_actor_testsModules.find((m) -> m.id == "pekko_actor_tests-jvm-test-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-test-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_cluster_metricsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "cluster-metrics"
+      id = "pekko_cluster_metrics-jvm-\(sv)"
+      testId = "pekko_cluster_metrics-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "io.kamon:sigar-loader:1.6.6"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.cluster.metrics" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-cluster-metrics"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.slf4j:jul-to-slf4j:2.0.20"
+          "org.slf4j:log4j-over-slf4j:2.0.20"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "org.scalatestplus::mockito-5-23:3.2.20.0"
+          "io.kamon:sigar-loader:1.6.6"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-test-\(sv)")
+          pekko_slf4jModules.find((m) -> m.id == "pekko_slf4j-jvm-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_distributed_dataModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "distributed-data"
+      id = "pekko_distributed_data-jvm-\(sv)"
+      testId = "pekko_distributed_data-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.lmdbjava:lmdbjava:0.10.0"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.cluster.ddata" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-distributed-data"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_cluster_toolsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "cluster-tools"
+      id = "pekko_cluster_tools-jvm-\(sv)"
+      testId = "pekko_cluster_tools-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-\(sv)")
+          pekko_coordinationModules.find((m) -> m.id == "pekko_coordination-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.cluster.tools" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-cluster-tools"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-test-\(sv)")
+          pekko_coordinationModules.find((m) -> m.id == "pekko_coordination-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_persistence_typedModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "persistence-typed"
+      id = "pekko_persistence_typed-jvm-\(sv)"
+      testId = "pekko_persistence_typed-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-parameters"
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_stream_typedModules.find((m) -> m.id == "pekko_stream_typed-jvm-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-\(sv)")
+          pekko_persistence_queryModules.find((m) -> m.id == "pekko_persistence_query-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.persistence.typed" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-persistence-typed"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-test-\(sv)")
+          pekko_cluster_typedModules.find((m) -> m.id == "pekko_cluster_typed-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_bench_jmhModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "bench-jmh"
+      id = "pekko_bench_jmh-jvm-\(sv)"
+      testId = "pekko_bench_jmh-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-parameters"
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        deps {
+          "org.openjdk.jmh:jmh-core:1.37"
+          "org.openjdk.jmh:jmh-generator-bytecode:1.37"
+          "org.openjdk.jmh:jmh-generator-reflection:1.37"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "org.jctools:jctools-core:4.0.7"
+          "com.github.luben:zstd-jni:1.6.0-3"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-test-\(sv)")
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-test-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-test-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-test-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_distributed_dataModules.find((m) -> m.id == "pekko_distributed_data-jvm-\(sv)")
+          pekko_distributed_dataModules.find((m) -> m.id == "pekko_distributed_data-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_cluster_typedModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "cluster-typed"
+      id = "pekko_cluster_typed-jvm-\(sv)"
+      testId = "pekko_cluster_typed-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-\(sv)")
+          pekko_cluster_toolsModules.find((m) -> m.id == "pekko_cluster_tools-jvm-\(sv)")
+          pekko_distributed_dataModules.find((m) -> m.id == "pekko_distributed_data-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.cluster.typed" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-cluster-typed"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-test-\(sv)")
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-test-\(sv)")
+          pekko_actor_typed_testsModules.find((m) -> m.id == "pekko_actor_typed_tests-jvm-test-\(sv)")
+          pekko_remote_testsModules.find((m) -> m.id == "pekko_remote_tests-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_cluster_shardingModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "cluster-sharding"
+      id = "pekko_cluster_sharding-jvm-\(sv)"
+      testId = "pekko_cluster_sharding-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-\(sv)")
+          pekko_distributed_dataModules.find((m) -> m.id == "pekko_distributed_data-jvm-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-\(sv)")
+          pekko_cluster_toolsModules.find((m) -> m.id == "pekko_cluster_tools-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.cluster.sharding" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-cluster-sharding"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.iq80.leveldb:leveldb:0.12"
+          "junit:junit:4.13.2"
+          "org.scalatest::scalatest:3.2.20"
+          "commons-io:commons-io:2.22.0"
+          "site.ycsb:core:0.17.0"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-test-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_cluster_toolsModules.find((m) -> m.id == "pekko_cluster_tools-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_persistence_testkitModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "persistence-testkit"
+      id = "pekko_persistence_testkit-jvm-\(sv)"
+      testId = "pekko_persistence_testkit-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_persistence_typedModules.find((m) -> m.id == "pekko_persistence_typed-jvm-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.persistence.testkit" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-persistence-testkit"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "ch.qos.logback:logback-classic:1.6.10"
+          "org.iq80.leveldb:leveldb:0.12"
+          "org.fusesource.leveldbjni:leveldbjni-all:1.8"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_persistence_typedModules.find((m) -> m.id == "pekko_persistence_typed-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+          pekko_persistence_tckModules.find((m) -> m.id == "pekko_persistence_tck-jvm-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_persistence_typed_testsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "persistence-typed-tests"
+      id = "pekko_persistence_typed_tests-jvm-\(sv)"
+      testId = "pekko_persistence_typed_tests-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-parameters"
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        moduleDeps {
+          pekko_persistence_typedModules.find((m) -> m.id == "pekko_persistence_typed-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Ywarn-numeric-widen"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "ch.qos.logback:logback-classic:1.6.10"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_persistence_testkitModules.find((m) -> m.id == "pekko_persistence_testkit-jvm-\(sv)")
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_cluster_sharding_typedModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "cluster-sharding-typed"
+      id = "pekko_cluster_sharding_typed-jvm-\(sv)"
+      testId = "pekko_cluster_sharding_typed-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-parameters"
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.jspecify:jspecify:1.0.1"
+        }
+        moduleDeps {
+          pekko_cluster_typedModules.find((m) -> m.id == "pekko_cluster_typed-jvm-\(sv)")
+          pekko_cluster_shardingModules.find((m) -> m.id == "pekko_cluster_sharding-jvm-\(sv)")
+          pekko_persistence_typedModules.find((m) -> m.id == "pekko_persistence_typed-jvm-\(sv)")
+        }
+        manifest { mainAttributes { ["Automatic-Module-Name"] = "pekko.cluster.sharding.typed" } }
+        publish = true
+        pomSettings = (basePomSettings) {
+          artifactId = "pekko-cluster-sharding-typed"
+          description = "Apache Pekko is a toolkit for building highly concurrent, distributed, and resilient message-driven applications for Java and Scala."
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused-nowarn:s,cat=other-shadowing:s"
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          "-Wunused:imports"
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.jspecify:jspecify:1.0.1"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_cluster_typedModules.find((m) -> m.id == "pekko_cluster_typed-jvm-test-\(sv)")
+          pekko_actor_testkit_typedModules.find((m) -> m.id == "pekko_actor_testkit_typed-jvm-test-\(sv)")
+          pekko_actor_typed_testsModules.find((m) -> m.id == "pekko_actor_typed_tests-jvm-test-\(sv)")
+          pekko_persistence_typedModules.find((m) -> m.id == "pekko_persistence_typed-jvm-test-\(sv)")
+          pekko_persistence_testkitModules.find((m) -> m.id == "pekko_persistence_testkit-jvm-test-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-test-\(sv)")
+          pekko_remote_testsModules.find((m) -> m.id == "pekko_remote_tests-jvm-test-\(sv)")
+          pekko_serialization_jacksonModules.find((m) -> m.id == "pekko_serialization_jackson-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+local const pekko_docsModules = projectScalaVersions
+  .map((sv) ->
+    new CreateScalaModules {
+      root = "docs"
+      id = "pekko_docs-jvm-\(sv)"
+      testId = "pekko_docs-jvm-test-\(sv)"
+      layout = "sbt"
+      template = new ScalaModule {
+        scalaVersion = sv
+        compileOrder = "mixed"
+        scalacOptions {
+          when (sv == "2.13.18") {
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+            "-Xlint"
+            "-deprecation"
+            "-Ywarn-dead-code"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-unchecked"
+          when (sv == "2.13.18") {
+            "-Xlog-reflective-calls"
+          }
+          "-Wunused:imports"
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused:s,cat=deprecation:s,cat=unchecked:s"
+          }
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-parameters"
+          "--release"
+          "17"
+        }
+        resources {
+          "resources_generated/main"
+        }
+        compileOnlyDeps {
+          "org.iq80.leveldb:leveldb:0.12"
+        }
+        moduleDeps {
+          pekko_actorModules.find((m) -> m.id == "pekko_actor-jvm-\(sv)")
+          pekko_clusterModules.find((m) -> m.id == "pekko_cluster-jvm-\(sv)")
+          pekko_cluster_metricsModules.find((m) -> m.id == "pekko_cluster_metrics-jvm-\(sv)")
+          pekko_slf4jModules.find((m) -> m.id == "pekko_slf4j-jvm-\(sv)")
+          pekko_osgiModules.find((m) -> m.id == "pekko_osgi-jvm-\(sv)")
+          pekko_persistence_tckModules.find((m) -> m.id == "pekko_persistence_tck-jvm-\(sv)")
+          pekko_persistence_queryModules.find((m) -> m.id == "pekko_persistence_query-jvm-\(sv)")
+          pekko_distributed_dataModules.find((m) -> m.id == "pekko_distributed_data-jvm-\(sv)")
+          pekko_streamModules.find((m) -> m.id == "pekko_stream-jvm-\(sv)")
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-\(sv)")
+          pekko_cluster_toolsModules.find((m) -> m.id == "pekko_cluster_tools-jvm-\(sv)")
+          pekko_cluster_shardingModules.find((m) -> m.id == "pekko_cluster_sharding-jvm-\(sv)")
+          pekko_discoveryModules.find((m) -> m.id == "pekko_discovery-jvm-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-\(sv)")
+          pekko_persistence_typedModules.find((m) -> m.id == "pekko_persistence_typed-jvm-\(sv)")
+          pekko_cluster_typedModules.find((m) -> m.id == "pekko_cluster_typed-jvm-\(sv)")
+          pekko_cluster_sharding_typedModules.find((m) -> m.id == "pekko_cluster_sharding_typed-jvm-\(sv)")
+          pekko_actor_typed_testsModules.find((m) -> m.id == "pekko_actor_typed_tests-jvm-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-\(sv)")
+          pekko_persistence_testkitModules.find((m) -> m.id == "pekko_persistence_testkit-jvm-\(sv)")
+        }
+      }
+      testTemplate = (template.asTest()) {
+        scalacOptions = new Listing {
+          when (sv == "2.13.18") {
+            "-Xfatal-warnings"
+            "-Xlint:-infer-any"
+            "-Ywarn-extra-implicit"
+            "-Ywarn-unused:_"
+          }
+          when (sv == "3.3.9") {
+            "-Wconf:cat=deprecation:s"
+          }
+          "-encoding"
+          "UTF-8"
+          "-language:higherKinds"
+          "-release"
+          "17"
+          "-feature"
+          "-Wunused:imports"
+          when (sv == "2.13.18") {
+            "-Wconf:any:e,cat=unused:s,cat=deprecation:s,cat=unchecked:s"
+          }
+          when (sv == "3.3.9") {
+            "-Yfuture-lazy-vals"
+            "-Xtarget:17"
+          }
+        }
+        javacOptions {
+          "-encoding"
+          "UTF-8"
+          "-Xlint:unchecked"
+        }
+        resources = new Listing {}
+        deps {
+          "com.github.sbt.junit:jupiter-interface:0.20.0"
+          "org.scalatest::scalatest:3.2.20"
+          "junit:junit:4.13.2"
+          "io.spray::spray-json:1.3.6"
+          "com.google.code.gson:gson:2.15.0"
+          "org.bouncycastle:bcprov-jdk18on:1.87"
+          "org.bouncycastle:bctls-jdk18on:1.87"
+          "org.conscrypt:conscrypt-openjdk-uber:2.10.0"
+          "org.iq80.leveldb:leveldb:0.12"
+        }
+        jvmOptions {
+          "-XX:+UseG1GC"
+          "-Xms3g"
+          "-Xmx3g"
+          "-Xss2m"
+          "-XX:+PerfDisableSharedMem"
+          "-XX:MaxGCPauseMillis=300"
+          "-XX:MaxDirectMemorySize=256m"
+          "-Djava.security.egd=file:/dev/urandom"
+          "--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED"
+          "--add-opens=java.base/java.lang=ALL-UNNAMED"
+          "--add-opens=java.base/sun.nio.ch=ALL-UNNAMED"
+          "--add-opens=java.base/java.nio=ALL-UNNAMED"
+        }
+        moduleDeps {
+          pekko_cluster_toolsModules.find((m) -> m.id == "pekko_cluster_tools-jvm-test-\(sv)")
+          pekko_cluster_shardingModules.find((m) -> m.id == "pekko_cluster_sharding-jvm-test-\(sv)")
+          pekko_discoveryModules.find((m) -> m.id == "pekko_discovery-jvm-test-\(sv)")
+          pekko_testkitModules.find((m) -> m.id == "pekko_testkit-jvm-test-\(sv)")
+          pekko_remoteModules.find((m) -> m.id == "pekko_remote-jvm-test-\(sv)")
+          pekko_persistenceModules.find((m) -> m.id == "pekko_persistence-jvm-test-\(sv)")
+          pekko_actor_typedModules.find((m) -> m.id == "pekko_actor_typed-jvm-test-\(sv)")
+          pekko_persistence_typedModules.find((m) -> m.id == "pekko_persistence_typed-jvm-test-\(sv)")
+          pekko_cluster_typedModules.find((m) -> m.id == "pekko_cluster_typed-jvm-test-\(sv)")
+          pekko_cluster_sharding_typedModules.find((m) -> m.id == "pekko_cluster_sharding_typed-jvm-test-\(sv)")
+          pekko_actor_typed_testsModules.find((m) -> m.id == "pekko_actor_typed_tests-jvm-test-\(sv)")
+          pekko_stream_testkitModules.find((m) -> m.id == "pekko_stream_testkit-jvm-test-\(sv)")
+          pekko_persistence_testkitModules.find((m) -> m.id == "pekko_persistence_testkit-jvm-test-\(sv)")
+        }
+      }
+    }.get.all
+  ).flatten()
+
+modules {
+  ...pekko_actorModules
+  ...pekko_protobuf_v3Modules
+  ...pekko_scala_nightlyModules
+  ...pekko_persistence_sharedModules
+  ...pekko_root.all
+  ...pekko_bomModules
+  ...pekko_discoveryModules
+  ...pekko_slf4jModules
+  ...pekko_coordinationModules
+  ...pekko_testkitModules
+  ...pekko_osgiModules
+  ...pekko_pkiModules
+  ...pekko_streamModules
+  ...pekko_actor_typedModules
+  ...pekko_actor_testsModules
+  ...pekko_persistenceModules
+  ...pekko_stream_tests_tckModules
+  ...pekko_stream_testsModules
+  ...pekko_stream_testkitModules
+  ...pekko_remoteModules
+  ...pekko_serialization_jackson3Modules
+  ...pekko_stream_typedModules
+  ...pekko_serialization_jacksonModules
+  ...pekko_actor_testkit_typedModules
+  ...pekko_persistence_tckModules
+  ...pekko_multi_node_testkitModules
+  ...pekko_clusterModules
+  ...pekko_persistence_queryModules
+  ...pekko_stream_typed_testsModules
+  ...pekko_actor_typed_testsModules
+  ...pekko_remote_testsModules
+  ...pekko_cluster_metricsModules
+  ...pekko_distributed_dataModules
+  ...pekko_cluster_toolsModules
+  ...pekko_persistence_typedModules
+  ...pekko_bench_jmhModules
+  ...pekko_cluster_typedModules
+  ...pekko_cluster_shardingModules
+  ...pekko_persistence_testkitModules
+  ...pekko_persistence_typed_testsModules
+  ...pekko_cluster_sharding_typedModules
+  ...pekko_docsModules
+}

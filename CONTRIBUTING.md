@@ -21,7 +21,7 @@ cd examples/multi
 ```
 
 This repo's `PklProject` uses its own config schema (`config/`), so it doesn't say which server version to build with:
-the client uses the latest release, or early-access if it can't look that up. To pin one, set e.g. `version=v0.28.0` in
+the client uses the latest release, or early-access if it can't look that up. To pin one, set e.g. `version=v0.29.0` in
 `.deder/server.properties`, as CI does (`.github/actions/setup-deder`).
 
 For local development, use `localPath` in your project's `.deder/server.properties` to point to your local server build:
@@ -92,6 +92,9 @@ tests that must pass at least (`minTests`), and small edits (`tweaks`) for what 
 
 It fails when the import makes a different build than the one stored in [`examples/real-world`](examples/real-world).
 After an intended change, update it with `./scripts/test-real-project.sh --update-build spring-petclinic`.
+
+`ruby scripts/count-original-tests.rb spring-petclinic` counts the tests that the project's own build runs, for the table in
+[`examples/real-world`](examples/real-world/README.md). The `Original tests` workflow does it for all projects, manually.
 
 To work on Windows support without a Windows machine, run only the Windows tests on your branch, optionally one suite:
 

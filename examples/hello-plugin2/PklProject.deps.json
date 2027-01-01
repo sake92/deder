@@ -3,16 +3,16 @@
   "resolvedDependencies": {
     "package://sake92.github.io/deder/pkl/config@0": {
       "type": "remote",
-      "uri": "projectpackage://sake92.github.io/deder/pkl/config@0.28.0",
+      "uri": "projectpackage://sake92.github.io/deder/pkl/config@0.29.0",
       "checksums": {
-        "sha256": "c3ff6d7690e14bb13f070247d32e54f16f9151090318eac7d5583a8e9b8e88b1"
+        "sha256": "3088ea2e2477d7074e8c02815137405e101bfc08e146d5a0d49dd440d53f11a4"
       }
     },
     "package://sake92.github.io/deder-plugins/pkl/pkl@0": {
       "type": "remote",
-      "uri": "projectpackage://sake92.github.io/deder-plugins/pkl/pkl@0.9.0",
+      "uri": "projectpackage://sake92.github.io/deder-plugins/pkl/pkl@0.10.0",
       "checksums": {
-        "sha256": "33b0b74e8c464d5b39c8479f633d1c0a283cdae68b4d67106ec30c454a1753a7"
+        "sha256": "a3ddc9ca2ac02ac84d29f9fceb4e03e8f6e202cd8cef207ce21d86572f174f68"
       }
     }
   }

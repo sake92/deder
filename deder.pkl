@@ -16,7 +16,7 @@ local const versions = new {
   commonsCodec = "1.23.0"
   coursierDependency = "0.3.4"
   coursierInterface = "1.0.31"
-  dederPlugins = "0.9.0" // same as in PklProject
+  dederPlugins = "0.10.0" // same as in PklProject
   ekser = "0.1.0"
   fansi = "0.5.1"
   jarjarAbrams = "1.18.1"
@@ -415,7 +415,7 @@ plugins {
         [pluginApi.id] {
           enabled = true
           // the last final release: update it after each one, and remove the older `backwardIssueFilters`
-          previousVersions = new Listing { "0.28.0" }
+          previousVersions = new Listing { "0.29.0" }
           // finds changes like TaskRef[os.Path] -> TaskRef[CompileResult], which erase to the same signature
           reportSignatureProblems = true
           binaryIssueFilters = new Listing {
@@ -424,18 +424,6 @@ plugins {
             // Deder implements these traits, so they can get new methods. Not DederPlugin: plugins implement it.
             for (t in List("PluginContext", "TaskContext", "CoreTasks", "ScalaJsTasks", "ScalaNativeTasks", "Logger")) {
               new MiMa.ProblemFilter { problem = "ReversedMissingMethodProblem"; name = "ba.sake.deder.plugin.\(t).*" }
-            }
-          }
-          backwardIssueFilters = new Mapping {
-            // result and request classes, https://github.com/sake92/deder/pull/168
-            ["0.28.0"] = new Listing {
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.CoreTasks.compile" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaJsTasks.fastLinkJs" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaJsTasks.fullLinkJs" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaNativeTasks.fastNativeLink" }
-              new MiMa.ProblemFilter { problem = "IncompatibleSignatureProblem"; name = "ba.sake.deder.plugin.ScalaNativeTasks.fullNativeLink" }
-              new MiMa.ProblemFilter { problem = "DirectMissingMethodProblem"; name = "ba.sake.deder.plugin.TaskContext.runSubprocess" }
-              new MiMa.ProblemFilter { problem = "DirectMissingMethodProblem"; name = "ba.sake.deder.plugin.TaskContext.runTests" }
             }
           }
         }

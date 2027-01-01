@@ -63,6 +63,7 @@ case class PomExecution(id: String, phase: Option[String], goals: Seq[String], c
 case class PomPlugin(
     groupId: String,
     artifactId: String,
+    version: Option[String],
     configuration: Option[Xpp3Dom],
     executions: Seq[PomExecution]
 ):
@@ -170,6 +171,7 @@ object EffectivePom {
     PomPlugin(
       groupId = opt(p.getGroupId).getOrElse("org.apache.maven.plugins"),
       artifactId = opt(p.getArtifactId).getOrElse(""),
+      version = opt(p.getVersion),
       configuration = dom(p.getConfiguration),
       executions = p.getExecutions.asScala.toSeq.map(e =>
         PomExecution(e.getId, opt(e.getPhase), e.getGoals.asScala.toSeq, dom(e.getConfiguration))

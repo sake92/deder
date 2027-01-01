@@ -261,12 +261,14 @@ class SbtProjectAnalyzer(
       .filter(d => SbtProjectAnalyzer.isTestPluginDependency(d) && !isIgnoredDep(d))
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
-    val providedDeps = SbtProjectAnalyzer.providedDependencies(pe, exports)
+    // sbt doesn't pass optional dependencies on to other projects, and neither does Deder with compileOnlyDeps
+    val providedDeps = (SbtProjectAnalyzer.providedDependencies(pe, exports) ++
+      pe.externalDependencies.filter(d => SbtProjectAnalyzer.isOptionalDependency(d) && !isIgnoredDep(d))).distinct
     val annotationProcessors = pe.externalDependencies.filter { d =>
       val isMainDep = d.configurations.forall(c => !c.contains("test") && !c.contains("plugin"))
       isMainDep && ImportingUtils.isAnnotationProcessor(d.organization, d.name)
     }
-    // sbt has provided dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
+    // sbt has provided and optional dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
     val providedTestDeps =
       if testDeps.isEmpty then Seq.empty else providedDeps.filterNot(annotationProcessors.contains).map(toDepDef(_, pe.scalaVersion))
     pe.interProjectDependencies
@@ -311,6 +313,12 @@ class SbtProjectAnalyzer(
     val filteredResources = SbtProjectAnalyzer.filterManagedDirs(pe.resourceDirs)
     val filteredTestResources = SbtProjectAnalyzer.filterManagedDirs(pe.testResourceDirs)
 
+    val outsideDirs = (filteredSources ++ filteredTestSources ++ filteredResources ++ filteredTestResources)
+      .map(os.Path(_, os.Path(pe.base)))
+      .filter(dir => !dir.startsWith(os.pwd) && os.exists(dir))
+    if outsideDirs.nonEmpty then
+      warnOnce(s"Left out source directories of ${pe.id} that are outside of this build: ${outsideDirs.distinct.mkString(" ")}")
+
     val relSourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredSources)
     val relTestSourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredTestSources)
     val relResourceDirs = SbtProjectAnalyzer.relativizeTo(sourceRelBase, filteredResources)
@@ -318,7 +326,7 @@ class SbtProjectAnalyzer(
 
     // only existing ones: sbt lists many directories that could exist, for each platform and Scala version
     def nonStandardDirs(dirs: Seq[String]) =
-      SbtProjectAnalyzer.dirsMissingInLayout(dirs, layout, pe.scalaVersion).filter(d => os.exists(sourceRelBase / os.SubPath(d)))
+      SbtProjectAnalyzer.dirsMissingInLayout(dirs, layout, pe.scalaVersion).filter(d => os.exists(sourceRelBase / os.RelPath(d)))
     def generatedDir(isTest: Boolean, isResource: Boolean = false) = SbtProjectAnalyzer.relativizeTo(
       sourceRelBase,
       generatedSourceDirs.get(GeneratedSources.Key(pe.id, pe.scalaVersion, isTest, isResource)).map(_.toString).toSeq
@@ -355,7 +363,7 @@ class SbtProjectAnalyzer(
       platformProperties = SbtProjectAnalyzer.platformProperties(pe.payload),
       compileOrder = SbtProjectAnalyzer.compileOrder(pe.payload),
       testJvmOptions = testJvmOptions(pe),
-      testsRunInProjectRoot = !pe.testFork,
+      testsRunInProjectRoot = !pe.testFork || pe.testBaseDirectory.exists(os.Path(_) == os.pwd),
       isTestSkipped = pe.testSkip,
       // sbt can publish every project by default, also applications. Maven Central needs a license.
       isPublished = publish.exists(_.licenses.nonEmpty),
@@ -388,7 +396,7 @@ class SbtProjectAnalyzer(
     val compileDeps = pe.externalDependencies
       .filterNot(isIgnoredDep)
       .filterNot(d => d.configurations.exists(c => c.contains("plugin") || c.contains("test")))
-      .filterNot(SbtProjectAnalyzer.isProvidedDependency)
+      .filterNot(d => SbtProjectAnalyzer.isProvidedDependency(d) || SbtProjectAnalyzer.isOptionalDependency(d))
       .map(toDepDef(_, pe.scalaVersion))
       .distinct
     val pluginDeps = pe.externalDependencies
@@ -715,6 +723,13 @@ object SbtProjectAnalyzer {
   def isProvidedDependency(dep: DependencyExport): Boolean =
     dep.configurations.exists(_.split("[;,]").exists(_.split("->").head.trim == "provided"))
 
+  /** Whether the dependency is only in the `Optional` configuration, e.g. `optional` or `optional;test`. */
+  def isOptionalDependency(dep: DependencyExport): Boolean =
+    dep.configurations.exists { configurations =>
+      val names = configurations.split("[;,]").map(_.split("->").head.trim).toSet
+      names.contains("optional") && !names.exists(Set("compile", "runtime", "default", "*").contains)
+    }
+
   /** Also those of the projects that `pe` depends on with `provided->provided`, which sbt passes on. */
   def providedDependencies(pe: ExportedProjectExportFile, exports: Seq[ExportedProjectExportFile]): Seq[DependencyExport] = {
     def binaryVersion(e: ExportedProjectExportFile) = e.scalaVersion.split("\\.").take(if e.scalaVersion.startsWith("3") then 1 else 2).toSeq
@@ -777,11 +792,12 @@ object SbtProjectAnalyzer {
       d.contains("/target/")
     }
 
+  /** Modules can also use directories of the build that are outside of them, e.g. `../src/test/scala`. */
   def relativizeTo(base: os.Path, paths: Seq[String]): Seq[String] =
     paths.flatMap { p =>
       try {
-        val rel = os.Path(p).relativeTo(base).toString
-        if rel.startsWith("..") then None else Some(rel)
+        val path = os.Path(p)
+        Option.when(path.startsWith(base) || path.startsWith(os.pwd))(path.relativeTo(base).toString)
       } catch case _: IllegalArgumentException => None
     }
 

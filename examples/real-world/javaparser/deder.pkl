@@ -1,0 +1,215 @@
+amends "@deder/DederProject.pkl"
+
+local const boms: Listing<String> = new {
+  "org.junit:junit-bom:5.14.5"
+}
+
+local const managedVersions: Listing<String> = new {
+  "org.javassist:javassist:3.33.0-GA"
+  "com.google.guava:guava:33.8.0-jre"
+  "org.checkerframework:checker-qual:3.55.1"
+  "org.hamcrest:hamcrest:3.0"
+  "org.mockito:mockito-inline:4.11.0"
+  "net.bytebuddy:byte-buddy:1.18.17-jdk5"
+  "net.bytebuddy:byte-buddy-agent:1.18.17-jdk5"
+}
+
+local const javaparserCore = new CreateJavaModules {
+  root = "javaparser-core"
+  id = "javaparser-core"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    javacOptions {
+      "-parameters"
+    }
+    sources {
+      "src/main/javacc-support"
+      "src_generated/main"
+    }
+    bomDeps = boms
+    forcedVersions = managedVersions
+  }
+  testTemplate = (template.asTest()) {
+    sources = new Listing {}
+  }
+}.get
+
+local const javaparserCoreTesting = new CreateJavaModules {
+  root = "javaparser-core-testing"
+  id = "javaparser-core-testing"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    moduleDeps {
+      javaparserCore.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    deps {
+      "org.junit.jupiter:junit-jupiter-engine"
+      "org.junit.jupiter:junit-jupiter-params"
+      "org.hamcrest:hamcrest:3.0"
+      "org.assertj:assertj-core:3.27.7"
+      "org.mockito:mockito-inline:4.11.0"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const javaparserCoreTestingBdd = new CreateJavaModules {
+  root = "javaparser-core-testing-bdd"
+  id = "javaparser-core-testing-bdd"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.junit.jupiter:junit-jupiter-engine"
+      "org.junit.vintage:junit-vintage-engine"
+    }
+    moduleDeps {
+      javaparserCore.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    deps {
+      "org.jbehave:jbehave-core:5.2.0"
+      "org.hamcrest:hamcrest:3.0"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const javaparserCoreGenerators = new CreateJavaModules {
+  root = "javaparser-core-generators"
+  id = "javaparser-core-generators"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    moduleDeps {
+      javaparserCore.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    deps {
+      "org.junit.jupiter:junit-jupiter-engine"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const javaparserCoreMetamodelGenerator = new CreateJavaModules {
+  root = "javaparser-core-metamodel-generator"
+  id = "javaparser-core-metamodel-generator"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    moduleDeps {
+      javaparserCore.main
+    }
+  }
+}.get
+
+local const javaparserCoreSerialization = new CreateJavaModules {
+  root = "javaparser-core-serialization"
+  id = "javaparser-core-serialization"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.junit.jupiter:junit-jupiter-engine"
+      "jakarta.json:jakarta.json-api:2.1.3"
+    }
+    moduleDeps {
+      javaparserCore.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    testParallelism = 1
+    deps {
+      "org.eclipse.parsson:parsson:1.1.9"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+local const javaparserSymbolSolverCore = new CreateJavaModules {
+  root = "javaparser-symbol-solver-core"
+  id = "javaparser-symbol-solver-core"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.javassist:javassist:3.33.0-GA"
+      "com.google.guava:guava:33.8.0-jre"
+      "org.checkerframework:checker-qual:3.55.1"
+    }
+    moduleDeps {
+      javaparserCore.main
+    }
+  }
+}.get
+
+local const javaparserSymbolSolverTesting = new CreateJavaModules {
+  root = "javaparser-symbol-solver-testing"
+  id = "javaparser-symbol-solver-testing"
+  layout = "maven"
+  template = new JavaModule {
+    javaVersion = "8"
+    bomDeps = boms
+    forcedVersions = managedVersions
+    deps {
+      "org.junit.jupiter:junit-jupiter-engine"
+      "org.junit.jupiter:junit-jupiter-params"
+    }
+    moduleDeps {
+      javaparserSymbolSolverCore.main
+    }
+  }
+  testTemplate = (template.asTest()) {
+    jvmOptions {
+      "-Xms256m"
+      "-Xmx2g"
+      "-verbose:gc"
+    }
+    deps {
+      "org.hamcrest:hamcrest:3.0"
+      "org.mockito:mockito-inline:4.11.0"
+      "com.github.sbt.junit:jupiter-interface:0.16.0"
+    }
+  }
+}.get
+
+modules {
+  javaparserCore.main
+  javaparserCore.test
+  javaparserCoreTesting.main
+  javaparserCoreTesting.test
+  javaparserCoreTestingBdd.main
+  javaparserCoreTestingBdd.test
+  javaparserCoreGenerators.main
+  javaparserCoreGenerators.test
+  javaparserCoreMetamodelGenerator.main
+  javaparserCoreMetamodelGenerator.test
+  javaparserCoreSerialization.main
+  javaparserCoreSerialization.test
+  javaparserSymbolSolverCore.main
+  javaparserSymbolSolverCore.test
+  javaparserSymbolSolverTesting.main
+  javaparserSymbolSolverTesting.test
+}

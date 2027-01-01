@@ -382,6 +382,33 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(testInterfaces("class NotATest {}\n", None), Seq.empty)
   }
 
+  test("JUnit 3 and 4 tests next to JUnit 5 ones get the vintage engine when Surefire adds it") {
+    def vintageEngine(testImport: String, jupiter: String, surefire: String, extraDeps: String = ""): Seq[String] = {
+      val dir = os.temp.dir()
+      try {
+        os.write(dir / "src/test/java/demo/NewTest.java", "import org.junit.jupiter.api.Test;\nclass NewTest {}\n", createFolders = true)
+        os.write(dir / "src/test/java/demo/OldTest.java", s"import $testImport;\nclass OldTest {}\n")
+        val deps = s"""<dependencies><dependency>
+                      |<groupId>org.junit.jupiter</groupId><artifactId>$jupiter</artifactId><version>6.0.1</version><scope>test</scope>
+                      |</dependency>$extraDeps</dependencies>""".stripMargin
+        val plugin = s"<plugin><artifactId>maven-surefire-plugin</artifactId><version>$surefire</version></plugin>"
+        val xml = withPlugins(project("app", "", deps), plugin).replace(root.toString, dir.toString)
+        val build = new MavenProjectAnalyzer(dir).analyze(EffectivePom.parse(projects(xml)))
+        build.modules.head.testDeps.filter(_.contains("vintage"))
+      } finally os.remove.all(dir)
+    }
+    val engine = Seq("org.junit.vintage:junit-vintage-engine:6.0.1")
+    assertEquals(vintageEngine("junit.framework.TestCase", "junit-jupiter", "3.6.1"), engine)
+    assertEquals(vintageEngine("org.junit.Test", "junit-jupiter", "3.6.1"), engine)
+    assertEquals(vintageEngine("java.util.List", "junit-jupiter", "3.6.1"), Seq.empty)
+    // older versions add it only together with the Jupiter engine
+    assertEquals(vintageEngine("org.junit.Test", "junit-jupiter", "3.5.6"), Seq.empty)
+    assertEquals(vintageEngine("org.junit.Test", "junit-jupiter-api", "3.5.6"), engine)
+    val declared = """<dependency><groupId>org.junit.vintage</groupId><artifactId>junit-vintage-engine</artifactId>
+                     |<version>6.0.1</version><scope>test</scope></dependency>""".stripMargin
+    assertEquals(vintageEngine("org.junit.Test", "junit-jupiter", "3.6.1", declared), engine)
+  }
+
   test("Surefire argLine becomes the test module's jvmOptions") {
     val xml = noPlugins(
       project(
@@ -757,7 +784,7 @@ class MavenImporterSuite extends FunSuite {
     val xml = withPlugins(
       project("lib", "", ""),
       """<plugin><artifactId>maven-compiler-plugin</artifactId>
-        |  <configuration><testExcludes><testExclude>**/*Benchmark*</testExclude></testExcludes></configuration>
+        |  <configuration><testExcludes><testExclude>**/*Benchmark*</testExclude><exclude>**/testdata/**</exclude></testExcludes></configuration>
         |  <executions>
         |    <execution><goals><goal>testCompile</goal></goals><configuration><release>11</release></configuration></execution>
         |    <execution><goals><goal>compile</goal></goals><configuration>
@@ -772,7 +799,7 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(
       analyzer.warnings,
       Seq(
-        "lib: ignored testExcludes of maven-compiler-plugin (**/*Benchmark*): " +
+        "lib: ignored testExcludes of maven-compiler-plugin (**/*Benchmark*, **/testdata/**): " +
           "Deder compiles all files in the source directories"
       )
     )
