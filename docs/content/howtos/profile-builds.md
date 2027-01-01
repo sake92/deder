@@ -49,7 +49,7 @@ The file exporter is still in development (hence its name), so use this version 
 ## Read it
 
 This [jq](https://jqlang.org) script shows the last command: its slowest tasks, and the chain of dependent tasks that took the longest.
-It needs a Deder server newer than 0.28.0.
+It needs Deder server 0.29.0 or newer.
 
 ```shell
 cat > .deder/profile/summary.jq <<'EOF'

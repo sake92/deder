@@ -65,4 +65,4 @@ runs:
       shell: bash
       run: |
         mkdir -p .deder
-        echo 'version=v0.28.0' >> .deder/server.properties
+        echo 'version=v0.29.0' >> .deder/server.properties
