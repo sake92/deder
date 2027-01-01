@@ -45,6 +45,62 @@ class DederTestRunnerSuite extends munit.FunSuite {
     assertEquals(cases.flatMap(_.failure).flatMap(_.message), Seq("got \ufffd"))
   }
 
+  /** Runs one event of `MySuite` and returns what was logged, and the results. */
+  private def handleEvent(name: String, testStatus: Status, error: Option[Throwable]) = {
+    val logs = new ConcurrentLinkedQueue[ServerNotification.Log]()
+    val logger = new DederTestLogger(
+      ServerNotificationsLogger {
+        case log: ServerNotification.Log => logs.add(log)
+        case _                           => ()
+      },
+      "test"
+    )
+    val handler = new DederTestEventHandler(logger, "Jupiter")
+    handler.handle(new Event {
+      override def fullyQualifiedName(): String = "MySuite"
+      override def fingerprint(): Fingerprint = null
+      override def selector(): Selector = new TestSelector(name)
+      override def status(): Status = testStatus
+      override def throwable(): OptionalThrowable = error.fold(new OptionalThrowable())(new OptionalThrowable(_))
+      override def duration(): Long = 1
+    })
+    (logs.toArray(Array.empty[ServerNotification.Log]).toSeq, handler.results)
+  }
+
+  test("a skipped test is logged in one line with its reason, without a stack trace") {
+    val (logs, _) = handleEvent("needsDocker", Status.Canceled, Some(new RuntimeException("no docker\nmore details")))
+    assertEquals(logs.map(_.level), Seq(ServerNotification.LogLevel.INFO))
+    assert(logs.head.message.contains("MySuite#needsDocker"), logs)
+    assert(logs.head.message.endsWith(" ; no docker"), logs)
+
+    val (logsWithoutReason, _) = handleEvent("rejected", Status.Canceled, Some(new RuntimeException()))
+    assertEquals(logsWithoutReason.size, 1)
+    assert(!logsWithoutReason.head.message.contains("null"), logsWithoutReason)
+  }
+
+  test("a failed test is logged with its message and stack trace") {
+    val (logs, _) = handleEvent("fails", Status.Failure, Some(new RuntimeException("boom")))
+    val errors = logs.filter(_.level == ServerNotification.LogLevel.ERROR).map(_.message)
+    assert(errors.exists(_.contains("boom")), logs)
+    assert(errors.exists(_.contains("    at ")), logs)
+  }
+
+  test("a huge test name is shortened in the log, but not in the results") {
+    val name = "test():[1] " + "x" * 5000
+    val (logs, results) = handleEvent(name, Status.Skipped, None)
+    assert(logs.head.message.contains("MySuite#test():[1] xxx"), logs)
+    assert(logs.head.message.length < 300, logs)
+    assertEquals(results.map(_.testCaseName), Seq(name))
+  }
+
+  test("forConsole keeps the suite name and doesn't split surrogate pairs") {
+    assertEquals(DederTestNames.forConsole("MySuite#short"), "MySuite#short")
+    val suite = "a" * 300
+    assertEquals(DederTestNames.forConsole(s"$suite#${"x" * 200}"), s"$suite#${"x" * 200}")
+    assertEquals(DederTestNames.forConsole(s"$suite#${"x" * 201}"), s"$suite#${"x" * 200}…")
+    assertEquals(DederTestNames.forConsole("x" * 199 + "\ud834\udf06"), "x" * 199 + "…")
+  }
+
   test("testParallelism=1 runs tasks serially on the calling thread") {
     val threadIds = ConcurrentHashMap.newKeySet[Long]()
     val framework = FakeFramework(taskCount = 5, onExecute = () => {

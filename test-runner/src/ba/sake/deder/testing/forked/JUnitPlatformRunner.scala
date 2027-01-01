@@ -196,7 +196,7 @@ class JUnitPlatformRunner(
           case s: NestedTestSelector => s"$suite${s.suiteId}#${s.testName}"
           case _                     => suite
         }
-        logger.debug(s"Test $name finished, took ${millis / 1000.0}s")
+        logger.debug(s"Test ${DederTestNames.forConsole(name)} finished, took ${millis / 1000.0}s")
       }
       handler.forSuite(suite).handle(event)
     }
