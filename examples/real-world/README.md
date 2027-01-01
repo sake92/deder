@@ -3,6 +3,8 @@
 The builds that `deder import` makes for real open source projects, unedited. Only the `deder.pkl` is here: the commit of
 each project is in [`real-projects.yaml`](../../scripts/real-projects.yaml), with the few edits some of them need after the import.
 
+Cats Effect is not run anymore, because it takes too long: its build and numbers here are from the last run.
+
 Every week, and for every change of the import, the [Real projects](https://github.com/sake92/deder/actions/workflows/real-projects.yaml)
 workflow imports them again, checks that the build is the same as here, then compiles and tests them.
 

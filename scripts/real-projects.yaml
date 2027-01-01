@@ -225,13 +225,14 @@ javaparser:
     com.github.javaparser.utils.SourceZipTest: needs Maven's directories
   retryFailed: Issue3038Test has a limit of 2.5 seconds
 
-cats-effect:
-  repo: typelevel/cats-effect
-  buildTool: sbt
-  commit: ddf3ad3b9e8df9892d707335f0cd777927ffa6d7
-  minTests: 4600
-  originalTest: ["++3.3.9 rootJVM/test"]
-  testModules:
-    "%-jvm-test-3%": the tests of the other Scala versions and platforms take too long
-  excludeModules:
-    ioAppTestsJVM-jvm-test-3.3.9: needs the classpath of another module in a system property, which the import leaves out
+# Not run: it compiles 198 modules, which takes a lot of CI time. Uncomment it to run it, e.g. after a change of the sbt import.
+# cats-effect:
+#   repo: typelevel/cats-effect
+#   buildTool: sbt
+#   commit: ddf3ad3b9e8df9892d707335f0cd777927ffa6d7
+#   minTests: 4600
+#   originalTest: ["++3.3.9 rootJVM/test"]
+#   testModules:
+#     "%-jvm-test-3%": the tests of the other Scala versions and platforms take too long
+#   excludeModules:
+#     ioAppTestsJVM-jvm-test-3.3.9: needs the classpath of another module in a system property, which the import leaves out
