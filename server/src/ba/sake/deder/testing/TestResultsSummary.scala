@@ -74,13 +74,13 @@ object TestResultsSummary {
           val rerunPlan = summary.rerunPlans.find(_.moduleId == moduleId)
           val selectors = rerunPlan.map(_.selectors).getOrElse(res.failedTestNames)
           val failedTestsSummary = selectors
-            .map(selector => s"       - $selector")
+            .map(selector => s"       - ${DederTestNames.forConsole(selector)}")
             .mkString("\n")
           val counts = renderFailureCounts(res.failed, res.errors, res.notRerun.size)
           val notRerunSummary =
             if res.notRerun.isEmpty then ""
             else
-              res.notRerun.map(selector => s"         - $selector").mkString(
+              res.notRerun.map(selector => s"         - ${DederTestNames.forConsole(selector)}").mkString(
                 "       Failed before, but not found now (renamed or removed?). Run all tests to forget them:\n",
                 "\n",
                 ""

@@ -37,6 +37,17 @@ object DederTestStatus {
 object DederTestNames {
   def normalizeSuiteName(name: String): String = name.stripSuffix("$")
 
+  private val MaxConsoleLength = 200
+
+  /** Shortens a name for the console: names of parameterized and dynamic tests contain their arguments, which can be
+    * huge. The suite in `suite#test` is always kept. Reports and selectors need the full name.
+    */
+  def forConsole(name: String): String = {
+    val end = name.indexOf('#') + 1 + MaxConsoleLength
+    if name.length <= end then name
+    else name.substring(0, if Character.isHighSurrogate(name.charAt(end - 1)) then end - 1 else end) + "…"
+  }
+
   /** Replaces halves of surrogate pairs with U+FFFD: they can't be written as UTF-8, so not in the results' JSON. They
     * get into test names and messages through the arguments of parameterized tests.
     */

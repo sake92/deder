@@ -146,7 +146,7 @@ class DederTestRunner(
       logger.info("Failed tests:")
       failedTests.foreach { t =>
         val msg = t.failure.flatMap(_.message).getOrElse("No error message")
-        logger.info(s"  ${t.name} - ${msg.take(100)}")
+        logger.info(s"  ${DederTestNames.forConsole(t.name)} - ${msg.take(100)}")
       }
     }
     results
@@ -316,10 +316,17 @@ class DederTestEventHandler(logger: TestRunnerLogger, frameworkName: String) ext
       case Status.Pending  => Some(fansi.Color.LightYellow("SKIPPED 🚫"))
       case Status.Success  => None // frameworks print their own pass lines
     }
+    val isFailure = testStatus == DederTestStatus.Failure || testStatus == DederTestStatus.Error
+    // a skipped test can have an exception too, e.g. of a failed assumption: that's its reason, not an error
+    val skipReason = eventThrowable
+      .filterNot(_ => isFailure)
+      .flatMap(t => Option(t.getMessage))
+      .flatMap(_.linesIterator.map(_.trim).find(_.nonEmpty))
+      .fold("")(reason => s" ; ${DederTestNames.forConsole(reason)}")
     statusOpt.foreach { status =>
-      logger.test(s"$status $testName ; took ${duration.toPrettyString}")
+      logger.test(s"$status ${DederTestNames.forConsole(testName)} ; took ${duration.toPrettyString}$skipReason")
     }
-    eventThrowable.foreach { t =>
+    eventThrowable.filter(_ => isFailure).foreach { t =>
       logger.error(s"  ${t.getMessage}")
       if (shouldLogStackTrace(t)) {
         t.getStackTrace.take(10).foreach { line =>
@@ -340,7 +347,7 @@ class DederTestEventHandler(logger: TestRunnerLogger, frameworkName: String) ext
       _results += result
       val existing = _classStats.getOrElse(suiteName, TestClassStats(0L, "passed", 0L))
       val newStatus =
-        if event.status() == Status.Failure || event.status() == Status.Error then "failed"
+        if isFailure then "failed"
         else existing.lastStatus
       _classStats.update(
         suiteName,
