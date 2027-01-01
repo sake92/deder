@@ -757,7 +757,7 @@ class MavenImporterSuite extends FunSuite {
     val xml = withPlugins(
       project("lib", "", ""),
       """<plugin><artifactId>maven-compiler-plugin</artifactId>
-        |  <configuration><testExcludes><testExclude>**/*Benchmark*</testExclude></testExcludes></configuration>
+        |  <configuration><testExcludes><testExclude>**/*Benchmark*</testExclude><exclude>**/testdata/**</exclude></testExcludes></configuration>
         |  <executions>
         |    <execution><goals><goal>testCompile</goal></goals><configuration><release>11</release></configuration></execution>
         |    <execution><goals><goal>compile</goal></goals><configuration>
@@ -772,7 +772,7 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(
       analyzer.warnings,
       Seq(
-        "lib: ignored testExcludes of maven-compiler-plugin (**/*Benchmark*): " +
+        "lib: ignored testExcludes of maven-compiler-plugin (**/*Benchmark*, **/testdata/**): " +
           "Deder compiles all files in the source directories"
       )
     )
