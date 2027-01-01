@@ -128,6 +128,10 @@ deder exec -t test
       <td><code>testWorkingDir = "project"</code>, because sbt runs them in the root of the build</td>
      </tr>
      <tr>
+      <td><code>Test / baseDirectory</code> set to the root of the build, for forked tests</td>
+      <td><code>testWorkingDir = "project"</code></td>
+     </tr>
+     <tr>
       <td><code>Test / skip := true</code></td>
       <td>the test module is left out, unless other modules depend on it</td>
      </tr>

@@ -101,7 +101,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
   <span class="hljs-keyword">new</span> <span class="hljs-property">MavenRepository</span> { <span class="hljs-property">url</span> = <span class="hljs-string">"https://central.sonatype.com/repository/maven-snapshots/"</span> }
 }
 </code></pre>
-   <p>and depend on the snapshot version, e.g. <code>"ba.sake::deder-plugin-api:0.28.1-SNAPSHOT"</code>. For the next patch version after the latest release, check the <a href="https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml">snapshots repository</a>. Run the consumer project on the early-access server, so it matches the API your plugin was built against.</p>
+   <p>and depend on the snapshot version, e.g. <code>"ba.sake::deder-plugin-api:0.29.1-SNAPSHOT"</code>. For the next patch version after the latest release, check the <a href="https://central.sonatype.com/repository/maven-snapshots/ba/sake/deder-plugin-api_3/maven-metadata.xml">snapshots repository</a>. Run the consumer project on the early-access server, so it matches the API your plugin was built against.</p>
    <h2 id="implementing-dederplugin">Implementing <code>DederPlugin</code><a href="#implementing-dederplugin" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <pre><code class="language-scala hljs" data-highlighted="yes"><span class="hljs-keyword">import</span> ba.sake.deder.plugin.*
 
@@ -255,7 +255,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
 
 <span class="hljs-property">dependencies</span> {
   <span class="hljs-comment">// the oldest Deder version the plugin supports: projects on a newer one use theirs</span>
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.29.0"</span> }
 }
 </code></pre>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-comment">// pkl/MyPluginModule.pkl</span>
@@ -280,8 +280,8 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <h3 id="2-generate-java-bindings">2. Generate Java bindings<a href="#2-generate-java-bindings" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h3>
    <p>Let the <a href="https://sake92.github.io/deder-plugins/plugins/pkl.html">Pkl plugin</a> generate the Java config classes at build time, at your plugin project's root. Add it to the root <code>PklProject</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
-  [<span class="hljs-string">"pkl"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/pkl@0.9.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.29.0"</span> }
+  [<span class="hljs-string">"pkl"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/pkl@0.10.0"</span> }
 }
 </code></pre>
    <p>and to <code>deder.pkl</code>:</p>

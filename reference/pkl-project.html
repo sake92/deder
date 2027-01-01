@@ -64,7 +64,7 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-meta">amends <span class="hljs-string">"pkl:Project"</span></span>
 
 <span class="hljs-property">dependencies</span> {
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.29.0"</span> }
 }
 </code></pre>
    <p>and <code>deder.pkl</code> imports them by name, without URLs or versions:</p>
@@ -82,15 +82,15 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
    <p>The version of the <code>deder</code> package is the Deder version of the project: the client downloads and starts that server. To upgrade Deder, change it in <code>PklProject</code>; the next CLI command restarts the server with the new version. <code>version</code> in <a href="https://sake92.github.io/deder/reference/server-properties.html">.deder/server.properties</a> overrides it, e.g. <code>version=early-access</code>.</p>
    <h2 id="the-lock-file">The lock file<a href="#the-lock-file" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Deder resolves the dependencies into <code>PklProject.deps.json</code>, Pkl's lock file, with the exact versions and the checksums of the packages. Commit both files. Deder resolves again when you change the dependencies in <code>PklProject</code>, or when the lock file no longer satisfies them. You don't need the <code>pkl</code> CLI for that.</p>
-   <p>Within one major version, Pkl picks the newest version any package asks for: if your project declares <code>deder/config@0.28.0</code> and a plugin was built on <code>0.29.0</code>, the project uses <code>0.29.0</code>. Different major versions are separate packages. A plugin built for another major Deder version fails with an error that names it.</p>
+   <p>Within one major version, Pkl picks the newest version any package asks for: if your project declares <code>deder/config@0.29.0</code> and a plugin was built on <code>0.30.0</code>, the project uses <code>0.30.0</code>. Different major versions are separate packages. A plugin built for another major Deder version fails with an error that names it.</p>
    <h2 id="caching-and-offline-builds">Caching and offline builds<a href="#caching-and-offline-builds" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Packages are downloaded once and cached in <code>pkl/</code> of Deder's <a href="https://sake92.github.io/deder/reference/files-layout.html#global-cache">global cache directory</a>, shared by all projects. They are immutable: a version never changes once published, so the cache is never refreshed. Once the lock file is resolved and its packages are cached, Deder needs no network for the config, also after a restart.</p>
    <p>Resolving again (after changing <code>PklProject</code>) needs the network, because Pkl looks up the available versions.</p>
    <h2 id="plugins">Plugins<a href="#plugins" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>A plugin publishes its config schema as a Pkl package that depends on <code>deder/config</code>. Add it to <code>PklProject</code>:</p>
    <pre><code class="language-pkl hljs" data-highlighted="yes"><span class="hljs-property">dependencies</span> {
-  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.28.0"</span> }
-  [<span class="hljs-string">"build-info"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/build-info@0.9.0"</span> }
+  [<span class="hljs-string">"deder"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder/pkl/config@0.29.0"</span> }
+  [<span class="hljs-string">"build-info"</span>] { <span class="hljs-property">uri</span> = <span class="hljs-string">"package://sake92.github.io/deder-plugins/pkl/build-info@0.10.0"</span> }
 }
 </code></pre>
    <p>and import it by name in <code>deder.pkl</code>:</p>

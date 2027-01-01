@@ -84,7 +84,7 @@ deder exec -t compile
    <p>The first command after a restart is slower, because the server's JVM is cold. To measure everyday builds, run the command once, change a source file, and run it again.</p>
    <p>The file exporter is still in development (hence its name), so use this version of the agent, or check its docs when you change it.</p>
    <h2 id="read-it">Read it<a href="#read-it" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
-   <p>This <a href="https://jqlang.org">jq</a> script shows the last command: its slowest tasks, and the chain of dependent tasks that took the longest. It needs a Deder server newer than 0.28.0.</p>
+   <p>This <a href="https://jqlang.org">jq</a> script shows the last command: its slowest tasks, and the chain of dependent tasks that took the longest. It needs Deder server 0.29.0 or newer.</p>
    <pre><code class="language-shell hljs" data-highlighted="yes">cat &gt; .deder/profile/summary.jq &lt;&lt;'EOF'
 [inputs.resourceSpans[].scopeSpans[] | select(.scope.name == "deder-server").spans[]
   | (.attributes // [] | map({key, value: .value}) | from_entries) as $attrs
