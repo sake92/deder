@@ -23,7 +23,12 @@ class SbtImporter(
     summary.log(serverNotificationsLogger)
     val copies = analyzer.generatedFileCopies()
     copies.foreach((to, from) => os.copy.over(from, to, createFolders = true))
-    (SbtImporter.unmappedSettingsWarning(os.pwd) ++ SbtImporter.sourceFiltersWarning(os.pwd) ++ SbtImporter.generatedFilesWarning(copies.size)).foreach { warning =>
+    val configurations = SbtImporter.unmappedConfigurations(os.pwd, exportedSbtModules.map(_.payload))
+    val warnings = SbtImporter.unmappedSettingsWarning(os.pwd, configurations) ++
+      configurations.map(SbtImporter.unmappedConfigurationWarning(os.pwd, _)) ++
+      SbtImporter.sourceFiltersWarning(os.pwd) ++
+      SbtImporter.generatedFilesWarning(copies.size)
+    warnings.foreach { warning =>
       serverNotificationsLogger.add(ServerNotification.logWarning(warning))
     }
     pklContent
@@ -118,19 +123,73 @@ object SbtImporter {
     "withTargetTriple" -> "targetTriple"
   ).map((method, property) => method -> s"`$property`")
 
-  /** Settings that sbt-build-extract doesn't export. Looks for them in the build files, so the user knows to set them. */
-  private[sbt] def unmappedSettingsWarning(projectRoot: os.Path): Option[String] = {
+  /** A configuration whose sources aren't in the imported build, e.g. `lazy val Benchmark = config("benchmark")`.
+    *
+    * @param id
+    *   its name in the build files, `Benchmark`
+    * @param name
+    *   its name in sbt, `benchmark`
+    */
+  private[sbt] case class UnmappedConfiguration(id: String, name: String, sourceDirs: Seq[os.Path])
+
+  /** sbt-build-extract exports only `Compile` and `Test`. Configurations without own sources are ignored. */
+  private[sbt] def unmappedConfigurations(
+      projectRoot: os.Path,
+      projects: Seq[ProjectExport]
+  ): Seq[UnmappedConfiguration] = {
+    val buildCode = buildCodeLines(projectRoot).mkString("\n")
+    val definition = """\bval\s+`?(\w+)`?\s*(?::\s*\w+\s*)?=\s*\(?\s*config\(\s*"([^"]+)"\s*\)""".r
+    val defined = definition.findAllMatchIn(buildCode).map(m => m.group(1) -> m.group(2)).toSeq
+    val integrationTest = Option.when("\\bIntegrationTest\\b".r.findFirstIn(buildCode).nonEmpty)("IntegrationTest" -> "it")
+    val importedDirs = projects.flatMap(p => p.sourceDirs ++ p.testSourceDirs).map(os.Path(_)).distinct
+    // the `src` directories, also the shared ones of cross projects
+    val srcDirs = importedDirs.flatMap { dir =>
+      Iterator.iterate(dir)(_ / os.up).takeWhile(_.segmentCount > 1).find(d => d.last == "test" && (d / os.up).last == "src").map(_ / os.up)
+    }.distinct
+    (defined ++ integrationTest).distinct.flatMap { (id, name) =>
+      val sourceDirs = srcDirs
+        .map(_ / name)
+        .filter(dir => os.isDir(dir) && !importedDirs.exists(_.startsWith(dir)))
+        .filter(dir => os.walk.stream(dir).exists(f => Set("scala", "java").contains(f.ext) && os.isFile(f)))
+      Option.when(sourceDirs.nonEmpty)(UnmappedConfiguration(id, name, sourceDirs.sorted))
+    }
+  }
+
+  private[sbt] def unmappedConfigurationWarning(projectRoot: os.Path, configuration: UnmappedConfiguration): String = {
+    val dirs = configuration.sourceDirs.map { dir =>
+      s"`${if dir.startsWith(projectRoot) then dir.subRelativeTo(projectRoot) else dir}`"
+    }
+    val (verb, modules) = if dirs.size == 1 then ("isn't", "a module for it") else ("aren't", "modules for them")
+    s"The sbt configuration `${configuration.name}` can't be imported, so ${enumerate(dirs)} $verb in the build. " +
+      s"Add $modules in deder.pkl yourself."
+  }
+
+  /** Settings that sbt-build-extract doesn't export. Looks for them in the build files, so the user knows to set them.
+    * Settings of `configurations` are left out: there is no module to set them on.
+    */
+  private[sbt] def unmappedSettingsWarning(
+      projectRoot: os.Path,
+      configurations: Seq[UnmappedConfiguration] = Seq.empty
+  ): Option[String] = {
     val buildCode = buildCodeLines(projectRoot)
-    // `javaOptions` of tests are imported
-    val used = unmappedSettings.filter((setting, _) =>
-      buildCode.exists(l => l.matches(s".*\\b$setting\\s*(:=|\\+=|\\+\\+=|~=).*") && !l.matches(s".*\\bTest\\s*/\\s*javaOptions\\b.*"))
-    ) ++
+    val configurationIds = configurations.map(_.id).toSet
+    val usedSettings = for
+      (setting, property) <- unmappedSettings
+      // with its scope, e.g. `Compile / run / javaOptions`
+      assignment = s"((?:\\w+\\s*/\\s*)*)\\b$setting\\s*(?::=|\\+=|\\+\\+=|~=)".r
+      found <- buildCode.flatMap(assignment.findAllMatchIn)
+      scope = found.group(1).split("/").map(_.trim).filter(_.nonEmpty).toSeq
+      // `javaOptions` of tests are imported
+      if !(setting == "javaOptions" && scope.lastOption.contains("Test"))
+      if !scope.exists(configurationIds.contains)
+    yield (scope :+ setting).mkString(" / ") -> property
+    val used = usedSettings ++
       (if buildCode.exists(_.contains("nativeConfig")) then
          unmappedNativeOptions.filter((method, _) => buildCode.exists(_.matches(s".*\\b$method\\b.*")))
        else Seq.empty)
     Option.when(used.nonEmpty) {
-      val settings = enumerate(used.map((setting, _) => s"`$setting`"))
-      val properties = enumerate(used.map((_, properties) => properties))
+      val settings = enumerate(used.map((setting, _) => s"`$setting`").distinct)
+      val properties = enumerate(used.map((_, property) => property).distinct)
       s"The sbt build sets $settings, which can't be imported. Set $properties in deder.pkl yourself."
     }
   }
