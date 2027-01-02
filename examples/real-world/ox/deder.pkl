@@ -344,6 +344,11 @@ local const doc = new CreateScalaModules {
       "org.scalameta::mdoc:2.9.2"
       "com.github.plokhotnyuk.jsoniter-scala::jsoniter-scala-macros:2.45.0"
     }
+    forcedVersions {
+      "org.scala-lang::scala3-compiler:3.9.0"
+      "org.scala-lang::tasty-core:3.9.0"
+      "org.scala-lang.modules::scala-xml:2.4.0"
+    }
     moduleDeps {
       core.jvm
       kafka.main
