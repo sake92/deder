@@ -72,6 +72,12 @@ for (const link of document.querySelectorAll('body > header > nav > div > a')) {
     <li><code>--no-color</code> disables ANSI colors. Every command accepts it.</li>
     <li>Set <code>NO_COLOR=1</code> in the environment instead, when passing flags is inconvenient.</li>
    </ul>
+   <p>Long output is shortened:</p>
+   <ul>
+    <li>Compilation shows the first 50 errors and the first 50 warnings of each module, and how many more there are. Fix those first and compile again, or use <code>--log-level debug</code> to see all of them.</li>
+    <li>Tests show the message and stack trace of the first 20 failures of each framework in a test JVM, and only the names of the others.</li>
+    <li>The test summary lists the first 20 failed tests of each module. To run all of them again, use <code>deder exec -t test --failed</code>.</li>
+   </ul>
    <p>When Deder's output doesn't go to a terminal it is already plain (no progress bars or redraws).</p>
    <h2 id="scope-the-work">Scope the work<a href="#scope-the-work" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <p>Building or testing the whole project is slow and noisy. Select only what is needed:</p>
