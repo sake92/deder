@@ -654,9 +654,12 @@ class CoreTasks(cacheStatsRegistry: CacheStatsRegistry = CacheStatsRegistry()) e
             case _                       => ServerNotification.LogLevel.INFO
           }
           val text = s"${diag.location(fd.file)}: ${diag.message}"
-          logger.add(ServerNotification.log(level, text, Some(moduleId), source = Some("server1")))
+          logger.add(ServerNotification.log(level, text, Some(moduleId), source = Some(ServerNotification.DiagnosticSource)))
         }
       }
+      if result.errors > 0 then logger.add(ServerNotification.CompileFailed(moduleId, result.errors, result.warnings))
+      else if result.warnings > 0 then
+        logger.add(ServerNotification.CompileFinished(moduleId, result.errors, result.warnings))
     }
     .buildSummarized[CompilationSummary](
       execute = { ctx =>

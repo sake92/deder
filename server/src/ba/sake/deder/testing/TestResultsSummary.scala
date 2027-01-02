@@ -42,8 +42,9 @@ object TestResultsSummary {
   given PlainTextWritable[TestResultsSummary] with {
     def write(summary: TestResultsSummary): String = {
       val noTestsFound = summary.modules.values.exists(_.noTestsFound)
+      val nothingToRun = summary.modules.nonEmpty && summary.modules.values.forall(_.hasNoTests)
       val statusIcon =
-        if summary.success && summary.testsTotal == 0 && noTestsFound then "⚠️  NO TESTS FOUND"
+        if summary.success && summary.testsTotal == 0 && (noTestsFound || nothingToRun) then "⚠️  NO TESTS FOUND"
         else if summary.success then "✅ PASSED"
         else if summary.failures.exists(_.cancelled) then "🚫 CANCELLED"
         else "🔴 FAILED"
@@ -65,6 +66,7 @@ object TestResultsSummary {
         else successfulModules
             .map { case (moduleId, res) =>
               if res.noTestsFound then s"  ⚠️  NO TESTS FOUND $moduleId"
+              else if res.hasNoTests then s"  ➖ NO TESTS $moduleId"
               else s"  ✅ PASSED $moduleId"
             }
             .mkString("\n")
@@ -73,18 +75,13 @@ object TestResultsSummary {
         .map { case (moduleId, res) =>
           val rerunPlan = summary.rerunPlans.find(_.moduleId == moduleId)
           val selectors = rerunPlan.map(_.selectors).getOrElse(res.failedTestNames)
-          val failedTestsSummary = selectors
-            .map(selector => s"       - ${DederTestNames.forConsole(selector)}")
-            .mkString("\n")
+          val failedTestsSummary = renderTests(selectors, "       ")
           val counts = renderFailureCounts(res.failed, res.errors, res.notRerun.size)
           val notRerunSummary =
             if res.notRerun.isEmpty then ""
             else
-              res.notRerun.map(selector => s"         - ${DederTestNames.forConsole(selector)}").mkString(
-                "       Failed before, but not found now (renamed or removed?). Run all tests to forget them:\n",
-                "\n",
-                ""
-              )
+              "       Failed before, but not found now (renamed or removed?). Run all tests to forget them:\n" +
+                renderTests(res.notRerun, "         ")
           val rerunSummary = rerunPlan
             .map(plan => s"       Re-run:\n         ${renderRerunCommand(plan)}")
             .getOrElse("")
@@ -107,6 +104,8 @@ object TestResultsSummary {
       val noTestsFoundHint =
         if noTestsFound then
           "  ⚠️  Modules with NO TESTS FOUND have test classes, but none is a test. If that's not expected, check their `deps` and `testFrameworks`."
+        else if summary.success && nothingToRun then
+          "  ⚠️  There are no test classes. If that's not expected, check `root` and `sources` of the test modules."
         else ""
 
       Seq(
@@ -120,6 +119,15 @@ object TestResultsSummary {
         separator
       ).filter(_.trim.nonEmpty).mkString("\n")
     }
+  }
+
+  private val MaxListedTests = 20
+  private val MaxRerunSelectors = 5
+
+  private def renderTests(selectors: Seq[String], indent: String): String = {
+    val more = selectors.size - MaxListedTests
+    (selectors.take(MaxListedTests).map(s => s"$indent- ${DederTestNames.forConsole(s)}") ++
+      Option.when(more > 0)(s"$indent... and $more more")).mkString("\n")
   }
 
   /** Most important first, without zeros, e.g. "2 failed, 1 skipped, 3 passed". */
@@ -141,8 +149,8 @@ object TestResultsSummary {
   }
 
   private def renderRerunCommand(plan: TestRerunPlan): String = {
-    val commandParts =
-      Seq("deder", "exec", "-t", "test", "-m", plan.moduleId) ++ plan.selectors
+    val tests = if plan.selectors.size > MaxRerunSelectors then Seq(FailedTests.Flag) else plan.selectors
+    val commandParts = Seq("deder", "exec", "-t", "test", "-m", plan.moduleId) ++ tests
     val quotedParts = commandParts.map(shellQuote)
     quotedParts.mkString(" ")
   }

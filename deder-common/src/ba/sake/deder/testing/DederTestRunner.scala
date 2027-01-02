@@ -134,22 +134,13 @@ class DederTestRunner(
       logger.warn(s"No tests found for ${framework.name()}")
       return Seq.empty
     }
-    val handler = DederTestEventHandler(logger, framework.name())
+    val handler = DederTestEventHandler(logger, framework.name(), SelectedTestNames.of(testClasses))
     if !customRunner.exists(_.run(testClasses, frameworkArgs, handler)) then
       runWithTestInterface(framework, testClasses, frameworkArgs, handler)
 
     _perClassStats ++= handler.perClassStats
 
-    val results = handler.results
-    val failedTests = results.filter(r => r.status == DederTestStatus.Failure || r.status == DederTestStatus.Error)
-    if (failedTests.nonEmpty) {
-      logger.info("Failed tests:")
-      failedTests.foreach { t =>
-        val msg = t.failure.flatMap(_.message).getOrElse("No error message")
-        logger.info(s"  ${DederTestNames.forConsole(t.name)} - ${msg.take(100)}")
-      }
-    }
-    results
+    handler.results
   }
 
   private def runWithTestInterface(
@@ -217,7 +208,7 @@ class DederTestRunner(
       val threadId = Thread.currentThread().getId
       if forkHooks.isEmpty then logger.info(s"  ▶ $suiteName")
       forkHooks.foreach { h =>
-        h.capture.startSuite(suiteName)
+        h.capture.startSuite(suiteName, handler.showsOutput(suiteName))
         h.reporter.emit(ForkedTestEnvelope.SuiteStarted(suiteName, threadId))
       }
       try {
@@ -280,15 +271,58 @@ class DederTestRunner(
   }
 }
 
-class DederTestEventHandler(logger: TestRunnerLogger, frameworkName: String) extends EventHandler {
+/** Names of the tests selected one by one, e.g. with `MySuite#my test`. Classes that run whole are not in the map. */
+class SelectedTestNames private (byClass: Map[String, Set[String]]) {
+
+  def isWholeClass(suiteName: String): Boolean = !byClass.contains(DederTestNames.normalizeSuiteName(suiteName))
+
+  def contains(suiteName: String, testCaseName: String): Boolean =
+    byClass.get(DederTestNames.normalizeSuiteName(suiteName)).forall { selected =>
+      // the name in events can have the suite too
+      val name = testCaseName.stripPrefix(s"$suiteName.").stripPrefix(s"$suiteName#")
+      // JUnit methods can be selected without their parameters
+      selected.exists(s => name == s || name.startsWith(s"$s("))
+    }
+}
+
+object SelectedTestNames {
+  val All: SelectedTestNames = new SelectedTestNames(Map.empty)
+
+  def of(tests: Seq[SelectedTest]): SelectedTestNames =
+    new SelectedTestNames(
+      tests
+        .groupMap(t => DederTestNames.normalizeSuiteName(t.className))(_.selector)
+        .collect { case (cls, selectors) if selectors.forall(_.isInstanceOf[TestSelector]) =>
+          cls -> selectors.collect { case s: TestSelector => s.testName() }.toSet
+        }
+    )
+}
+
+object DederTestEventHandler {
+
+  /** In one test JVM, for each framework. When more tests fail, it is often for the same reason. */
+  val MaxDetailedFailures = 20
+}
+
+class DederTestEventHandler(
+    logger: TestRunnerLogger,
+    frameworkName: String,
+    selectedTests: SelectedTestNames = SelectedTestNames.All
+) extends EventHandler {
   private val stateLock = new AnyRef
   private val _results = mutable.ArrayBuffer[DederTestResult]()
+  private val failuresCount = new java.util.concurrent.atomic.AtomicInteger(0)
   private val _classStats = mutable.Map[String, TestClassStats]()
 
   /** Handler for the events of one suite's task. The suite name can't be taken from the event:
     * munit on Scala.js/Native puts the test name in `fullyQualifiedName`, and those events
     * arrive on the test adapter's receiver thread, not the thread that runs the task. */
   def forSuite(suiteName: String): EventHandler = event => handleEvent(event, suiteName)
+
+  /** Whether to show a line that the framework prints. munit prints a line for each test that is not selected, as ignored. */
+  def showsOutput(suiteName: String): String => Boolean =
+    if frameworkName != "munit" || selectedTests.isWholeClass(suiteName) then _ => true
+    else line => !line.replaceAll("\u001b\\[[;\\d]*m", "").startsWith("==> i ")
 
   def handle(event: Event): Unit =
     handleEvent(event, DederTestNames.normalizeSuiteName(event.fullyQualifiedName()))
@@ -328,15 +362,21 @@ class DederTestEventHandler(logger: TestRunnerLogger, frameworkName: String) ext
       .flatMap(_.linesIterator.map(_.trim).find(_.nonEmpty))
       .fold("")(reason => s" ; ${DederTestNames.forConsole(reason)}")
     statusOpt.foreach { status =>
-      logger.test(s"$status ${DederTestNames.forConsole(testName)} ; took ${duration.toPrettyString}$skipReason")
-    }
-    eventThrowable.filter(_ => isFailure).foreach { t =>
-      logger.error(s"  ${t.getMessage}")
-      if (shouldLogStackTrace(t)) {
-        t.getStackTrace.take(10).foreach { line =>
-          logger.error(s"    at $line")
+      val line = s"$status ${DederTestNames.forConsole(testName)} ; took ${duration.toPrettyString}$skipReason"
+      if isFailure then {
+        // All in one message: otherwise other tests and the app's output get in between, and the log level can hide the name
+        def details = eventThrowable.toSeq.flatMap { t =>
+          Seq(s"  ${t.getMessage}") ++
+            (if shouldLogStackTrace(t) then t.getStackTrace.take(10).map(frame => s"    at $frame").toSeq else Seq.empty)
         }
-      }
+        val failureNumber = failuresCount.incrementAndGet()
+        if failureNumber <= DederTestEventHandler.MaxDetailedFailures then logger.error((Seq(line) ++ details).mkString("\n"))
+        else {
+          if failureNumber == DederTestEventHandler.MaxDetailedFailures + 1 then
+            logger.error(s"${failureNumber - 1} tests failed already, showing only the names of the next ones. Run one of them to see why it fails.")
+          logger.error(line)
+        }
+      } else if selectedTests.contains(suiteName, testCaseName) then logger.test(line)
     }
 
     val result = DederTestResult(

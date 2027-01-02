@@ -15,6 +15,13 @@ class NoTestsFoundSuite extends munit.FunSuite {
     assert(isMarked(dir))
   }
 
+  classesDir.test("modules without any classes have no tests, unless only some tests are selected") { dir =>
+    def hasNoTests(args: String*) = NoTestsFound.mark(DederTestResults.empty, Seq.empty, args, dir / "missing").hasNoTests
+    assert(hasNoTests())
+    assert(!hasNoTests("example.MySuite"))
+    assert(!hasNoTests("--failed"))
+  }
+
   classesDir.test("doesn't mark modules when only some tests are selected") { dir =>
     os.write(dir / "Helper.class", "")
     assert(!isMarked(dir, "example.MySuite"))

@@ -24,45 +24,32 @@ object CliServerMessage {
       moduleId: Option[String] = None,
       ctx: RequestContext = RequestContext.current.get()
   ): CliServerMessage.Log = {
-    if (ctx.noColor) {
-      val strippedText = fansi.Str(text).plainText
-      val showLevel = ctx.logLevel.ordinal >= LogLevel.DEBUG.ordinal
-      val prefix = (showLevel, moduleId) match {
-        case (false, None) => ""
-        case (true, None)  => s"[${msgLevel.toString.toLowerCase}] "
-        case (false, Some(mod)) => s"[$mod] "
-        case (true, Some(mod))  => s"[${msgLevel.toString.toLowerCase}] [$mod] "
-      }
-      CliServerMessage.Log(s"$prefix$strippedText", msgLevel)
-    } else {
-      val msgLevelString = msgLevel.toString.toLowerCase
-      val msgLevelAnsi = msgLevel match {
-        case LogLevel.ERROR   => fansi.Color.Red(msgLevelString)
-        case LogLevel.WARNING => fansi.Color.Yellow(msgLevelString)
-        case LogLevel.INFO    => fansi.Color.Green(msgLevelString)
-        case LogLevel.DEBUG   => fansi.Color.LightGreen(msgLevelString)
-        case LogLevel.TRACE   => fansi.Color.LightGray(msgLevelString)
-      }
-      val coloredText = msgLevel match {
-        case LogLevel.ERROR   => fansi.Color.Red(text)
-        case LogLevel.WARNING => fansi.Color.Yellow(text)
-        case LogLevel.INFO    => text
-        case LogLevel.DEBUG   => fansi.Color.LightGreen(text)
-        case LogLevel.TRACE   => fansi.Color.LightGray(text)
-      }
-      val showLevel = ctx.logLevel.ordinal >= LogLevel.DEBUG.ordinal
-      val prefix = (showLevel, moduleId) match {
-        case (false, None) => ""
-        case (true, None)  => s"[${msgLevelAnsi}] "
-        case (false, Some(mod)) =>
-          val mc = ModuleColors.attr(mod)
-          s"[${mc(mod)}] "
-        case (true, Some(mod)) =>
-          val mc = ModuleColors.attr(mod)
-          s"[${msgLevelAnsi}] [${mc(mod)}] "
-      }
-      CliServerMessage.Log(s"${prefix}${coloredText}", msgLevel)
+    val showLevel = ctx.logLevel.ordinal >= LogLevel.DEBUG.ordinal
+    val levelName = msgLevel.toString.toLowerCase
+    val levelColor = msgLevel match {
+      case LogLevel.ERROR   => fansi.Color.Red
+      case LogLevel.WARNING => fansi.Color.Yellow
+      case LogLevel.INFO    => fansi.Color.Green
+      case LogLevel.DEBUG   => fansi.Color.LightGreen
+      case LogLevel.TRACE   => fansi.Color.LightGray
     }
+    val prefix =
+      (if showLevel then s"[${if ctx.noColor then levelName else levelColor(levelName)}] " else "") +
+        moduleId.fold("")(mod => s"[${if ctx.noColor then mod else ModuleColors.attr(mod)(mod)}] ")
+    // every line of a module has its prefix, because lines of other modules can come after it
+    val lines = if moduleId.isDefined then linesOf(fansi.Str(text)) else Seq(fansi.Str(text))
+    val renderedLines = lines.map { line =>
+      if ctx.noColor then line.plainText
+      else if msgLevel == LogLevel.INFO then line.toString
+      else levelColor(line).toString
+    }
+    CliServerMessage.Log(renderedLines.map(line => s"$prefix$line").mkString("\n"), msgLevel)
+  }
+
+  private def linesOf(text: fansi.Str): Seq[fansi.Str] = {
+    val lineLengths = text.plainText.split("\n", -1).toSeq.map(_.length)
+    val starts = lineLengths.scanLeft(0)((start, length) => start + length + 1)
+    starts.zip(lineLengths).map((start, length) => text.substring(start, start + length))
   }
 
   def fromServerNotification(

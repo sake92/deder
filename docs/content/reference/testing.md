@@ -38,6 +38,8 @@ When you run all tests and a module has classes, but none of them is a test, the
 Usually its test framework is missing in `deps`, or in `testFrameworks` if Deder doesn't know the framework.
 The run still succeeds, because some test modules only have helpers for others.
 
+A module without any classes shows `NO TESTS`. If no module has tests, the whole run shows `NO TESTS FOUND`: check `root` and `sources` of the test modules.
+
 ## Nested JUnit classes
 
 - **JUnit 4**: nested classes run only when their outer class runs them, e.g. with `@RunWith(Enclosed.class)`. This is the same as in sbt and Maven.

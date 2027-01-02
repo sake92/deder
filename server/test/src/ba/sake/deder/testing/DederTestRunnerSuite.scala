@@ -81,8 +81,10 @@ class DederTestRunnerSuite extends munit.FunSuite {
   test("a failed test is logged with its message and stack trace") {
     val (logs, _) = handleEvent("fails", Status.Failure, Some(new RuntimeException("boom")))
     val errors = logs.filter(_.level == ServerNotification.LogLevel.ERROR).map(_.message)
-    assert(errors.exists(_.contains("boom")), logs)
-    assert(errors.exists(_.contains("    at ")), logs)
+    // in one message with its name, so that nothing gets in between
+    assertEquals(errors.size, 1)
+    assert(errors.head.linesIterator.next().contains("MySuite#fails"), logs)
+    assert(errors.head.contains("\n  boom\n    at "), logs)
   }
 
   test("a huge test name is shortened in the log, but not in the results") {
@@ -231,8 +233,16 @@ class DederTestRunnerSuite extends munit.FunSuite {
 
   test("munit runs only the selected tests, whatever characters their names have") {
     val framework = new munit.Framework
+    val logs = new ConcurrentLinkedQueue[String]()
     def run(testNames: String*) = {
-      val logger = DederTestLogger(ServerNotificationsLogger(_ => ()), "test-module")
+      logs.clear()
+      val logger = DederTestLogger(
+        ServerNotificationsLogger {
+          case log: ServerNotification.Log => logs.add(fansi.Str(log.message).plainText)
+          case _                           => ()
+        },
+        "test-module"
+      )
       val suite = classOf[SpecialTestNames].getName
       val testClass = DiscoveredFrameworkTest(suite, JsonableFingerprint.Subclass("munit.Suite", false, true))
       val runner = new DederTestRunner(
@@ -247,6 +257,47 @@ class DederTestRunnerSuite extends munit.FunSuite {
     }
     SpecialTestNames.names.foreach(name => assertEquals(run(name), Set(name)))
     assertEquals(run("a, b", "x|y"), Set("a, b", "x|y"))
+    // munit reports the others as ignored
+    val messages = logs.toArray(Array.empty[String]).toSeq
+    assert(!messages.exists(_.contains("SKIPPED")), messages)
+  }
+
+  test("lines that munit prints for tests that are not selected are hidden") {
+    def isShown(selector: Selector, line: String) = {
+      val tests = Seq((className = "MySuite", fingerprint = null: Fingerprint, selector = selector, explicitlySpecified = true))
+      val logger = new DederTestLogger(ServerNotificationsLogger(_ => ()), "test")
+      new DederTestEventHandler(logger, "munit", SelectedTestNames.of(tests)).showsOutput("MySuite")(line)
+    }
+    val ignored = "\u001b[33m==> i MySuite.other ignored\u001b[0m 0.0s\n"
+    assert(!isShown(new TestSelector("mine"), ignored))
+    assert(isShown(new TestSelector("mine"), "  + mine 0.1s\n"))
+    assert(isShown(new SuiteSelector, ignored))
+  }
+
+  test("only the first failures have details") {
+    val logs = new ConcurrentLinkedQueue[String]()
+    val logger = new DederTestLogger(
+      ServerNotificationsLogger {
+        case log: ServerNotification.Log => logs.add(log.message)
+        case _                           => ()
+      },
+      "test"
+    )
+    val handler = new DederTestEventHandler(logger, "Jupiter")
+    (1 to 30).foreach { i =>
+      handler.handle(new Event {
+        override def fullyQualifiedName(): String = "MySuite"
+        override def fingerprint(): Fingerprint = null
+        override def selector(): Selector = new TestSelector(s"test$i")
+        override def status(): Status = Status.Failure
+        override def throwable(): OptionalThrowable = new OptionalThrowable(new RuntimeException("boom"))
+        override def duration(): Long = 1
+      })
+    }
+    val messages = logs.toArray(Array.empty[String]).toSeq
+    assertEquals(messages.count(_.contains("boom")), DederTestEventHandler.MaxDetailedFailures)
+    assertEquals(messages.count(_.contains("MySuite#test")), 30)
+    assertEquals(handler.results.flatMap(_.failure).size, 30)
   }
 
   test("the selected name also matches its part before the first parenthesis, which older versions of munit compare") {

@@ -57,6 +57,8 @@ class SuiteOutputCapture(reporter: ForkedTestReporter, flushIntervalMs: Long = 0
 
   // Suite buffers keyed by suite name, accessible from any thread (needed for periodic flush)
   private val suiteBuffers = new ConcurrentHashMap[String, ByteArrayOutputStream]()
+  // Which lines of a suite to keep, all if missing
+  private val lineFilters = new ConcurrentHashMap[String, String => Boolean]()
   // Per-thread tracking of the currently active suite name (used by write() to find the right buffer)
   private val suiteNameTL = new ThreadLocal[String]
   private val unattributedBuffer = new ThreadLocal[ByteArrayOutputStream] {
@@ -93,7 +95,7 @@ class SuiteOutputCapture(reporter: ForkedTestReporter, flushIntervalMs: Long = 0
       val buf = entry.getValue
       buf.synchronized {
         if (buf.size() > 0) {
-          val text = buf.toString(StandardCharsets.UTF_8)
+          val text = filtered(entry.getKey, buf.toString(StandardCharsets.UTF_8))
           buf.reset()
           if (text.nonEmpty)
             reporter.emit(ForkedTestEnvelope.SuiteProgress(entry.getKey, text))
@@ -106,7 +108,8 @@ class SuiteOutputCapture(reporter: ForkedTestReporter, flushIntervalMs: Long = 0
   @volatile private var capturingStream: PrintStream = scala.compiletime.uninitialized
   def setCapturingStream(ps: PrintStream): Unit = capturingStream = ps
 
-  def startSuite(suiteName: String): Unit = {
+  def startSuite(suiteName: String, keepsLine: String => Boolean = _ => true): Unit = {
+    lineFilters.put(suiteName, keepsLine)
     attachThread(suiteName)
     openSuite(suiteName)
     val cs = capturingStream
@@ -127,10 +130,16 @@ class SuiteOutputCapture(reporter: ForkedTestReporter, flushIntervalMs: Long = 0
     val buf = suiteBuffers.remove(suiteName)
     if buf == null then ""
     else buf.synchronized {
-      val text = buf.toString(StandardCharsets.UTF_8)
+      val text = filtered(suiteName, buf.toString(StandardCharsets.UTF_8))
       buf.reset()
+      lineFilters.remove(suiteName)
       text
     }
+  }
+
+  private def filtered(suiteName: String, text: String): String = {
+    val keepsLine = lineFilters.get(suiteName)
+    if keepsLine == null then text else text.linesWithSeparators.filter(keepsLine).mkString
   }
 
   /** Output of the current thread now goes to this suite (null: to none). Returns the previous one, or null. */

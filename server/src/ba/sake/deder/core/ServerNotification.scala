@@ -36,6 +36,10 @@ enum ServerNotification {
 }
 
 object ServerNotification {
+
+  /** `source` of logs that are compiler diagnostics, from a compilation that didn't have to run again. */
+  val DiagnosticSource = "diagnostic"
+
   def log(
       level: ServerNotification.LogLevel,
       message: String,

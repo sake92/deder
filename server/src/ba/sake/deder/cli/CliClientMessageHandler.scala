@@ -420,8 +420,11 @@ class CliClientMessageHandler(
               },
               ctx = ctx
             )
+            val diagnosticsLimit = new CliDiagnosticsLimit(emit = serverMessages.put, ctx = ctx)
             try
               val notificationCallback: ServerNotification => Unit = {
+                case sn if !diagnosticsLimit.handle(sn) =>
+                // skip
                 case logMsg: ServerNotification.Log if logMsg.level.ordinal > cliOptions.logLevel.ordinal =>
                 // skip
                 case sn =>
