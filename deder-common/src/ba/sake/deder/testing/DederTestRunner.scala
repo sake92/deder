@@ -172,7 +172,11 @@ class DederTestRunner(
     val tasks = (wholeClasses ++ classesOfSingleTests).flatMap { selectedTest =>
       val selectors = selectedTest.selector match {
         case suite: SuiteSelector => Seq(suite)
-        case _                    => selectorsByClass(selectedTest.className).distinct
+        case _ =>
+          selectorsByClass(selectedTest.className).distinct.map {
+            case test: TestSelector => TestNameSelector.forFramework(framework.getClass.getName, test.testName())
+            case other              => other
+          }
       }
       // Per sbt test interface spec, for module classes the framework expects the
       // class name WITHOUT trailing "$". The discovery step already strips it, but
