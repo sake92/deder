@@ -28,10 +28,12 @@ case class MavenModuleDef(
     compileOnlyDeps: Seq[String],
     annotationProcessorDeps: Seq[String],
     annotationProcessorModuleDeps: Seq[String],
+    testJavacOptions: Seq[String], // in addition to javacOptions
     jars: Seq[String],
     moduleDeps: Seq[String],
     testDeps: Seq[String],
     testAnnotationProcessorDeps: Seq[String],
+    testAnnotationProcessorModuleDeps: Seq[String],
     testModuleDeps: Seq[String],
     serialTests: Boolean,
     testJvmOptions: Seq[String],
@@ -234,9 +236,10 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       warn(s"${p.artifactId}: TestNG tests are not supported by Deder, they won't run")
 
     val compiler = compilerPlugin(p)
+    val (mainCompiler, testCompiler) = (compiler.map(_.forGoal("compile")), compiler.map(_.forGoal("testCompile")))
     val javaVersion = detectJavaVersion(p)
     val keepsSourceAndTarget = buildNeedsSourceAndTarget && !usesRelease(p)
-    val mainJavacOptions = compiler.toSeq.flatMap(javacOptions) ++
+    val mainJavacOptions = mainCompiler.toSeq.flatMap(javacOptions) ++
       javaVersion.filter(_ => keepsSourceAndTarget).toSeq.flatMap(v => Seq("-source", v, "-target", v))
     val (multiReleaseExecutions, multiReleaseSources) =
       findMultiReleaseSources(p, base, buildDir, mainJavacOptions).unzip
@@ -259,14 +262,19 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       )
     }
 
-    val processorPaths = compiler.toSeq.flatMap(_.configElements("annotationProcessorPaths", "path"))
-    val (processorModules, externalProcessorPaths) = processorPaths.partitionMap { path =>
-      reactor.get(processorId(path)).toLeft(path)
+    def configuredProcessorsOf(plugin: Option[PomPlugin]) = {
+      val paths = plugin.toSeq.flatMap(_.configElements("annotationProcessorPaths", "path"))
+      val (modules, external) = paths.partitionMap(path => reactor.get(processorId(path)).toLeft(path))
+      (modules.distinct, external.flatMap(annotationProcessor(p, _, managed)).distinct)
     }
-    val configuredProcessors = externalProcessorPaths.flatMap(annotationProcessor(p, _, managed))
+    val (processorModules, configuredProcessors) = configuredProcessorsOf(mainCompiler)
+    val (testProcessorModules, configuredTestProcessors) = configuredProcessorsOf(testCompiler)
     // javac doesn't look for processors on the classpath when annotationProcessorPaths are set
     val (mainProcessors, testProcessors) =
-      if configuredProcessors.nonEmpty || processorModules.nonEmpty then (configuredProcessors, Seq.empty)
+      if configuredProcessors.nonEmpty || processorModules.nonEmpty then
+        (configuredProcessors, configuredTestProcessors.diff(configuredProcessors))
+      else if configuredTestProcessors.nonEmpty || testProcessorModules.nonEmpty then
+        (classpathProcessors.result(), configuredTestProcessors.diff(classpathProcessors.result()))
       else (classpathProcessors.result(), testClasspathProcessors.result())
     compiler.foreach(warnSourceFilters(p, _))
     warnJarFilters(p)
@@ -291,11 +299,13 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       deps = deps.result().distinct,
       compileOnlyDeps = compileOnlyDeps.result().distinct,
       annotationProcessorDeps = mainProcessors.distinct,
-      annotationProcessorModuleDeps = processorModules.distinct.map(v => s"$v.main"),
+      annotationProcessorModuleDeps = processorModules.map(v => s"$v.main"),
+      testJavacOptions = testCompiler.toSeq.flatMap(javacOptions).diff(mainJavacOptions),
       jars = jars.result().distinct,
       moduleDeps = moduleDeps.result().distinct,
       testDeps = (testDepsSeq ++ testFrameworkDeps).distinct,
       testAnnotationProcessorDeps = testProcessors.distinct,
+      testAnnotationProcessorModuleDeps = testProcessorModules.diff(processorModules).map(v => s"$v.main"),
       testModuleDeps = testModuleDeps.result().distinct,
       // Surefire runs test classes one after another unless `parallel` is set; many Maven test suites rely on that
       serialTests = p.dependencies.exists(_.scope == "test") && surefirePlugin(p).flatMap(_.configText("parallel")).isEmpty,
@@ -311,7 +321,7 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
   }
 
   /** Directories that the Maven layout doesn't cover, relative to the module root. Generated ones (under `target/`)
-    * and ones outside the module are left out.
+    * are left out. They can be outside of the module, e.g. `../src/main/java`, but not of the project.
     */
   private def extraDirs(
       dirs: Seq[String],
@@ -323,7 +333,8 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       .map(d => if d.startsWith("/") || d.matches("^[A-Za-z]:.*") then os.Path(d) else base / os.RelPath(d))
       .filterNot(standard.contains)
       .filterNot(d => buildDir.exists(d.startsWith))
-      .filter(d => d.startsWith(base) && d != base) // the module root itself: usually for a few files (LICENSE..)
+      .filter(_.startsWith(projectRoot))
+      .filterNot(base.startsWith) // the module root itself, or a parent: usually for a few files (LICENSE..)
       .map(_.relativeTo(base).toString)
       .distinct
 
@@ -476,12 +487,13 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       if BuildStepPhases(phase)
     do warn(s"${p.artifactId}: skipped execution '${execution.id}' of $artifactId, which Maven runs in the phase $phase")
 
-  /** Test classes that Surefire leaves out. Only patterns that match some tests: many parent POMs have others too. */
+  /** Test classes that Surefire leaves out, by `excludes` or because their names don't match `includes`. Only patterns that
+    * match some tests: many parent POMs have others too.
+    */
   private def warnExcludedTests(p: PomProject, base: os.Path): Unit = {
     val surefire = surefirePlugin(p)
-    val patterns = surefire.toSeq.flatMap(_.configTexts("excludes", "exclude"))
     val dir = p.testSourceDirectory.fold(base / "src/test/java")(os.Path(_, base))
-    val matchers = patterns.filterNot(_.startsWith("%")).map { pattern =>
+    def matcher(pattern: String) = {
       val withoutExtension = pattern.replaceAll("\\.(java|class)$", "")
       // a pattern without a directory matches in all of them
       val inAnyDir = if withoutExtension.contains("/") then withoutExtension else s"**/$withoutExtension"
@@ -493,31 +505,55 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
         }.mkString
       )
     }
-    val excluded =
-      if matchers.isEmpty || !os.exists(dir) then Seq.empty
+    def patterns(path: String*) = surefire.toSeq.flatMap(_.configTexts(path*))
+    val excludes = patterns("excludes", "exclude").filterNot(_.startsWith("%")).map(matcher)
+    val includePatterns = patterns("includes", "include")
+    // regexes (`%regex[...]`) aren't supported
+    val includes =
+      if includePatterns.exists(_.startsWith("%")) then Seq.empty
+      else (if includePatterns.isEmpty then DefaultTestIncludes else includePatterns).map(matcher)
+    val hasFailsafe = p.plugin("maven-failsafe-plugin").nonEmpty // see warnIntegrationTests
+    val testFiles =
+      if !os.exists(dir) then Seq.empty
       else
         os.walk(dir)
           .filter(f => Set("java", "scala").contains(f.ext) && os.isFile(f) && !f.last.startsWith("Abstract"))
-          .map(f => f.subRelativeTo(dir).toString.stripSuffix(s".${f.ext}"))
-          .filter(path => matchers.exists(_.matcher(path).matches))
-          .map(_.replace('/', '.'))
-          .sorted
-    if excluded.nonEmpty then {
-      val names = excluded.take(3).mkString(", ") + (if excluded.size > 3 then s" and ${excluded.size - 3} more" else "")
-      warn(
-        s"${p.artifactId}: maven-surefire-plugin excludes $names, but Deder's `test` runs them. " +
-          s"To leave them out: deder exec -t test % ${excluded.take(3).map(c => s"'~$c'").mkString(" ")}" +
-          (if excluded.size > 3 then " ..." else "")
-      )
+          .map(f => f.subRelativeTo(dir).toString.stripSuffix(s".${f.ext}") -> f)
+          .sortBy(_._1)
+    val (excluded, others) = testFiles.partition((path, _) => excludes.exists(_.matcher(path).matches))
+    val notIncluded = others.filter { (path, file) =>
+      includes.nonEmpty && !includes.exists(_.matcher(path).matches) && !(hasFailsafe && path.endsWith("IT")) && hasTests(file)
     }
+    def warnLeftOut(files: Seq[(String, os.Path)], reason: String) =
+      if files.nonEmpty then {
+        val classes = files.map(_._1.replace('/', '.'))
+        val names = classes.take(3).mkString(", ") + (if classes.size > 3 then s" and ${classes.size - 3} more" else "")
+        warn(
+          s"${p.artifactId}: maven-surefire-plugin $reason $names, but Deder's `test` runs them. " +
+            s"To leave them out: deder exec -t test % ${classes.take(3).map(c => s"'~$c'").mkString(" ")}" +
+            (if classes.size > 3 then " ..." else "")
+        )
+      }
+    warnLeftOut(excluded, "excludes")
+    warnLeftOut(notIncluded, "skips, because of their names,")
     for
-      name <- Seq("groups", "excludedGroups")
-      value <- surefire.flatMap(_.configText(name))
-    do
-      warn(
-        s"${p.artifactId}: ignored $name of maven-surefire-plugin ($value). To select tests by tags, " +
-          "see https://sake92.github.io/deder/reference/testing.html#framework-arguments"
-      )
+      (name, option) <- Seq("groups" -> "--include-tags", "excludedGroups" -> "--exclude-tags")
+      // they can also be set as properties
+      value <- surefire.flatMap(_.configText(name)).orElse(p.properties.get(name).map(_.trim).filter(_.nonEmpty))
+    do {
+      val tags = value.split(",").map(_.trim).toSeq
+      // JUnit 4 has classes instead of tags, and JUnit 5 also allows expressions
+      val hint =
+        if tags.forall(_.matches("[\\w-]+")) then s"To do the same: deder exec -t test -- -- $option=${tags.mkString(",")}"
+        else "To select tests by tags, see https://sake92.github.io/deder/reference/testing.html#framework-arguments"
+      warn(s"${p.artifactId}: ignored $name of maven-surefire-plugin ($value). $hint")
+    }
+  }
+
+  /** Whether the file has a class with JUnit or TestNG tests that isn't abstract. */
+  private def hasTests(file: os.Path): Boolean = {
+    val content = os.read(file, "ISO-8859-1")
+    TestAnnotation.findFirstIn(content).nonEmpty && !content.contains(s"abstract class ${file.baseName}")
   }
 
   /** Files in which Maven replaces e.g. `${project.version}`. Other placeholders are for the app, e.g. Spring's. */
@@ -768,6 +804,11 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
 }
 
 object MavenProjectAnalyzer {
+
+  /** The test classes that Surefire runs if `includes` isn't set. */
+  private val DefaultTestIncludes = Seq("**/Test*.java", "**/*Test.java", "**/*Tests.java", "**/*TestCase.java")
+
+  private val TestAnnotation = """(?m)^\s*@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate)\b""".r
 
   private val HiddenPackages = """\b(sun\.misc|sun\.reflect|com\.sun\.nio\.file)\.""".r
 

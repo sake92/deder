@@ -390,6 +390,10 @@ class SbtImporterSuite extends FunSuite {
     }
     assert(clue(warning("Test / unmanagedSources / excludeFilter := HiddenFileFilter")).exists(_.contains("sets `excludeFilter` for")))
     assert(clue(warning("includeFilter in (Compile, unmanagedSources) := \"*.scala\"")).exists(_.contains("`includeFilter`")))
+    assert(clue(warning("Compile / unmanagedSources := {")).exists(_.contains("sets `unmanagedSources` for")))
+    assert(clue(warning("Test / sources ~= (_.filterNot(_.name == \"A.scala\"))")).exists(_.contains("sets `sources` for")))
+    assertEquals(warning("Compile / doc / sources := Nil"), None)
+    assertEquals(warning("Compile / unmanagedSourceDirectories := Nil"), None)
     assertEquals(warning("Compile / PB.generate / excludeFilter := \"a.proto\""), None)
     assertEquals(warning("Compile / unmanagedResources / excludeFilter := \"a.txt\""), None)
   }

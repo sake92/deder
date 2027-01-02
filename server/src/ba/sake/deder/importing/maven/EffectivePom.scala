@@ -92,6 +92,12 @@ case class PomPlugin(
     else (configuration.toSeq ++ goalExecutions.flatMap(_.configuration)).flatMap(c => PomDom.pathAll(c, path))
   }
 
+  /** Only with the configuration that `goal` uses. In the effective POM, the one of an execution has the plugin's too. */
+  def forGoal(goal: String): PomPlugin = {
+    val goalExecutions = executions.filter(e => e.goals.contains(goal) && e.configuration.nonEmpty)
+    copy(configuration = if goalExecutions.isEmpty then configuration else None, executions = goalExecutions)
+  }
+
   /** Text of the first element at `path` in any of the configurations. */
   def configText(path: String*): Option[String] =
     configurations.iterator.flatMap(c => PomDom.path(c, path).flatMap(PomDom.text)).nextOption()

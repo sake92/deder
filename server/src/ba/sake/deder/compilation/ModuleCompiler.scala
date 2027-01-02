@@ -66,6 +66,11 @@ class ModuleCompiler(zincCompilersCache: ZincCompilersCache) {
     val zincCacheFile = ctx.out / "zinc" / "inc_compile.zip"
 
     val allSources = (sourceFiles ++ allGeneratedSourceFiles).distinct.map(_.absPath)
+    if allSources.exists(_.ext == "java") then
+      for
+        version <- javaVersion
+        jdk <- javaHome.fold(Option(Runtime.version().feature()))(JvmUtils.javaVersion)
+      do JdkUtils.checkJavaVersion(version, jdk)
     val (moduleInfos, plainSources) = allSources.partition(JavaModules.isModuleInfo)
     // tests run on the classpath, in the same packages as the main code, which two modules can't share
     val isTest = ctx.module match {

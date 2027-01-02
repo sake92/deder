@@ -31,6 +31,12 @@ object JvmUtils {
   def isJava8(javaHome: Option[os.Path]): Boolean =
     javaHome.exists(home => os.exists(home / "jre/lib/rt.jar") || os.exists(home / "lib/rt.jar"))
 
+  /** From the `release` file of the JDK, e.g. 21. */
+  def javaVersion(javaHome: os.Path): Option[Int] =
+    Option.when(os.exists(javaHome / "release"))(os.read.lines(javaHome / "release")).toSeq.flatten.collectFirst {
+      case s"JAVA_VERSION=\"$version\"" => version.stripPrefix("1.").takeWhile(_.isDigit).toIntOption
+    }.flatten
+
   def jshellBinary(javaHome: Option[os.Path]): String =
     javaHome.map(home => (home / "bin" / executableName("jshell")).toString).getOrElse("jshell")
 

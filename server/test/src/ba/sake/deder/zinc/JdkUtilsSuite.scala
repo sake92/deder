@@ -156,6 +156,13 @@ class JdkUtilsSuite extends munit.FunSuite {
     assert(clue(ex.getMessage).contains(JdkUtils.docsUrl))
   }
 
+  test("checkJavaVersion says which JDK is too old") {
+    JdkUtils.checkJavaVersion("21", 21)
+    JdkUtils.checkJavaVersion("1.8", 21)
+    val ex = intercept[RuntimeException](JdkUtils.checkJavaVersion("25", 21))
+    assert(clue(ex.getMessage).startsWith("`javaVersion` is 25, but JDK 21 can't compile for it. Set `javaHome`"))
+  }
+
   // -- checkCompat: unknown / unsupported JDK --
 /*
   test("checkCompat throws for unsupported JDK version") {

@@ -531,7 +531,20 @@ class MavenImporterSuite extends FunSuite {
     assert(clue(excludes("SlowTest")).contains("deder exec -t test % '~a.SlowTest'"))
     assert(clue(excludes("a/slow/**")).contains("excludes a.slow.ATest, but"))
     assertEquals(excludes("**/*$*"), "")
+
+    val test = "  @Test\n  void a() {}\n"
+    os.write(dir / "src/test/java/a/BookExample.java", s"class BookExample {\n$test}")
+    os.write(dir / "src/test/java/a/BaseExample.java", s"abstract class BaseExample {\n$test}")
+    os.write(dir / "src/test/java/a/Helper.java", "class Helper {}")
+    def skipped(surefire: String) = warnings(surefire).filter(_.contains("because of their names")).mkString
+    assert(clue(skipped("")).contains("their names, a.BookExample, but"))
+    assert(clue(skipped("")).contains("deder exec -t test % '~a.BookExample'"))
+    assertEquals(skipped("<includes><include>**/*Example.java</include></includes>"), "")
+    assertEquals(skipped("<excludes><exclude>**/*Example.java</exclude></excludes>"), "")
+
     assert(clue(warnings("<excludedGroups>slow</excludedGroups>")).exists(_.contains("excludedGroups of maven-surefire-plugin (slow)")))
+    assert(clue(warnings("<excludedGroups>a, b</excludedGroups>")).exists(_.endsWith(" -- -- --exclude-tags=a,b")))
+    assert(clue(warnings("<groups>a.Slow</groups>")).exists(_.contains("#framework-arguments")))
 
     assert(clue(warnings("", filtering = true)).exists(_.contains("in src/main/resources/v.properties, Deder doesn't")))
     val others = warnings("")
@@ -803,6 +816,45 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(m.annotationProcessorDeps, Seq("org.mapstruct:mapstruct-processor:1.6.3"))
     val pkl = MavenPklRenderer.render(build)
     assert(pkl.contains("    javacAnnotationProcessorModuleDeps {\n      checks.main\n    }"), pkl)
+  }
+
+  test("configuration of testCompile is only for the test module, which can use its own main module as a processor") {
+    def path(groupId: String, artifactId: String) =
+      s"<path><groupId>$groupId</groupId><artifactId>$artifactId</artifactId><version>1.0.0</version></path>"
+    val xml = withPlugins(
+      project("lib", "", ""),
+      s"""<plugin><artifactId>maven-compiler-plugin</artifactId>
+         |  <configuration><annotationProcessorPaths>${path("x", "service")}</annotationProcessorPaths></configuration>
+         |  <executions>
+         |    <execution><id>default-testCompile</id><goals><goal>testCompile</goal></goals><configuration>
+         |      <compilerArgs><arg>-parameters</arg></compilerArgs>
+         |      <annotationProcessorPaths>${path("com.example", "lib")}${path("x", "service")}${path("x", "other")}</annotationProcessorPaths>
+         |    </configuration></execution>
+         |    <execution><id>default-compile</id><goals><goal>compile</goal></goals><configuration>
+         |      <annotationProcessorPaths>${path("x", "service")}</annotationProcessorPaths>
+         |    </configuration></execution>
+         |  </executions>
+         |</plugin>""".stripMargin
+    )
+    val m = analyze(xml)._1.modules.head
+    assertEquals(m.annotationProcessorModuleDeps, Seq.empty)
+    assertEquals(m.annotationProcessorDeps, Seq("x:service:1.0.0"))
+    assertEquals(m.javacOptions, Seq.empty)
+    assertEquals(m.testAnnotationProcessorModuleDeps, Seq(s"${m.varName}.main"))
+    assertEquals(m.testAnnotationProcessorDeps, Seq("x:other:1.0.0"))
+    assertEquals(m.testJavacOptions, Seq("-parameters"))
+  }
+
+  test("source directories can be outside of the module, but not of the project") {
+    def sources(dir: String) = {
+      val xml = noPlugins(project("lib", "modules/lib", ""))
+      val projects = EffectivePom.parse(xml).map(_.copy(sourceDirectory = Some(dir)))
+      new MavenProjectAnalyzer(root).analyze(projects).modules.head.extraSources
+    }
+    assertEquals(sources((root / "modules/shared/java").toString), Seq("../shared/java"))
+    assertEquals(sources((root / "modules/lib/java").toString), Seq("java"))
+    assertEquals(sources((root / "modules").toString), Seq.empty)
+    assertEquals(sources((root / os.up / "other").toString), Seq.empty)
   }
 
   test("annotationProcessorPaths replace the processors on the classpath") {

@@ -44,6 +44,14 @@ object JdkUtils {
     else javaSpecVersion.toInt
   }
 
+  /** javac fails with "release version 25 not supported", without saying which JDK it is or what to do. */
+  def checkJavaVersion(javaVersion: String, jdkVersion: Int): Unit =
+    if javaVersion.toIntOption.exists(_ > jdkVersion) then
+      throw RuntimeException(
+        s"`javaVersion` is $javaVersion, but JDK $jdkVersion can't compile for it. Set `javaHome` in deder.pkl to JDK $javaVersion or " +
+          "newer, or put one first in `PATH` and run `deder shutdown`, to start the Deder server with it"
+      )
+
   def checkCompat(jdkVersion: Int, scalaVersion: String): Unit = {
     val binaryVersion = ScalaParameters(scalaVersion).scalaBinaryVersion
     val relevantChecks = minimumVersions.filter(_.scalaVersion.startsWith(binaryVersion))
