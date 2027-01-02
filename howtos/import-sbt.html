@@ -140,6 +140,14 @@ deder exec -t test
       <td><code>jvmOptions</code> of the test module</td>
      </tr>
      <tr>
+      <td><code>run / envVars</code> and <code>Test / envVars</code>, if they are forked</td>
+      <td><code>forkEnv</code> of the main and test module</td>
+     </tr>
+     <tr>
+      <td><code>dependencyOverrides</code></td>
+      <td><code>forcedVersions</code>. They also apply to modules that depend on this one</td>
+     </tr>
+     <tr>
       <td>tests that aren't forked, which is the default</td>
       <td><code>testWorkingDir = "project"</code>, because sbt runs them in the root of the build</td>
      </tr>
@@ -180,8 +188,8 @@ deder exec -t test
    <p>If something behaves differently than in sbt, see <a href="https://sake92.github.io/deder/howtos/coming-from-sbt.html">Coming from sbt</a>.</p>
    <h2 id="what-to-do-yourself">What to do yourself<a href="#what-to-do-yourself" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>
    <ul>
-    <li><strong><code>dependencyOverrides</code> and <code>envVars</code></strong>: set <code>forcedVersions</code> and <code>forkEnv</code>. The import warns if the build uses them.</li>
-    <li><strong>Arguments of test frameworks</strong> (<code>Tests.Argument</code>): pass them <a href="https://sake92.github.io/deder/reference/testing.html#framework-arguments">on the command line</a>. The import warns about them.</li>
+    <li><strong><code>envVars</code> with values of this machine</strong>, paths or from <code>sys.env</code>: they can be secrets, so the import leaves them out with a warning. Set them in <code>forkEnv</code>.</li>
+    <li><strong>Arguments of test frameworks</strong> (<code>Tests.Argument</code>): pass them <a href="https://sake92.github.io/deder/reference/testing.html#framework-arguments">on the command line</a>. The import warns about them, and prints the command.</li>
     <li><strong>Integration tests</strong>: unlike <code>sbt test</code>, <code>deder exec -t test</code> also runs those of <code>IntegrationTest</code>. To leave them out, exclude their modules, e.g. <code>-m ~app-it</code>.</li>
     <li><strong>Tests of sbt-multi-jvm</strong> (<code>src/multi-jvm</code>) can't be imported, Deder doesn't run tests in more JVMs that talk to each other. The import warns about them.</li>
     <li><strong>Other Scala.js and Scala Native options</strong>, e.g. <code>withESFeatures</code> or <code>withLinkingOptions</code>: set them in the module's template. The import warns about those of <code>nativeConfig</code>.</li>
