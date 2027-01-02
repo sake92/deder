@@ -904,6 +904,19 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(compileOnly, Map("a" -> Seq("annotations"), "b" -> Seq("annotations"), "c" -> Seq("annotations"), "d" -> Seq.empty))
     }
 
+    test("provided dependencies are on the test classpath when the test framework comes from another project") {
+        def dependency(name: String, configuration: Option[String]) =
+            DependencyExport("org.example", name, "1.0.0", Map.empty, configuration, Seq.empty, crossVersion = "none")
+        val modules = new SbtProjectAnalyzer(noopLogger).analyze(IndexedSeq(
+            baseModule("testkit", (os.pwd / "testkit").toString, "testkit", externalDeps = Seq(dependency("testlib", None))),
+            baseModule("a", (os.pwd / "a").toString, "a", externalDeps = Seq(dependency("hadoop", Some("provided"))),
+                interProjectDeps = Seq(InterProjectDependencyExport("testkit", "test"))),
+            baseModule("b", (os.pwd / "b").toString, "b", externalDeps = Seq(dependency("hadoop", Some("provided"))))
+        )).moduleGroups.map(g => g.builderVarName -> g.jvmModule).toMap
+        assertEquals(modules("a").testDeps.map(_.name), Seq("hadoop"))
+        assertEquals(modules("b").testDeps, Seq.empty)
+    }
+
     test("optional dependencies are not passed on") {
         def library(name: String, configurations: String) =
             DependencyExport("org.example", name, "1.0.0", Map.empty, Some(configurations), Seq.empty, crossVersion = "none")

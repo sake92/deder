@@ -73,7 +73,7 @@ If something behaves differently than in sbt, see [Coming from sbt](/howtos/comi
   when their generator does. To generate sources in Deder, use the [Sourcegen plugin](https://sake92.github.io/deder-plugins/plugins/sourcegen.html).
 - **sbt plugins and custom tasks**: look for a [Deder plugin](/howtos/plugins.html).
 - **Projects that are sbt plugins** (`sbtPlugin := true`) are left out, with a warning: only sbt can build them.
-- **`includeFilter` and `excludeFilter` of sources**: Deder compiles all files in the source directories, so move or delete
+- **Filtered sources** (`includeFilter`, `excludeFilter`, `Compile / unmanagedSources := ...`): Deder compiles all files in the source directories, so move or delete
   those that sbt leaves out. The import warns if the build uses these settings.
 - **OSGi headers** of sbt-osgi aren't added to the JARs. The import warns about it.
 - **Publishing**: check which modules have `publish = true`: sbt can publish every project by default. To take the version from Git tags, like sbt-ci-release,

@@ -38,13 +38,13 @@ children inherit.
 | `source` and `target` without `release`, if a module for Java 8 uses hidden packages like `sun.misc` | `-source` and `-target` in `javacOptions` of all modules, because `javaVersion` hides these packages |
 | `compilerArgs`, `compilerArgument`, `parameters`                       | `javacOptions`                                               |
 | executions of `maven-compiler-plugin` with `multiReleaseOutput`         | `multiReleaseSources`, see [multi-release JARs](/howtos/multi-release-jars.html). |
-| `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build |
+| `annotationProcessorPaths`, or common processors (e.g. Lombok) among the dependencies | `javacAnnotationProcessorDeps`, or `javacAnnotationProcessorModuleDeps` for `annotationProcessorPaths` that are modules of the build. Those of `default-testCompile` are only in the test module |
 | Surefire's `argLine` and `systemPropertyVariables` (as `-D`)           | `jvmOptions` of the test module. Options for the project's own Java module are changed for the classpath |
 | Surefire's `environmentVariables`                                      | `forkEnv` of the test module                                 |
 | executions that compile only `module-info.java`                        | nothing, Deder [compiles it](/howtos/java-modules.html)      |
 | `--add-exports`, `--add-opens`, `--add-reads` and `--add-modules` in `.mvn/jvm.config`, or with `-J` in `compilerArgs`; `--add-exports` in `compilerArgs` | `JAVA_OPTS` in `.deder/server.properties`, see [below](#jvm-options-for-javac) |
 | `scala-maven-plugin` `args`                                            | `scalacOptions`                                              |
-| extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`                                     |
+| extra source and resource directories (also `build-helper-maven-plugin`) | `sources`, `resources`. They can be outside of the module, e.g. `"../src/main/java"` |
 | `mainClass` of the jar, shade, assembly, exec or Spring Boot plugin    | `mainClass`, unless it belongs to another JAR (with a `classifier`) or to a program that Maven runs in a phase |
 | repositories other than Maven Central                                  | `repositories`                                               |
 | licenses, developers, SCM, URL, description                            | `publish = true` and `pomSettings`                           |
@@ -114,8 +114,8 @@ compiler and Surefire plugins: Deder compiles and tests a module once. It also w
 
 - `includes` and `excludes` of `maven-jar-plugin`: Deder puts all classes in the JAR
 - programs and scripts that `exec-maven-plugin` and `maven-antrun-plugin` run in a phase like `process-classes`
-- test classes that Surefire `excludes`: Deder's `test` runs them too, `deder exec -t test % '~a.SlowTest'` leaves them out
-- `groups` and `excludedGroups` of Surefire, see [framework arguments](/reference/testing.html#framework-arguments)
+- test classes that Surefire `excludes`, or skips because their names aren't like `*Test` or `Test*`: Deder's `test` runs them too, `deder exec -t test % '~a.SlowTest'` leaves them out
+- `groups` and `excludedGroups` of Surefire, also when they are set in `<properties>`, see [framework arguments](/reference/testing.html#framework-arguments)
 - resource filtering, if a file has placeholders like `${project.version}`: Deder copies resources as they are
 - relocations of `maven-shade-plugin`: they need a `shadeRulesFile`, and the warning has the rules for it
 - integration tests that Failsafe runs (`*IT`): Deder's `test` runs them too, `deder exec -t test % '~%IT'` leaves them out

@@ -173,9 +173,13 @@ object SbtImporter {
     val filter = "(includeFilter|excludeFilter)"
     val assignment = "\\s*(:=|~=|\\+=|-=)"
     val setting = s"(\\b$sources\\s*/\\s*$filter$assignment|\\b$filter\\s+in\\s+\\(?.*\\b$sources\\s*\\)?$assignment)".r
-    val filters = buildCodeLines(projectRoot).flatMap(setting.findFirstIn).flatMap(filter.r.findFirstIn).distinct.sorted
+    // not `Compile / doc / sources`, that is only for Scaladoc
+    val replaced = s"\\b(Compile|Test)\\s*/\\s*$sources\\s*(:=|~=|-=|--=)".r
+    val lines = buildCodeLines(projectRoot)
+    val filters = (lines.flatMap(setting.findFirstIn).flatMap(filter.r.findFirstIn) ++
+      lines.flatMap(replaced.findFirstMatchIn).map(_.group(2))).distinct.sorted
     Option.when(filters.nonEmpty) {
-      s"The sbt build sets ${enumerate(filters.map(f => s"`$f`"))} for its sources. Deder compiles all files in the source " +
+      s"The sbt build sets ${enumerate(filters.map(f => s"`$f`"))} for its sources, which can leave some out. Deder compiles all files in the source " +
         "directories, so move or delete those that sbt leaves out."
     }
   }

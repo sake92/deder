@@ -271,7 +271,6 @@ class SbtProjectAnalyzer(
     }
     // sbt has provided and optional dependencies on the test classpath too, Deder's compileOnlyDeps are only there when compiling
     val providedTestDepDefs = providedDeps.filterNot(annotationProcessors.contains).map(toDepDef(_, pe.scalaVersion))
-    val providedTestDeps = if testDeps.isEmpty then Seq.empty else providedTestDepDefs
     pe.interProjectDependencies
       .map(_.project)
       .distinct
@@ -288,6 +287,9 @@ class SbtProjectAnalyzer(
     yield refToModuleDepRef(ref, isTest = to == "test").copy(extraModule = extraModule)).distinct
     val moduleDeps = moduleDepsOf("compile")
     val testModuleDeps = moduleDepsOf("test")
+    // the test framework can come from another project, e.g. `testkit % Test`
+    val hasTests = testDeps.nonEmpty || testModuleDeps.nonEmpty
+    val providedTestDeps = if hasTests then providedTestDepDefs else Seq.empty
 
     // Publish info
     if pe.plugins.exists(_.endsWith("SbtOsgi")) then

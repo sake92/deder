@@ -177,6 +177,7 @@ object MavenPklRenderer {
     }
     val testProps = Seq(
       m.testJavaVersion.map(v => s"javaVersion = ${str(v)}"),
+      listing("javacOptions", m.testJavacOptions),
       Option.when(m.serialTests)("testParallelism = 1"),
       constListing("jvmOptions", m.testJvmOptions, shared),
       Option.when(m.testEnv.nonEmpty)(
@@ -187,6 +188,7 @@ object MavenPklRenderer {
       amendingListing("resources", m.extraTestResources, m.extraResources),
       testDeps,
       listing("javacAnnotationProcessorDeps", m.testAnnotationProcessorDeps),
+      refListing("javacAnnotationProcessorModuleDeps", m.testAnnotationProcessorModuleDeps),
       refListing("moduleDeps", m.testModuleDeps)
     ).flatten
 

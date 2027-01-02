@@ -35,6 +35,7 @@ local const commonTemplate = new JavaModule {
     "--should-stop=ifError=FLOW"
     "-Xplugin:ErrorProne -Xep:Java8ApiChecker:ERROR -XepDisableAllWarnings"
     "-Xlint:-removal,-options"
+    "-XDignore.symbol.file"
     "-parameters"
     "-source"
     "8"
@@ -134,8 +135,21 @@ local const guavaTests = new CreateJavaModules {
   id = "guava-tests"
   layout = "maven"
   template = (commonTemplate) {
+    javacOptions = new Listing {
+      "-parameters"
+      "-source"
+      "8"
+      "-target"
+      "8"
+    }
   }
   testTemplate = (template.asTest()) {
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -Xep:Java8ApiChecker:ERROR -XepDisableAllWarnings"
+      "-Xlint:-removal,-options"
+    }
     testParallelism = 1
     jvmOptions = testJvmOptions
     sources = new Listing {
@@ -169,6 +183,13 @@ local const guavaGwt = new CreateJavaModules {
   id = "guava-gwt"
   layout = "maven"
   template = (commonTemplate) {
+    javacOptions = new Listing {
+      "-parameters"
+      "-source"
+      "8"
+      "-target"
+      "8"
+    }
     resources {
       "src"
     }
@@ -196,6 +217,12 @@ local const guavaGwt = new CreateJavaModules {
     }
   }
   testTemplate = (template.asTest()) {
+    javacOptions {
+      "-XDcompilePolicy=simple"
+      "--should-stop=ifError=FLOW"
+      "-Xplugin:ErrorProne -Xep:Java8ApiChecker:ERROR -XepDisableAllWarnings"
+      "-Xlint:-removal,-options"
+    }
     testParallelism = 1
     jvmOptions = testJvmOptions
     sources = new Listing {
