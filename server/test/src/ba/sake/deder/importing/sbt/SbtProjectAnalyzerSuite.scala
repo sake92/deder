@@ -742,6 +742,39 @@ class SbtProjectAnalyzerSuite extends FunSuite {
         assertEquals(imported(None), Map("app" -> Seq("-Xmx1g"), "lib" -> Seq("-Xmx1g")))
     }
 
+    test("dependencyOverrides and envVars are imported") {
+        val kernel = scalajsLib.copy(organization = "org.typelevel", name = "cats-kernel", revision = "2.13.0", crossVersion = "binary",
+            platformOpt = None, configurations = None)
+        def rendered(fork: Boolean) = {
+            val pe = baseModule("core", (os.pwd / "core").toString, "core")
+                .withMain(_.copy(fork = fork, envVars = Map("B" -> "b \"x\"", "A" -> "run")))
+                .withTest(_.copy(fork = fork, envVars = Map("A" -> "test")))
+            DederPklRenderer.render(SbtProjectAnalyzer(noopLogger, environment = Map.empty).analyze(IndexedSeq(
+                pe.copy(payload = pe.payload.copy(dependencyOverrides = Seq(kernel))))))
+        }
+        val forked = rendered(fork = true)
+        assert(clue(forked).contains("    forcedVersions {\n      \"org.typelevel::cats-kernel:2.13.0\"\n    }\n"))
+        assert(forked.contains("    forkEnv {\n      [\"A\"] = \"run\"\n      [\"B\"] = \"b \\\"x\\\"\"\n    }\n"))
+        // tests inherit those of main, and entries can't be removed
+        assert(forked.contains("    forkEnv = new Mapping {\n      [\"A\"] = \"test\"\n    }\n"))
+        // sbt ignores them too
+        assert(!clue(rendered(fork = false)).contains("forkEnv"))
+    }
+
+    test("envVars from the environment of this machine are left out, they can be secrets") {
+        val warnings = scala.collection.mutable.ListBuffer.empty[String]
+        val logger = ServerNotificationsLogger {
+            case log: ServerNotification.Log if log.level == ServerNotification.LogLevel.WARNING => warnings += log.message
+            case _ =>
+        }
+        val pe = baseModule("core", (os.pwd / "core").toString, "core").withTest(_.copy(fork = true, envVars = Map(
+            "TOKEN" -> "abc", "RENAMED" -> "long-secret", "MODE" -> "abc", "DIR" -> s"${os.pwd}/data")))
+        val build = SbtProjectAnalyzer(logger, environment = Map("TOKEN" -> "abc", "SECRET" -> "long-secret")).analyze(IndexedSeq(pe))
+        assertEquals(build.moduleGroups.head.jvmModule.testForkEnv, Map("MODE" -> "abc"))
+        assert(clue(warnings.toSeq).exists(_.endsWith(": DIR RENAMED TOKEN")))
+        assert(!warnings.exists(_.contains("long-secret")))
+    }
+
     test("configurations with their own sources become modules") {
         val root = os.pwd / "tmp" / "sbt-project-analyzer-suite" / "configurations"
         def dir(path: String) = (root / os.SubPath(path)).toString
