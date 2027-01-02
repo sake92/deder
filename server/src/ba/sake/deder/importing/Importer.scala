@@ -1,5 +1,6 @@
 package ba.sake.deder.importing
 
+import scala.util.control.NonFatal
 import ba.sake.deder.importing.common.{ConfigPackageVersion, ImportBuildTool, ImportingUtils, DederPklRenderer}
 import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.importing.maven.MavenImporter
@@ -71,6 +72,23 @@ class Importer(
         )
     }
 
+    ignoreOutput(DederGlobals.projectRootDir)
+
     serverNotificationsLogger.add(ServerNotification.logInfo(s"Build import from '${resolvedFrom.cliName}' succeeded."))
+  }
+
+  /** `.deder` has all build output, so a Git repository should ignore it. */
+  private[importing] def ignoreOutput(projectRoot: os.Path): Unit = {
+    // 0 if it's ignored, 1 if not, 128 if this is not a Git repository
+    val exitCode =
+      try os.proc("git", "check-ignore", "-q", ".deder/out").call(cwd = projectRoot, check = false, stderr = os.Pipe).exitCode
+      catch case NonFatal(_) => 128 // no Git
+    if exitCode == 1 then {
+      val gitignore = projectRoot / ".gitignore"
+      val existing = if os.exists(gitignore) then os.read(gitignore) else ""
+      val separator = if existing.isEmpty || existing.endsWith("\n") then "" else "\n"
+      os.write.append(gitignore, s"$separator.deder/\n")
+      serverNotificationsLogger.add(ServerNotification.logInfo("Added .deder/ to .gitignore"))
+    }
   }
 }

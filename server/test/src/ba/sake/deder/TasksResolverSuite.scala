@@ -44,6 +44,12 @@ class TasksResolverSuite extends munit.FunSuite {
     assert(compileLock(before) ne compileLock(unrelated))
   }
 
+  test("a dependency on a module that is not in `modules` is named in the error") {
+    val config = multiConfig.withModules(multiConfig.modules.asScala.filterNot(_.id == "uber").asJava)
+    val error = intercept[DederException](TasksResolver(config, TasksRegistry(Seq.empty)))
+    assertEquals(error.getMessage, "Module 'uber-test' depends on module 'uber', which is not in `modules` in deder.pkl")
+  }
+
   test("modules and modules graph follow the config") {
     val resolver = TasksResolver(multiConfig, TasksRegistry(Seq.empty))
     val modules = resolver.allModules.map(_.asInstanceOf[ScalaModule])

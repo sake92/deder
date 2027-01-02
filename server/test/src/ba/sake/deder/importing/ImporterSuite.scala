@@ -2,7 +2,7 @@ package ba.sake.deder.importing
 
 import munit.FunSuite
 import ba.sake.deder.importing.common.{ImportBuildTool, ImportingUtils}
-import ba.sake.deder.core.ProjectContext
+import ba.sake.deder.core.{ProjectContext, ServerNotificationsLogger}
 
 class ImporterSuite extends FunSuite {
 
@@ -56,6 +56,18 @@ class ImporterSuite extends FunSuite {
       // temp dir is empty by default, no build.sbt
       assertEquals(ImportingUtils.detectBuildTool(), None)
     }
+  }
+
+  test("ignoreOutput adds .deder/ to .gitignore of a Git repository, once") {
+    val root = os.temp.dir()
+    val importer = new Importer(ServerNotificationsLogger(_ => ()))
+    importer.ignoreOutput(root)
+    assert(!os.exists(root / ".gitignore"), "not a Git repository")
+    os.proc("git", "init", "-q").call(cwd = root)
+    os.write(root / ".gitignore", "target")
+    importer.ignoreOutput(root)
+    importer.ignoreOutput(root)
+    assertEquals(os.read(root / ".gitignore"), "target\n.deder/\n")
   }
 
   // --- Backup path tests ---

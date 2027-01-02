@@ -29,6 +29,7 @@ case class PomProject(
     testSourceDirectory: Option[String],
     resources: Seq[String],
     testResources: Seq[String],
+    filteredResources: Seq[String], // the directories, of main and test resources
     plugins: Seq[PomPlugin]
 ):
   def plugin(artifactId: String): Option[PomPlugin] = plugins.find(_.artifactId == artifactId)
@@ -148,6 +149,11 @@ object EffectivePom {
       testSourceDirectory = build.flatMap(b => opt(b.getTestSourceDirectory)),
       resources = build.toSeq.flatMap(_.getResources.asScala).flatMap(r => opt(r.getDirectory)),
       testResources = build.toSeq.flatMap(_.getTestResources.asScala).flatMap(r => opt(r.getDirectory)),
+      filteredResources = build.toSeq
+        .flatMap(b => b.getResources.asScala ++ b.getTestResources.asScala)
+        .filter(_.isFiltering)
+        .flatMap(r => opt(r.getDirectory))
+        .distinct,
       plugins = build.toSeq.flatMap(_.getPlugins.asScala).map(fromPlugin)
     )
   }

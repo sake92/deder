@@ -96,6 +96,10 @@ class CliErrorReportingSuite extends BaseIntegrationSuite {
       assertEquals(unknown.exitCode, 1, unknown.err.text())
       assert(unknown.err.text().contains("Did you mean 'version'?"), unknown.err.text())
 
+      val task = executeDederCommand(dir, "compile")
+      assertEquals(task.exitCode, 1, task.err.text())
+      assert(task.err.text().contains("run 'deder exec -t compile'"), task.err.text())
+
       assert(!os.exists(dir / ".deder"), s"stray .deder created in $dir")
     } finally os.remove.all(dir)
   }

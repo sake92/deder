@@ -17,6 +17,15 @@ class TasksResolver(
   val modulesMap: Map[String, DederModule] =
     allModules.map(m => m.id -> m).toMap
 
+  {
+    val missing = for
+      module <- allModules
+      moduleDep <- module.moduleDeps.asScala
+      if !modulesMap.contains(moduleDep.id)
+    yield s"Module '${module.id}' depends on module '${moduleDep.id}', which is not in `modules` in deder.pkl"
+    if missing.nonEmpty then throw DederException(missing.distinct.mkString("\n"))
+  }
+
   lazy val modulesGraph: SimpleDirectedGraph[DederModule, DefaultEdge] = {
     val graph = new SimpleDirectedGraph[DederModule, DefaultEdge](classOf[DefaultEdge])
     allModules.foreach(graph.addVertex)

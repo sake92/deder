@@ -229,6 +229,38 @@ class DederTestRunnerSuite extends munit.FunSuite {
     assertEquals(run("fake.Task0", "fake.Task0#one"), 1)
   }
 
+  test("munit runs only the selected tests, whatever characters their names have") {
+    val framework = new munit.Framework
+    def run(testNames: String*) = {
+      val logger = DederTestLogger(ServerNotificationsLogger(_ => ()), "test-module")
+      val suite = classOf[SpecialTestNames].getName
+      val testClass = DiscoveredFrameworkTest(suite, JsonableFingerprint.Subclass("munit.Suite", false, true))
+      val runner = new DederTestRunner(
+        testParallelism = 1,
+        discoveredTests = Seq(DiscoveredFrameworkTests(framework.name(), framework.getClass.getName, Seq(testClass))),
+        frameworkOverrides = Map(framework.getClass.getName -> framework),
+        classLoader = getClass.getClassLoader,
+        logger = logger
+      )
+      val results = runner.run(DederTestOptions(testSelectors = testNames.map(name => s"$suite#$name")))
+      results.suites.flatMap(_.testCases).filter(_.status == DederTestStatus.Success).map(_.name.stripPrefix(s"$suite.")).toSet
+    }
+    SpecialTestNames.names.foreach(name => assertEquals(run(name), Set(name)))
+    assertEquals(run("a, b", "x|y"), Set("a, b", "x|y"))
+  }
+
+  test("the selected name also matches its part before the first parenthesis, which older versions of munit compare") {
+    val regex = TestNameSelector.forFramework("munit.Framework", "f (1)").asInstanceOf[TestSelector].testName
+    assertEquals(Seq("f (1)", "f ", "f (2)", "f").map(_.matches(regex)), Seq(true, true, false, false))
+  }
+
+  test("the whole class runs for a specs2 test in a section") {
+    val specs2 = "org.specs2.runner.Specs2Framework"
+    assertEquals(TestNameSelector.forFramework(specs2, "A list should::add"), new SuiteSelector)
+    assertEquals(TestNameSelector.forFramework(specs2, "add"), new TestSelector("add"))
+    assertEquals(TestNameSelector.forFramework("utest.runner.Framework", "a::b"), new TestSelector("a::b"))
+  }
+
   // TODO move to "bootstrapped" tests? build test-runner and then do these tests
   test("runner preserves suite data for JUnit XML reporting") {
     val runner = buildRunner(FakeFramework(taskCount = 2, onExecute = () => ()), testParallelism = 1)
@@ -486,4 +518,12 @@ class DederTestRunnerSuite extends munit.FunSuite {
       Array.empty
     }
   }
+}
+
+object SpecialTestNames {
+  val names: Seq[String] = Seq("a", "a, b", "a * b.c", "x|y", "a [b]", "a $b", "\"q\" ünï ^+?{1}", "f (1) [c]", "f (2)")
+}
+
+class SpecialTestNames extends munit.FunSuite {
+  SpecialTestNames.names.foreach(name => test(name) {})
 }

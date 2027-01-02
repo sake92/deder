@@ -66,6 +66,9 @@ public class DederCliClient implements DederClient {
                 .min(java.util.Comparator.comparingInt(c -> editDistance(c, command)))
                 .filter(c -> editDistance(c, command) <= 2);
         var suggestion = closest.map(c -> " Did you mean '" + c + "'?").orElse("");
+        if (closest.isEmpty() && command.matches("[a-zA-Z]+")) {
+            suggestion = " If it is a task, run 'deder exec -t " + command + "'.";
+        }
         return "Unknown command '" + command + "'." + suggestion + " Run 'deder help' to see available commands.";
     }
 

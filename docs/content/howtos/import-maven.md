@@ -114,6 +114,10 @@ compiler and Surefire plugins: Deder compiles and tests a module once. It also w
 
 - `includes` and `excludes` of `maven-jar-plugin`: Deder puts all classes in the JAR
 - programs and scripts that `exec-maven-plugin` and `maven-antrun-plugin` run in a phase like `process-classes`
+- test classes that Surefire `excludes`: Deder's `test` runs them too, `deder exec -t test % '~a.SlowTest'` leaves them out
+- `groups` and `excludedGroups` of Surefire, see [framework arguments](/reference/testing.html#framework-arguments)
+- resource filtering, if a file has placeholders like `${project.version}`: Deder copies resources as they are
+- relocations of `maven-shade-plugin`: they need a `shadeRulesFile`, and the warning has the rules for it
 - integration tests that Failsafe runs (`*IT`): Deder's `test` runs them too, `deder exec -t test % '~%IT'` leaves them out
 - Kotlin sources
 - TestNG tests: Deder doesn't run them
@@ -122,7 +126,7 @@ compiler and Surefire plugins: Deder compiles and tests a module once. It also w
 Some things it leaves out without a warning:
 
 - other Maven plugins (Checkstyle, Enforcer, ...): look for a [Deder plugin](/howtos/plugins.html) or add a task
-- resource filtering and resource `includes`/`excludes`; a module root used as a resource directory is left out
+- resource `includes`/`excludes`; a module root used as a resource directory is left out
 - profiles other than the ones active when the import runs
 - static nested JUnit 5 classes: Maven skips them by default, Deder [runs them](/reference/testing.html#nested-junit-classes)
 
