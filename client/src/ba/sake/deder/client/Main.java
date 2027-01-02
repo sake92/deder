@@ -290,7 +290,7 @@ public class Main {
             }
         }
         return "No deder.pkl in " + cwd + " or any parent directory.\n"
-                + "Run 'deder new my-app' to create a project, or 'deder import' to import an sbt project.";
+                + "Run 'deder new my-app' to create a project, or 'deder import' to import an sbt, Maven or Scala CLI project.";
     }
 
     private void shutdownDisconnectedServer() throws Exception {
