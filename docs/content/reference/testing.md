@@ -59,7 +59,7 @@ Run all tests again before you rely on the result: `--failed` doesn't notice tha
 - If there is nothing to rerun in a module, no tests run in it and it passes.
 - If the tests of a module never ran (or were cleaned), all of them run.
 - If a remembered test isn't found anymore, e.g. because it was renamed, the run fails. Run all tests, or its whole suite, to forget it.
-- Some frameworks (utest, weaver) can't run a single test, so its whole suite runs.
+- Some frameworks (utest, weaver, specs2 for tests in a section) can't run a single test, so its whole suite runs.
 
 The `test` and `testInMemory` tasks remember their failures separately, in `.deder/out/<module-id>/<task>/failed-tests.json`.
 

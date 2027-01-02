@@ -359,6 +359,24 @@ class DederProjectState(
     }
   }
 
+  /** A singleton task, like `run`, can execute only on one module. If none are selected, test modules don't count. */
+  private def forSingleton(
+      values: Seq[(String, TaskInstance)],
+      taskName: String,
+      modulesSelected: Boolean
+  ): Seq[(String, TaskInstance)] =
+    if values.size <= 1 || !values.exists(_._2.task.singleton) then values
+    else {
+      val candidates = if modulesSelected then values else values.filterNot(_._2.module.`type`.name.endsWith("_TEST"))
+      if candidates.size == 1 then candidates
+      else {
+        val moduleId = candidates.headOption.getOrElse(values.head)._1
+        throw InvalidSelectionException(
+          s"Task '$taskName' can run on only one module at a time, choose it with -m, e.g. deder exec -t $taskName -m $moduleId"
+        )
+      }
+    }
+
   private def executeCLIImpl(
       moduleSelectors: Seq[String],
       taskName: String,
@@ -397,7 +415,8 @@ class DederProjectState(
               if recommendations.isEmpty then s"No '${taskName}' tasks found"
               else s"No '${taskName}' tasks found, did you mean: ${recommendations.mkString(", ")} ?"
             throw InvalidSelectionException(msg)
-          case Right(values) =>
+          case Right(allValues) =>
+            val values = forSingleton(allValues, taskName, modulesSelected = moduleSelectors.nonEmpty)
             val plural = if values.size > 1 then "s" else ""
             val modulesString =
               values.take(5).map(_._1).mkString(", ") + (if values.size > 5 then s", and ${values.size - 5} more"
@@ -410,9 +429,6 @@ class DederProjectState(
             values
         }
         val relevantModuleIds = relevantModuleAndTasks.map(_._1)
-        val isTaskSingleton = relevantModuleAndTasks.exists(_._2.task.singleton)
-        if isTaskSingleton && relevantModuleIds.length > 1 then
-          throw RuntimeException(s"Task '${taskName}' is singleton, cannot execute it on multiple modules at once")
         // before the first run, so that a change during it causes a rerun
         if startWatch then {
           relevantModuleAndTasks.foreach { case (moduleId, taskInstance) =>
