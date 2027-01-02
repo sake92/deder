@@ -2,24 +2,13 @@ package ba.sake.deder.importing.common
 
 import scala.annotation.tailrec
 import ba.sake.deder.config.DederProject
-import ba.sake.deder.core.DederGlobals
 
 object DederPklRenderer {
   /** The `amends` of an imported deder.pkl: the Deder config package declared in PklProject. */
   val Amends: String = """amends "@deder/DederProject.pkl""""
 
-  /** Whether this server is a release (or a release candidate), so it has a published Deder config package. */
-  val IsRelease: Boolean = Option(DederGlobals.version).exists(_.matches("""\d+\.\d+\.\d+(-rc\.\d+)?"""))
-
-  /** The version of the Deder config package for an imported project: this server's version. An early-access or local
-    * server has no package of its own, so that is a guess, and the import warns about it.
-    */
-  val ConfigVersion: String =
-    if IsRelease then DederGlobals.version
-    else Option(DederGlobals.version).map(_.stripSuffix("-SNAPSHOT")).filter(_.matches("""\d+\.\d+\.\d+""")).getOrElse("0.0.0")
-
   /** A PklProject that depends on the Deder config package. */
-  def pklProject(configVersion: String = ConfigVersion): String =
+  def pklProject(configVersion: String): String =
     s"""|/// The Pkl packages this project uses: the Deder config schema, and the config schemas of plugins.
         |/// Deder resolves them into PklProject.deps.json, the lock file: commit both.
         |amends "pkl:Project"
