@@ -1,7 +1,7 @@
 package ba.sake.deder.importing
 
 import scala.util.control.NonFatal
-import ba.sake.deder.importing.common.{ImportBuildTool, ImportingUtils, DederPklRenderer}
+import ba.sake.deder.importing.common.{ConfigPackageVersion, ImportBuildTool, ImportingUtils, DederPklRenderer}
 import ba.sake.deder.core.{DederGlobals, ServerNotification, ServerNotificationsLogger}
 import ba.sake.deder.importing.maven.MavenImporter
 import ba.sake.deder.importing.scalacli.ScalaCliImporter
@@ -52,14 +52,22 @@ class Importer(
     // deder.pkl amends the Deder config package, declared in PklProject; an existing one is kept as is
     val pklProjectPath = DederGlobals.projectRootDir / "PklProject"
     if !os.exists(pklProjectPath) then {
-      os.write(pklProjectPath, DederPklRenderer.pklProject())
+      val serverVersion = DederGlobals.version
+      val resolvedVersion = ConfigPackageVersion.resolve(serverVersion)
+      val configVersion = resolvedVersion.getOrElse("0.0.0")
+      os.write(pklProjectPath, DederPklRenderer.pklProject(configVersion))
       serverNotificationsLogger.add(
-        ServerNotification.logInfo(s"Created PklProject, with the Deder config package ${DederPklRenderer.ConfigVersion}")
+        ServerNotification.logInfo(s"Created PklProject, with the Deder config package $configVersion")
       )
-      if !DederPklRenderer.IsRelease then
+      if !ConfigPackageVersion.isRelease(serverVersion) then
         serverNotificationsLogger.add(
           ServerNotification.logWarning(
-            s"This Deder server (${DederGlobals.version}) is not a release: check the Deder config version in PklProject"
+            if resolvedVersion.isDefined then
+              s"This Deder server ($serverVersion) is not a release, so PklProject uses the latest one, $configVersion. " +
+                "Without `version` or `localPath` in .deder/server.properties, the next command uses that server too."
+            else
+              "Could not look up the latest Deder release, set the version of the Deder config package in PklProject: " +
+                "https://github.com/sake92/deder/releases"
           )
         )
     }

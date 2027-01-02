@@ -29,7 +29,7 @@ class DederPklRendererSuite extends FunSuite {
   /** The PklProject the importer writes, with the Deder config package as a local dependency. */
   private def localConfigPklProject(configPklProject: os.Path): String =
     DederPklRenderer
-      .pklProject()
+      .pklProject("0.0.0")
       .replaceFirst(
         """\{ uri = "package://sake92\.github\.io/deder/pkl/config@[^"]+" \}""",
         s"""= import("${configPklProject.toNIO.toUri}")"""
