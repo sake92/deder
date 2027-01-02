@@ -84,6 +84,36 @@ class TestResultsSummarySuite extends munit.FunSuite {
     assert(output.contains("""deder exec -t test -m app-test "example.MySuite#returns value" "example.MySuite#throws unexpectedly""""))
   }
 
+  private def write(modules: (String, DederTestResults)*): String =
+    summon[PlainTextWritable[TestResultsSummary]].write(
+      summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(modules, Seq.empty, Duration.ofSeconds(1))
+    )
+
+  test("lists only the first failures, and reruns many of them with --failed") {
+    def failed(count: Int) = {
+      val cases = (1 to count).map(i => DederTestCaseReport(f"test$i%03d", "MySuite", DederTestStatus.Failure, 1L))
+      DederTestResults(count, 0, count, 0, 0, 1L, suites = Seq(DederTestSuiteReport("MySuite", cases, 1L)))
+    }
+    val few = write("app-test" -> failed(5))
+    assert(few.contains("-m app-test MySuite#test001 MySuite#test002 MySuite#test003 MySuite#test004 MySuite#test005"), few)
+    val many = write("app-test" -> failed(100))
+    assertEquals(many.linesIterator.count(_.contains("- MySuite#")), 20, many)
+    assert(many.contains("... and 80 more"), many)
+    assert(many.contains("deder exec -t test -m app-test --failed\n"), many)
+  }
+
+  test("a run without any tests doesn't look like a passed one") {
+    val noTests = DederTestResults.empty.copy(hasNoTests = true)
+    val passed = DederTestResults(total = 1, passed = 1, failed = 0, errors = 0, skipped = 0, duration = 1L)
+    val onlyEmpty = write("app-test" -> noTests)
+    assert(onlyEmpty.contains("⚠️  NO TESTS FOUND  Suites"), onlyEmpty)
+    assert(onlyEmpty.contains("There are no test classes."), onlyEmpty)
+    val mixed = write("app-test" -> noTests, "lib-test" -> passed)
+    assert(mixed.contains("✅ PASSED  Suites"), mixed)
+    assert(mixed.contains("➖ NO TESTS app-test"), mixed)
+    assert(!mixed.contains("There are no test classes."), mixed)
+  }
+
   test("lists failures first and leaves out zero counts") {
     def summaryLine(results: DederTestResults): String = {
       val summary = summon[Summarizable[DederTestResults, TestResultsSummary]].summarize(

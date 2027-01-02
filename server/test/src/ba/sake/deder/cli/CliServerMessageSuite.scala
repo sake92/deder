@@ -130,6 +130,15 @@ class CliServerMessageSuite extends munit.FunSuite {
     }
   }
 
+  test("log() prefixes every line of a module's message") {
+    def text(noColor: Boolean, moduleId: Option[String]) =
+      CliServerMessage.log("Found: a\nRequired: b", LogLevel.ERROR, moduleId, RequestContext(noColor = noColor)).text
+    assertEquals(text(noColor = true, Some("app")), "[app] Found: a\n[app] Required: b")
+    assertEquals(text(noColor = true, None), "Found: a\nRequired: b")
+    assertEquals(fansi.Str(text(noColor = false, Some("app"))).plainText, "[app] Found: a\n[app] Required: b")
+    assertContains(text(noColor = false, Some("app")), fansi.Color.Red("Required: b").toString())
+  }
+
   test("fromServerNotification honors noColor from an explicit ctx on a plain (non-Ox) thread") {
     // e.g. forked-test output readers: RequestContext.current there is the default (colors on)
     val ctx = RequestContext(noColor = true)

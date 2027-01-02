@@ -122,7 +122,9 @@ case class DederTestResults(
     /** Tests that failed before and should have been rerun, but did not run (e.g. they were renamed). */
     notRerun: Seq[String] = Seq.empty,
     /** The module has test classes, but none of them is a test, e.g. because of a missing test framework. */
-    noTestsFound: Boolean = false
+    noTestsFound: Boolean = false,
+    /** All tests were asked for, but the module has none. That is normal for a module, but not for the whole run. */
+    hasNoTests: Boolean = false
 ) derives JsonRW {
   def success: Boolean = failed == 0 && errors == 0 && notRerun.isEmpty
 

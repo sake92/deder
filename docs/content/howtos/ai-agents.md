@@ -20,6 +20,13 @@ deder exec --log-level warning --no-color -t compile -m mymodule
 - `--no-color` disables ANSI colors. Every command accepts it.
 - Set `NO_COLOR=1` in the environment instead, when passing flags is inconvenient.
 
+Long output is shortened:
+
+- Compilation shows the first 50 errors and the first 50 warnings of each module, and how many more there are.
+  Fix those first and compile again, or use `--log-level debug` to see all of them.
+- Tests show the message and stack trace of the first 20 failures of each framework in a test JVM, and only the names of the others.
+- The test summary lists the first 20 failed tests of each module. To run all of them again, use `deder exec -t test --failed`.
+
 When Deder's output doesn't go to a terminal it is already plain (no progress bars or redraws).
 
 ## Scope the work
