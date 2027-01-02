@@ -59,6 +59,9 @@ If something behaves differently than in sbt, see [Coming from sbt](/howtos/comi
 
 ## What to do yourself
 
+- **`dependencyOverrides` and `envVars`**: set `forcedVersions` and `forkEnv`. The import warns if the build uses them.
+- **Arguments of test frameworks** (`Tests.Argument`): pass them [on the command line](/reference/testing.html#framework-arguments).
+  The import warns about them.
 - **Integration tests**: unlike `sbt test`, `deder exec -t test` also runs those of `IntegrationTest`. To leave them out, exclude their modules, e.g. `-m ~app-it`.
 - **Tests of sbt-multi-jvm** (`src/multi-jvm`) can't be imported, Deder doesn't run tests in more JVMs that talk to each other. The import warns about them.
 - **Other Scala.js and Scala Native options**, e.g. `withESFeatures` or `withLinkingOptions`: set them in the module's template.

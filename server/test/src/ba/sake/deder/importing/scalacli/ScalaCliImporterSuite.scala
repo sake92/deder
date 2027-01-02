@@ -90,6 +90,124 @@ class ScalaCliImporterSuite extends FunSuite {
     assertEquals(warnings("//> using scala 3.7.4\n//> using buildInfo false\n"), Seq.empty)
   }
 
+  dir.test("imports compiler plugins, and the directives that the export leaves out") { root =>
+    val Seq(project, main, testFile, _) = write(
+      root,
+      "project.scala" ->
+        """//> using javaOpt -Xmx256m, "-Dq=a b"
+          |//> using java-prop my.prop=hello
+          |//> using javacOptions -Xlint:all
+          |//> using test.javaOpt -Dt=1
+          |//> using dep "org.typelevel::cats-effect:3.5.7,exclude=org.typelevel%%cats-effect-std"
+          |//> using dep com.github.luben:zstd-jni:1.5.6-9,classifier=linux_amd64,url=https://x.com/a.jar
+          |//> using jars lib/a.jar lib/missing.jar
+          |//> using publish.name foo
+          |//> using packaging.output out.jar
+          |""".stripMargin,
+      "src/Main.scala" -> "object Main",
+      "test/MainTest.scala" -> "//> using javaProp onlyInTests\nclass MainTest",
+      "lib/a.jar" -> ""
+    ): @unchecked
+    val plugin = dep("org.typelevel", "kind-projector", "kind-projector_2.13.16", "0.13.3")
+    val deps = Seq(
+      dep("org.typelevel", "cats-effect", "cats-effect_2.13", "3.5.7"),
+      dep("com.github.luben", "zstd-jni", "zstd-jni", "1.5.6-9")
+    )
+    val exported = ScalaCliExport(
+      scalaVersion = "2.13.16",
+      scopes = Map(
+        "main" -> ScalaCliScope(
+          sources = Seq(project.toString, main.toString),
+          scalacOptions = Seq("-deprecation"),
+          scalaCompilerPlugins = Seq(plugin),
+          dependencies = deps
+        ),
+        "test" -> ScalaCliScope(
+          sources = Seq(testFile.toString),
+          scalacOptions = Seq("-deprecation", "-Xlint"),
+          scalaCompilerPlugins = Seq(plugin),
+          dependencies = deps ++ Seq(dep("org.scalameta", "munit", "munit_2.13", "1.1.1"))
+        )
+      )
+    )
+    val result = ScalaCliProject.analyze(exported, root)
+    assertEquals(
+      result.warnings,
+      Seq(
+        "Left out `url=https://x.com/a.jar` of the dependency com.github.luben:zstd-jni:1.5.6-9",
+        "Left out the JAR lib/missing.jar: it must be a file in the project",
+        "Left out directives that can't be imported: `publish.name`, `packaging.output`. See if you need something similar in deder.pkl."
+      )
+    )
+    assertEquals(
+      ScalaCliProject.render(result),
+      s"""amends "@deder/DederProject.pkl"
+         |
+         |local const app = new ScalaModule {
+         |  id = "${root.last}"
+         |  root = "."
+         |  scalaVersion = "2.13.16"
+         |  scalacOptions {
+         |    "-deprecation"
+         |  }
+         |  scalacPluginDeps {
+         |    "org.typelevel:kind-projector_2.13.16:0.13.3"
+         |  }
+         |  javacOptions {
+         |    "-Xlint:all"
+         |  }
+         |  jvmOptions {
+         |    "-Xmx256m"
+         |    "-Dq=a b"
+         |    "-Dmy.prop=hello"
+         |  }
+         |  resources = new Listing {}
+         |  deps {
+         |    "org.typelevel::cats-effect:3.5.7,exclude=org.typelevel%%cats-effect-std"
+         |    "com.github.luben:zstd-jni:1.5.6-9,classifier=linux_amd64"
+         |  }
+         |  jars {
+         |    "lib/a.jar"
+         |  }
+         |}
+         |
+         |local const appTest = (app.asTest()) {
+         |  id = "${root.last}-test"
+         |  sources = new Listing { "test" }
+         |  resources = new Listing {}
+         |  scalacOptions = new Listing {
+         |    "-deprecation"
+         |    "-Xlint"
+         |  }
+         |  jvmOptions {
+         |    "-Dt=1"
+         |    "-DonlyInTests"
+         |  }
+         |  moduleDeps { app }
+         |  deps {
+         |    "org.scalameta::munit:1.1.1"
+         |  }
+         |}
+         |
+         |modules {
+         |  app
+         |  appTest
+         |}
+         |""".stripMargin
+    )
+  }
+
+  dir.test("imports jsModuleKind") { root =>
+    def moduleKind(directive: String) = {
+      val Seq(main) = write(root, "src/Main.scala" -> s"$directive\nobject Main"): @unchecked
+      val exported = ScalaCliExport("3.7.4", platform = "JS", scopes = Map("main" -> ScalaCliScope(sources = Seq(main.toString))))
+      ScalaCliProject.analyze(exported, root)
+    }
+    assert(clue(ScalaCliProject.render(moduleKind("//> using jsModuleKind es"))).contains("""moduleKind = "es-module""""))
+    assertEquals(moduleKind("//> using jsModuleKind es").warnings, Seq.empty)
+    assert(clue(moduleKind("//> using jsModuleKind other").warnings).exists(_.contains("`jsModuleKind`")))
+  }
+
   dir.test("analyze and render: deps without the test scope's copies, repositories, resources, a Scala.js module") {
     root =>
       write(root, "src/Main.scala" -> "object Main", "test/MainTest.scala" -> "class MainTest")

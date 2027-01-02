@@ -43,13 +43,20 @@ relative to its directory. If a moved file has directives with relative paths, c
 | `scala`                                       | `scalaVersion`                                           |
 | `platform` `scala-js` / `scala-native`        | `ScalaJsModule` / `ScalaNativeModule` with their version |
 | `dep`, `test.dep`, `compileOnly.dep`          | `deps`, the test module's `deps`, `compileOnlyDeps`      |
-| `options`                                     | `scalacOptions`                                          |
+| `options`, `test.options`                     | `scalacOptions`                                          |
+| `plugin`                                      | `scalacPluginDeps`                                       |
+| `javacOpt`                                    | `javacOptions`                                           |
+| `javaOpt`, `javaProp`                         | `jvmOptions`, as `-D` for `javaProp`                     |
+| `jar`                                         | `jars`, if the file is in the project                    |
+| `jsModuleKind`                                | `moduleKind`                                             |
 | `resourceDir`, `test.resourceDir`             | `resources`                                              |
 | `mainClass`                                   | `mainClass`                                              |
 | `repository` (other than Maven Central)       | `repositories`                                           |
 
-Some directives are left out, so add them to `deder.pkl` by hand: dependency exclusions (`,exclude=...`), `jvm`
-(`javaHome`), `javaOpt` (`jvmOptions`), `buildInfo`, `publish.*` (`publish` and `pomSettings`), and the Scala.js and
-Scala Native linker settings. The import warns about `jvm` and `buildInfo`. Scripts (`.sc`) and Markdown sources are skipped.
+`exclude`, `classifier` and other parameters of dependencies are kept. `javaOpt`, `javaProp`, `javacOpt` and `jar` with `test.`,
+or in a test file, are only for the test module.
+
+The import warns about directives that it leaves out, so you can add them to `deder.pkl` by hand: `jvm` (`javaHome`),
+`buildInfo`, `publish.*` (`publish` and `pomSettings`), other Scala.js and Scala Native linker settings... Scripts (`.sc`) and Markdown sources are skipped.
 
 If something behaves differently than in Scala CLI, see [Coming from Scala CLI](/howtos/coming-from-scala-cli.html).

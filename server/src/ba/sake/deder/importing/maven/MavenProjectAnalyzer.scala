@@ -55,6 +55,9 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
   import MavenProjectAnalyzer.*
 
   private val warningsBuilder = Seq.newBuilder[String]
+
+  // `${name}` or `@name@`
+  private val Placeholder = """\$\{([\w.-]+)}|@([\w.-]+)@""".r
   private var depsMapped = 0
   private var depsFiltered = 0
   private var depsSkipped = 0
@@ -269,6 +272,9 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
     warnJarFilters(p)
     warnKotlin(p, base)
     warnBuildSteps(p)
+    warnExcludedTests(p, base)
+    warnFilteredResources(p, base)
+    warnRelocations(p)
 
     MavenModuleDef(
       varName = varName,
@@ -469,6 +475,83 @@ class MavenProjectAnalyzer(projectRoot: os.Path) {
       phase <- execution.phase
       if BuildStepPhases(phase)
     do warn(s"${p.artifactId}: skipped execution '${execution.id}' of $artifactId, which Maven runs in the phase $phase")
+
+  /** Test classes that Surefire leaves out. Only patterns that match some tests: many parent POMs have others too. */
+  private def warnExcludedTests(p: PomProject, base: os.Path): Unit = {
+    val surefire = surefirePlugin(p)
+    val patterns = surefire.toSeq.flatMap(_.configTexts("excludes", "exclude"))
+    val dir = p.testSourceDirectory.fold(base / "src/test/java")(os.Path(_, base))
+    val matchers = patterns.filterNot(_.startsWith("%")).map { pattern =>
+      val withoutExtension = pattern.replaceAll("\\.(java|class)$", "")
+      // a pattern without a directory matches in all of them
+      val inAnyDir = if withoutExtension.contains("/") then withoutExtension else s"**/$withoutExtension"
+      val glob = if inAnyDir.endsWith("/**") then s"$inAnyDir/*" else inAnyDir
+      java.util.regex.Pattern.compile(
+        glob.split("(?<=\\*\\*/)|(?=\\*\\*/)").map {
+          case "**/" => "(.*/)?"
+          case part  => part.split("\\*", -1).map(java.util.regex.Pattern.quote).mkString("[^/]*")
+        }.mkString
+      )
+    }
+    val excluded =
+      if matchers.isEmpty || !os.exists(dir) then Seq.empty
+      else
+        os.walk(dir)
+          .filter(f => Set("java", "scala").contains(f.ext) && os.isFile(f) && !f.last.startsWith("Abstract"))
+          .map(f => f.subRelativeTo(dir).toString.stripSuffix(s".${f.ext}"))
+          .filter(path => matchers.exists(_.matcher(path).matches))
+          .map(_.replace('/', '.'))
+          .sorted
+    if excluded.nonEmpty then {
+      val names = excluded.take(3).mkString(", ") + (if excluded.size > 3 then s" and ${excluded.size - 3} more" else "")
+      warn(
+        s"${p.artifactId}: maven-surefire-plugin excludes $names, but Deder's `test` runs them. " +
+          s"To leave them out: deder exec -t test % ${excluded.take(3).map(c => s"'~$c'").mkString(" ")}" +
+          (if excluded.size > 3 then " ..." else "")
+      )
+    }
+    for
+      name <- Seq("groups", "excludedGroups")
+      value <- surefire.flatMap(_.configText(name))
+    do
+      warn(
+        s"${p.artifactId}: ignored $name of maven-surefire-plugin ($value). To select tests by tags, " +
+          "see https://sake92.github.io/deder/reference/testing.html#framework-arguments"
+      )
+  }
+
+  /** Files in which Maven replaces e.g. `${project.version}`. Other placeholders are for the app, e.g. Spring's. */
+  private def warnFilteredResources(p: PomProject, base: os.Path): Unit = {
+    def isMavenProperty(name: String) =
+      name.startsWith("project.") || name.startsWith("maven.") || p.properties.contains(name)
+    val files = for
+      dir <- p.filteredResources.map(os.Path(_, base))
+      if os.isDir(dir)
+      file <- os.walk(dir).sorted
+      if os.isFile(file) && os.size(file) < 1024 * 1024
+      content = os.read(file, "ISO-8859-1") // can decode binary files too
+      if Placeholder.findAllMatchIn(content).exists(m => isMavenProperty(Option(m.group(1)).getOrElse(m.group(2))))
+    yield file.relativeTo(base).toString
+    if files.nonEmpty then
+      warn(
+        s"${p.artifactId}: Maven fills in placeholders like `$${project.version}` in ${files.mkString(", ")}, Deder doesn't. " +
+          "Write the values there, or generate the files, e.g. with https://sake92.github.io/deder-plugins/plugins/build-info.html"
+      )
+  }
+
+  private def warnRelocations(p: PomProject): Unit = {
+    val rules = p.plugin("maven-shade-plugin").toSeq.flatMap(_.configElements("relocations", "relocation")).flatMap { r =>
+      for
+        from <- PomDom.childText(r, "pattern")
+        to = PomDom.childText(r, "shadedPattern").getOrElse(s"hidden.$from")
+      yield s"`rule $from.** $to.@1`"
+    }.distinct
+    if rules.nonEmpty then
+      warn(
+        s"${p.artifactId}: ignored relocations of maven-shade-plugin. To have them in the `assembly` JAR, " +
+          s"set `shadeRulesFile` to a file with ${rules.mkString(", ")}"
+      )
+  }
 
   /** `test` runs all test classes, Maven's leaves integration tests to Failsafe. */
   private def warnIntegrationTests(projects: Seq[PomProject]): Unit = {

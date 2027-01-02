@@ -15,6 +15,7 @@ case class ScalaCliExport(
 case class ScalaCliScope(
     sources: Seq[String] = Seq.empty,
     scalacOptions: Seq[String] = Seq.empty,
+    scalaCompilerPlugins: Seq[ScalaCliDependency] = Seq.empty,
     dependencies: Seq[ScalaCliDependency] = Seq.empty,
     compileOnlyDependencies: Seq[ScalaCliDependency] = Seq.empty,
     resolvers: Seq[String] = Seq.empty,
