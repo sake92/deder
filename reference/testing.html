@@ -123,7 +123,7 @@ deder <span class="hljs-built_in">exec</span> -t <span class="hljs-built_in">tes
     <li>If there is nothing to rerun in a module, no tests run in it and it passes.</li>
     <li>If the tests of a module never ran (or were cleaned), all of them run.</li>
     <li>If a remembered test isn't found anymore, e.g. because it was renamed, the run fails. Run all tests, or its whole suite, to forget it.</li>
-    <li>Some frameworks (utest, weaver) can't run a single test, so its whole suite runs.</li>
+    <li>Some frameworks (utest, weaver, specs2 for tests in a section) can't run a single test, so its whole suite runs.</li>
    </ul>
    <p>The <code>test</code> and <code>testInMemory</code> tasks remember their failures separately, in <code>.deder/out/&lt;module-id&gt;/&lt;task&gt;/failed-tests.json</code>.</p>
    <h2 id="framework-arguments">Framework arguments<a href="#framework-arguments" class="flatmark-anchor" aria-label="Anchor"> 🔗</a></h2>

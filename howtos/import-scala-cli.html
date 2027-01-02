@@ -92,8 +92,28 @@ Re-<span class="hljs-keyword">run</span> with --<span class="hljs-keyword">move<
       <td><code>deps</code>, the test module's <code>deps</code>, <code>compileOnlyDeps</code></td>
      </tr>
      <tr>
-      <td><code>options</code></td>
+      <td><code>options</code>, <code>test.options</code></td>
       <td><code>scalacOptions</code></td>
+     </tr>
+     <tr>
+      <td><code>plugin</code></td>
+      <td><code>scalacPluginDeps</code></td>
+     </tr>
+     <tr>
+      <td><code>javacOpt</code></td>
+      <td><code>javacOptions</code></td>
+     </tr>
+     <tr>
+      <td><code>javaOpt</code>, <code>javaProp</code></td>
+      <td><code>jvmOptions</code>, as <code>-D</code> for <code>javaProp</code></td>
+     </tr>
+     <tr>
+      <td><code>jar</code></td>
+      <td><code>jars</code>, if the file is in the project</td>
+     </tr>
+     <tr>
+      <td><code>jsModuleKind</code></td>
+      <td><code>moduleKind</code></td>
      </tr>
      <tr>
       <td><code>resourceDir</code>, <code>test.resourceDir</code></td>
@@ -109,7 +129,8 @@ Re-<span class="hljs-keyword">run</span> with --<span class="hljs-keyword">move<
      </tr>
     </tbody>
    </table>
-   <p>Some directives are left out, so add them to <code>deder.pkl</code> by hand: dependency exclusions (<code>,exclude=...</code>), <code>jvm</code> (<code>javaHome</code>), <code>javaOpt</code> (<code>jvmOptions</code>), <code>buildInfo</code>, <code>publish.*</code> (<code>publish</code> and <code>pomSettings</code>), and the Scala.js and Scala Native linker settings. The import warns about <code>jvm</code> and <code>buildInfo</code>. Scripts (<code>.sc</code>) and Markdown sources are skipped.</p>
+   <p><code>exclude</code>, <code>classifier</code> and other parameters of dependencies are kept. <code>javaOpt</code>, <code>javaProp</code>, <code>javacOpt</code> and <code>jar</code> with <code>test.</code>, or in a test file, are only for the test module.</p>
+   <p>The import warns about directives that it leaves out, so you can add them to <code>deder.pkl</code> by hand: <code>jvm</code> (<code>javaHome</code>), <code>buildInfo</code>, <code>publish.*</code> (<code>publish</code> and <code>pomSettings</code>), other Scala.js and Scala Native linker settings... Scripts (<code>.sc</code>) and Markdown sources are skipped.</p>
    <p>If something behaves differently than in Scala CLI, see <a href="https://sake92.github.io/deder/howtos/coming-from-scala-cli.html">Coming from Scala CLI</a>.</p>
    <div role="group">
     <a role="button" href="https://sake92.github.io/deder/howtos/import-sbt.html">⬅️ Import an sbt project</a> <span></span> <a role="button" href="https://sake92.github.io/deder/howtos/import-maven.html">Import a Maven project ➡️</a>

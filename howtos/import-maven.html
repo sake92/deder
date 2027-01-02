@@ -199,6 +199,10 @@ deder import --from maven   # explicit
    <ul>
     <li><code>includes</code> and <code>excludes</code> of <code>maven-jar-plugin</code>: Deder puts all classes in the JAR</li>
     <li>programs and scripts that <code>exec-maven-plugin</code> and <code>maven-antrun-plugin</code> run in a phase like <code>process-classes</code></li>
+    <li>test classes that Surefire <code>excludes</code>: Deder's <code>test</code> runs them too, <code>deder exec -t test % '~a.SlowTest'</code> leaves them out</li>
+    <li><code>groups</code> and <code>excludedGroups</code> of Surefire, see <a href="https://sake92.github.io/deder/reference/testing.html#framework-arguments">framework arguments</a></li>
+    <li>resource filtering, if a file has placeholders like <code>${project.version}</code>: Deder copies resources as they are</li>
+    <li>relocations of <code>maven-shade-plugin</code>: they need a <code>shadeRulesFile</code>, and the warning has the rules for it</li>
     <li>integration tests that Failsafe runs (<code>*IT</code>): Deder's <code>test</code> runs them too, <code>deder exec -t test % '~%IT'</code> leaves them out</li>
     <li>Kotlin sources</li>
     <li>TestNG tests: Deder doesn't run them</li>
@@ -207,7 +211,7 @@ deder import --from maven   # explicit
    <p>Some things it leaves out without a warning:</p>
    <ul>
     <li>other Maven plugins (Checkstyle, Enforcer, ...): look for a <a href="https://sake92.github.io/deder/howtos/plugins.html">Deder plugin</a> or add a task</li>
-    <li>resource filtering and resource <code>includes</code>/<code>excludes</code>; a module root used as a resource directory is left out</li>
+    <li>resource <code>includes</code>/<code>excludes</code>; a module root used as a resource directory is left out</li>
     <li>profiles other than the ones active when the import runs</li>
     <li>static nested JUnit 5 classes: Maven skips them by default, Deder <a href="https://sake92.github.io/deder/reference/testing.html#nested-junit-classes">runs them</a></li>
    </ul>
