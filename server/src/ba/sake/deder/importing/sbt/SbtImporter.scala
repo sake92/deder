@@ -26,6 +26,7 @@ class SbtImporter(
     val projects = exportedSbtModules.map(_.payload).filterNot(_.isSbtPlugin)
     val warnings = SbtImporter.unmappedSettingsWarning(os.pwd, hasMainClass = projects.exists(_.main.mainClass.nonEmpty)) ++
       SbtImporter.unsupportedConfigurationWarnings(os.pwd, projects) ++
+      SbtImporter.testArgumentsWarning(os.pwd) ++
       SbtImporter.sourceFiltersWarning(os.pwd) ++
       SbtImporter.generatedFilesWarning(copies.size)
     warnings.foreach { warning =>
@@ -141,7 +142,9 @@ object SbtImporter {
     val assemblyMainClass = Option.when(!hasMainClass && buildCode.exists(_.matches(""".*\bassembly\s*/\s*mainClass\s*:=.*""")))(
       "assembly / mainClass" -> "`mainClass`"
     )
+    def sets(setting: String) = buildCode.exists(_.matches(s".*\\b$setting\\s*(:=|~=|\\+=|\\+\\+=).*"))
     val used = assemblyMainClass.toSeq ++
+      Seq("dependencyOverrides" -> "`forcedVersions`", "envVars" -> "`forkEnv`").filter((setting, _) => sets(setting)) ++
       (if buildCode.exists(_.contains("nativeConfig")) then
          unmappedNativeOptions.filter((method, _) => buildCode.exists(_.matches(s".*\\b$method\\b.*")))
        else Seq.empty)
@@ -151,6 +154,13 @@ object SbtImporter {
       s"The sbt build sets $settings, which can't be imported. Set $properties in deder.pkl yourself."
     }
   }
+
+  private[sbt] def testArgumentsWarning(projectRoot: os.Path): Option[String] =
+    Option.when(buildCodeLines(projectRoot).exists(_.contains("Tests.Argument("))) {
+      "The sbt build passes arguments to test frameworks (`Tests.Argument`), which can't be imported. Pass them yourself, " +
+        "e.g. `deder exec -t test -- -- --exclude-tags=Slow`, see " +
+        "https://sake92.github.io/deder/reference/testing.html#framework-arguments"
+    }
 
   private[sbt] def sourceFiltersWarning(projectRoot: os.Path): Option[String] = {
     val sources = "(unmanagedSources|sources)"
