@@ -5,7 +5,8 @@ import ba.sake.deder.config.DederProject
 import ba.sake.deder.importing.common.*
 
 class SbtProjectAnalyzer(
-    serverNotificationsLogger: ServerNotificationsLogger
+    serverNotificationsLogger: ServerNotificationsLogger,
+    environment: Map[String, String] = sys.env
 ) {
 
   import SbtProjectAnalyzer._
@@ -369,6 +370,7 @@ class SbtProjectAnalyzer(
           extended.flatMap(name => own.map(refToModuleDepRef(_, isTest = false).copy(extraModule = Some(name)))) ++
           moduleDepsOf(configuration.name)).distinct,
         jvmOptions = if isJs || isNative then Seq.empty else jvmOptions(pe, configuration, configuration.name),
+        forkEnv = if isJs || isNative then Map.empty else forkEnv(pe, configuration, configuration.name),
         mainClass = if configuration.isTest then None else configuration.mainClass,
         testsRunInProjectRoot = runsInProjectRoot(configuration)
       )
@@ -407,18 +409,26 @@ class SbtProjectAnalyzer(
       isPublished = publish.exists(_.licenses.nonEmpty),
       automaticModuleName = pe.automaticModuleName,
       mainClass = pe.main.mainClass,
-      jvmOptions = if isJs || isNative || hasOptionsOfApp(pe, exports) then Seq.empty else jvmOptions(pe, pe.main, "run"),
+      jvmOptions = if isJs || isNative || isOnlyForApp(pe, exports)(_.javaOptions) then Seq.empty else jvmOptions(pe, pe.main, "run"),
+      forcedVersions = pe.dependencyOverrides
+        .filterNot(isIgnoredDep)
+        .map(d => toDepDef(d.copy(artifacts = Seq.empty, excludes = Seq.empty), pe.scalaVersion))
+        .distinct,
+      forkEnv = if isJs || isNative || isOnlyForApp(pe, exports)(_.envVars) then Map.empty else forkEnv(pe, pe.main, "run"),
+      testForkEnv = if isJs || isNative then Map.empty else forkEnv(pe, pe.test, "Test"),
       extraModules = extraModules
     )
     (moduleDef, filteredCount)
   }
 
-  /** Builds often set `run / javaOptions` for all projects, but only the app needs them. Without a main class in any of
+  /** Builds often set `run / javaOptions` or `run / envVars` for all projects, but only the app needs them. Without a main class in any of
     * the projects, they can be for each of them.
     */
-  private def hasOptionsOfApp(pe: ExportedProjectExportFile, exports: Seq[ExportedProjectExportFile]): Boolean =
+  private def isOnlyForApp(pe: ExportedProjectExportFile, exports: Seq[ExportedProjectExportFile])(
+      setting: ConfigurationExport => Any
+  ): Boolean =
     pe.main.mainClass.isEmpty && exports.exists { app =>
-      app.main.mainClass.nonEmpty && app.main.fork && app.main.javaOptions == pe.main.javaOptions
+      app.main.mainClass.nonEmpty && app.main.fork && setting(app.main) == setting(pe.main)
     }
 
   /** sbt ignores `javaOptions` if it doesn't fork. Paths in this checkout would only work on this machine. */
@@ -430,6 +440,19 @@ class SbtProjectAnalyzer(
     if local.nonEmpty then
       warnOnce(
         s"Left out `$scope / javaOptions` of ${pe.id} that have paths of this machine, set them in deder.pkl yourself: ${local.map(shortened).mkString(" ")}"
+      )
+    portable
+  }
+
+  /** sbt ignores `envVars` if it doesn't fork. Values from the environment of this machine can be secrets. */
+  private def forkEnv(pe: ExportedProjectExportFile, configuration: ConfigurationExport, scope: String): Map[String, String] = {
+    val (local, portable) = (if configuration.fork then configuration.envVars else Map.empty).partition { (name, value) =>
+      value.contains(os.pwd.toString) || SbtProjectAnalyzer.isFromEnvironment(name, value, environment)
+    }
+    if local.nonEmpty then
+      warnOnce(
+        s"Left out `$scope / envVars` of ${pe.id} that have paths or environment variables of this machine, set them in " +
+          s"`forkEnv` in deder.pkl yourself: ${local.keys.toSeq.sorted.mkString(" ")}"
       )
     portable
   }
@@ -804,6 +827,12 @@ object SbtProjectAnalyzer {
     }
     collect(pe, Set.empty).distinct
   }
+
+  /** Whether the build reads the value from the environment, maybe under another name. Short values can be the same by
+    * chance.
+    */
+  private[sbt] def isFromEnvironment(name: String, value: String, environment: Map[String, String]): Boolean =
+    environment.get(name).contains(value) || (value.length >= 8 && environment.valuesIterator.contains(value))
 
   def formatDependency(dep: DependencyExport, scalaVersion: String): String = {
     val binaryVersion = if scalaVersion.startsWith("3") then "3" else scalaVersion.split("\\.").take(2).mkString(".")

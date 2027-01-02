@@ -114,6 +114,9 @@ case class ModuleDef(
     automaticModuleName: Option[String] = None,
     mainClass: Option[String] = None,
     jvmOptions: Seq[String] = Seq.empty,
+    forcedVersions: Seq[DepDef] = Seq.empty,
+    forkEnv: Map[String, String] = Map.empty,
+    testForkEnv: Map[String, String] = Map.empty,
     // in addition to main and test, e.g. integration tests
     extraModules: Seq[ExtraModule] = Seq.empty
 )
@@ -135,6 +138,7 @@ case class ExtraModule(
     deps: Seq[DepDef],
     moduleDeps: Seq[ModuleDepRef],
     jvmOptions: Seq[String],
+    forkEnv: Map[String, String],
     mainClass: Option[String],
     testsRunInProjectRoot: Boolean
 )

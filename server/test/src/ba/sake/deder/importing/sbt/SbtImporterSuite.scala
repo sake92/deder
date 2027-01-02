@@ -352,19 +352,18 @@ class SbtImporterSuite extends FunSuite {
     assertEquals(warning(hasMainClass = true), None)
     os.write.append(root / "build.sbt", "nativeConfig ~= {\n  _.withLinkingOptions(Seq(\"-lz\"))\n}\n")
     assert(clue(warning()).exists(_.contains("`mainClass` and `nativeLinkingOptions`")))
-    // reading a setting isn't setting it
-    os.write.over(root / "build.sbt", "x := (Test / envVars).value.size\n")
-    assertEquals(warning(hasMainClass = true), None)
-    os.write.over(root / "build.sbt", "Test / envVars := Map(\"A\" -> \"1\")\ndependencyOverrides += \"a\" % \"b\" % \"1\"\n")
-    assert(clue(warning(hasMainClass = true)).exists(_.contains("Set `forcedVersions` and `forkEnv` in")))
   }
 
   test("warns about arguments of test frameworks") {
-    val root = os.temp.dir()
-    os.write(root / "build.sbt", "Test / parallelExecution := false\n")
-    assertEquals(SbtImporter.testArgumentsWarning(root), None)
-    os.write.append(root / "build.sbt", "Test / testOptions += Tests.Argument(TestFrameworks.MUnit, \"--exclude-tags=Slow\")\n")
-    assert(SbtImporter.testArgumentsWarning(root).nonEmpty)
+    def project(id: String, arguments: TestArgumentsExport*) = {
+      val p = projectExportJson(id, os.pwd.toString, "3.3.4").parseJson[ProjectExport]
+      p.copy(configurations = p.configurations.map(c => if c.isTest then c.copy(testArguments = arguments) else c))
+    }
+    val excludeSlow = TestArgumentsExport(Seq("munit.Framework"), Seq("--exclude-tags=Slow"))
+    assertEquals(SbtImporter.testArgumentsWarning(Seq(project("a"))), None)
+    val warning = SbtImporter.testArgumentsWarning(
+      Seq(project("b", excludeSlow), project("a", excludeSlow), project("c", TestArgumentsExport(Seq.empty, Seq("-v", "-a")))))
+    assert(clue(warning).exists(_.contains("`--exclude-tags=Slow` (a, b) and `-v -a` (c)")))
   }
 
   test("warns about configurations that can't be imported") {

@@ -45,6 +45,8 @@ deder exec -t test
 | `Compile / mainClass` | `mainClass` |
 | `run / javaOptions`, if `run` is forked: `run / fork := true` | `jvmOptions` of the main module |
 | `Test / javaOptions`, if the tests are forked | `jvmOptions` of the test module |
+| `run / envVars` and `Test / envVars`, if they are forked | `forkEnv` of the main and test module |
+| `dependencyOverrides` | `forcedVersions`. They also apply to modules that depend on this one |
 | tests that aren't forked, which is the default | `testWorkingDir = "project"`, because sbt runs them in the root of the build |
 | `Test / baseDirectory` set to the root of the build, for forked tests | `testWorkingDir = "project"` |
 | `Test / skip := true` | the test module is left out, unless other modules depend on it |
@@ -59,9 +61,10 @@ If something behaves differently than in sbt, see [Coming from sbt](/howtos/comi
 
 ## What to do yourself
 
-- **`dependencyOverrides` and `envVars`**: set `forcedVersions` and `forkEnv`. The import warns if the build uses them.
+- **`envVars` with values of this machine**, paths or from `sys.env`: they can be secrets, so the import leaves them out with a
+  warning. Set them in `forkEnv`.
 - **Arguments of test frameworks** (`Tests.Argument`): pass them [on the command line](/reference/testing.html#framework-arguments).
-  The import warns about them.
+  The import warns about them, and prints the command.
 - **Integration tests**: unlike `sbt test`, `deder exec -t test` also runs those of `IntegrationTest`. To leave them out, exclude their modules, e.g. `-m ~app-it`.
 - **Tests of sbt-multi-jvm** (`src/multi-jvm`) can't be imported, Deder doesn't run tests in more JVMs that talk to each other. The import warns about them.
 - **Other Scala.js and Scala Native options**, e.g. `withESFeatures` or `withLinkingOptions`: set them in the module's template.

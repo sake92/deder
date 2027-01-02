@@ -50,7 +50,9 @@ object DederPklRenderer {
     "compileOnlyDeps",
     "javacAnnotationProcessorDeps",
     "scalacPluginDeps",
+    "forcedVersions",
     "jvmOptions",
+    "forkEnv",
     "moduleDeps"
   )
 
@@ -316,6 +318,7 @@ object DederPklRenderer {
         replaced("resources", extra.resources.map(quoted)) ++
         replaced("deps", extra.deps.map(d => quoted(d.formatted)).distinct) ++
         listing("jvmOptions", optionItems(extra.jvmOptions), optionItems(jvmOptions)) ++
+        listing("forkEnv", envItems(extra.forkEnv), envItems(if extra.isTest then m.testForkEnv else m.forkEnv)) ++
         replaced("moduleDeps", moduleDeps(extra.moduleDeps)) ++
         Option.when(!extra.isTest && m.isPublished)("publish = false") ++
         Option.when(!extra.isTest && m.publish.nonEmpty)("pomSettings = null")
@@ -362,6 +365,7 @@ object DederPklRenderer {
         "resources" -> m.testResources.map(quoted),
         "deps" -> m.testDeps.map(d => quoted(d.formatted)),
         "jvmOptions" -> optionItems(m.testJvmOptions),
+        "forkEnv" -> envItems(m.testForkEnv),
         "scalacPluginDeps" -> (main("scalacPluginDeps") ++ m.testScalacPluginDeps.map(d => quoted(d.formatted))),
         "moduleDeps" -> moduleDeps(refs, version)
       )
@@ -512,7 +516,9 @@ object DederPklRenderer {
     "compileOnlyDeps" -> m.compileOnlyDeps.map(d => quoted(d.formatted)),
     "javacAnnotationProcessorDeps" -> m.annotationProcessorDeps.map(d => quoted(d.formatted)),
     "scalacPluginDeps" -> m.scalacPluginDeps.map(d => quoted(d.formatted)),
-    "jvmOptions" -> optionItems(m.jvmOptions)
+    "forcedVersions" -> m.forcedVersions.map(d => quoted(d.formatted)),
+    "jvmOptions" -> optionItems(m.jvmOptions),
+    "forkEnv" -> envItems(m.forkEnv)
   )
 
   private def testsRunInProjectRoot(g: ModuleGroup): Boolean =
@@ -652,8 +658,9 @@ object DederPklRenderer {
         }.unzip
         renderBlocks(versionBlocks(first) ++ Seq(VersionBlock(itemsByVersion.map(_._1), common)) ++ versionBlocks(rest), itemsByVersion, isMultiVersion)
       }
-    if body.isEmpty then { if isNew then Seq(s"$name = new Listing {}") else Seq.empty }
-    else Seq(if isNew then s"$name = new Listing {" else s"$name {") ++
+    val newObject = if name == "forkEnv" then "new Mapping" else "new Listing"
+    if body.isEmpty then { if isNew then Seq(s"$name = $newObject {}") else Seq.empty }
+    else Seq(if isNew then s"$name = $newObject {" else s"$name {") ++
         (if isNew then SharedListings.replacing(name, body) else body).map(l => s"  $l") ++ Seq("}")
   }
 
@@ -733,6 +740,10 @@ object DederPklRenderer {
   }
 
   private def quoted(value: String): Item = Seq(PklStrings.literal(value))
+
+  /** Entries of a mapping. */
+  private def envItems(env: Map[String, String]): Seq[Item] =
+    env.toSeq.sortBy(_._1).map((name, value) => Seq(s"[${PklStrings.literal(name)}] = ${PklStrings.literal(value)}"))
 
   /** Compiler options, together with their arguments, e.g. `-release` and `8`. */
   private def optionItems(options: Seq[String]): Seq[Item] =

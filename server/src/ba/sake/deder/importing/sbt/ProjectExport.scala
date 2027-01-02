@@ -29,7 +29,8 @@ case class ProjectExport(
     versionScheme: Option[String] = None,
     isSbtPlugin: Boolean = false,
     publishSkip: Boolean = false,
-    automaticModuleName: Option[String] = None
+    automaticModuleName: Option[String] = None,
+    dependencyOverrides: Seq[DependencyExport] = Seq.empty
 ) derives JsonRW:
   def main: ConfigurationExport = configuration("compile")
   def test: ConfigurationExport = configuration("test")
@@ -69,7 +70,10 @@ case class ConfigurationExport(
     managedSources: Seq[String] = Seq.empty,
     // made by resourceGenerators
     managedResourceDirs: Seq[String] = Seq.empty,
-    managedResources: Seq[String] = Seq.empty
+    managedResources: Seq[String] = Seq.empty,
+    // like the javaOptions, of its `test` or `run`, and only used if it forks
+    envVars: Map[String, String] = Map.empty,
+    testArguments: Seq[TestArgumentsExport] = Seq.empty
 ) derives JsonRW:
   def isExtra: Boolean = name != "compile" && name != "test"
 
@@ -79,6 +83,12 @@ case class ConfigurationExport(
     * that don't extend the usual ones don't see the code of the project, so they are for something else.
     */
   def canBeImported: Boolean = name != "multi-jvm" && `extends`.exists(Set("compile", "runtime", "test").contains)
+
+/** From `Tests.Argument`. */
+case class TestArgumentsExport(
+    frameworks: Seq[String], // class names, empty means all frameworks
+    arguments: Seq[String]
+) derives JsonRW
 
 case class ScalaJsExport(moduleKind: String) derives JsonRW
 
