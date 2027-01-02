@@ -352,6 +352,19 @@ class SbtImporterSuite extends FunSuite {
     assertEquals(warning(hasMainClass = true), None)
     os.write.append(root / "build.sbt", "nativeConfig ~= {\n  _.withLinkingOptions(Seq(\"-lz\"))\n}\n")
     assert(clue(warning()).exists(_.contains("`mainClass` and `nativeLinkingOptions`")))
+    // reading a setting isn't setting it
+    os.write.over(root / "build.sbt", "x := (Test / envVars).value.size\n")
+    assertEquals(warning(hasMainClass = true), None)
+    os.write.over(root / "build.sbt", "Test / envVars := Map(\"A\" -> \"1\")\ndependencyOverrides += \"a\" % \"b\" % \"1\"\n")
+    assert(clue(warning(hasMainClass = true)).exists(_.contains("Set `forcedVersions` and `forkEnv` in")))
+  }
+
+  test("warns about arguments of test frameworks") {
+    val root = os.temp.dir()
+    os.write(root / "build.sbt", "Test / parallelExecution := false\n")
+    assertEquals(SbtImporter.testArgumentsWarning(root), None)
+    os.write.append(root / "build.sbt", "Test / testOptions += Tests.Argument(TestFrameworks.MUnit, \"--exclude-tags=Slow\")\n")
+    assert(SbtImporter.testArgumentsWarning(root).nonEmpty)
   }
 
   test("warns about configurations that can't be imported") {

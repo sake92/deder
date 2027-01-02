@@ -4,6 +4,8 @@ import ba.sake.deder.importing.common.{DederPklRenderer, ImportingUtils, PklStri
 
 /** A Scala CLI project mapped to a Deder module and its test module, with main code in `src/` and tests in `test/`.
   *
+  * @param testScalacOptions
+  *   all options of the test module, if they are not the same as in the main one
   * @param moves
   *   files to move so main and test code are in separate directories (Deder's sources are whole directories)
   */
@@ -13,12 +15,25 @@ case class ScalaCliProject(
     deps: Seq[String],
     compileOnlyDeps: Seq[String],
     testDeps: Seq[String],
+    scalacPluginDeps: Seq[String],
+    testScalacPluginDeps: Seq[String],
+    testScalacOptions: Option[Seq[String]],
+    options: ScalaCliJavaOptions,
+    testOptions: ScalaCliJavaOptions, // in addition to `options`
+    jsModuleKind: Option[String],
     repositories: Seq[String],
     resources: Seq[String],
     testResources: Seq[String],
     hasTests: Boolean,
     moves: Seq[(os.Path, os.Path)],
     warnings: Seq[String]
+)
+
+/** What `scala-cli export` leaves out, read from the directives. */
+case class ScalaCliJavaOptions(
+    javacOptions: Seq[String] = Seq.empty,
+    jvmOptions: Seq[String] = Seq.empty,
+    jars: Seq[String] = Seq.empty
 )
 
 object ScalaCliProject {
@@ -28,6 +43,25 @@ object ScalaCliProject {
 
   private val JvmDirective = """//>\s*using\s+jvm\s+"?([^"\s]+)"?""".r
   private val BuildInfoDirective = """//>\s*using\s+buildInfo(\s+"?true"?)?""".r
+
+  private val DependencyKeys = Set("dep", "deps", "dependency", "dependencies", "lib", "libs")
+  private val CompileOnlyDependencyKeys = DependencyKeys.map(key => s"compileonly.$key")
+  private val JavacOptionKeys = Set("javacopt", "javacopts", "javacoption", "javacoptions")
+  private val JvmOptionKeys = Set("javaopt", "javaopts", "javaoption", "javaoptions")
+  private val JavaPropertyKeys = Set("javaprop", "javaprops", "javaproperty", "javaproperties")
+  private val JarKeys = Set("jar", "jars")
+  private val JsModuleKindKey = "jsmodulekind"
+
+  // those in the export, and those with their own warning
+  private val MappedKeys = DependencyKeys ++ CompileOnlyDependencyKeys ++ JavacOptionKeys ++ JvmOptionKeys ++
+    JavaPropertyKeys ++ JarKeys ++ Set(
+      "scala", "scalaversion", "platform", "platforms", "jsversion", "nativeversion", "jvm", "buildinfo", "toolkit",
+      "option", "options", "opt", "opts", "scalacoption", "scalacoptions",
+      "plugin", "plugins", "resourcedir", "resourcedirs", "mainclass", "repository", "repositories", "file", "files"
+    )
+
+  /** Parameters of a dependency that Deder supports, e.g. `,exclude=org%%name`. */
+  private val DependencyParams = Set("exclude", "classifier", "type", "ext", "intransitive")
 
   private val IgnoredResolvers = Set(
     "https://repo1.maven.org/maven2",
@@ -40,10 +74,22 @@ object ScalaCliProject {
     val test = exported.scopes.getOrElse("test", ScalaCliScope())
     val binary = scalaBinaryVersion(exported.scalaVersion)
 
-    def format(d: ScalaCliDependency): String = formatDependency(d, binary)
-    val deps = main.dependencies.map(format).distinct
-    // the test scope repeats the main scope's dependencies and resource dirs
-    val testDeps = test.dependencies.map(format).distinct.filterNot(deps.contains)
+    val mainSources = main.sources.toSet
+    val directives = (main.sources ++ test.sources).distinct.flatMap { f =>
+      val file = os.Path(f)
+      ScalaCliDirective.parse(file, readLines(file), inTestFile = !mainSources(f))
+    }
+
+    val dependencyParams = parseDependencyParams(directives, warnings)
+    def format(d: ScalaCliDependency): Seq[String] = {
+      val formatted = formatDependency(d, binary)
+      dependencyParams.get((d.groupId, d.artifactId.name)).fold(Seq(formatted))(_.map(formatted + _))
+    }
+    val deps = main.dependencies.flatMap(format).distinct
+    // the test scope repeats the main scope's dependencies, compiler plugins and resource dirs
+    val testDeps = test.dependencies.flatMap(format).distinct.filterNot(deps.contains)
+    val scalacPluginDeps = main.scalaCompilerPlugins.flatMap(format).distinct
+    val testScalacPluginDeps = test.scalaCompilerPlugins.flatMap(format).distinct.filterNot(scalacPluginDeps.contains)
 
     def relativeDirs(dirs: Seq[String]): Seq[String] = dirs.flatMap { d =>
       val path = os.Path(d)
@@ -62,19 +108,41 @@ object ScalaCliProject {
     }
 
     // from the sources: the export has no buildInfo, and always a Java version, also when the project doesn't set it
-    val directives = (main.sources ++ test.sources).distinct.flatMap(f => readLines(os.Path(f))).map(_.trim)
-    directives.collectFirst { case JvmDirective(version) => version }.foreach { v =>
+    val directiveLines = (main.sources ++ test.sources).distinct.flatMap(f => readLines(os.Path(f))).map(_.trim)
+    directiveLines.collectFirst { case JvmDirective(version) => version }.foreach { v =>
       warnings += s"Left out `//> using jvm $v`: the project will use the Java that runs Deder. To use another one, set `javaHome` in deder.pkl"
     }
-    if directives.exists(BuildInfoDirective.matches) then
+    if directiveLines.exists(BuildInfoDirective.matches) then
       warnings += "Left out `//> using buildInfo`: Deder doesn't generate `scala.cli.build.BuildInfo`, see https://sake92.github.io/deder/howtos/coming-from-scala-cli.html"
+
+    val (testDirectives, mainDirectives) = directives.partition(_.isTest)
+    val options = javaOptions(mainDirectives, root, warnings)
+    val testOptions = javaOptions(testDirectives, root, warnings)
+
+    val jsModuleKindName = directives.find(_.key == JsModuleKindKey).flatMap(_.values.headOption)
+    val jsModuleKind = jsModuleKindName.map(_.toLowerCase).collect {
+      case "es" | "esmodule"          => "es-module"
+      case "common" | "commonjs" | "commonjsmodule" => "commonjs-module"
+      case "none" | "nomodule"        => "no-module"
+    }
+    val unmapped = directives.filterNot(d => MappedKeys(d.key) || (d.key == JsModuleKindKey && jsModuleKind.nonEmpty))
+    if unmapped.nonEmpty then
+      warnings += s"Left out directives that can't be imported: ${unmapped.map(d => s"`${d.name}`").distinct.mkString(", ")}. " +
+        "See if you need something similar in deder.pkl."
 
     ScalaCliProject(
       id = ImportingUtils.sanitizeId(root.last.replaceAll("[^.a-zA-Z0-9_-]", "-")),
       exported = exported,
       deps = deps,
-      compileOnlyDeps = main.compileOnlyDependencies.map(format).distinct,
+      compileOnlyDeps = main.compileOnlyDependencies.flatMap(format).distinct,
       testDeps = testDeps,
+      scalacPluginDeps = scalacPluginDeps,
+      testScalacPluginDeps = testScalacPluginDeps,
+      // the test scope repeats the main options
+      testScalacOptions = Option.when(test.scalacOptions.nonEmpty && test.scalacOptions != main.scalacOptions)(test.scalacOptions),
+      options = options,
+      testOptions = testOptions,
+      jsModuleKind = jsModuleKind,
       repositories = (main.resolvers ++ test.resolvers)
         .filterNot(r => r.startsWith("ivy:") || IgnoredResolvers.contains(r.stripSuffix("/")))
         .distinct,
@@ -83,6 +151,48 @@ object ScalaCliProject {
       hasTests = testFiles.nonEmpty || testDeps.nonEmpty,
       moves = moves,
       warnings = warnings.result()
+    )
+  }
+
+  /** By organization and name, e.g. `,exclude=a%%b`: one for each variant of a dependency. */
+  private def parseDependencyParams(
+      directives: Seq[ScalaCliDirective],
+      warnings: collection.mutable.Builder[String, Seq[String]]
+  ): Map[(String, String), Seq[String]] = {
+    val declared = directives
+      .filter(d => DependencyKeys(d.key) || CompileOnlyDependencyKeys(d.key))
+      .flatMap(_.values)
+      .flatMap { dependency =>
+        val params = dependency.split(',').toSeq
+        val (supported, unsupported) = params.drop(1).partition(p => DependencyParams(p.takeWhile(_ != '=')))
+        if unsupported.nonEmpty then
+          warnings += s"Left out ${unsupported.map(p => s"`$p`").mkString(", ")} of the dependency ${params.head}"
+        params.head.split(":+") match {
+          case Array(organization, name, _*) => Some((organization, name) -> supported.map(p => s",$p").mkString)
+          case _                             => None
+        }
+      }
+    declared.groupMap(_._1)(_._2).map((module, variants) => module -> variants.distinct).filter(_._2.exists(_.nonEmpty))
+  }
+
+  private def javaOptions(
+      directives: Seq[ScalaCliDirective],
+      root: os.Path,
+      warnings: collection.mutable.Builder[String, Seq[String]]
+  ): ScalaCliJavaOptions = {
+    def values(keys: Set[String]) = directives.filter(d => keys(d.key)).flatMap(_.values)
+    val jars = for
+      directive <- directives.filter(d => JarKeys(d.key))
+      value <- directive.values
+      jar = Option.unless(value.contains("://"))(os.Path(value.replace("${.}", "."), directive.file / os.up))
+      relative = jar.filter(j => j.startsWith(root) && os.isFile(j)).map(_.relativeTo(root).toString)
+      _ = if relative.isEmpty then warnings += s"Left out the JAR $value: it must be a file in the project"
+      path <- relative
+    yield path
+    ScalaCliJavaOptions(
+      javacOptions = values(JavacOptionKeys),
+      jvmOptions = values(JvmOptionKeys) ++ values(JavaPropertyKeys).map(p => s"-D$p"),
+      jars = jars.distinct
     )
   }
 
@@ -186,11 +296,16 @@ object ScalaCliProject {
       Some(s"  scalaVersion = ${str(e.scalaVersion)}")
     ).flatten ++ platformProps ++ Seq(
       e.mainClass.map(c => s"  mainClass = ${str(c)}"),
+      p.jsModuleKind.filter(_ => moduleClass == "ScalaJsModule").map(k => s"  moduleKind = ${str(k)}"),
       listing("scalacOptions", e.scopes.get("main").toSeq.flatMap(_.scalacOptions), "  "),
+      listing("scalacPluginDeps", p.scalacPluginDeps, "  "),
+      listing("javacOptions", p.options.javacOptions, "  "),
+      listing("jvmOptions", p.options.jvmOptions, "  "),
       // the default is "resources", replaced so it isn't added on top
       Option.when(p.resources != Seq("resources"))(listing("resources", p.resources, "  ", replace = true)).flatten,
       listing("deps", p.deps, "  "),
-      listing("compileOnlyDeps", p.compileOnlyDeps, "  ")
+      listing("compileOnlyDeps", p.compileOnlyDeps, "  "),
+      listing("jars", p.options.jars, "  ")
     ).flatten
     val module = (Seq(s"local const $varName = new $moduleClass {") ++ mainProps ++ Seq("}")).mkString("\n")
 
@@ -199,8 +314,13 @@ object ScalaCliProject {
         Some(s"  id = ${str(p.id + "-test")}"),
         Some(s"""  sources = new Listing { ${str(TestDir)} }"""),
         listing("resources", p.testResources, "  ", replace = true),
+        p.testScalacOptions.flatMap(listing("scalacOptions", _, "  ", replace = true)),
+        listing("scalacPluginDeps", p.testScalacPluginDeps, "  "),
+        listing("javacOptions", p.testOptions.javacOptions, "  "),
+        listing("jvmOptions", p.testOptions.jvmOptions, "  "),
         Some(s"  moduleDeps { $varName }"),
-        listing("deps", p.testDeps, "  ")
+        listing("deps", p.testDeps, "  "),
+        listing("jars", p.testOptions.jars, "  ")
       ).flatten
       (Seq(s"local const ${varName}Test = ($varName.asTest()) {") ++ props ++ Seq("}")).mkString("\n")
     }

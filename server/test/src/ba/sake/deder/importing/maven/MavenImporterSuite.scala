@@ -502,6 +502,43 @@ class MavenImporterSuite extends FunSuite {
     assertEquals(mainClass("exec-maven-plugin", shared + "<executions><execution><id>x</id><phase>test</phase></execution></executions>"), None)
   }
 
+  test("warns about excluded tests, resource filtering and relocations") {
+    val dir = os.temp.dir()
+    Seq("SlowTest", "FastTest", "slow/ATest", "AbstractSlowTest").foreach { name =>
+      os.write(dir / "src/test/java/a" / os.SubPath(s"$name.java"), "", createFolders = true)
+    }
+    os.write(dir / "src/main/resources/v.properties", "version=${project.version}", createFolders = true)
+    os.write(dir / "src/main/resources/app.properties", "url=${DB_URL} a@b.com")
+    def warnings(surefire: String, filtering: Boolean = false) = {
+      val xml = withPlugins(
+        project("lib", "", ""),
+        s"""<plugin><artifactId>maven-surefire-plugin</artifactId><configuration>$surefire</configuration></plugin>
+           |<plugin><artifactId>maven-shade-plugin</artifactId><configuration><relocations>
+           |  <relocation><pattern>com.google</pattern><shadedPattern>x.google</shadedPattern></relocation>
+           |</relocations></configuration></plugin>""".stripMargin
+      ).replaceFirst(
+        "(?s)<resources>.*?</resources>",
+        s"<resources><resource><directory>$dir/src/main/resources</directory><filtering>$filtering</filtering></resource></resources>"
+      )
+      val projects = EffectivePom.parse(xml).map(_.copy(
+        buildDirectory = Some((dir / "target").toString), testSourceDirectory = Some((dir / "src/test/java").toString)))
+      val analyzer = new MavenProjectAnalyzer(dir)
+      analyzer.analyze(projects)
+      analyzer.warnings
+    }
+    def excludes(pattern: String) = warnings(s"<excludes><exclude>$pattern</exclude></excludes>").filter(_.contains("excludes")).mkString
+    assert(clue(excludes("**/SlowTest.java")).contains("excludes a.SlowTest, but"))
+    assert(clue(excludes("SlowTest")).contains("deder exec -t test % '~a.SlowTest'"))
+    assert(clue(excludes("a/slow/**")).contains("excludes a.slow.ATest, but"))
+    assertEquals(excludes("**/*$*"), "")
+    assert(clue(warnings("<excludedGroups>slow</excludedGroups>")).exists(_.contains("excludedGroups of maven-surefire-plugin (slow)")))
+
+    assert(clue(warnings("", filtering = true)).exists(_.contains("in src/main/resources/v.properties, Deder doesn't")))
+    val others = warnings("")
+    assert(!others.exists(_.contains("placeholders")))
+    assert(clue(others).exists(_.contains("`rule com.google.** x.google.@1`")))
+  }
+
   test("warns about JAR filters, build steps, Kotlin and integration tests") {
     val dir = os.temp.dir()
     os.write(dir / "src/main/kotlin/a/K.kt", "class K", createFolders = true)
